@@ -6,12 +6,12 @@ describe('userRoles', () => {
   it('puts the highest role first and counts the two רמ"ד תו"ב roles as one, with both categories', () => {
     const me = {
       is_super_admin: false,
-      roles: ['transportation_control_officer', 'in_unit_food_control_officer', 'admin', 'user'],
-      permissions: ['transportation_control_officer_8', 'in_unit_food_control_officer_11', 'admin_1', 'admin_2', 'user_1'],
+      roles: ['transportation_control_officer', 'out_unit_food_control_officer', 'admin', 'user'],
+      permissions: ['transportation_control_officer_8', 'out_unit_food_control_officer_10', 'admin_1', 'admin_2', 'user_1'],
     };
     expect(userRoles(me)).toEqual([
       { label: 'מפקד מחנה', typeIds: [1, 2] },
-      { label: 'רמ"ד תו"ב', typeIds: [8, 11] },
+      { label: 'רמ"ד תו"ב', typeIds: [8, 10] },
     ]);
   });
 

@@ -8,7 +8,7 @@ import { isTopicType, topicHandlerRole } from '@/lib/topicTypes';
  * The columns' order (roles & permissions guide): the camp commander, the stages of the approval route, the ICT and
  * infosec officers, then the clearance grant's other roles (the coordinator who schedules, the קב"ט who submits).
  */
-const ROLE_ORDER = ['admin', 'approver', 'vice_approver', 'transportation_control_officer', 'in_unit_food_control_officer', 'admin_ict', 'ict_handler', 'infosec_officer', 'interview_coordinator', 'department_security_officer'];
+const ROLE_ORDER = ['admin', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer', 'admin_ict', 'ict_handler', 'infosec_officer', 'interview_coordinator', 'department_security_officer'];
 
 /** Roles every person has or that are not a "grant on a domain" - never drawn as a role chip. */
 const NOT_A_GRANT = new Set(['user', 'super_admin']);
@@ -164,7 +164,9 @@ export function roleApplies(role, bookingTypeId) {
   const handler = topicHandlerRole(id);
   if (handler) return role === handler;
   if (role === 'infosec_officer' || role === 'ict_handler') return false;
-  // the in-unit food's control officer exists only on that type (11); the ICT desk commander only on the ICT route (20-25)
+  // the out-unit food's control officer exists only on that type (10); the ICT desk commander only on the ICT route (20-25)
+  if (role === 'out_unit_food_control_officer') return id === 10;
+  // its name before the switch (a server not yet updated), on the in-unit food type
   if (role === 'in_unit_food_control_officer') return id === 11;
   if (role === 'admin_ict') return id >= 20 && id <= 25;
   if (role === 'vice_approver') return id !== 5;

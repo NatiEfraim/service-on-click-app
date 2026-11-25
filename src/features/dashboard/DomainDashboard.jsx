@@ -134,7 +134,7 @@ export function DomainDashboard() {
   // only types with a route of their own (the clearance grant, lib/routeTypes): their steps stand in for the approval stages
   const routeOnly = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => hasOwnRoute(id));
   // a handler's own stage: the control officer's (רמ"ד תו"ב) when that is the role they hold here, else the מש"ק תחום's
-  const isControlOfficer = data.booking_type_ids.some((id) => me.permissions.some((permission) => permission === `transportation_control_officer_${id}` || permission === `in_unit_food_control_officer_${id}`))
+  const isControlOfficer = data.booking_type_ids.some((id) => me.permissions.some((permission) => permission === `transportation_control_officer_${id}` || permission === `out_unit_food_control_officer_${id}` || permission === `in_unit_food_control_officer_${id}`))
     && !data.booking_type_ids.some((id) => me.permissions.includes(`vice_approver_${id}`));
   const handlerStage = isControlOfficer ? 'control_officer' : 'vice_approver';
   const myCount = routeOnly ? (data.by_stage.interview_assignment ?? 0) + (data.by_stage.interviewed ?? 0) : data.by_stage[handlerStage] ?? 0;

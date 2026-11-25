@@ -8,6 +8,7 @@ const RANK = [
   'infosec_officer',
   'approver',
   'transportation_control_officer',
+  'out_unit_food_control_officer',
   'in_unit_food_control_officer',
   'vice_approver',
   'ict_handler',

@@ -264,3 +264,14 @@ describe('todayIso', () => {
     expect(todayIso(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
   });
 });
+
+describe('the food control officer switch (11 -> 10)', () => {
+  const labelsOf = (route) => route.stations.map((station) => station.label);
+  it('gives מזון מחוץ ליחידה (10) the רמ"ד תו"ב station and מזון בתוך היחידה (11) the plain route', () => {
+    expect(labelsOf(requestRoute(1, 10))).toEqual(['התקבלה', 'רמ"ד תו"ב', 'מש"ק תחום', 'מפקד תחום', 'מימוש', 'סגירה']);
+    expect(requestRoute(1, 10).here).toBe(1);
+    expect(labelsOf(requestRoute(1, 11))).toEqual(['התקבלה', 'מש"ק תחום', 'מפקד תחום', 'מימוש', 'סגירה']);
+    expect(requestRoute(1, 11).here).toBe(1);
+    expect(requestRoute(17, 10).here).toBe(2);
+  });
+});

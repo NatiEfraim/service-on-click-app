@@ -177,24 +177,37 @@ const ARTWORK = {
   '/icons/domains/13.svg': {
     viewBox: '0 0 48 48',
     art: (
-      <g stroke="#28343A" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none">
-        <g data-scene-part="wall">
-          <rect x="35" y="9" width="11" height="31" rx="2" fill="#DCAD91" />
-          <path d="M35 17 H46 M35 25 H46 M35 33 H46 M41 9 V17 M40 25 V33" stroke="#A7745B" strokeWidth="1.25" />
-          <circle cx="36.5" cy="22" r="1.65" fill="#523D32" stroke="none" data-scene-part="drill-hole" className="category-art-scene-effect" />
+      <g stroke="#23343A" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        {/* the wall jolts back when the bit bites; the hole opens as the drill pulls out */}
+        <g data-scene-part="wall" style={{ transformBox: 'view-box', transformOrigin: '39.5px 40px' }}>
+          <rect x="34" y="9" width="11" height="31" rx="1.8" fill="#F4DCCB" />
+          <g stroke="none">
+            <rect x="34.6" y="9.6" width="9.8" height="5.8" rx="1" fill="#E2A884" />
+            <rect x="34.6" y="17.6" width="4.3" height="5.8" rx="1" fill="#C98663" />
+            <rect x="41.1" y="17.6" width="3.3" height="5.8" rx="1" fill="#E2A884" />
+            <rect x="34.6" y="25.6" width="9.8" height="5.8" rx="1" fill="#C98663" />
+            <rect x="34.6" y="33.6" width="4.3" height="5.8" rx="1" fill="#E2A884" />
+            <rect x="41.1" y="33.6" width="3.3" height="5.8" rx="1" fill="#C98663" />
+          </g>
+          <ellipse data-scene-part="drill-hole" className="category-art-scene-effect" cx="34.6" cy="21.5" rx="1" ry="1.8" fill="#3D2B22" stroke="none" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
         </g>
-        <g data-scene-part="drill">
-          <path d="M9 26 H17 L15 37 H8Z" fill="#A9DCE1" />
-          <path d="M7 37 H17 Q19 37 19 39 V41 H6 V39 Q6 37 7 37Z" fill="#427F89" />
-          <rect x="3.5" y="16" width="19" height="11" rx="3" fill="#73BCC6" />
-          <path d="M7 19 H14 M17 24 H18" stroke="#D7F4F4" />
-          <path d="M23 18 H26 Q28 18 28 20 V24 Q28 26 26 26 H23Z" fill="#5B7980" />
-          <path d="M28 22 H31" stroke="#535C69" strokeWidth="2.1" />
+        {/* dust: six specks burst from the hole and settle */}
+        <g fill="#C9956F" stroke="none">
+          {[[-4, -6, 1.4], [-7, -1, 1.1], [-5.5, 4.5, 1.2], [-9.5, -4.5, 0.8], [-10, 3, 0.9], [-3, 7, 0.7]].map(([dx, dy, r], i) => (
+            <circle key={i} data-scene-part={`drill-dust-${i}`} data-dx={dx} data-dy={dy} className="category-art-scene-effect" cx="34" cy="21.5" r={r} style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
+          ))}
         </g>
-        <g data-scene-part="drill-dust" className="category-art-scene-effect" fill="#B77956" stroke="none">
-          <circle cx="30" cy="17" r="1.4" />
-          <circle cx="29" cy="25" r="1.25" />
-          <circle cx="33" cy="29" r="1.1" />
+        <g data-scene-part="drill" style={{ transformBox: 'view-box', transformOrigin: '15px 26px' }}>
+          <rect x="27" y="20.1" width="6.8" height="2.8" rx=".6" fill="#9AA6AD" strokeWidth="1" />
+          {/* the bit's spiral: dashes that run along it read as spinning */}
+          <path data-scene-part="drill-spin" d="M27.6 21.5 H33.4" stroke="#23343A" strokeWidth="1.8" strokeLinecap="butt" strokeDasharray="0.9 1.5" opacity=".55" />
+          <path d="M8 27 H17.5 L15.5 37.2 H9.2 Z" fill="#A9DCE1" />
+          <rect x="5.6" y="36.8" width="13.8" height="4.4" rx="1.4" fill="#3F8F99" />
+          <rect x="3.6" y="16" width="20" height="11.2" rx="3.4" fill="#5FB3BD" />
+          <path d="M7 18.6 H16" stroke="#FFFFFF" strokeWidth="1.2" opacity=".55" />
+          <path d="M5 25 H22" stroke="#3F8F99" strokeWidth="1" opacity=".6" />
+          <path d="M23.2 17.8 H25.6 Q27.6 17.8 27.6 19.8 V23.2 Q27.6 25.2 25.6 25.2 H23.2 Z" fill="#4F6970" />
+          <path d="M12 30 H14.6" strokeWidth="1" />
         </g>
       </g>
     ),
@@ -748,28 +761,51 @@ function playArtwork(artwork) {
 
   const wall = part('wall');
   if (wall) {
-    animate(wall, [
-      { transform: 'none', easing: EASE_IN_OUT },
-      { transform: 'translateX(-4.5px)', offset: 0.31 },
-      { transform: 'translateX(-4.5px)', offset: 0.68, easing: EASE_OUT },
-      { transform: 'none' },
-    ], { duration: 760 });
+    // wind up, thrust in with a little overshoot, chatter against the wall, pull out; the hole stays a moment, the dust settles
+    const DRILL = 1150;
     animate(part('drill'), [
+      { transform: 'none', easing: 'cubic-bezier(.4, 0, .2, 1)' },
+      { transform: 'translate(-1.6px, .2px) rotate(-2deg)', offset: 0.14, easing: 'cubic-bezier(.2, 0, 0, 1.5)' },
+      { transform: 'translateX(2.2px) rotate(.5deg)', offset: 0.24 },
+      { transform: 'translate(1.9px, -.2px)', offset: 0.29 },
+      { transform: 'translate(2.3px, .2px)', offset: 0.34 },
+      { transform: 'translate(2px, -.2px)', offset: 0.39 },
+      { transform: 'translate(2.4px, .1px)', offset: 0.44 },
+      { transform: 'translate(2px, -.1px)', offset: 0.49 },
+      { transform: 'translateX(2.3px)', offset: 0.54, easing: 'cubic-bezier(.4, 0, .2, 1)' },
+      { transform: 'translateX(-.6px) rotate(-1deg)', offset: 0.72, easing: 'cubic-bezier(.3, 0, .3, 1.4)' },
+      { transform: 'none', offset: 0.84 },
       { transform: 'none' },
-      { transform: 'translateX(1px)', offset: 0.29 },
-      { transform: 'translateX(-1px)', offset: 0.36 },
-      { transform: 'translateX(1px)', offset: 0.43 },
-      { transform: 'translateX(-1px)', offset: 0.5 },
-      { transform: 'translateX(1px)', offset: 0.57 },
-      { transform: 'none', offset: 0.68 },
+    ], { duration: DRILL });
+    animate(part('drill-spin'), [{ strokeDashoffset: 0 }, { strokeDashoffset: -2.4 }], { duration: 160, delay: 230, iterations: 4, easing: 'linear' });
+    animate(wall, [
       { transform: 'none' },
-    ], { duration: 760 });
-    animate(part('drill-hole'), [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { duration: 500, delay: 260 });
-    animate(part('drill-dust'), [
-      { opacity: 0, transform: 'none' },
-      { opacity: 1, transform: 'translate(-2px, 0)', offset: 0.2 },
-      { opacity: 0, transform: 'translate(-7px, 5px)' },
-    ], { duration: 285, delay: 250, easing: EASE_OUT });
+      { transform: 'none', offset: 0.23 },
+      { transform: 'translateX(.6px) rotate(.8deg)', offset: 0.28 },
+      { transform: 'translateX(-.2px) rotate(-.3deg)', offset: 0.36 },
+      { transform: 'translateX(.2px) rotate(.2deg)', offset: 0.45 },
+      { transform: 'none', offset: 0.56 },
+      { transform: 'none' },
+    ], { duration: DRILL, easing: EASE_OUT });
+    animate(part('drill-hole'), [
+      { opacity: 0, transform: 'scale(.6)' },
+      { opacity: 0, transform: 'scale(.6)', offset: 0.52 },
+      { opacity: 1, transform: 'scale(1.12)', offset: 0.62, easing: 'cubic-bezier(.3, 0, .3, 1)' },
+      { opacity: 1, transform: 'none', offset: 0.72 },
+      { opacity: 1, transform: 'none', offset: 0.88 },
+      { opacity: 0, transform: 'scale(.8)' },
+    ], { duration: DRILL });
+    for (let i = 0; i < 6; i += 1) {
+      const speck = part(`drill-dust-${i}`);
+      const dx = Number(speck.dataset.dx);
+      const dy = Number(speck.dataset.dy);
+      animate(speck, [
+        { opacity: 0, transform: 'scale(.9)' },
+        { opacity: 1, offset: 0.1 },
+        { opacity: 0.85, transform: `translate(${dx}px, ${dy}px) scale(1.2)`, offset: 0.6 },
+        { opacity: 0, transform: `translate(${dx * 1.1}px, ${dy + 4}px) scale(.9)` },
+      ], { duration: 700, delay: 260 + i * 40, easing: 'cubic-bezier(.15, .7, .3, 1)' });
+    }
     return;
   }
 

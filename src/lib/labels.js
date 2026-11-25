@@ -64,7 +64,8 @@ export const ROLE_NAME = {
   approver: 'מפקד תחום',
   vice_approver: 'מש"ק תחום',
   transportation_control_officer: 'רמ"ד תו"ב',
-  // the control officer of the in-unit food type (the server's RoleEnum label, the same words as the shipments' one)
+  // the food control officer, now on the out-unit food type (10); its old name (on 11) stays until every server has the switch
+  out_unit_food_control_officer: 'רמ"ד תו"ב',
   in_unit_food_control_officer: 'רמ"ד תו"ב',
   // the ביטחון מידע and תקשוב handlers (RoleEnum on the API)
   infosec_officer: 'קצין ביטחון מידע',

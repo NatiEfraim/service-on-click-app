@@ -417,7 +417,7 @@ export function waitedLabel(days) {
 
 /** The barber (BookingTypeEnum::BARBER_BOOKING) and the one domain whose route starts at the control officer (הובלות). */
 const BARBER_TYPE_ID = 5;
-const CONTROL_OFFICER_TYPE_IDS = [8];
+const CONTROL_OFFICER_TYPE_IDS = [8, 10];
 /** The statuses that end a request badly (StatusBookingEnum::isTerminal, without the successful ends). */
 export const isRejectedRequest = (statusId) => [4, 12, 16, 18].includes(Number(statusId));
 
