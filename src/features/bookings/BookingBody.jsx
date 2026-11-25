@@ -57,7 +57,7 @@ function actorOf(entry) {
 
 export function Body({ booking }) {
   const session = useSession();
-  const { catalog, can, canAct, unitName, typeName, departmentName } = session;
+  const { catalog, can, canAct, unitName, typeName, departmentName, statusLabel } = session;
   const status = useStatusAction();
   const [resolving, setResolving] = useState(null);
 
@@ -263,7 +263,7 @@ export function Body({ booking }) {
                   booking.audit.map((row, index) => (
                     <tr key={`${row.correlation_id ?? row.occurred_at}-${index}`}>
                       <td className="small">{fmtDateTime(row.occurred_at)}</td>
-                      <td>{auditSentence(row, { typeName, unitName, departmentName }, { serial: booking.serial_number, bookingTypeId: booking.booking_type_id })}</td>
+                      <td>{auditSentence(row, { typeName, unitName, departmentName, statusName: statusLabel }, { serial: booking.serial_number, bookingTypeId: booking.booking_type_id })}</td>
                       <td>{row.result === 'success' ? null : <Chip tone={row.result === 'denied' ? 'warn' : 'bad'}>{row.result === 'denied' ? 'נדחה' : 'נכשל'}</Chip>}</td>
                     </tr>
                   ))

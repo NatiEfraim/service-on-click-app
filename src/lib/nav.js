@@ -26,7 +26,9 @@ export function ownsRoutes(me) {
  */
 export function commandedTypeIds(me) {
   const ids = (me.permissions ?? []).map((permission) => /^(?:admin|approver)_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
-  return [...new Set(ids)].filter((id) => !isTopicType(id));
+  // the infosec officer commands the ביטחון מידע system: the settings of all their types (14-16) open to them to read
+  const officer = (me.permissions ?? []).map((permission) => /^infosec_officer_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
+  return [...new Set([...ids.filter((id) => !isTopicType(id)), ...officer])];
 }
 
 /**
