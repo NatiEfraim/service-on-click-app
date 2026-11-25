@@ -816,3 +816,8 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .modal .handler-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .modal .handler-fields .field { grid-column: span 1 !important; }
 @media (max-width: 720px) { .handler-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* the profile menu: every role the user holds, highest first, each with its categories */
+.user-roles { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); display: grid; gap: 6px; font-size: 13px; }
+.user-roles li { display: grid; gap: 1px; }
+.user-roles .muted { font-size: 12px; }

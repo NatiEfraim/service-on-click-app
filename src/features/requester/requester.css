@@ -524,3 +524,9 @@ button.rq-counter:focus-visible { outline: 2px solid var(--accent); outline-offs
   .rq-row.arriving { animation-name: rq-arrive-fade, rq-arrive-edge; }
   @keyframes rq-arrive-fade { from { opacity: 0; } to { opacity: 1; } }
 }
+
+/* the open request: its row joins the side panel in the page colour (.rq-row-bridge), so the row's celebration glow
+   (green, or red on a refusal) and its confetti fade away while it is open - the celebration plays on the panel's
+   route station instead - and the row and the strip read as one surface */
+.rq-row.selected .rq-celebrate-row { animation: none; opacity: 0; transition: opacity 200ms var(--ease-out); }
+.rq-row.selected .rq-celebrate-row i { animation: none; }

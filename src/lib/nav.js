@@ -8,7 +8,7 @@ import { isTopicType } from '@/lib/topicTypes';
 export function canAct(me) {
   // the camp commander (admin) decides in the domain commander's turns too; the ביטחון מידע / תקשוב handlers and the
   // clearance grant's roles (lib/routeTypes) act on their own types
-  return me.is_super_admin || me.permissions.some((permission) => /^(admin|approver|vice_approver|transportation_control_officer|infosec_officer|ict_handler|interview_coordinator)_\d+$/.test(permission));
+  return me.is_super_admin || me.permissions.some((permission) => /^(admin|approver|vice_approver|transportation_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_\d+$/.test(permission));
 }
 
 export function can(me, capability) {

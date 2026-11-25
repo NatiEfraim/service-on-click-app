@@ -133,7 +133,11 @@ export function DomainDashboard() {
   const handlerView = !isManager && Boolean(me.is_handler_only);
   // only types with a route of their own (the clearance grant, lib/routeTypes): their steps stand in for the approval stages
   const routeOnly = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => hasOwnRoute(id));
-  const myCount = routeOnly ? (data.by_stage.interview_assignment ?? 0) + (data.by_stage.interviewed ?? 0) : data.by_stage.vice_approver ?? 0;
+  // a handler's own stage: the control officer's (רמ"ד תו"ב) when that is the role they hold here, else the מש"ק תחום's
+  const isControlOfficer = data.booking_type_ids.some((id) => me.permissions.some((permission) => permission === `transportation_control_officer_${id}` || permission === `in_unit_food_control_officer_${id}`))
+    && !data.booking_type_ids.some((id) => me.permissions.includes(`vice_approver_${id}`));
+  const handlerStage = isControlOfficer ? 'control_officer' : 'vice_approver';
+  const myCount = routeOnly ? (data.by_stage.interview_assignment ?? 0) + (data.by_stage.interviewed ?? 0) : data.by_stage[handlerStage] ?? 0;
   // ביטחון מידע / תקשוב requests have no handling target (their own roles handle them): no target line, no target button
   const noTarget = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => isTopicType(id));
   const canSetTarget = !noTarget && single !== null && me.capabilities['targets.manage'] && (me.is_super_admin || me.permissions.includes(`admin_${single}`));
@@ -296,7 +300,7 @@ export function DomainDashboard() {
           hint="הוותיקות קודם"
           tools={
             handlerView ? (
-              <Button size="sm" variant="ghost" onClick={() => goStage('vice_approver')}>
+              <Button size="sm" variant="ghost" onClick={() => goStage(handlerStage)}>
                 לכל הקריאות
                 <Icon name="left" />
               </Button>

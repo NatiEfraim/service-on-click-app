@@ -89,7 +89,9 @@ export function ApprovalTrack(props) {
 export function MiniRoute({ booking, catalog }) {
   // a list row has no history: for a request at an external party its details (the drawer's own query, shared) tell
   // who sent it out, so the split sits where the full route puts it; until they come the dots stay faint
-  const atExternal = Number(booking.status_id) === EXTERNAL_PARTY_STATUS && Boolean(booking.uuid);
+  // the server sends where it was parked from (parked_status_id) on the row itself; only a request parked before it did
+  // (null) needs its details read
+  const atExternal = Number(booking.status_id) === EXTERNAL_PARTY_STATUS && Boolean(booking.uuid) && booking.parked_status_id == null;
   const detail = useQuery({
     queryKey: keys.bookingDetail(booking.uuid),
     queryFn: ({ signal }) => bookingsApi.get(booking.uuid, signal),
