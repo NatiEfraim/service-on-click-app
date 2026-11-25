@@ -79,6 +79,11 @@ select.input[aria-invalid="true"] { border-color: var(--bad); }
   }
 
   select.input::picker(select) {
+    /* Physical placement: under the select, right edges aligned, growing leftward (RTL).
+       The UA default is logical (span-inline-end) and, with the picker's direction: ltr,
+       resolved differently in the production build - the list opened off to the right. */
+    position-area: block-end span-left;
+    position-try-fallbacks: flip-block, flip-inline;
     min-inline-size: anchor-size(width);
     max-inline-size: min(440px, calc(100vw - 24px));
     max-block-size: min(380px, 55dvh);
