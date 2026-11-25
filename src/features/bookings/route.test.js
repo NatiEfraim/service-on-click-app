@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { progressRoute, routeFor, routePosition } from './route';
+import { bookingRoute, progressRoute, routeFor, routePosition, withExternalParty } from './route';
 
 const catalog = {
   booking_type_statuses: {
@@ -126,5 +126,101 @@ describe('progressRoute (the server\'s progress bar)', () => {
 
   it('copes with nothing', () => {
     expect(progressRoute(null)).toEqual({ stations: [], here: 0, mode: 'here' });
+  });
+});
+
+describe('a request with a third party (the external supplier)', () => {
+  const route = (booking) => bookingRoute(booking, catalog);
+
+  it('widens the route with the third party station right after the commander, and waits there', () => {
+    for (const status of [9, 10]) {
+      const { stations, here, mode } = route({ booking_type_id: 1, stage: 'approver', status_id: status });
+      expect(ids(stations)).toEqual(['received', 'vice_approver', 'approver', 'third_party', 'realization', 'closed']);
+      expect(stations[here].id).toBe('third_party');
+      expect(stations[here].label).toBe('גורם צד שלישי');
+      expect(mode).toBe('hold');
+    }
+  });
+
+  it('opens it after the station that sent it out: the control officer when the request is still there', () => {
+    const { stations, here } = route({ booking_type_id: 8, stage: 'control_officer', status_id: 9 });
+    expect(stations[here - 1].id).toBe('control_officer');
+    expect(stations[here].id).toBe('third_party');
+  });
+
+  it('leaves the files from the requester (8) at the owning station, with no third party station', () => {
+    const { stations, here, mode } = route({ booking_type_id: 1, stage: 'approver', status_id: 8 });
+    expect(ids(stations)).not.toContain('third_party');
+    expect(stations[here].id).toBe('approver');
+    expect(mode).toBe('hold');
+  });
+
+  it('draws no third party station for a request that has none', () => {
+    expect(ids(route({ booking_type_id: 1, stage: 'approver', status_id: 15 }).stations)).not.toContain('third_party');
+  });
+});
+
+describe('a request with an external party (status 19): the route splits', () => {
+  const route = (booking, history) => bookingRoute(booking, catalog, history);
+  const entry = (status_id) => ({ status_id });
+
+  it('branches from the station that sent it out (the status before 19 in the history)', () => {
+    const fromVice = route({ booking_type_id: 1, stage: 'external_party', status_id: 19 }, [entry(1), entry(19)]);
+    expect(fromVice.mode).toBe('branch');
+    expect(fromVice.branch).toEqual({ label: 'גורם חיצוני' });
+    expect(fromVice.stations[fromVice.here].id).toBe('vice_approver');
+
+    const fromCommander = route({ booking_type_id: 1, stage: 'external_party', status_id: 19 }, [entry(1), entry(15), entry(19)]);
+    expect(fromCommander.stations[fromCommander.here].id).toBe('approver');
+  });
+
+  it('branches from the control officer when the request was still there', () => {
+    // הובלות has the control officer's step (as the real catalog says)
+    const r = bookingRoute({ booking_type_id: 8, stage: 'external_party', status_id: 19 }, { booking_type_statuses: { 8: [1, 14, 17, 18, 15, 16, 3, 4, 5, 19] } }, [entry(1), entry(19)]);
+    expect(r.stations[r.here].id).toBe('control_officer');
+  });
+
+  it('never jumps back to the start: with no history it branches from the commander, whose decision it waits for', () => {
+    const r = route({ booking_type_id: 1, stage: 'external_party', status_id: 19 });
+    expect(r.here).toBeGreaterThan(0);
+    expect(r.stations[r.here].id).toBe('approver');
+  });
+
+  it('leaves every other route as it was', () => {
+    expect(route({ booking_type_id: 1, stage: 'approver', status_id: 15 }).branch).toBeUndefined();
+  });
+});
+
+describe('progressRoute station ids', () => {
+  it('gives a step keyed like the submission an id of its own', () => {
+    const { stations } = progressRoute([{ key: 'submitted', label: 'הוגשה', state: 'done' }, { key: 'received', label: 'התקבלה', state: 'current' }, { key: 'done', label: 'טופלה', state: 'pending' }]);
+    expect(new Set(stations.map((station) => station.id)).size).toBe(stations.length);
+  });
+});
+
+describe('withExternalParty with no status before 19 in the history', () => {
+  const stations = [{ id: 'received' }, { id: 'vice_approver' }, { id: 'approver' }, { id: 'realization' }, { id: 'closed' }];
+  it('splits after the מש"ק תחום when the loaded history starts at 19 (opened in the app)', () => {
+    expect(withExternalParty(19, { stations, here: 2, mode: 'here' }, [{ status_id: 19 }]).here).toBe(1);
+  });
+  it('splits after the commander when there is no history (lists)', () => {
+    expect(withExternalParty(19, { stations, here: 2, mode: 'here' }).here).toBe(2);
+  });
+});
+
+describe('withExternalParty sent by the מש"ק תחום', () => {
+  const stations = [{ id: 'received' }, { id: 'control_officer' }, { id: 'vice_approver' }, { id: 'approver' }, { id: 'realization' }, { id: 'closed' }];
+  it('splits after the מש"ק תחום even from the control officer turn', () => {
+    const history = [{ status_id: 1 }, { status_id: 19, actor_name: 'שרית גבאי' }];
+    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, history, { vice_approver: { full_name: 'שרית גבאי' } }).here).toBe(2);
+    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, history, { vice_approver: { full_name: 'אחר' } }).here).toBe(1);
+  });
+});
+
+describe('withExternalParty with the server parked status', () => {
+  const stations = [{ id: 'received' }, { id: 'control_officer' }, { id: 'vice_approver' }, { id: 'approver' }, { id: 'realization' }, { id: 'closed' }];
+  it('splits after the station the request was parked from, over any guess', () => {
+    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, [], { parked_status_id: 17 }).here).toBe(2);
+    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, [], { parked_status_id: 1 }).here).toBe(1);
   });
 });

@@ -1,5 +1,6 @@
 
 import { grantsFromApprover, grantsFromPermissionNames } from './permissions';
+import { isTopicType } from '@/lib/topicTypes';
 
 /** `PaginationEnum::PER_PAGE`: the lists of people come 20 to a page, with no total. */
 export const PAGE_SIZE = 20;
@@ -64,6 +65,49 @@ export function mergeRoleHolders(approvers, admins) {
   }
 
   return [...people.values()].sort(compareByName);
+}
+
+/**
+ * The role holders as a camp commander sees them: only the מפקדת מחנה domains. A grant on ביטחון מידע / תקשוב (14-25) is
+ * left out, and a person who holds no camp role at all is not listed (those are the super admin's to see and manage).
+ */
+export function campHoldersOnly(holders, keep = isCampType) {
+  return holders.map((person) => ({ ...person, grants: campGrants(person.grants, keep) })).filter((person) => person.grants.length);
+}
+
+/**
+ * "כל המשתמשים" as a camp commander sees it: people with no role at all (to give them one) and people with a camp role
+ * (their ביטחון מידע / תקשוב roles left out); a person whose roles are all ביטחון מידע / תקשוב, and the super admins, are
+ * not listed.
+ */
+export function campUsersOnly(people, keep = isCampType) {
+  return people
+    .filter((person) => !person.isSuperAdmin)
+    .map((person) => ({ ...person, grants: campGrants(person.grants, keep), hadRoles: person.grants.length > 0 }))
+    .filter((person) => !person.hadRoles || person.grants.length)
+    .map(({ hadRoles: _hadRoles, ...person }) => person);
+}
+
+const isCampType = (id) => !isTopicType(id);
+const isIctType = (id) => id >= 20 && id <= 25;
+
+/**
+ * The domains a system commander sees people on (frontend-management-access-guide): the camp commander the מפקדת מחנה
+ * domains, the ICT commander (admin_ict) the תקשוב ones (20-25), one holding both their union.
+ */
+export function managerScope(me) {
+  const camp = Boolean(me.is_admin);
+  const ict = Boolean(me.is_ict_admin);
+  if (ict && !camp) return isIctType;
+  if (ict && camp) return (id) => isCampType(id) || isIctType(id);
+  return isCampType;
+}
+
+/** A person's grants on the caller's domains only (a commander's grant names no domain and stays). */
+function campGrants(grants, keep) {
+  return grants
+    .map((grant) => (grant.bookingTypeIds === null ? grant : { ...grant, bookingTypeIds: grant.bookingTypeIds.filter(keep) }))
+    .filter((grant) => grant.bookingTypeIds === null || grant.bookingTypeIds.length);
 }
 
 /** Reads a 20-per-page list with no total until a page is not full (or `maxPages`). */

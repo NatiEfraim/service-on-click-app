@@ -1,4 +1,4 @@
-import { isHoldStatus } from '@/lib/booking-workflow';
+import { isHoldStatus, isThirdPartyStatus } from '@/lib/booking-workflow';
 import { hasOwnRoute, routeSteps } from '@/lib/routeTypes';
 import { topicHandlerName } from '@/lib/topicTypes';
 
@@ -46,12 +46,13 @@ export function routeFor(booking, catalog, history) {
   return [
     { id: 'received', label: 'התקבלה' },
     ...(hasControlOfficer ? [{ id: 'control_officer', label: 'רמ"ד תו"ב' }] : []),
-    { id: 'vice_approver', label: 'גורם מטפל' },
+    { id: 'vice_approver', label: 'מש"ק תחום' },
     { id: 'approver', label: 'מפקד תחום' },
     { id: 'realization', label: 'מימוש' },
     { id: 'closed', label: 'סגירה' },
   ];
 }
+
 
 /** Where the booking is on the route: at a station, on hold, stopped, or finished. */
 export function routePosition(booking, stations) {
@@ -88,19 +89,88 @@ export function progressRoute(progress) {
   if (rejected) {
     const reached = steps.filter((row) => row.state === 'done');
     const stations = [...reached.map((row, index) => station(row, index, reached.length + 1)), { id: 'closed', label: rejected.label, at: rejected.at ?? null }];
-    return { stations, here: stations.length - 1, mode: 'stopped' };
+    return { stations: uniqueIds(stations), here: stations.length - 1, mode: 'stopped' };
   }
 
-  const stations = steps.map((row, index) => station(row, index, steps.length));
+  const stations = uniqueIds(steps.map((row, index) => station(row, index, steps.length)));
   const current = steps.findIndex((row) => row.state === 'current');
   if (current >= 0) return { stations, here: current, mode: 'here' };
   const finished = steps.length > 0 && steps.every((row) => row.state === 'done');
   return { stations, here: Math.max(0, stations.length - 1), mode: finished ? 'finished' : 'here' };
 }
 
+/**
+ * Station ids are the route's keys, but a route may name a step as its first or last station (an ICT step keyed
+ * `received`, besides the submission): a repeated id gets a suffix, so every station keeps its own identity on screen.
+ */
+function uniqueIds(stations) {
+  const seen = new Map();
+  return stations.map((station) => {
+    const count = seen.get(station.id) ?? 0;
+    seen.set(station.id, count + 1);
+    return count ? { ...station, id: `${station.id}~${count}` } : station;
+  });
+}
+
+/** The station a request waits at while a third party has it (RouteViz animates it in). */
+export const THIRD_PARTY = 'third_party';
+
+/**
+ * While a third party (the external supplier, statuses 9 / 10) has the request, the route widens: a station of its own
+ * right after the one that sent it out (the control officer, the handler, the commander - the server keeps that owning
+ * stage), and the request waits there, on hold. Any other route comes back as it was.
+ */
+export function withThirdParty(statusId, route) {
+  if (!isThirdPartyStatus(statusId) || route.mode !== 'hold') return route;
+  const at = route.here + 1;
+  const stations = [...route.stations.slice(0, at), { id: THIRD_PARTY, label: 'גורם צד שלישי' }, ...route.stations.slice(at)];
+  return { ...route, stations, here: at, mode: 'hold' };
+}
+
+/** The external party's wait (status 19): the server gives it a stage of its own; the route branches off to it instead. */
+export const EXTERNAL_PARTY_STATUS = 19;
+
+/** The station that sent a request out, by the status it had just before (the same reading as the requester's stageOf). */
+function senderStage(statusId, stations) {
+  const id = Number(statusId);
+  if (id === 1) return stations.some((station) => station.id === 'control_officer') ? 'control_officer' : 'vice_approver';
+  if ([14, 17, 18].includes(id)) return 'vice_approver';
+  if (id === 3) return 'realization';
+  return 'approver';
+}
+
+/**
+ * While an external party has the request (19), the route splits: the main line stays at the station that sent it out
+ * (from the history: the status before 19; with none, the commander, whose decision it waits for) and a branch leaves it
+ * to the external party, where the request waits (`mode: 'branch'`, `branch`). Any other route comes back as it was.
+ */
+export function withExternalParty(statusId, route, history, booking = null) {
+  if (Number(statusId) !== EXTERNAL_PARTY_STATUS) return route;
+  // the server's own answer, once it sends it: the status the request was parked from (parked_status_id)
+  const parked = booking?.parked_status_id;
+  if (parked != null) {
+    const at = route.stations.findIndex((station) => station.id === senderStage(parked, route.stations));
+    if (at >= 0) return { ...route, here: at, mode: 'branch', branch: { label: 'גורם חיצוני' } };
+  }
+  // the move to 19 made by the request's מש"ק תחום: the split is after their station, whatever stage it was taken from
+  // (they may also act in the control officer's turn, and a request opened in the app logs nothing before it)
+  const moved = [...(history ?? [])].reverse().find((entry) => Number(entry.status_id) === EXTERNAL_PARTY_STATUS);
+  const handler = booking?.vice_approver?.full_name;
+  const byHandler = Boolean(handler && moved?.actor_name && moved.actor_name.trim() === handler.trim());
+  const handlerAt = route.stations.findIndex((station) => station.id === 'vice_approver');
+  if (byHandler && handlerAt >= 0) return { ...route, here: handlerAt, mode: 'branch', branch: { label: 'גורם חיצוני' } };
+  const before = [...(history ?? [])].reverse().find((entry) => entry.status_id != null && Number(entry.status_id) !== EXTERNAL_PARTY_STATUS);
+  // a loaded history with nothing before 19 (a request opened in the app logs no submission): it left from where it
+  // started, the first handling station (status 1); with no history at all (lists), the commander, whose decision it waits for
+  const stage = before ? senderStage(before.status_id, route.stations) : Array.isArray(history) ? senderStage(1, route.stations) : 'approver';
+  let at = route.stations.findIndex((station) => station.id === stage);
+  if (at < 0) at = route.stations.findIndex((station) => station.id === 'approver');
+  return { ...route, here: Math.max(0, at), mode: 'branch', branch: { label: 'גורם חיצוני' } };
+}
+
 /** The route and the booking's place on it: from the server's progress bar when it has one (route types), else from its stage. */
 export function bookingRoute(booking, catalog, history) {
   if (Array.isArray(booking.progress) && booking.progress.length) return progressRoute(booking.progress);
   const stations = routeFor(booking, catalog, history);
-  return { stations, ...routePosition(booking, stations) };
+  return withExternalParty(booking.status_id, withThirdParty(booking.status_id, { stations, ...routePosition(booking, stations) }), history, booking);
 }

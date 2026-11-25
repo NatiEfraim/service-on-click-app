@@ -99,6 +99,13 @@ img.dico { width: 18px; height: 18px; object-fit: contain; flex: none; vertical-
 .mr i.d { background: var(--s3); } .mr i.d::before { background: var(--s3); }
 .mr i.h { background: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
 .mr i.hold { background: var(--hold); } .mr i.stop { background: var(--bad); } .mr i.fin { background: var(--ok); }
+/* the external party's split, small: a dashed tick down from the gap after the sending station to a dot in the hold colour */
+.mr i { position: relative; }
+.mr { transition: opacity 200ms var(--ease-out); } .mr.waiting { opacity: .35; }
+.mr-branch { position: absolute; top: 9px; inset-inline-end: -6.5px; width: 6px; height: 6px; border-radius: 50%; background: var(--hold); animation: mr-branch-in 320ms var(--ease-out) both; }
+.mr-branch::before { content: ""; position: absolute; bottom: 100%; inset-inline-start: 2.25px; height: 5px; border-inline-start: 1.5px dashed var(--hold); }
+@keyframes mr-branch-in { from { opacity: 0; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .mr-branch { animation: none; } }
 .age { display: grid; gap: 4px; min-width: 116px; }
 .age .bar { height: 4px; border-radius: 2px; background: var(--line-2); overflow: hidden; }
 .age .bar span { display: block; height: 100%; background: var(--ok); }
@@ -291,6 +298,43 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .station .name { font-size: 13px; color: var(--ink-2); display: block; }
 .station.here .name, .station.hold .name { font-weight: 700; color: var(--ink); }
 .station .sub { font-size: 12px; color: var(--mute); display: block; }
+/* the third party (the external supplier, statuses 9 / 10): its station opens into the route - from no width, fading in -
+   while the bar and the marker glide on to it in the same time; there the marker breathes in the hold colour (waiting) */
+.rail-track:has(.station.third-party) { --rail-duration: 560ms; }
+.station.third-party { animation: station-open 560ms var(--ease-out) both; }
+.station.third-party .dot { border-style: dashed; }
+.station.third-party.hold .name { color: var(--hold); }
+@keyframes station-open { from { flex-grow: 0; min-width: 0; opacity: 0; } 40% { opacity: 0; } to { flex-grow: 1; min-width: 86px; opacity: 1; } }
+.rail-track.hold:has(.station.third-party.hold) .rail-marker { animation: third-party-wait 1.8s ease-in-out 600ms infinite; }
+@keyframes third-party-wait { 0%, 100% { box-shadow: 0 0 0 5px var(--hold-w); } 50% { box-shadow: 0 0 0 9px var(--hold-w); } }
+.mr i.third-party { animation: mr-open 420ms var(--ease-out) both; }
+/* an external party (status 19): the route splits - the main line stops at the station that sent the request out, and a
+   dashed branch grows down from it to the external party, where the marker waits (breathing in the hold colour) */
+.rail-track.branch { padding-bottom: 92px; }
+.rail-track.branch .rail-marker { opacity: 0; }
+/* the external party is done: the split closes in reverse (name, node, then the line back up into the station), and
+   only then does the space under the line fold away and the marker fade back onto it and move on */
+.rail-track { transition: padding-bottom 240ms var(--ease-out); }
+.rail-marker { transition-property: inset-inline-start, background-color, border-color, box-shadow, opacity; }
+.rail-track[data-branch-closing] .rail-branch-name { animation: branch-name-out 140ms var(--ease-out) both; }
+.rail-track[data-branch-closing] .rail-branch-node { animation: branch-node-out 180ms var(--ease-out) 80ms both; }
+.rail-track[data-branch-closing] .rail-branch-line { animation: branch-line-out 200ms var(--ease-out) 140ms both; }
+@keyframes branch-name-out { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes branch-node-out { to { opacity: 0; transform: scale(.6); } }
+@keyframes branch-line-out { to { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .rail-track { transition: none; } .rail-track[data-branch-closing] .rail-branch > * { animation-name: branch-name-out; animation-delay: 0ms; } }
+.rail-branch { position: absolute; top: 0; inset-inline-start: var(--branch-at); width: 0; pointer-events: none; }
+.rail-branch-line { position: absolute; top: 12px; inset-inline-start: -1.5px; height: 36px; border-inline-start: 3px dashed var(--hold); transform-origin: top; animation: branch-grow 420ms var(--ease-out) both; }
+.rail-branch-node { position: absolute; top: 46px; inset-inline-start: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); border: 3px solid var(--hold); box-shadow: 0 0 0 5px var(--hold-w);
+  animation: branch-node-in 380ms cubic-bezier(.34, 1.56, .64, 1) 360ms both, third-party-wait 1.8s ease-in-out 1s infinite; }
+.rail-branch-name { position: absolute; top: 72px; inset-inline-start: 0; translate: 50% 0; display: grid; justify-items: center; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--hold); animation: branch-name-in 300ms var(--ease-out) 520ms both; }
+.rail-branch-name .sub { font-weight: 400; color: var(--mute); }
+@keyframes branch-grow { from { transform: scaleY(0); } }
+@keyframes branch-node-in { from { opacity: 0; transform: scale(.3); } }
+@keyframes branch-name-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .rail-branch-line, .rail-branch-node, .rail-branch-name { animation: none; } }
+@keyframes mr-open { from { width: 0; margin-inline-start: 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .station.third-party, .mr i.third-party, .rail-track.hold .rail-marker { animation: none; } }
 .kv { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: 7px 14px; margin: 0; }
 .kv dt { color: var(--mute); font-size: 14px; }
 .kv dd { margin: 0; overflow-wrap: anywhere; }

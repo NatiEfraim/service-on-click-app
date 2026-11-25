@@ -210,8 +210,8 @@ export function RequestsScreen() {
             </Field>
           ) : null}
           {handlers.data?.length ? (
-            <Field label="גורם מטפל">
-              <Select autoWidth className="input" value={filters.handler} onChange={(event) => update({ handler: event.target.value })} all="כל הגורמים המטפלים" options={handlers.data} optionValue={(person) => person.uuid} optionLabel={(person) => person.full_name} />
+            <Field label='מש"ק תחום'>
+              <Select autoWidth className="input" value={filters.handler} onChange={(event) => update({ handler: event.target.value })} all='כל משקי התחום' options={handlers.data} optionValue={(person) => person.uuid} optionLabel={(person) => person.full_name} />
             </Field>
           ) : null}
           {me.is_super_admin ? (

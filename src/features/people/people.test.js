@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { compareByName, loadAllPages, mergeRoleHolders, personFromUser } from './people';
+import { campHoldersOnly, campUsersOnly, compareByName, managerScope, loadAllPages, mergeRoleHolders, personFromUser } from './people';
 
 const user = (patch) => ({
   uuid: 'u1',
@@ -109,5 +109,51 @@ describe('loadAllPages', () => {
       { pageSize: 5, maxPages: 3 },
     );
     expect(calls).toBe(3);
+  });
+});
+
+describe('campHoldersOnly (a camp commander sees only the מפקדת מחנה role holders)', () => {
+  const person = (uuid, grants) => ({ uuid, name: uuid, grants });
+
+  it('drops a person whose roles are all ביטחון מידע / תקשוב', () => {
+    const rows = campHoldersOnly([
+      person('ict', [{ role: 'ict_handler', bookingTypeIds: [17, 18, 20] }]),
+      person('infosec', [{ role: 'infosec_officer', bookingTypeIds: [14, 15, 16] }]),
+      person('camp', [{ role: 'approver', bookingTypeIds: [1, 2] }]),
+    ]);
+    expect(rows.map((row) => row.uuid)).toEqual(['camp']);
+  });
+
+  it('keeps a person with camp roles but shows only those', () => {
+    const [row] = campHoldersOnly([person('mixed', [{ role: 'vice_approver', bookingTypeIds: [8, 11, 22, 23] }, { role: 'ict_handler', bookingTypeIds: [20] }])]);
+    expect(row.grants).toEqual([{ role: 'vice_approver', bookingTypeIds: [8, 11] }]);
+  });
+
+  it('keeps the camp commanders (their grant names no domain)', () => {
+    expect(campHoldersOnly([person('admin', [{ role: 'admin', bookingTypeIds: null }])])).toHaveLength(1);
+  });
+});
+
+describe('campUsersOnly (everyone, as a camp commander sees them)', () => {
+  const person = (uuid, grants, isSuperAdmin = false) => ({ uuid, name: uuid, grants, isSuperAdmin });
+
+  it('keeps people with no role and people with a camp role, drops topic-only people and super admins', () => {
+    const rows = campUsersOnly([
+      person('none', []),
+      person('ict', [{ role: 'ict_handler', bookingTypeIds: [20] }]),
+      person('mixed', [{ role: 'approver', bookingTypeIds: [1, 14] }]),
+      person('root', [], true),
+    ]);
+    expect(rows.map((row) => row.uuid)).toEqual(['none', 'mixed']);
+    expect(rows[1].grants).toEqual([{ role: 'approver', bookingTypeIds: [1] }]);
+  });
+});
+
+describe('managerScope (whose domains a system commander sees people on)', () => {
+  const people = [{ uuid: 'ict', name: 'a', isSuperAdmin: false, grants: [{ role: 'vice_approver', bookingTypeIds: [21] }] }, { uuid: 'camp', name: 'b', isSuperAdmin: false, grants: [{ role: 'approver', bookingTypeIds: [1] }] }];
+  it('gives the ICT commander the תקשוב people and the camp commander the camp ones', () => {
+    expect(campHoldersOnly(people, managerScope({ is_ict_admin: true })).map((p) => p.uuid)).toEqual(['ict']);
+    expect(campHoldersOnly(people, managerScope({ is_admin: true })).map((p) => p.uuid)).toEqual(['camp']);
+    expect(campHoldersOnly(people, managerScope({ is_admin: true, is_ict_admin: true })).map((p) => p.uuid)).toEqual(['ict', 'camp']);
   });
 });

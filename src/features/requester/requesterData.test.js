@@ -81,15 +81,16 @@ describe('requestRoute (drawn as the management screens draw it)', () => {
 
   it('draws a plain domain without the control officer', () => {
     const route = requestRoute(2, CONSTRUCTION);
-    expect(labels(route)).toEqual(['התקבלה', 'גורם מטפל', 'מפקד תחום', 'מימוש', 'סגירה']);
+    expect(labels(route)).toEqual(['התקבלה', 'מש"ק תחום', 'מפקד תחום', 'מימוש', 'סגירה']);
     expect(route.stations[route.here].id).toBe('approver');
     expect(route.mode).toBe('here');
   });
 
-  it('draws הובלות with the control officer, and a supplier hold at the commander', () => {
-    expect(labels(requestRoute(1, TRANSPORT))).toEqual(['התקבלה', 'רמ"ד תו"ב', 'גורם מטפל', 'מפקד תחום', 'מימוש', 'סגירה']);
+  it('draws הובלות with the control officer, and a supplier hold at the third party after the commander', () => {
+    expect(labels(requestRoute(1, TRANSPORT))).toEqual(['התקבלה', 'רמ"ד תו"ב', 'מש"ק תחום', 'מפקד תחום', 'מימוש', 'סגירה']);
     const hold = requestRoute(9, TRANSPORT);
-    expect(hold.stations[hold.here].id).toBe('approver');
+    expect(hold.stations[hold.here].id).toBe('third_party');
+    expect(hold.stations[hold.here - 1].id).toBe('approver');
     expect(hold.mode).toBe('hold');
   });
 

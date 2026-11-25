@@ -92,12 +92,6 @@ export function PermissionsDialog({ target, onClose }) {
     });
     setFormError('');
   };
-  // may this person open requests of the domain (is_user), on its own toggle
-  const setRequester = (row, value) => {
-    if (row.cells[REQUESTER]?.lock !== null) return;
-    setEdits((current) => ({ ...current, [cellKey(REQUESTER, row.bookingTypeId)]: value }));
-    setFormError('');
-  };
   const [departmentEdit, setDepartmentEdit] = useState(null);
   const [reason, setReason] = useState('');
   const [reasonProblem, setReasonProblem] = useState('');
@@ -321,7 +315,7 @@ export function PermissionsDialog({ target, onClose }) {
 
           {matrix.rows.length ? (
             <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
-              <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
+              <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} typeName={typeName} />
             </div>
           ) : (
             <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>
@@ -339,7 +333,7 @@ export function PermissionsDialog({ target, onClose }) {
               className="input"
               value={reason}
               maxLength={REASON_MAX}
-              placeholder="לדוגמה: מינוי לגורם מטפל בתחום המזון"
+              placeholder='לדוגמה: מינוי למש"ק תחום המזון'
               aria-required="true"
               aria-invalid={reasonProblem ? true : undefined}
               aria-describedby={reasonProblem ? reasonErrorId : undefined}

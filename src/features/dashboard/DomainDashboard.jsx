@@ -46,7 +46,7 @@ const THIRD_PARTY_STATUSES = [8, 9, 10];
 
 const ACTIVITY_ROLES = [
   { id: 'approver', label: 'מפקד תחום' },
-  { id: 'vice_approver', label: 'גורם מטפל' },
+  { id: 'vice_approver', label: 'מש"ק תחום' },
 ];
 
 /** What the last action was, in words: a status change names the new status, an edit says the details were updated. */
@@ -275,7 +275,7 @@ export function DomainDashboard() {
         <div className="card stats stagger">
           {/* in route order, right to left: yours, the vice approver's, a third party's, realization */}
           <Stat index={0} icon="shield" color={STAGE_COLOR.approver} label="בטיפולך" value={data.by_stage.approver ?? 0} foot="ממתינות להחלטתך" onClick={() => goStage('approver')} />
-          <Stat index={1} icon="users" color={STAGE_COLOR.vice_approver} label="בטיפול גורם מטפל" value={data.by_stage.vice_approver ?? 0} foot="ממתינות לגורם המטפל" onClick={() => goStage('vice_approver')} />
+          <Stat index={1} icon="users" color={STAGE_COLOR.vice_approver} label='בטיפול מש"ק תחום' value={data.by_stage.vice_approver ?? 0} foot="ממתינות למש&quot;ק התחום" onClick={() => goStage('vice_approver')} />
           <Stat index={2} icon="clip" color={STAGE_COLOR.supplier_approval} label="בטיפול גורם צד שלישי" value={thirdParty.total} foot={thirdParty.parts.length ? thirdParty.parts.join(' · ') : 'ספק או לקוח'} onClick={() => router.push(`/requests?view=open&statuses=${THIRD_PARTY_STATUSES.join(',')}${typesParam}`)} />
           <Stat index={3} icon="check" color={STAGE_COLOR.realization} label="בשלב מימוש וסגירה" value={data.by_stage.realization ?? 0} foot="אושרו וממתינות למימוש" onClick={() => goStage('realization')} />
         </div>

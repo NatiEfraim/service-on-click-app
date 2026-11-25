@@ -174,13 +174,13 @@ describe('people and organisation', () => {
       after: { permissions: ['user_1', 'user_10', 'user_11', 'user_13', 'user_2', 'user_3', 'user_4', 'user_5', 'user_8', 'vice_approver_1', 'vice_approver_10', 'vice_approver_11', 'vice_approver_13', 'vice_approver_2', 'vice_approver_3', 'vice_approver_4', 'vice_approver_5', 'vice_approver_8'] },
       reason: 'משתמש בדיקה - גורם מטפל',
     });
-    expect(sentence(r)).toBe('נתנאל רפאל אפרים שינה/תה הרשאות למשתמש 99807387 - נוסף: גורם מטפל ב-9 תחומים');
+    expect(sentence(r)).toBe('נתנאל רפאל אפרים שינה/תה הרשאות למשתמש 99807387 - נוסף: מש"ק תחום ב-9 תחומים');
     expect(auditReason(r)).toBe('משתמש בדיקה - גורם מטפל');
   });
 
   it('a role is exchanged for another on one or two booking types', () => {
     const r = row({ action: 'user.permissions.change', entity_id: '99815386', before: { permissions: ['approver_1', 'approver_3'] }, after: { permissions: ['approver_1', 'vice_approver_3'] } });
-    expect(sentence(r)).toBe('רועי סחייק שינה/תה הרשאות למשתמש 99815386 - נוסף: גורם מטפל ציוד גברים | הוסר: מפקד תחום ציוד גברים');
+    expect(sentence(r)).toBe('רועי סחייק שינה/תה הרשאות למשתמש 99815386 - נוסף: מש"ק תחום ציוד גברים | הוסר: מפקד תחום ציוד גברים');
   });
 
   it('refused role grants say why', () => {

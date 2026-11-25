@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildNav, canAct, canOpenDomains, homeKind, isActivePath, requestsHref } from './nav';
+import { buildNav, canAct, canOpenDomains, commandedTypeIds, homeKind, isActivePath, requestsHref } from './nav';
 
 const NO_CAPABILITIES = {
   'audit.view': false,
@@ -42,9 +42,8 @@ describe('buildNav', () => {
 
   it('gives an admin the list and users management, but not the service domains, history or sync', () => {
     const me = makeMe({ is_admin: true, caps: ['users.manage', 'dashboard.view', 'reports.view', 'targets.manage'] });
-    expect(labels(me)).toEqual(['start', 'home', 'requests', 'reports', 'manage']);
-    const manage = buildNav(me).find((entry) => entry.id === 'manage');
-    expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['users']);
+    // one management screen is a link of its own
+    expect(labels(me)).toEqual(['start', 'home', 'requests', 'reports', 'users']);
   });
 
   it('gives the service domains to the super admin only', () => {
@@ -53,9 +52,10 @@ describe('buildNav', () => {
     expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['domains', 'users', 'hatch']);
   });
 
-  it('gives an approver the queue because they act on bookings, and no empty management menu', () => {
+  it('gives an approver the queue because they act on bookings, and their domains as a link of its own', () => {
     const me = makeMe({ permissions: ['approver_1', 'approver_2'], caps: ['dashboard.view'] });
-    expect(labels(me)).toEqual(['start', 'home', 'requests']);
+    expect(labels(me)).toEqual(['start', 'home', 'requests', 'domains']);
+    expect(commandedTypeIds(me)).toEqual([1, 2]);
   });
 
   it('reduces a handler to the queue alone', () => {
@@ -126,9 +126,25 @@ describe('the clearance grant\'s roles', () => {
     expect(canAct(makeMe({ permissions: ['infosec_officer_14'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['department_security_officer_14'] }))).toBe(false);
     const owner = makeMe({ permissions: ['infosec_officer_14'], caps: ['dashboard.view'], route_booking_types: [14], route_owner_booking_types: [14] });
-    const manage = buildNav(owner).find((entry) => entry.id === 'manage');
-    expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['domains']);
+    expect(buildNav(owner).find((entry) => entry.id === 'domains')).toEqual(expect.objectContaining({ kind: 'link', href: '/manage/domains' }));
     expect(canOpenDomains(owner)).toBe(true);
     expect(canOpenDomains(makeMe({ permissions: ['interview_coordinator_14'], is_handler_only: true, route_booking_types: [14], route_owner_booking_types: [] }))).toBe(false);
+  });
+});
+
+describe('the service domains screen for a camp commander', () => {
+  const commander = { is_super_admin: false, is_admin: true, permissions: ['admin_1', 'admin_2', 'admin_11'], route_owner_booking_types: [] };
+
+  it('opens for a camp commander, on the מפקדת מחנה domains they command', () => {
+    expect(canOpenDomains(commander)).toBe(true);
+    expect(commandedTypeIds(commander)).toEqual([1, 2, 11]);
+  });
+
+  it('never counts a ביטחון מידע / תקשוב type as commanded', () => {
+    expect(commandedTypeIds({ ...commander, permissions: ['admin_1', 'admin_15', 'admin_22'] })).toEqual([1]);
+  });
+
+  it('stays closed to a role that commands nothing and owns no route', () => {
+    expect(canOpenDomains({ is_super_admin: false, permissions: ['vice_approver_1'], route_owner_booking_types: [] })).toBe(false);
   });
 });

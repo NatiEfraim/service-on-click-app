@@ -1,4 +1,5 @@
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
+import { isTopicType } from '@/lib/topicTypes';
 
 
 /** Menu visibility is a convenience built from `GET /me`; the server enforces every call. */
@@ -19,9 +20,21 @@ export function ownsRoutes(me) {
   return (me.route_owner_booking_types ?? []).length > 0;
 }
 
-/** May open the service domains screens: the super admin (who edits them), or the owner of a route type (who reads their own). */
+/**
+ * The מפקדת מחנה domains a camp commander or a domain commander commands (their `admin_{id}` / `approver_{id}`
+ * permissions; never ביטחון מידע / תקשוב). The server lets both read those domains' settings (canManageSettings).
+ */
+export function commandedTypeIds(me) {
+  const ids = (me.permissions ?? []).map((permission) => /^(?:admin|approver)_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
+  return [...new Set(ids)].filter((id) => !isTopicType(id));
+}
+
+/**
+ * May open the service domains screens: the super admin (who edits them), the owner of a route type (who reads their
+ * own), or a camp commander (the settings and form of the domains they command).
+ */
 export function canOpenDomains(me) {
-  return Boolean(me.is_super_admin) || ownsRoutes(me);
+  return Boolean(me.is_super_admin) || ownsRoutes(me) || commandedTypeIds(me).length > 0;
 }
 
 
@@ -52,7 +65,11 @@ export function buildNav(me) {
     if (can(me, 'users.manage')) items.push({ id: 'users', href: '/manage/users', label: 'משתמשים והרשאות', description: 'שיבוץ תפקידים ומחלקות' });
     if (can(me, 'config.global')) items.push({ id: 'org', href: '/manage/org', label: SHOW_DEPARTMENTS ? 'יחידות ומחלקות' : 'יחידות', description: 'שמות פנימיים ומיפוי לאותיות' });
     if (me.is_super_admin) items.push({ id: 'hatch', href: '/manage/hatch', label: 'צוהר דיגיטלי', description: 'ייצוא וייבוא ידני מול האפליקציה' });
-    if (items.length > 0) entries.push({ kind: 'group', id: 'manage', label: 'ניהול', items });
+    // a single management screen (a domain commander's תחומי שירות) is a link of its own, not a menu of one
+    if (items.length === 1) {
+      const [only] = items;
+      entries.push({ kind: 'link', id: only.id, href: only.href, label: only.label, also: only.also });
+    } else if (items.length > 1) entries.push({ kind: 'group', id: 'manage', label: 'ניהול', items });
   }
 
   if (can(me, 'audit.view')) {

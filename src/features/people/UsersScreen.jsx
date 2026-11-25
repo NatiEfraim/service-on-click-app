@@ -14,7 +14,7 @@ import { useSession } from '@/providers/SessionProvider';
 import { NewUserDialog } from './NewUserDialog';
 import { PeopleTable } from './PeopleTable';
 import { PermissionsDialog } from './PermissionsDialog';
-import { PAGE_SIZE } from './people';
+import { campHoldersOnly, campUsersOnly, managerScope, PAGE_SIZE } from './people';
 import { usePeopleInfinite, useRoleHolders } from './queries';
 import { LOAD_AHEAD_PX } from '@/features/queue/constants';
 import { matchesSearch, parseSearch } from './search';
@@ -39,8 +39,11 @@ export function UsersScreen() {
   const holders = useRoleHolders(tab === 'holders');
   const everyone = usePeopleInfinite(settled.identifier, tab === 'all' && settled.kind !== 'invalid');
 
-  const holderRows = useMemo(() => (holders.data ?? []).filter((person) => matchesSearch(person, typed)), [holders.data, typed]);
-  const allRows = everyone.data ?? [];
+  // a camp commander sees only the מפקדת מחנה role holders (ביטחון מידע / תקשוב are the super admin's)
+  const shownHolders = useMemo(() => (holders.data ? (me.is_super_admin ? holders.data : campHoldersOnly(holders.data, managerScope(me))) : null), [holders.data, me]);
+  const holderRows = useMemo(() => (shownHolders ?? []).filter((person) => matchesSearch(person, typed)), [shownHolders, typed]);
+  // a camp commander sees, of everyone, the people with no role and those with a camp role (not ביטחון מידע / תקשוב)
+  const allRows = useMemo(() => (everyone.data ? (me.is_super_admin ? everyone.data : campUsersOnly(everyone.data, managerScope(me))) : []), [everyone.data, me]);
 
   // the card ends at the window's bottom (only the table scrolls) and glides to its new height on a tab switch or load
   const card = useRef(null);
@@ -69,7 +72,7 @@ export function UsersScreen() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'holders', label: 'בעלי תפקידים', count: holders.data?.length },
+              { value: 'holders', label: 'בעלי תפקידים', count: shownHolders?.length },
               { value: 'all', label: 'כל המשתמשים' },
             ]}
           />

@@ -5,7 +5,7 @@
  */
 
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { routeFor, routePosition } from '@/features/bookings/route';
+import { routeFor, routePosition, withExternalParty, withThirdParty } from '@/features/bookings/route';
 import { parsePermissionName } from '@/features/people/permissions';
 import { fieldKind, fieldRules } from '@/lib/form-fields';
 import { domainIconSrc, requesterIconSrc } from '@/lib/labels';
@@ -427,7 +427,7 @@ const TERMINAL_STATUS_IDS = [4, 5, 6, 7, 12, 13, 105];
  * Who or what a request is waiting for: the same answer as the API's Workflow::stageOf, which the management screens get
  * from the server (the requester endpoints do not send it). A type with a route of its own has its steps as its stages
  * (lib/routeTypes); the barber waits for the barber until it answers, and its approval (11) ends the route; every other
- * domain goes received → (רמ"ד תו"ב for הובלות) → גורם מטפל → מפקד תחום (or a supplier hold) → מימוש → closed.
+ * domain goes received → (רמ"ד תו"ב for הובלות) → מש"ק תחום → מפקד תחום (or a supplier hold) → מימוש → closed.
  */
 export function stageOf(statusId, bookingTypeId) {
   const routeStage = routeStageOf(statusId, bookingTypeId);
@@ -469,6 +469,7 @@ const ROUTE_CATALOG = {
 export function requestRoute(statusId, bookingTypeId) {
   const booking = { booking_type_id: bookingTypeId, status_id: statusId, stage: stageOf(statusId, bookingTypeId) };
   const stations = routeFor(booking, ROUTE_CATALOG);
-  const { here, mode } = routePosition(booking, stations);
-  return { stage: booking.stage, stations, here, mode };
+  // the same widening the management screens draw while a third party has the request
+  // the same widening (a third party) and split (an external party) the management screens draw
+  return { stage: booking.stage, ...withExternalParty(statusId, withThirdParty(statusId, { stations, ...routePosition(booking, stations) })) };
 }

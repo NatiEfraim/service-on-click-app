@@ -15,8 +15,10 @@ export const STAGE_ORDER = [
 export const STAGE_SHORT = {
   topic_handler: 'בטיפול',
   control_officer: 'רמ"ד תו"ב',
-  vice_approver: 'גורם מטפל',
+  vice_approver: 'מש"ק תחום',
   approver: 'מפקד תחום',
+  // waiting for an external party (status 19): the server's own stage
+  external_party: 'גורם חיצוני',
   supplier_files: 'קבצים מהלקוח',
   supplier_approval: 'אישור ספק',
   supplier_number: 'מספר ספק',
@@ -60,11 +62,15 @@ export const ROLE_NAME = {
   super_admin: 'מנהל מערכת',
   admin: 'מפקד מחנה',
   approver: 'מפקד תחום',
-  vice_approver: 'גורם מטפל',
+  vice_approver: 'מש"ק תחום',
   transportation_control_officer: 'רמ"ד תו"ב',
+  // the control officer of the in-unit food type (the server's RoleEnum label, the same words as the shipments' one)
+  in_unit_food_control_officer: 'רמ"ד תו"ב',
   // the ביטחון מידע and תקשוב handlers (RoleEnum on the API)
   infosec_officer: 'קצין ביטחון מידע',
   ict_handler: 'מנהל תקשוב',
+  // the ICT service desk's commander (admin_ict on the API)
+  admin_ict: 'מפקד תקשוב',
   // the clearance grant's route (lib/routeTypes): the one who submits and the one who schedules the interview
   department_security_officer: 'קב"ט מחלקתי',
   interview_coordinator: 'מתאם תחקיר',

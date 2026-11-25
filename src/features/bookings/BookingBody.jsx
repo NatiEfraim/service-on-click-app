@@ -179,7 +179,7 @@ export function Body({ booking }) {
               </dd>
               {booking.vice_approver ? (
                 <>
-                  <dt>גורם מטפל</dt>
+                  <dt>מש"ק תחום</dt>
                   <dd>
                     {booking.vice_approver.full_name ?? booking.vice_approver.personal_id}
                     {booking.vice_approver.phone ? <> · <span className="ltr">{booking.vice_approver.phone}</span></> : null}

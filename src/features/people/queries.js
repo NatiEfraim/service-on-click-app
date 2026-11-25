@@ -48,17 +48,20 @@ export function usePeopleInfinite(identifier, enabled) {
 /** Full record of one person. No "user by id" endpoint, so it searches by number and picks the match by `uuid`. */
 export async function findPerson(target, signal) {
   const identifier = target.personalNumber ?? target.personalId;
-  if (!identifier) return null;
-
-  // numbers match by prefix, so longer numbers may also match
-  for (let page = 1; page <= 3; page++) {
-    const rows = (await peopleApi.users(identifier, page, signal)) ?? [];
+  // numbers match by prefix, so longer numbers may also match; a person with neither (only an ID number the list row does
+  // not carry) is looked for through the whole list, page by page, by their uuid
+  const pages = identifier ? 3 : MAX_SCAN_PAGES;
+  for (let page = 1; page <= pages; page++) {
+    const rows = (await peopleApi.users(identifier ?? '', page, signal)) ?? [];
     const found = rows.find((row) => row.uuid === target.uuid);
     if (found) return found;
     if (rows.length < PAGE_SIZE) return null;
   }
   return null;
 }
+
+/** How far the uuid scan goes for a person with no number to search by (the list is already the caller's unit). */
+const MAX_SCAN_PAGES = 25;
 
 /** Read fresh on every dialog open; nothing is cached after close (`gcTime: 0`). */
 export function usePerson(target) {

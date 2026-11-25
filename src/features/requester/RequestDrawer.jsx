@@ -77,7 +77,7 @@ function RequestStepper({ row, rows, onGo }) {
 const CELEBRATION_EXIT_MS = 450;
 
 function ProgressRail({ statusId, bookingTypeId, progress, label, since, celebrate = false, onCelebrated }) {
-  const { stations, here, mode } = progress ? progressRoute(progress) : requestRoute(statusId, bookingTypeId);
+  const { stations, here, mode, branch } = progress ? progressRoute(progress) : requestRoute(statusId, bookingTypeId);
   // how long it has been at this step (from its last update), while it is still moving: not once completed or stopped
   const waited = mode === 'here' || mode === 'hold' ? waitedLabel(daysSince(since)) : '';
   // the celebration fades out however it ends (its own timer, or the same request's celebration in the list finishing
@@ -86,7 +86,7 @@ function ProgressRail({ statusId, bookingTypeId, progress, label, since, celebra
   const [lastCelebration, setLastCelebration] = useState(celebrate);
   if (celebrate && celebrate !== lastCelebration) setLastCelebration(celebrate);
   return (
-    <ApprovalTrack stations={withTimes(stations, here)} here={here} mode={mode} label={`${stations[here]?.label ?? ''}, ${label}`}>
+    <ApprovalTrack stations={withTimes(stations, here)} here={here} mode={mode} branch={branch} label={`${stations[here]?.label ?? ''}, ${label}`}>
       <span className="sub">{mode === 'finished' ? 'הושלמה' : label}</span>
       {waited ? <span className="rq-waited">{waited}</span> : null}
       {presence.mounted && lastCelebration ? <Celebration key={lastCelebration} className={`on-station${presence.closing ? ' leaving' : ''}`} rejected={isRejectedRequest(statusId)} onDone={() => onCelebrated?.()} /> : null}

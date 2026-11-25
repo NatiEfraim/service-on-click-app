@@ -68,13 +68,23 @@ export function SettingsScreen() {
     if (!references.some((reference) => !isDatesReference(reference))) hidden.add('refs');
     if (!choiceFields(query.data.form_fields ?? []).length) hidden.add('options');
   }
+  // who sees what: the handling target is the camp commander's alone; the operations settings and the blocked dates the
+  // domain commander's and the camp commander's (the super admin sees everything)
+  const isCampCommander = me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`);
+  const isDomainCommander = isCampCommander || me.permissions.includes(`approver_${bookingTypeId}`);
+  if (!isCampCommander) hidden.add('target');
+  if (!isDomainCommander) {
+    hidden.add('refs');
+    hidden.add('dates');
+  }
   // the barber's days and appointments (view only), as in the app's barber screens
   if (bookingTypeId !== BARBER_BOOKING_TYPE_ID) hidden.add('barber');
   const tabs = TABS.filter((candidate) => !hidden.has(candidate.id));
   const requested = search.get('tab');
-  const tab = tabs.find((candidate) => candidate.id === requested)?.id ?? tabs[0].id;
+  const tab = tabs.find((candidate) => candidate.id === requested)?.id ?? tabs[0]?.id ?? null;
 
   if (!unitId || !bookingTypeId) return <Denied>הכתובת אינה תקינה.</Denied>;
+  if (query.data && !tabs.length) return <Denied>אין בתחום הזה הגדרות שפתוחות לך.</Denied>;
 
   const setTab = (id) => setParams({ tab: id, field: null, day: null });
 

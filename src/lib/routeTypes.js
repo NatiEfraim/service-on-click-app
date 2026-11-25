@@ -26,9 +26,10 @@ export const ROUTE_STAGE_ORDER = ['interview_assignment', 'interview_scheduled',
 export const SECTION_LABELS = { requester: 'פרטים נוספים', handler: 'למילוי על ידי גורמים רלוונטיים' };
 
 const ROLE = {
-  infosec_officer: { id: 7, name: 'infosec_officer', label: 'קצין ביטחון מידע' },
-  department_security_officer: { id: 9, name: 'department_security_officer', label: 'קב"ט מחלקתי' },
-  interview_coordinator: { id: 10, name: 'interview_coordinator', label: 'מתאם תחקיר' },
+  // the ids of the API's RoleEnum (its web-only roles are banded: ביטחון מידע 101-149, תקשוב 151-199)
+  infosec_officer: { id: 101, name: 'infosec_officer', label: 'קצין ביטחון מידע' },
+  department_security_officer: { id: 103, name: 'department_security_officer', label: 'קב"ט מחלקתי' },
+  interview_coordinator: { id: 104, name: 'interview_coordinator', label: 'מתאם תחקיר' },
 };
 
 /** The steps of the clearance grant: each step's status, its stage key (the status name) and its label. */

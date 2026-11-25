@@ -12,6 +12,8 @@ import {
   grantsFromPermissionNames,
   LOCK_DOMAIN,
   LOCK_SELF,
+  LOCK_SUPER_ADMIN_ONLY,
+  LOCK_TOPIC,
   lockReason,
   parsePermissionName,
   pendingChanges,
@@ -99,7 +101,7 @@ describe('grants', () => {
 
   it('names up to two domains and counts more', () => {
     expect(grantChip({ role: 'approver', bookingTypeIds: [1, 2] }, typeName)).toEqual({ label: 'מפקד תחום: תחום 1, תחום 2', title: 'מפקד תחום: תחום 1, תחום 2' });
-    expect(grantChip({ role: 'vice_approver', bookingTypeIds: [1, 2, 3] }, typeName)).toEqual({ label: 'גורם מטפל: 3 תחומים', title: 'גורם מטפל: תחום 1, תחום 2, תחום 3' });
+    expect(grantChip({ role: 'vice_approver', bookingTypeIds: [1, 2, 3] }, typeName)).toEqual({ label: 'מש"ק תחום: 3 תחומים', title: 'מש"ק תחום: תחום 1, תחום 2, תחום 3' });
   });
 
   it('shows only the role when the list does not say on which domains', () => {
@@ -128,6 +130,27 @@ describe('callerFrom / lockReason', () => {
   it('leaves everything open to the super admin', () => {
     const caller = callerFrom(SUPER_ME);
     expect(lockReason(caller, 'root', 99)).toBeNull();
+  });
+
+  it('keeps the ביטחון מידע and תקשוב roles for the super admin, even in a domain the admin administers', () => {
+    const admin = callerFrom(ADMIN_ME);
+    for (const role of ['infosec_officer', 'ict_handler', 'admin_ict', 'department_security_officer', 'interview_coordinator']) {
+      expect(lockReason(admin, 'other', 1, role)).toBe(LOCK_SUPER_ADMIN_ONLY);
+    }
+    // the camp roles stay the admin's to grant in their own domains
+    expect(lockReason(admin, 'other', 1, 'approver')).toBeNull();
+    expect(lockReason(admin, 'other', 1, 'vice_approver')).toBeNull();
+    // and the super admin grants every role
+    expect(lockReason(callerFrom(SUPER_ME), 'other', 1, 'infosec_officer')).toBeNull();
+  });
+
+  it('closes every ביטחון מידע / תקשוב domain to anyone but the super admin, even one they hold a permission in', () => {
+    const admin = callerFrom({ ...ADMIN_ME, permissions: [...ADMIN_ME.permissions, 'admin_23', 'admin_24'] });
+    for (const id of [14, 15, 16, 20, 23, 24, 25]) {
+      expect(lockReason(admin, 'other', id, 'vice_approver')).toBe(LOCK_TOPIC);
+      expect(lockReason(admin, 'other', id, 'user')).toBe(LOCK_TOPIC);
+    }
+    expect(lockReason(callerFrom(SUPER_ME), 'other', 23, 'vice_approver')).toBeNull();
   });
 });
 
@@ -435,5 +458,27 @@ describe('the clearance grant\'s roles (lib/routeTypes)', () => {
   it('names the new roles on a person\'s chips', () => {
     expect(grantChip({ role: 'department_security_officer', bookingTypeIds: [14] }, typeName).label).toBe('קב"ט מחלקתי: תחום 14');
     expect(grantChip({ role: 'interview_coordinator', bookingTypeIds: [14] }, typeName).label).toBe('מתאם תחקיר: תחום 14');
+  });
+});
+
+describe('the ICT desk commander (is_admin_ict, assign-admin-role)', () => {
+  it('sends a changed ICT commander flag on its own, and the camp flag beside it when both change', () => {
+    const matrix = { roles: ['admin', 'admin_ict'], rows: [
+      { bookingTypeId: 1, cells: { admin: { value: false, lock: null } } },
+      { bookingTypeId: 21, cells: { admin_ict: { value: false, lock: null } } },
+    ] };
+    expect(adminAssignments(matrix, { 'admin_ict:21': true })).toEqual([{ booking_type_id: 21, is_admin_ict: true }]);
+    expect(adminAssignments(matrix, { 'admin_ict:21': true, 'admin:1': true })).toEqual([{ booking_type_id: 1, is_admin: true }, { booking_type_id: 21, is_admin_ict: true }]);
+  });
+});
+
+describe('the ICT commander assigns the desk on their ICT types', () => {
+  const caller = callerFrom({ is_super_admin: false, permissions: ['admin_ict_21'], user: { uuid: 'me' } });
+  it('unlocks מש"ק תחום on their ICT type, not the commander role, other ICT types or ביטחון מידע', () => {
+    expect(lockReason(caller, 'x', 21, 'vice_approver')).toBeNull();
+    expect(lockReason(caller, 'x', 21, 'admin_ict')).not.toBeNull();
+    expect(lockReason(caller, 'x', 22, 'vice_approver')).not.toBeNull();
+    expect(lockReason(caller, 'x', 15, 'infosec_officer')).not.toBeNull();
+    expect(lockReason(caller, 'me', 21, 'vice_approver')).not.toBeNull();
   });
 });
