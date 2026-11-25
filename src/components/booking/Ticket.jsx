@@ -170,7 +170,7 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
     <>
       <div
         ref={ref}
-        className={`ticket${outcome ? ` leaving ${outcome}` : ''}${lifted ? ' selected' : ''}${lifted && !showSelectedIdentity ? ' hide-selected-identity' : ''}${covered ? ' covered' : ''}`}
+        className={`ticket${outcome ? ` leaving ${outcome}` : ''}${lifted ? ' selected' : ''}${selected && !showSelectedIdentity ? ' hide-selected-identity' : ''}${covered ? ' covered' : ''}`}
         aria-current={selected ? 'true' : undefined}
         aria-hidden={outcome || covered ? true : undefined}
         inert={covered ? true : undefined}

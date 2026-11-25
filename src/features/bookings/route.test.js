@@ -224,3 +224,12 @@ describe('withExternalParty with the server parked status', () => {
     expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, [], { parked_status_id: 1 }).here).toBe(1);
   });
 });
+
+describe('withExternalParty: the מש"ק תחום sends from the control officer turn', () => {
+  const stations = [{ id: 'received' }, { id: 'control_officer' }, { id: 'vice_approver' }, { id: 'approver' }, { id: 'realization' }, { id: 'closed' }];
+  it('splits after the מש"ק תחום even when the server parked it at 1, and after רמ"ד for 14 by someone else', () => {
+    const history = [{ status_id: 19, actor_name: 'שרית' }];
+    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, history, { parked_status_id: 1, vice_approver: { full_name: 'שרית' } }).here).toBe(2);
+    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, [], { parked_status_id: 14 }).here).toBe(1);
+  });
+});

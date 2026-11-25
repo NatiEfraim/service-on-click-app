@@ -675,7 +675,11 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
   border-bottom-color: transparent; border-inline-start-color: transparent;
 }
 .ticket.selected:hover { background: var(--bg); }
-.ticket.hide-selected-identity > :is(.dom, .ticket-summary) { visibility: hidden; }
+/* the row's identity (picture, title) sits under the open side panel; as the panel closes it fades back in with it, so
+   the row never shows up empty */
+.ticket > :is(.dom, .ticket-summary) { transition: opacity 240ms var(--ease-out), visibility 240ms; }
+.ticket.hide-selected-identity > :is(.dom, .ticket-summary) { visibility: hidden; opacity: 0; transition: none; }
+@media (prefers-reduced-motion: reduce) { .ticket > :is(.dom, .ticket-summary) { transition: none; } }
 /* the row above it drops its divider too, so the selected one touches nothing */
 .ticket:has(+ .ticket.selected) { border-bottom-color: transparent; }
 /* while a booking is open its list stays put (the row sits above the dimming, so the wheel would reach the list) */

@@ -133,8 +133,11 @@ export const EXTERNAL_PARTY_STATUS = 19;
 /** The station that sent a request out, by the status it had just before (the same reading as the requester's stageOf). */
 function senderStage(statusId, stations) {
   const id = Number(statusId);
-  if (id === 1) return stations.some((station) => station.id === 'control_officer') ? 'control_officer' : 'vice_approver';
-  if ([14, 17, 18].includes(id)) return 'vice_approver';
+  const hasControlOfficer = stations.some((station) => station.id === 'control_officer');
+  // 1 received and 14 in the control officer's hands: the control officer's turn (where there is one), else the מש"ק's
+  if (id === 1 || id === 14) return hasControlOfficer ? 'control_officer' : 'vice_approver';
+  // 17 / 18 the control officer answered: the מש"ק תחום's turn
+  if (id === 17 || id === 18) return 'vice_approver';
   if (id === 3) return 'realization';
   return 'approver';
 }
@@ -146,12 +149,6 @@ function senderStage(statusId, stations) {
  */
 export function withExternalParty(statusId, route, history, booking = null) {
   if (Number(statusId) !== EXTERNAL_PARTY_STATUS) return route;
-  // the server's own answer, once it sends it: the status the request was parked from (parked_status_id)
-  const parked = booking?.parked_status_id;
-  if (parked != null) {
-    const at = route.stations.findIndex((station) => station.id === senderStage(parked, route.stations));
-    if (at >= 0) return { ...route, here: at, mode: 'branch', branch: { label: 'גורם חיצוני' } };
-  }
   // the move to 19 made by the request's מש"ק תחום: the split is after their station, whatever stage it was taken from
   // (they may also act in the control officer's turn, and a request opened in the app logs nothing before it)
   const moved = [...(history ?? [])].reverse().find((entry) => Number(entry.status_id) === EXTERNAL_PARTY_STATUS);
@@ -159,6 +156,12 @@ export function withExternalParty(statusId, route, history, booking = null) {
   const byHandler = Boolean(handler && moved?.actor_name && moved.actor_name.trim() === handler.trim());
   const handlerAt = route.stations.findIndex((station) => station.id === 'vice_approver');
   if (byHandler && handlerAt >= 0) return { ...route, here: handlerAt, mode: 'branch', branch: { label: 'גורם חיצוני' } };
+  // else the server's own answer: the status the request was parked from (parked_status_id) - the station whose turn it was
+  const parked = booking?.parked_status_id;
+  if (parked != null) {
+    const at = route.stations.findIndex((station) => station.id === senderStage(parked, route.stations));
+    if (at >= 0) return { ...route, here: at, mode: 'branch', branch: { label: 'גורם חיצוני' } };
+  }
   const before = [...(history ?? [])].reverse().find((entry) => entry.status_id != null && Number(entry.status_id) !== EXTERNAL_PARTY_STATUS);
   // a loaded history with nothing before 19 (a request opened in the app logs no submission): it left from where it
   // started, the first handling station (status 1); with no history at all (lists), the commander, whose decision it waits for
