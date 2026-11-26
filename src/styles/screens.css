@@ -708,33 +708,37 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
   .ticket > :is(.dom, .ticket-summary, .side) { transition: none; }
 }
 
-/* the history row whose eye opened the booking's side panel, brought forward (AuditRowPreview): a copy of the row above
-   the panel's dimming, joined to the panel's edge as the selected row in "קריאות" - the panel's background, a little
-   taller than the row, rounded on its far end - with all the row's columns fitted into the room the panel leaves. It
-   floats in toward the panel as the panel slides in, and back out as it slides away (240ms = DRAWER_EXIT_MS); the row
-   underneath hides its own content meanwhile, and gets it back as the copy goes */
-.audit-row-preview {
-  position: fixed; z-index: 61; pointer-events: none;
-  top: calc(var(--row-top) - 8px); height: calc(var(--row-height) + 16px);
-  left: max(12px, var(--row-left)); right: var(--drawer-width);
-  display: grid; grid-template-columns: var(--row-columns); align-items: center; font-size: 14px; text-align: start;
-  background: var(--bg); border-start-end-radius: 14px; border-end-end-radius: 14px;
-  will-change: transform, opacity; backface-visibility: hidden;
-  animation: audit-row-in 300ms var(--ease-drawer) both;
+/* the row whose booking is open in the side panel (useRowPreview), the same as a selected row of "קריאות" (.ticket.selected):
+   lifted above the panel's dimming (.scrim, z-index 60) on the panel's background, with a rounded far end, 6px taller
+   above and below (more would cover the chips of the rows beside it, which sit ~11px from their edge). The taller background is a layer behind each cell that opens with clip-path: only paint changes, the
+   table's layout never does, so the growth is smooth (growing the cells themselves re-lays the table every frame and moves
+   in whole-pixel jumps). It opens as the row is lifted, closes as the panel leaves, and the row settles once it is gone.
+   Its cells under the panel fade their content out (useRowPreview marks them). */
+tr.audit-row-peek { position: relative; z-index: 61; }
+tr[data-preview-row] > td { position: relative; }
+tr[data-preview-row] > td::before {
+  /* the cell's own size while the row is not open: a layer reaching past it, even unseen, would count as overflow and
+     put a scroll bar on a table that fits (the last row's layer poking out under it) */
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--bg); opacity: 0; clip-path: inset(6px 0);
 }
-.audit-row-preview > span { min-width: 0; padding-inline: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.audit-row-preview[data-closing] { animation: audit-row-out 240ms var(--ease-drawer) both; }
-@keyframes audit-row-in { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
-@keyframes audit-row-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-18px); } }
-/* the row under it: its content fades out while the copy is up, and back in as the copy leaves */
-.audit-scroll tbody tr > td { transition: opacity 240ms var(--ease-drawer); }
-.audit-scroll tr.audit-row-peek > td { opacity: 0; transition-duration: 300ms; }
-.audit-scroll tr.audit-row-peek[data-closing] > td { opacity: 1; transition-duration: 240ms; }
-/* while it is open the table stays put (the copy sits over the row, so the row must not scroll away) */
-.audit-scroll:has(tr.audit-row-peek) { overflow: hidden; }
+/* it grows with the panel's slide in (300ms) and shrinks with its slide out (DRAWER_EXIT_MS, 240ms), on the panel's curve */
+/* open: 6px taller, and 1px over each side so neighbouring cells' layers overlap and no hairline shows between them.
+   It reaches out at once, its clip starting at the cell's own edges, so only the clip is seen to move */
+tr.audit-row-peek > td::before { inset: -6px -1px; opacity: 1; clip-path: inset(0); transition: clip-path 300ms var(--ease-drawer); }
+tr.audit-row-peek[data-closing] > td::before { clip-path: inset(6px 0); transition-duration: 240ms; }
+tr.audit-row-peek > td:last-child::before { border-start-end-radius: 14px; border-end-end-radius: 14px; }
+/* the cells show the layer behind them: no hover / focus colour of their own while lifted */
+.t tbody tr.audit-row-peek > td, .t tbody tr.audit-row-peek:is(:hover, :focus-visible) > td { background: transparent; }
+/* the cells under the panel fade their content out, so none shows cut at the panel's edge (as the ticket hides what is under it) */
+.t tbody tr.audit-row-peek > td[data-under-panel] { color: transparent; }
+.t tbody tr.audit-row-peek > td[data-under-panel] > * { opacity: 0; }
+tr[data-preview-row] > td { transition: color 200ms var(--ease-out); }
+tr[data-preview-row] > td > * { transition: opacity 200ms var(--ease-out); }
+/* while it is open the table stays put (the row sits above the dimming, so the wheel would reach the table) */
+.queue-scroll:has(tr.audit-row-peek) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
-  .audit-row-preview, .audit-row-preview[data-closing] { animation: none; }
-  .audit-scroll tbody tr > td { transition: none; }
+  tr[data-preview-row] > td, tr[data-preview-row] > td > *, tr[data-preview-row] > td::before { transition: none; }
 }
 
 /* the main screen's domain tiles (every role's home): a bigger picture, name and count, sized from the tile's height and
@@ -825,3 +829,75 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .user-roles { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); display: grid; gap: 6px; font-size: 13px; }
 .user-roles li { display: grid; gap: 1px; }
 .user-roles .muted { font-size: 12px; }
+
+/* ---------- Sync conflict: the site's status and the app's status side by side (ResolveConflictDialog) ---------- */
+.conflict-lead { margin: 0 0 16px; color: var(--ink-2); line-height: 1.6; }
+.conflict-sides { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+.conflict-side {
+  all: unset; box-sizing: border-box; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+  padding: 18px 18px 16px; border-radius: 20px; border: 1.5px solid var(--line); background: var(--surface-2); cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 200ms ease, transform 220ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.conflict-side:hover:not(:disabled) { border-color: var(--accent-mid); background: var(--surface); box-shadow: var(--shadow); }
+.conflict-side:active:not(:disabled) { transform: scale(0.98); }
+.conflict-side:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.conflict-side[aria-pressed="true"] {
+  border-color: var(--accent); background: var(--accent-wash);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), var(--shadow);
+}
+.conflict-side:disabled { cursor: not-allowed; opacity: .6; }
+.conflict-side-where { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; color: var(--ink); }
+.conflict-side-icon {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 14px;
+  background: var(--surface); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line);
+}
+.conflict-side[aria-pressed="true"] .conflict-side-icon { background: var(--accent); color: #fff; box-shadow: none; }
+.conflict-side-status .chip { font-size: 14px; padding: 4px 12px; }
+.conflict-side-outcome { font-size: 13px; line-height: 1.55; color: var(--mute); }
+.conflict-side-check {
+  position: absolute; inset-block-start: 14px; inset-inline-end: 14px; display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: transparent;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 260ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.conflict-side-check .ico { width: 14px; height: 14px; }
+.conflict-side[aria-pressed="true"] .conflict-side-check { background: var(--accent); border-color: var(--accent); color: #fff; transform: scale(1.08); }
+.conflict-vs {
+  position: absolute; inset-block-start: 50%; inset-inline-start: 50%; transform: translate(-50%, -50%); z-index: 1;
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px;
+  background: var(--surface); color: var(--mute); box-shadow: 0 0 0 5px var(--bg), var(--shadow);
+}
+[dir="rtl"] .conflict-vs { transform: translate(50%, -50%); }
+.conflict-vs .ico { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) {
+  .conflict-side, .conflict-side-check { transition: none; }
+  .conflict-side:active:not(:disabled) { transform: none; }
+}
+
+/* ---------- Sync conflict banner on the booking (ConflictBanner) ---------- */
+.conflict-banner {
+  position: relative; display: flex; align-items: center; gap: 16px; padding: 18px 20px; margin-bottom: 16px; overflow: hidden;
+  border-radius: 18px; border: 1px solid color-mix(in srgb, var(--bad) 22%, transparent);
+  background: linear-gradient(to left, color-mix(in srgb, var(--bad) 7%, var(--surface)), var(--surface) 70%);
+  box-shadow: var(--shadow);
+}
+.conflict-banner::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 5px; background: var(--bad); }
+.conflict-banner > .conflict-badge { flex: none; }
+.conflict-banner-text { flex: 1; min-width: 0; }
+.conflict-banner-text h3 { margin: 0 0 2px; font-size: 16px; font-weight: 800; color: var(--bad); }
+.conflict-banner-text p { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); }
+.conflict-banner-compare { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.conflict-banner-side {
+  display: inline-flex; align-items: center; gap: 8px; padding-block: 5px; padding-inline: 12px 6px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.conflict-banner-where { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.conflict-banner-where .ico { width: 16px; height: 16px; color: var(--mute); }
+.conflict-banner-swap { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--bad-w); color: var(--bad); }
+.conflict-banner-swap .ico { width: 15px; height: 15px; }
+.conflict-banner-action { flex: none; align-self: center; padding-inline: 22px; }
+/* The animated computer / phone in the conflict cards (DeviceArt) replace the plain icons: a bigger, lighter tile. */
+.conflict-side-icon:has(.device-art) { width: 54px; height: 54px; border-radius: 16px; background: var(--surface); color: inherit; }
+.conflict-side[aria-pressed="true"] .conflict-side-icon:has(.device-art) { background: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
+
+/* a single button across the row's two action columns (the conflict's "להכרעה") */
+.ticket .acts .acts-wide { grid-column: 1 / -1; }

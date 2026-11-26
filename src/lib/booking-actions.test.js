@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookingActions } from './booking-actions';
+import { actionBlock, bookingActions, CONFLICT_BLOCK_REASON, hasOpenConflict } from './booking-actions';
 const action = (status_id) => ({ status_id, label: String(status_id), comment_required: status_id === 4 });
 
 describe('bookingActions', () => {
@@ -22,5 +22,21 @@ describe('bookingActions', () => {
   it('keeps completion, cancellation and closed bookings intact', () => {
     expect(bookingActions([5, 7].map(action)).map((a) => a.status_id)).toEqual([5, 7]);
     expect(bookingActions([])).toEqual([]);
+  });
+});
+
+describe('actionBlock', () => {
+  const ready = { status_id: 3, enabled: true };
+  it('leaves a move enabled when nothing blocks it', () => {
+    expect(actionBlock({ sync: { open_conflict: null } }, ready)).toEqual({ disabled: false, tip: undefined });
+  });
+  it('keeps the API reason for a move that is not ready', () => {
+    expect(actionBlock({}, { status_id: 3, enabled: false, disabled_reason: 'no handler' })).toEqual({ disabled: true, tip: 'no handler' });
+  });
+  it('blocks every move while a conflict is open, on the screen and in the list', () => {
+    for (const booking of [{ sync: { open_conflict: { id: 1 } } }, { has_conflict: true }, { sync_state: 'conflict' }]) {
+      expect(hasOpenConflict(booking)).toBe(true);
+      expect(actionBlock(booking, ready)).toEqual({ disabled: true, tip: CONFLICT_BLOCK_REASON });
+    }
   });
 });

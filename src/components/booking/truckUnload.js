@@ -7,7 +7,8 @@ import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
  */
 
 const EASE_BACK = 'cubic-bezier(.34, 1.56, .64, 1)';
-const RAMP = 'rotate(-101deg) scaleY(.55)';
+// a short ramp, so the stack at its foot stays inside the picture's frame
+const RAMP = 'rotate(-101deg) scaleY(.35)';
 /** Marks the unloading's own animations, so cancelling them leaves every other one alone. */
 const KEY = 'truck-unload';
 

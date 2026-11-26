@@ -13,11 +13,12 @@ import { fmtDateTime, fmtHours } from '@/lib/format';
 import { targetHoursOr } from '@/lib/targets';
 import { actionTone, actionVariant, STAGE_SHORT } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
-import { orderedActions } from '@/lib/booking-actions';
+import { actionBlock, orderedActions } from '@/lib/booking-actions';
 import { isHoldStatus } from '@/lib/booking-workflow';
 import { hasOwnRoute, sectionLabel } from '@/lib/routeTypes';
 import { isTopicType, topicHandlerName } from '@/lib/topicTypes';
 import { AttachmentsPanel } from './Attachments';
+import { ConflictBanner } from './ConflictBanner';
 import { HandlerBlock } from './HandlerBlock';
 import { HandlerFieldsPanel } from './HandlerFieldsPanel';
 import { ResolveConflictDialog } from './ResolveConflictDialog';
@@ -96,25 +97,7 @@ export function Body({ booking }) {
       </div>
 
       {conflict ? (
-        <Notice
-          tone="bad"
-          action={
-            can('sync.operate') ? (
-              <span style={{ display: 'flex', gap: 6, marginInlineStart: 'auto', flexWrap: 'wrap' }}>
-                {booking.sync.ext_status_id !== 6 ? (
-                  <Button size="sm" onClick={() => setResolving('keep_internal')}>
-                    לשמור את ההחלטה כאן
-                  </Button>
-                ) : null}
-                <Button size="sm" variant="primary" onClick={() => setResolving('accept_external')}>
-                  לקבל את המצב באפליקציה
-                </Button>
-              </span>
-            ) : undefined
-          }
-        >
-          <b>נדרשת הכרעה.</b> הקריאה שונתה במקביל באפליקציה: כאן &quot;{booking.status_label}&quot;, שם &quot;{booking.sync.ext_status_label ?? '—'}&quot;. עד להכרעה לא ניתן לבצע פעולות נוספות.
-        </Notice>
+        <ConflictBanner booking={booking} onResolve={can('sync.operate') ? () => setResolving(true) : undefined} />
       ) : null}
 
       <section className="panel">
@@ -138,12 +121,12 @@ export function Body({ booking }) {
           {actions.length > 0 ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--line-2)' }}>
               {actions.map((action) => (
-                // a move the request is not ready for yet (no handler) is shown disabled, its reason as the hint
+                // a move the request is not ready for (no handler yet, or a sync conflict to settle) is shown disabled, its reason as the hint
                 <Button
                   key={action.status_id}
                   variant={actionVariant(action)}
-                  disabled={action.enabled === false}
-                  data-tip={action.enabled === false ? action.disabled_reason ?? undefined : undefined}
+                  disabled={actionBlock(booking, action).disabled}
+                  data-tip={actionBlock(booking, action).tip}
                   onClick={() => status.start(booking, action)}
                 >
                   {action.label}
@@ -279,7 +262,7 @@ export function Body({ booking }) {
       ) : null}
 
       {status.dialog}
-      {resolving ? <ResolveConflictDialog booking={booking} resolution={resolving} onClose={() => setResolving(null)} /> : null}
+      {resolving ? <ResolveConflictDialog booking={booking} onClose={() => setResolving(null)} /> : null}
     </>
   );
 }

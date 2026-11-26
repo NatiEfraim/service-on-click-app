@@ -20,3 +20,17 @@ export function orderedActions(booking) {
 export function isBarberDecision(booking, action) {
   return Number(booking.booking_type_id) === 5 && [11, 12].includes(Number(action.status_id));
 }
+
+/** The status of the booking changed both here and in the mobile app, and waits for a person to settle it. */
+export function hasOpenConflict(booking) {
+  return Boolean(booking?.sync?.open_conflict || booking?.has_conflict || booking?.sync_state === 'conflict');
+}
+
+export const CONFLICT_BLOCK_REASON = 'הסטטוס שונה במקביל באתר ובאפליקציה. יש להכריע ביניהם לפני שאפשר להמשיך לטפל בקריאה.';
+
+/** Whether a move button is shown disabled, and its hint: an open conflict blocks every move, else the API's own reason. */
+export function actionBlock(booking, action) {
+  if (hasOpenConflict(booking)) return { disabled: true, tip: CONFLICT_BLOCK_REASON };
+  if (action.enabled === false) return { disabled: true, tip: action.disabled_reason ?? undefined };
+  return { disabled: false, tip: undefined };
+}

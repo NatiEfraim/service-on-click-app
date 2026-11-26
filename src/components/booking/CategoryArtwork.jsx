@@ -4,44 +4,23 @@ import { useEffect, useRef } from 'react';
 import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { closeSandwich, isSandwich, makeSandwich, openSandwich } from './sandwichMake';
 import { closePotLid, cookPot, isPot, openPotLid } from './potCook';
+import { SharedCarArtwork } from './SharedCarArtwork';
+import { clearCar, enterCar, fillCar, isCarRide, leaveCar, mountCar, pickCar } from './carRide';
 import { clearTruck, closeTruckDoor, isTruckUnloaded, isUnloadingTruck, openTruckDoor, unloadTruck } from './truckUnload';
 
-/** הובלות: the boxes that stack into a pyramid beside the truck (x, y, colour - bottom row of 3, middle 2, top 1). */
+/**
+ * הובלות: the boxes that stack into a pyramid beside the truck (x, y, colour - bottom row of 3, middle 2, top 1). Small
+ * and close to the truck, at the foot of the short ramp, so the stack stays inside the picture's frame.
+ */
 const PYRAMID_BOXES = [
-  [-13.5, 30, '#D9A46A'], [-8.5, 30, '#E3B27A'], [-3.5, 30, '#C98F55'],
-  [-11, 25, '#E0B887'], [-6, 25, '#D29A5E'],
-  [-8.5, 20, '#E2763F'],
+  [-9.4, 32, '#D9A46A'], [-6.2, 32, '#E3B27A'], [-3, 32, '#C98F55'],
+  [-7.8, 28.8, '#E0B887'], [-4.6, 28.8, '#D29A5E'],
+  [-6.2, 25.6, '#E2763F'],
 ];
 
 /** Existing category illustrations with the parts that move isolated in SVG groups. */
 const ARTWORK = {
-  '/icons/domains/1.svg': {
-    viewBox: '0 0 42 42',
-    art: (
-      <g fill="none">
-        <g data-scene-part="shared-car" style={{ transformBox: 'view-box', transformOrigin: '21px 37px' }}>
-          <path d="M10.5 6.12 L6.67 18.37 H35.33 L31.5 6.12 L30.3 6.03 C24.11 5.51 17.89 5.51 11.7 6.03Z" fill="#D33D3D" fillOpacity="0.22" />
-          <path d="M6.67 18.37 C5.84 18.37 5.13 18.96 4.98 19.77 C4.75 20.95 4.46 22.6 4.38 23.63 C4.19 25.74 4.67 29.08 4.99 30.97 C5.13 31.79 5.84 32.37 6.68 32.37 H35.32 C36.16 32.37 36.87 31.79 37.01 30.97 C37.33 29.08 37.81 25.74 37.63 23.63 C37.54 22.6 37.25 20.95 37.02 19.77 C36.87 18.96 36.16 18.37 35.33 18.37Z" fill="#D33D3D" />
-          <path d="M8.75 32.37 V36.75 H14 V32.37 M28 32.37 V36.75 H33.25 V32.37 M35 16.63 H38.5 M7 16.63 H3.5 M22.75 25.37 H19.25 M6.67 18.37 L10.5 6.12 L11.7 6.03 C17.89 5.51 24.11 5.51 30.3 6.03 L31.5 6.12 L35.33 18.37 M6.67 18.37 H35.33" stroke="black" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="10.6" cy="25.4" r="1.6" fill="#FFF3D1" stroke="black" strokeWidth="1" />
-          <circle cx="31.4" cy="25.4" r="1.6" fill="#FFF3D1" stroke="black" strokeWidth="1" />
-          <g data-scene-part="lights" className="category-art-scene-effect">
-            <circle cx="10.6" cy="25.4" r="3" fill="#FFDF75" />
-            <circle cx="31.4" cy="25.4" r="3" fill="#FFDF75" />
-            <path d="M7 25.4 H3 M35 25.4 H39" stroke="#FFDF75" strokeWidth="1.6" strokeLinecap="round" />
-          </g>
-        </g>
-        <g data-scene-part="fob" className="category-art-scene-effect">
-          <rect x="33" y="-3" width="6" height="9" rx="2" fill="#3E5C8A" stroke="#26232B" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="36" cy="0.5" r="1" fill="#9ED3F0" />
-        </g>
-        <g data-scene-part="waves" className="category-art-scene-effect" stroke="#3E5C8A" strokeWidth="1.3" strokeLinecap="round">
-          <path d="M30 1 a5 5 0 0 0 0 5" />
-          <path d="M27.5 -1 a8 8 0 0 0 0 9" />
-        </g>
-      </g>
-    ),
-  },
+  '/icons/domains/1.svg': { viewBox: '0 0 42 42', art: <SharedCarArtwork /> },
   '/icons/domains/2.svg': {
     viewBox: '0 0 48 48',
     art: (
@@ -118,11 +97,11 @@ const ARTWORK = {
     viewBox: '0 0 42 42',
     art: (
       <g fill="none" stroke="black" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-        <path data-scene-part="ground" className="category-art-scene-effect" d="M-14 35.2 H4" stroke="#C9C2B8" strokeWidth="1" strokeDasharray="1.5 2" />
+        <path data-scene-part="ground" className="category-art-scene-effect" d="M-10.5 35.2 H3" stroke="#C9C2B8" strokeWidth="1" strokeDasharray="1.5 2" />
         {PYRAMID_BOXES.map(([x, y, color], i) => (
           <g key={i} data-scene-part="box" className="category-art-scene-effect">
-            <rect x={x} y={y} width="4.8" height="5" rx=".8" fill={color} />
-            <path d={`M${x + 2.4} ${y} V${y + 2.25}`} stroke="#9B6A3C" strokeWidth=".9" />
+            <rect x={x} y={y} width="3" height="3.2" rx=".6" fill={color} strokeWidth="1" />
+            <path d={`M${x + 1.5} ${y} V${y + 1.4}`} stroke="#9B6A3C" strokeWidth=".7" />
           </g>
         ))}
         <g data-scene-part="truck">
@@ -390,6 +369,7 @@ const ARTWORK = {
  * already picked when it appears.
  */
 const PRESSABLE_SCENES = [
+  { is: isCarRide, enter: enterCar, leave: leaveCar, pick: pickCar, unpick: clearCar, mount: mountCar },
   // הובלות: the back door opens; picked, the boxes come out and stay stacked beside the truck
   { is: isUnloadingTruck, enter: openTruckDoor, leave: closeTruckDoor, pick: (svg) => unloadTruck(svg, { stay: true }), unpick: clearTruck, mount: (svg) => unloadTruck(svg, { stay: true }) },
   // מזון בתוך היחידה: the lid lifts; picked, the vegetables are tossed in and the lid closes
@@ -465,6 +445,18 @@ export function CategoryArtwork({ src, size, fallback = null, className = '', pl
       return () => {
         host.removeEventListener('pointerenter', onTruckEnter);
         host.removeEventListener('pointerleave', onTruckLeave);
+      };
+    }
+    if (playOn !== 'click' && isCarRide(svg)) {
+      const onEnter = (event) => { if (event.pointerType === 'mouse') fillCar(svg); };
+      const onLeave = () => clearCar(svg);
+      if (mouse) {
+        host.addEventListener('pointerenter', onEnter);
+        host.addEventListener('pointerleave', onLeave);
+      }
+      return () => {
+        host.removeEventListener('pointerenter', onEnter);
+        host.removeEventListener('pointerleave', onLeave);
       };
     }
     const scene = playOn === 'click' ? PRESSABLE_SCENES.find((candidate) => candidate.is(svg)) : null;
@@ -767,25 +759,8 @@ function playArtwork(artwork) {
     return;
   }
 
-  const sharedCar = part('shared-car');
-  if (sharedCar) {
-    animate(sharedCar, [
-      { transform: 'none' },
-      { transform: 'translateY(1.5px) scaleY(.94)', offset: 0.18 },
-      { transform: 'translateY(-2px)', offset: 0.4 },
-      { transform: 'none', offset: 0.6 },
-      { transform: 'none' },
-    ], { duration: 900, easing: EASE_IN_OUT });
-    animate(part('fob'), [
-      { opacity: 0, transform: 'scale(.4) rotate(-20deg)' },
-      { opacity: 1, transform: 'scale(1.1)', offset: 0.25 },
-      { opacity: 1, transform: 'none', offset: 0.8 },
-      { opacity: 0, transform: 'none' },
-    ], { duration: 1000, easing: EASE_OUT });
-    for (const delay of [150, 600]) {
-      animate(part('waves'), [{ opacity: 0, transform: 'none' }, { opacity: 1, offset: 0.3 }, { opacity: 0, transform: 'translateX(-3px)' }], { duration: 450, delay });
-    }
-    animate(part('lights'), [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0, offset: 0.5 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 700, delay: 250 });
+  if (isCarRide(artwork)) {
+    fillCar(artwork);
     return;
   }
 

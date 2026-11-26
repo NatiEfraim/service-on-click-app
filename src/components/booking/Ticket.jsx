@@ -5,17 +5,19 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
 import { Chip, NeedsDecision, StatusChip } from '@/components/ui/Chips';
 import { Icon } from '@/components/ui/Icon';
+import { RowConflictDialog } from '@/features/bookings/RowConflictDialog';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 
 import { actionVariant, domainColor, STAGE_SHORT } from '@/lib/labels';
 import { fmtDateTime } from '@/lib/format';
-import { DRAWER_EXIT_MS, EASE_DRAWER, prefersReducedMotion, ROW_STAMP_MS } from '@/lib/motion';
+import { DRAWER_EXIT_MS, prefersReducedMotion, ROW_STAMP_MS } from '@/lib/motion';
 import { usePresence } from '@/components/ui/usePresence';
 import { useSession } from '@/providers/SessionProvider';
-import { orderedActions } from '@/lib/booking-actions';
+import { actionBlock, hasOpenConflict, orderedActions } from '@/lib/booking-actions';
 import { isHoldStatus } from '@/lib/booking-workflow';
 import { hasOwnRoute } from '@/lib/routeTypes';
 import { DomainBadge } from './DomainBadge';
+import { revealBesideDrawer } from './drawerReveal';
 import { AgeBar, MiniRoute } from './RouteViz';
 import { useLeave, useArrive } from './ticketMotion';
 import { topicBooking, topicHandlerName } from '@/lib/topicTypes';
@@ -53,7 +55,10 @@ function useCoveredBox(ref, selected) {
 export function Ticket({ booking: given, showActions = true, onAction, outcome, entering = false, showSelectedIdentity = true }) {
   // ביטחון מידע / תקשוב named by their one handler, wherever the booking came from (the dashboard's oldest too)
   const booking = topicBooking(given);
-  const { catalog, me, unitName } = useSession();
+  const { catalog, me, unitName, can } = useSession();
+  // an open sync conflict blocks every move; who may settle it gets the way to do so on the row itself
+  const canResolve = hasOpenConflict(booking) && can('sync.operate');
+  const [resolving, setResolving] = useState(false);
   const drawer = useBookingDrawer();
   const ref = useRef(null);
   useLeave(ref, outcome);
@@ -79,17 +84,9 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
   const drawerElement = covered?.drawer;
   useLayoutEffect(() => {
     const preview = previewRef.current;
-    if (!drawerElement || !preview || prefersReducedMotion()) return;
-
-    const slide = drawerElement.getAnimations().find((animation) => animation.animationName === 'slide');
-    const inset = Math.min(preview.offsetWidth / 2, Number(preview.dataset.revealInset));
-    // Counter the drawer's slide so the preview expands in place, starting at the original row.
-    const expansion = preview.animate([
-      { transform: "translateX(-" + (slide ? drawerElement.offsetWidth : 0) + "px)", clipPath: "inset(8px " + inset + "px 8px 0 round 14px)" },
-      { transform: 'translateX(0)', clipPath: 'inset(0 round 14px 0 0 14px)' },
-    ], { duration: slide?.effect.getTiming().duration ?? 240, easing: EASE_DRAWER });
-    if (slide?.startTime != null) expansion.startTime = slide.startTime;
-    return () => expansion.cancel();
+    // the copy lives in the panel: its slide is countered, so the copy expands in place, starting at the original row
+    const expansion = revealBesideDrawer(preview, drawerElement, { inset: Number(preview?.dataset.revealInset), insideDrawer: true });
+    return () => expansion?.cancel();
   }, [drawerElement]);
 
   const identity = (preview) => (
@@ -144,16 +141,22 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
   const side = (
     <div className={`side${showActions && onAction ? ' with-actions' : ''}${booking.stage === 'closed' ? ' closed-status' : ''}`}>
       {booking.stage === 'closed' ? <StatusChip statusId={booking.status_id} label={booking.status_label} bookingTypeId={booking.booking_type_id} /> : <AgeBar booking={booking} />}
-      {showActions && booking.actions.length > 0 && onAction ? (
+      {showActions && onAction && canResolve ? (
+        <div className="acts">
+          <Button size="sm" variant="primary" className="acts-wide" onClick={() => setResolving(true)}>
+            להכרעה
+          </Button>
+        </div>
+      ) : showActions && booking.actions.length > 0 && onAction ? (
         <div className="acts">
           {actions.slice(0, 2).map((action) => (
-            // a move the request is not ready for yet (no handler) is shown disabled, its reason as the hint
+            // a move the request is not ready for (no handler yet, or a sync conflict to settle) is shown disabled, its reason as the hint
             <Button
               key={action.status_id}
               size="sm"
               variant={actionVariant(action)}
-              disabled={action.enabled === false}
-              data-tip={action.enabled === false ? action.disabled_reason ?? undefined : undefined}
+              disabled={actionBlock(booking, action).disabled}
+              data-tip={actionBlock(booking, action).tip}
               onClick={() => onAction(booking, action)}
             >
               {/* the whole label, in the button's fixed height: a long one shrinks its text to fit two lines */}
@@ -188,6 +191,8 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
           </span>
         ) : null}
       </div>
+      {/* beside the card, not in it: a click in the dialog must not reach the card's own click (open the side panel) */}
+      {resolving ? <RowConflictDialog row={booking} onClose={() => setResolving(false)} /> : null}
       {covered ? createPortal(
         <div
           ref={previewRef}

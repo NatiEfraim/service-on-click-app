@@ -220,7 +220,7 @@ table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
   position: fixed; top: 0; bottom: 0; inset-inline-start: 0; width: var(--drawer-width); background: var(--bg); z-index: 61;
   display: flex; flex-direction: column; box-shadow: 0 0 60px rgba(43, 36, 51, .22); animation: slide 300ms var(--ease-drawer);
 }
-body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-preview, .audit-row-preview) .drawer { box-shadow: none; }
+body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-preview, tr.audit-row-peek) .drawer { box-shadow: none; }
 /* the panel sits on the right edge (inline-start of the rtl page) and slides in from it; it leaves the same way (Drawer.jsx) */
 @keyframes slide { from { transform: translateX(100%); } }
 .drawer > header { display: flex; align-items: center; gap: 12px; padding: 16px 22px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -261,6 +261,10 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
 .animated-text { position: relative; display: inline-block; vertical-align: middle; flex: none; white-space: nowrap; transition: width 260ms var(--ease-out); }
 .animated-text-current { display: inline-block; white-space: nowrap; }
 .animated-text-old { position: absolute; inset-inline-start: 0; top: 0; white-space: nowrap; pointer-events: none; }
+/* reserve: the box is as wide as the widest text it can show; the texts sit centred in it */
+.animated-text.reserved { text-align: center; }
+.animated-text.reserved .animated-text-old { inset-inline: 0; }
+.animated-text-reserve { position: absolute; top: 0; inset-inline-start: 0; display: grid; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
 .requests-clear, .drp-clear { animation: clear-appear 220ms var(--ease-out) both; }
 .requests-clear[data-closing], .drp-clear[data-closing] { animation: clear-disappear 220ms var(--ease-out) both; pointer-events: none; }
 @keyframes clear-appear { from { opacity: 0; scale: .8; } to { opacity: 1; scale: 1; } }
@@ -589,3 +593,17 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
 .st-switch:has(input:disabled) { cursor: not-allowed; color: var(--mute); }
 .st-switch input:disabled + .track { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .st-switch .track, .st-switch .track::after { transition: none; } }
+
+/* A booking whose status needs a decision (ConflictBadge): a red square with a warning sign, sized by --badge */
+.conflict-badge {
+  flex: none; position: relative; display: inline-grid; place-items: center; vertical-align: middle;
+  width: var(--badge); height: var(--badge); border-radius: calc(var(--badge) * .33);
+  background: var(--bad); color: #fff; box-shadow: 0 calc(var(--badge) * .13) calc(var(--badge) * .35) calc(var(--badge) * -.13) color-mix(in srgb, var(--bad) 70%, transparent);
+}
+.conflict-badge .ico { width: calc(var(--badge) * .48); height: calc(var(--badge) * .48); }
+.conflict-badge.pulse::after {
+  content: ''; position: absolute; inset: calc(var(--badge) * -.11); border-radius: calc(var(--badge) * .41);
+  border: 2px solid color-mix(in srgb, var(--bad) 35%, transparent); animation: conflict-ring 2.4s ease-out infinite;
+}
+@keyframes conflict-ring { 0% { opacity: .9; transform: scale(.92); } 70%, 100% { opacity: 0; transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .conflict-badge.pulse::after { animation: none; opacity: 0; } }
