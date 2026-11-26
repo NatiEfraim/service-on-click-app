@@ -22,9 +22,9 @@ import { keys } from '@/lib/api/keys';
 import { fmtAgo, fmtDateTime, fmtLongHours } from '@/lib/format';
 import { DEFAULT_TARGET_HOURS } from '@/lib/targets';
 import { isTopicType } from '@/lib/topicTypes';
-import { hasOwnRoute, ROUTE_STAGE_ORDER } from '@/lib/routeTypes';
+import { hasOwnRoute, routeHandlerStages, routeStages } from '@/lib/routeTypes';
 import { STAGE_COLOR, STAGE_ORDER, STAGE_SHORT } from '@/lib/labels';
-import { homeKind } from '@/lib/nav';
+import { homeKind, isCommander } from '@/lib/nav';
 import { useArrivals } from '@/lib/useArrivals';
 import { useHeldHeight } from '@/lib/useHeldHeight';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
@@ -48,6 +48,9 @@ const ACTIVITY_ROLES = [
   { id: 'approver', label: 'מפקד תחום' },
   { id: 'vice_approver', label: 'מש"ק תחום' },
 ];
+
+/** The icons of a route owner's stage cards, in the route's order (the clearance grant has four steps, the service desk two). */
+const ROUTE_STAGE_ICONS = ['users', 'calendar', 'check', 'shield'];
 
 /** What the last action was, in words: a status change names the new status, an edit says the details were updated. */
 function actionText(action, statusLabel) {
@@ -127,17 +130,20 @@ export function DomainDashboard() {
   };
 
   const canGoBack = homeKind(me) === 'tiles';
-  // the camp commander and the system admin review the system; the others see their work only (see the return)
-  const isManager = Boolean(me.is_super_admin || me.is_admin);
+  // the commanders (a camp's, the service desk's) and the system admin review the system; the others see their work only (see the return)
+  const isManager = Boolean(me.is_super_admin || isCommander(me));
   // the vice approver: their work only, the count in the list's title
   const handlerView = !isManager && Boolean(me.is_handler_only);
-  // only types with a route of their own (the clearance grant, lib/routeTypes): their steps stand in for the approval stages
-  const routeOnly = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => hasOwnRoute(id));
-  // a handler's own stage: the control officer's (רמ"ד תו"ב) when that is the role they hold here, else the מש"ק תחום's
+  // only types with a route of their own (lib/routeTypes: the clearance grant, the service desk): their steps stand in for the approval stages
+  const routeOnly = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => hasOwnRoute(id, catalog));
+  const routeStageIds = routeOnly ? routeStages(data.booking_type_ids[0], catalog) : [];
+  // a handler's own stage on the approval route: the control officer's (רמ"ד תו"ב) when that is the role they hold here, else the מש"ק תחום's
   const isControlOfficer = data.booking_type_ids.some((id) => me.permissions.some((permission) => permission === `transportation_control_officer_${id}` || permission === `out_unit_food_control_officer_${id}` || permission === `in_unit_food_control_officer_${id}`))
     && !data.booking_type_ids.some((id) => me.permissions.includes(`vice_approver_${id}`));
   const handlerStage = isControlOfficer ? 'control_officer' : 'vice_approver';
-  const myCount = routeOnly ? (data.by_stage.interview_assignment ?? 0) + (data.by_stage.interviewed ?? 0) : data.by_stage[handlerStage] ?? 0;
+  // the stages where the handlers have the turn: a route's own (the coordinator's two, the representative's queue and handling), else their stage above
+  const handlerStageIds = routeOnly ? routeHandlerStages(data.booking_type_ids[0], catalog) : [handlerStage];
+  const myCount = handlerStageIds.reduce((sum, stage) => sum + (data.by_stage[stage] ?? 0), 0);
   // ביטחון מידע / תקשוב requests have no handling target (their own roles handle them): no target line, no target button
   const noTarget = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => isTopicType(id));
   const canSetTarget = !noTarget && single !== null && me.capabilities['targets.manage'] && (me.is_super_admin || me.permissions.includes(`admin_${single}`));
@@ -268,8 +274,8 @@ export function DomainDashboard() {
       {/* the owner of a route type (the קצין ביטחון מידע on the clearance grant): its steps, right to left; a click lists them */}
       {!isManager && !me.is_handler_only && routeOnly ? (
         <div className="card stats stagger">
-          {ROUTE_STAGE_ORDER.map((stage, index) => (
-            <Stat key={stage} index={index} icon={index === 0 ? 'users' : index === 1 ? 'calendar' : index === 2 ? 'check' : 'shield'} color={STAGE_COLOR[stage]} label={STAGE_SHORT[stage]} value={data.by_stage[stage] ?? 0} foot={catalog?.stages?.find((candidate) => candidate.id === stage)?.label ?? ''} onClick={() => goStage(stage)} />
+          {routeStageIds.map((stage, index) => (
+            <Stat key={stage} index={index} icon={ROUTE_STAGE_ICONS[index] ?? 'users'} color={STAGE_COLOR[stage]} label={STAGE_SHORT[stage]} value={data.by_stage[stage] ?? 0} foot={catalog?.stages?.find((candidate) => candidate.id === stage)?.label ?? ''} onClick={() => goStage(stage)} />
           ))}
         </div>
       ) : null}
@@ -300,7 +306,7 @@ export function DomainDashboard() {
           hint="הוותיקות קודם"
           tools={
             handlerView ? (
-              <Button size="sm" variant="ghost" onClick={() => goStage(handlerStage)}>
+              <Button size="sm" variant="ghost" onClick={() => goStage(handlerStageIds[0] ?? handlerStage)}>
                 לכל הקריאות
                 <Icon name="left" />
               </Button>

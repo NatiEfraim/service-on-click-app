@@ -8,6 +8,7 @@ export const STAGE_ORDER = [
   'supplier_files',
   'supplier_approval',
   'supplier_number',
+  'external_party',
   'barber',
   'realization',
 ];
@@ -30,6 +31,9 @@ export const STAGE_SHORT = {
   interview_scheduled: 'נקבע מול המועמד',
   interviewed: 'תוחקר',
   awaiting_clearance: 'ממתין לקבלת הכשר',
+  // the service desk's route (תקשוב, lib/routeTypes): waiting in the desk's queue, then in a representative's hands
+  service_desk_queue: 'ממתין לנציג מוקד',
+  service_desk_handling: 'בטיפול נציג מוקד',
 };
 
 /** One colour per stage for the dashboard charts. */
@@ -41,6 +45,7 @@ export const STAGE_COLOR = {
   supplier_files: '#AD903F',
   supplier_approval: '#D9962F',
   supplier_number: '#C0782A',
+  external_party: '#9A7B4F',
   realization: '#14915F',
   barber: '#39828C',
   closed: '#8A8296',
@@ -48,6 +53,8 @@ export const STAGE_COLOR = {
   interview_scheduled: '#39828C',
   interviewed: '#AD903F',
   awaiting_clearance: '#1F8E8B',
+  service_desk_queue: '#8C3F68',
+  service_desk_handling: '#1F8E8B',
 };
 
 export const WAIT_LABEL = {
@@ -67,14 +74,17 @@ export const ROLE_NAME = {
   // the food control officer, now on the out-unit food type (10); its old name (on 11) stays until every server has the switch
   out_unit_food_control_officer: 'רמ"ד תו"ב',
   in_unit_food_control_officer: 'רמ"ד תו"ב',
-  // the ביטחון מידע and תקשוב handlers (RoleEnum on the API)
+  // the ביטחון מידע handler (RoleEnum on the API)
   infosec_officer: 'קצין ביטחון מידע',
+  // the single ICT handler of the old route; no type has it any more, but older audit rows still name it
   ict_handler: 'מנהל תקשוב',
   // the ICT service desk's commander (admin_ict on the API)
   admin_ict: 'מפקד תקשוב',
   // the clearance grant's route (lib/routeTypes): the one who submits and the one who schedules the interview
   department_security_officer: 'קב"ט מחלקתי',
   interview_coordinator: 'מתאם תחקיר',
+  // a person from the commanders list (get-admins), which does not say whether they command a camp or the service desk
+  commander: 'מפקד מחנה / מפקד תקשוב',
   user: 'משתמש',
 };
 
@@ -121,13 +131,11 @@ const PICTURE = {
 };
 export const requesterIconSrc = (name) => (PICTURE[name] ? `/icons/requester/${PICTURE[name]}.svg` : null);
 
+/** The request types with a picture of their own, by their server name; the תקשוב types (20-25) draw theirs (TypeIcon). */
 const REQUEST_TYPE_NAMES = {
   14: 'clearance_grant',
   15: 'removable_media',
   16: 'security_incident',
-  17: 'folder_permission',
-  18: 'manta_permission',
-  19: 'network_folder',
 };
 
 export function domainIconSrc(bookingTypeId, name = REQUEST_TYPE_NAMES[bookingTypeId]) {
@@ -140,9 +148,10 @@ export function statusTone(statusId) {
   // 105: the clearance grant's successful end (lib/routeTypes)
   if ([5, 105].includes(statusId)) return 'ok';
   if ([4, 6, 7, 12, 13, 16, 18].includes(statusId)) return 'bad';
-  if ([8, 9, 10].includes(statusId)) return 'hold';
-  // 102-104: the interview is set, held, the clearance awaited
-  if ([3, 11, 15, 17, 102, 103, 104].includes(statusId)) return 'acc';
+  // 19: parked for an external party, like the supplier holds
+  if ([8, 9, 10, 19].includes(statusId)) return 'hold';
+  // 102-104: the interview is set, held, the clearance awaited; 151: a desk representative has the request in hand
+  if ([3, 11, 15, 17, 102, 103, 104, 151].includes(statusId)) return 'acc';
   return 'warn';
 }
 
@@ -153,7 +162,7 @@ export function statusTone(statusId) {
  */
 export function actionTone(action) {
   if ([4, 7, 12, 16, 18].includes(action.status_id) || action.direction === 'reject') return 'danger';
-  if ([8, 9, 10].includes(action.status_id)) return 'hold';
+  if ([8, 9, 10, 19].includes(action.status_id)) return 'hold';
   if (action.direction === 'back') return 'secondary';
   return 'primary';
 }
