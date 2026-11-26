@@ -11,6 +11,6 @@ export function DomainBadge({ bookingTypeId, size, src }) {
 }
 
 /** The domain's picture alone, small (18px), for inline use. */
-export function DomainIcon({ bookingTypeId }) {
-  return <TypePicture typeId={bookingTypeId} size={18} className="dico" />;
+export function DomainIcon({ bookingTypeId, playOn = 'hover' }) {
+  return <TypePicture typeId={bookingTypeId} size={18} className="dico" playOn={playOn} />;
 }

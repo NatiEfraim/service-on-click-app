@@ -233,3 +233,14 @@ describe('withExternalParty: the מש"ק תחום sends from the control officer
     expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, [], { parked_status_id: 14 }).here).toBe(1);
   });
 });
+
+describe('מזון מחוץ ליחידה (10) after the control officer switch', () => {
+  const foodCatalog = { booking_type_statuses: { 10: [1, 14, 17, 18, 15, 16, 19, 3, 4] } };
+  const at = (status, parked) => bookingRoute({ booking_type_id: 10, status_id: status, stage: status === 19 ? 'external_party' : 'control_officer', parked_status_id: parked }, foodCatalog);
+  it('has the רמ"ד station and splits after the station the request was parked from', () => {
+    expect(at(1).stations.map((station) => station.id)).toEqual(['received', 'control_officer', 'vice_approver', 'approver', 'realization', 'closed']);
+    expect(at(19, 1)).toMatchObject({ here: 1, mode: 'branch' });
+    expect(at(19, 17)).toMatchObject({ here: 2, mode: 'branch' });
+    expect(at(19, 15)).toMatchObject({ here: 3, mode: 'branch' });
+  });
+});

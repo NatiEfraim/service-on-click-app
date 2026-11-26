@@ -24,7 +24,8 @@ export function DomainFilter({ picked }) {
       </button>
       {domains.map((id) => (
         <button key={id} type="button" className="domain-pick" aria-pressed={picked === id} onClick={() => setParams({ types: picked === id ? null : String(id) })}>
-          <DomainIcon bookingTypeId={id} />
+          {/* as the home screen categories: hover opens the picture, picking the domain plays the rest */}
+          <DomainIcon bookingTypeId={id} playOn="click" />
           {typeName(id)}
         </button>
       ))}

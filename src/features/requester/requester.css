@@ -47,7 +47,8 @@
 .rq-type:hover { background: var(--accent-wash); }
 .rq-type:hover .go { color: var(--ink); }
 .rq-type:hover .go { transform: translateX(-3px); }
-.rq-type:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* the focus ring sits inside the tile: the scrolling list around it cuts off anything drawn past its edge */
+.rq-type:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rq-type:active { transform: scale(0.99); }
 
 /* ---------- my requests */
@@ -67,7 +68,7 @@
 .rq-cat:hover { background: var(--hover); }
 .rq-cat[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); color: var(--accent); }
 .rq-cat[aria-pressed="true"] .ic { background: var(--accent); color: #fff; }
-.rq-cat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rq-cat:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rq-list { list-style: none; margin: 0; padding: 0; }
 .rq-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 2px; border-top: 1px solid var(--line-2); }
 /* the full page: the whole width, as the earlier "הקריאות שלי" screen */

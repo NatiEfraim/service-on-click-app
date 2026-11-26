@@ -2,6 +2,16 @@
 
 import { useEffect, useRef } from 'react';
 import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { closeSandwich, isSandwich, makeSandwich, openSandwich } from './sandwichMake';
+import { closePotLid, cookPot, isPot, openPotLid } from './potCook';
+import { clearTruck, closeTruckDoor, isTruckUnloaded, isUnloadingTruck, openTruckDoor, unloadTruck } from './truckUnload';
+
+/** הובלות: the boxes that stack into a pyramid beside the truck (x, y, colour - bottom row of 3, middle 2, top 1). */
+const PYRAMID_BOXES = [
+  [-13.5, 30, '#D9A46A'], [-8.5, 30, '#E3B27A'], [-3.5, 30, '#C98F55'],
+  [-11, 25, '#E0B887'], [-6, 25, '#D29A5E'],
+  [-8.5, 20, '#E2763F'],
+];
 
 /** Existing category illustrations with the parts that move isolated in SVG groups. */
 const ARTWORK = {
@@ -103,13 +113,18 @@ const ARTWORK = {
       </g>
     ),
   },
+  // הובלות: the back door drops into a ramp and the boxes stack into a pyramid beside the truck (truckUnload.js)
   '/icons/domains/8.svg': {
     viewBox: '0 0 42 42',
     art: (
       <g fill="none" stroke="black" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-        <g data-scene-part="speed" className="category-art-scene-effect" stroke="#9AA3AE" strokeWidth="1.6">
-          <path d="M0 14 H2.5 M-1 19.5 H2 M0 25 H2.5" />
-        </g>
+        <path data-scene-part="ground" className="category-art-scene-effect" d="M-14 35.2 H4" stroke="#C9C2B8" strokeWidth="1" strokeDasharray="1.5 2" />
+        {PYRAMID_BOXES.map(([x, y, color], i) => (
+          <g key={i} data-scene-part="box" className="category-art-scene-effect">
+            <rect x={x} y={y} width="4.8" height="5" rx=".8" fill={color} />
+            <path d={`M${x + 2.4} ${y} V${y + 2.25}`} stroke="#9B6A3C" strokeWidth=".9" />
+          </g>
+        ))}
         <g data-scene-part="truck">
           <path d="M33.25 31.5H36.75C37.7 31.5 38.5 30.7 38.5 29.75V23.36C38.5 22.97 38.36 22.58 38.12 22.27L32.03 14.66C31.69 14.24 31.19 14 30.66 14H24.5V31.5Z" fill="#E4E7EB" />
           <path d="M27 16.5 H30.2 L34.5 22 H27 Z" fill="#BFE3F2" strokeWidth="1" />
@@ -117,56 +132,71 @@ const ARTWORK = {
             <path d="M24.5 31.5V10.5C24.5 8.57 22.93 7 21 7H7C5.07 7 3.5 8.57 3.5 10.5V29.75C3.5 30.72 4.28 31.5 5.25 31.5H8.75" fill="#F0B398" />
             <path d="M10 13 H18 M10 17.5 H15" stroke="#C9785B" strokeWidth="1.6" />
           </g>
+          <rect data-scene-part="door" x="2.1" y="15.5" width="1.8" height="16" rx=".6" fill="#E08A68" style={{ transformBox: 'fill-box', transformOrigin: 'center bottom' }} />
           <path d="M26.25 31.5H15.75" />
           <circle cx="29.75" cy="31.5" r="3.5" fill="#7E7E7E" />
           <circle cx="12.25" cy="31.5" r="3.5" fill="#7E7E7E" />
-          <g data-scene-part="wheel" style={{ transformOrigin: '12.25px 31.5px', transformBox: 'view-box' }}><path d="M12.25 29 V34" stroke="#fff" /></g>
-          <g data-scene-part="wheel" style={{ transformOrigin: '29.75px 31.5px', transformBox: 'view-box' }}><path d="M29.75 29 V34" stroke="#fff" /></g>
+          <g data-scene-part="wheel" style={{ transformOrigin: '12.25px 31.5px', transformBox: 'view-box' }}><path d="M12.25 29 V34 M9.75 31.5 H14.75" stroke="#fff" /></g>
+          <g data-scene-part="wheel" style={{ transformOrigin: '29.75px 31.5px', transformBox: 'view-box' }}><path d="M29.75 29 V34 M27.25 31.5 H32.25" stroke="#fff" /></g>
         </g>
       </g>
     ),
   },
+  // מזון מחוץ ליחידה: the sandwich builds itself layer by layer (bread, cheese, lettuce, tomato, the top slice), then squashes
   '/icons/domains/10.svg': {
     viewBox: '0 0 48 48',
     art: (
       <g stroke="#30251E" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M6 31 L35 28 L42 31 V35 Q42 37 39 38 L15 42 Q11 43 8 40 L6 37 Z" fill="#D49552" />
-        <path d="M6 31 L33 25 Q36 25 42 31 L15 37 Z" fill="#FFE0A5" />
-        <path d="M6 30 L34 24 L42 29 L18 35 L15 37 L12 35 Q8 36 6 32 Z" fill="#F3BD54" />
-        <path d="M6 28 C9 25 12 29 15 26 S21 26 25 24 S31 25 34 22 L42 27 Q40 31 35 30 Q33 32 29 32 Q26 34 21 33 Q17 36 13 34 Q9 35 6 31 Z" fill="#83B860" />
-        <g className="category-art-ingredient" data-entry="translate(18px, -13px) rotate(-22deg)" data-hold="">
-          <ellipse cx="25" cy="29" rx="9" ry="4" transform="rotate(-12 25 29)" fill="#DA4D42" />
-          <ellipse cx="25" cy="28.5" rx="7" ry="2.5" transform="rotate(-12 25 28.5)" fill="#F57C67" stroke="none" />
-          <path d="M21 29 L23 28 M26 28 L28 27 M27 30 L29 29" stroke="#FFE0AB" strokeWidth="1.1" />
-        </g>
-        <g className="category-art-food-top" data-open="translate(-2px, -11px) rotate(-12deg)">
-          <path d="M6 28 L32 16 L42 26 V29 Q42 31 39 32 L16 36 Q12 37 9 34 L6 31 Z" fill="#D79B57" />
-          <path d="M6 28 L31 16 Q33 15 36 17 L41 24 Q44 27 40 28 L16 33 Q12 34 9 32 Z" fill="#F8DDA5" />
-          <path d="M12 29 L31 20 M16 30 L35 22" stroke="#C4864E" strokeWidth="1.15" />
+        <g data-scene-part="sw-all" style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }}>
+          <g data-scene-part="sw-layer-0" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+            <path d="M6 31 L35 28 L42 31 V35 Q42 37 39 38 L15 42 Q11 43 8 40 L6 37 Z" fill="#D49552" />
+            <path d="M6 31 L33 25 Q36 25 42 31 L15 37 Z" fill="#FFE0A5" />
+          </g>
+          <g data-scene-part="sw-layer-1" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+            <path d="M6 30 L34 24 L42 29 L18 35 L15 37 L12 35 Q8 36 6 32 Z" fill="#F3BD54" />
+          </g>
+          <g data-scene-part="sw-layer-2" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+            <path d="M6 28 C9 25 12 29 15 26 S21 26 25 24 S31 25 34 22 L42 27 Q40 31 35 30 Q33 32 29 32 Q26 34 21 33 Q17 36 13 34 Q9 35 6 31 Z" fill="#83B860" />
+          </g>
+          <g data-scene-part="sw-layer-3" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+            <ellipse cx="25" cy="29" rx="9" ry="4" transform="rotate(-12 25 29)" fill="#DA4D42" />
+            <ellipse cx="25" cy="28.5" rx="7" ry="2.5" transform="rotate(-12 25 28.5)" fill="#F57C67" stroke="none" />
+            <path d="M21 29 L23 28 M26 28 L28 27 M27 30 L29 29" stroke="#FFE0AB" strokeWidth="1.1" />
+          </g>
+          <g data-scene-part="sw-layer-4" style={{ transformBox: 'fill-box', transformOrigin: '0% 50%' }}>
+            <path d="M6 28 L32 16 L42 26 V29 Q42 31 39 32 L16 36 Q12 37 9 34 L6 31 Z" fill="#D79B57" />
+            <path d="M6 28 L31 16 Q33 15 36 17 L41 24 Q44 27 40 28 L16 33 Q12 34 9 32 Z" fill="#F8DDA5" />
+            <path d="M12 29 L31 20 M16 30 L35 22" stroke="#C4864E" strokeWidth="1.15" />
+          </g>
         </g>
       </g>
     ),
   },
+  // מזון בתוך היחידה: the pot's lid flips open, the vegetables are tossed in one by one, water splashes up
   '/icons/domains/11.svg': {
     viewBox: '0 0 48 48',
     art: (
       <g stroke="#262832" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
         <path d="M11 29 H7 Q4 29 4 26 Q4 24 7 24 H11 M37 29 H41 Q44 29 44 26 Q44 24 41 24 H37" fill="#92A0B1" />
         <ellipse cx="24" cy="23" rx="14" ry="4.5" fill="#434D61" />
-        <g className="category-art-ingredient" data-entry="translate(4px, -20px) rotate(23deg)" data-delay="185">
+        <g data-scene-part="pot-ing-0" className="category-art-ingredient">
           <path d="M20 25 C16 21 13 21 14 17 Q15 14 18 17 Q22 13 24 17 Q25 20 23 22 L21 24 L22 27 Z" fill="#76AD67" />
         </g>
-        <g className="category-art-ingredient" data-entry="translate(10px, -21px) rotate(-36deg)" data-delay="240">
+        <g data-scene-part="pot-ing-1" className="category-art-ingredient">
           <path d="M25 26 L27 19 Q30 17 33 20 Q33 22 25 26 Z" fill="#EE9D53" />
           <path d="M30 19 Q29 16 31 15 M31 20 Q34 17 35 18" stroke="#659855" strokeWidth="1.5" />
         </g>
-        <g className="category-art-ingredient" data-entry="translate(13px, -17px) rotate(34deg)" data-delay="295">
+        <g data-scene-part="pot-ing-2" className="category-art-ingredient">
           <path d="M26 23 Q27 19 31 19 Q35 19 35 23 Q34 27 31 27 Q27 27 26 23 Z" fill="#E96C5C" />
           <path d="M30 20 L31 18 L33 20" stroke="#639254" strokeWidth="1.4" />
         </g>
         <path d="M10 23 Q24 29 38 23 L36 35 Q35 40 29 40 H19 Q13 40 12 35 Z" fill="#A9B7C8" />
         <path d="M16 28 L17 34 Q18 37 21 37" fill="none" stroke="#E3EDF4" strokeWidth="2" />
-        <g className="category-art-food-top" data-open="translate(-7px, -10px) rotate(-27deg)">
+        {/* the splash: four drops jump out of the water once the vegetables land */}
+        {[[-6, -6], [-3, -9], [3, -9], [6, -6]].map(([x, y], i) => (
+          <circle key={i} data-scene-part={`pot-drop-${i}`} data-x={x} data-y={y} className="category-art-scene-effect" cx="24" cy="21" r="1.2" fill="#8FC7E8" stroke="none" />
+        ))}
+        <g data-scene-part="pot-lid" className="category-art-food-top">
           <path d="M20 16 V14 Q20 12 22 12 H26 Q28 12 28 14 V16" fill="#6B7689" />
           <path d="M9 22 Q10 16 24 16 Q38 16 39 22 Q38 25 24 25 Q10 25 9 22 Z" fill="#CDDAE5" />
           <path d="M10 22 Q24 25 38 22" fill="none" />
@@ -354,6 +384,20 @@ const ARTWORK = {
   },
 };
 
+/**
+ * Pictures that play in steps on a pressable category: hover opens them (`enter`, undone by `leave`), picking the
+ * category plays the rest (`pick`), letting it go clears what stayed (`unpick`); `mount` shows a category that is
+ * already picked when it appears.
+ */
+const PRESSABLE_SCENES = [
+  // הובלות: the back door opens; picked, the boxes come out and stay stacked beside the truck
+  { is: isUnloadingTruck, enter: openTruckDoor, leave: closeTruckDoor, pick: (svg) => unloadTruck(svg, { stay: true }), unpick: clearTruck, mount: (svg) => unloadTruck(svg, { stay: true }) },
+  // מזון בתוך היחידה: the lid lifts; picked, the vegetables are tossed in and the lid closes
+  { is: isPot, enter: openPotLid, leave: closePotLid, pick: cookPot },
+  // מזון מחוץ ליחידה: the slices part; picked, the fillings drop in and the sandwich closes
+  { is: isSandwich, enter: openSandwich, leave: closeSandwich, pick: makeSandwich },
+];
+
 /** Whether an image path has an animated version here. */
 export const hasCategoryArtwork = (src) => Boolean(ARTWORK[src]);
 
@@ -402,6 +446,50 @@ export function CategoryArtwork({ src, size, fallback = null, className = '', pl
         icon.removeEventListener('pointerenter', onEnter);
         icon.removeEventListener('pointerleave', onLeave);
         stopIncidentGlance(svg, false);
+      };
+    }
+    // a scene in steps on a pressable category (the truck, the pot, the sandwich): hover plays its opening and leaving
+    // undoes it; picking the category plays the rest, and letting it go clears what stayed (PRESSABLE_SCENES). Anywhere
+    // else (the overview tiles, the domains, the rows) hover plays the whole sequence at once (playArtwork)
+    // the truck outside the pressable categories (the overview tiles, the rows): hover unloads it and keeps the stack
+    // while the mouse is there; leaving clears it
+    if (playOn !== 'click' && isUnloadingTruck(svg)) {
+      const onTruckEnter = (event) => {
+        if (event.pointerType === 'mouse') unloadTruck(svg, { stay: true });
+      };
+      const onTruckLeave = () => clearTruck(svg);
+      if (mouse) {
+        host.addEventListener('pointerenter', onTruckEnter);
+        host.addEventListener('pointerleave', onTruckLeave);
+      }
+      return () => {
+        host.removeEventListener('pointerenter', onTruckEnter);
+        host.removeEventListener('pointerleave', onTruckLeave);
+      };
+    }
+    const scene = playOn === 'click' ? PRESSABLE_SCENES.find((candidate) => candidate.is(svg)) : null;
+    if (scene) {
+      const pressed = () => host.getAttribute('aria-pressed') === 'true';
+      if (pressed()) scene.mount?.(svg);
+      const watch = new MutationObserver(() => {
+        if (pressed()) scene.pick(svg);
+        else scene.unpick?.(svg);
+      });
+      watch.observe(host, { attributes: true, attributeFilter: ['aria-pressed'] });
+      const onSceneEnter = (event) => {
+        if (event.pointerType === 'mouse' && !pressed()) scene.enter(svg);
+      };
+      const onSceneLeave = () => {
+        if (!pressed()) scene.leave(svg);
+      };
+      if (mouse) {
+        host.addEventListener('pointerenter', onSceneEnter);
+        host.addEventListener('pointerleave', onSceneLeave);
+      }
+      return () => {
+        watch.disconnect();
+        host.removeEventListener('pointerenter', onSceneEnter);
+        host.removeEventListener('pointerleave', onSceneLeave);
       };
     }
     const onEnter = (event) => {
@@ -518,7 +606,7 @@ export function playCategoryArtwork(button) {
  */
 function previewArtwork(artwork) {
   // the disk-on-key's cap follows hover / selection in CSS (components.css, .art-click)
-  if (prefersReducedMotion() || artwork.querySelector('[data-scene-part="usb-cap"]')) return;
+  if (prefersReducedMotion() || artwork.querySelector('[data-scene-part="usb-cap"]') || isTruckUnloaded(artwork)) return;
   const lean = (element, to) => {
     for (const animation of element.getAnimations()) if (animation.id === 'category-preview') animation.cancel();
     const animation = element.animate([{ transform: 'none' }, { transform: to, offset: 0.45 }, { transform: 'none' }], { duration: 440, easing: EASE_IN_OUT });
@@ -733,31 +821,12 @@ function playArtwork(artwork) {
     return;
   }
 
-  const truck = part('truck');
-  if (truck) {
-    animate(truck, [
-      { transform: 'none', easing: EASE_IN_OUT },
-      { transform: 'translateX(3px)', offset: 0.45 },
-      { transform: 'translateX(3px)', offset: 0.7, easing: EASE_IN_OUT },
-      { transform: 'none' },
-    ], { duration: 780 });
-    animate(part('cargo'), [
-      { transform: 'none' },
-      { transform: 'translateY(-1px)', offset: 0.2 },
-      { transform: 'none', offset: 0.36 },
-      { transform: 'translateY(-0.5px)', offset: 0.5 },
-      { transform: 'none' },
-    ], { duration: 780, easing: EASE_IN_OUT });
-    for (const wheel of artwork.querySelectorAll('[data-scene-part="wheel"]')) {
-      animate(wheel, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 600, easing: EASE_IN_OUT });
-    }
-    animate(part('speed'), [
-      { opacity: 0, transform: 'none' },
-      { opacity: 1, transform: 'translateX(-1px)', offset: 0.3 },
-      { opacity: 0, transform: 'translateX(-3px)' },
-    ], { duration: 420, delay: 80, easing: EASE_OUT });
+  // הובלות: the unloading (truckUnload.js); a picked category keeps its stack, so hovering it does not play it again
+  if (isUnloadingTruck(artwork)) {
+    if (!isTruckUnloaded(artwork)) unloadTruck(artwork);
     return;
   }
+
 
   const wall = part('wall');
   if (wall) {
@@ -809,28 +878,18 @@ function playArtwork(artwork) {
     return;
   }
 
-  const foodTop = artwork.querySelector('.category-art-food-top');
-  if (foodTop) {
-    const open = foodTop.dataset.open;
-    animate(foodTop, [
-      { transform: 'none', easing: EASE_OUT },
-      { transform: open, offset: 0.24 },
-      { transform: open, offset: 0.74, easing: EASE_IN_OUT },
-      { transform: 'none' },
-    ], { duration: 740 });
-    for (const ingredient of artwork.querySelectorAll('.category-art-ingredient')) {
-      const delay = Number(ingredient.dataset.delay ?? 210);
-      const hold = ingredient.hasAttribute('data-hold');
-      animate(ingredient, [
-        { opacity: 0, transform: ingredient.dataset.entry },
-        { opacity: 1, offset: 0.18 },
-        { opacity: 1, transform: 'none', offset: hold ? 0.4 : 0.82 },
-        { opacity: 1, transform: 'none', offset: 0.94 },
-        { opacity: 0, transform: hold ? 'none' : 'translateY(2px)' },
-      ], { duration: hold ? 530 : 245, delay, easing: EASE_IN_OUT });
-    }
+  // מזון מחוץ ליחידה: the whole making at once - it opens, the fillings drop in, it closes (sandwichMake.js)
+  if (isSandwich(artwork)) {
+    makeSandwich(artwork);
     return;
   }
+
+  // מזון בתוך היחידה: the whole cooking at once (potCook.js)
+  if (isPot(artwork)) {
+    cookPot(artwork);
+    return;
+  }
+
   for (const part of artwork.querySelectorAll('.category-art-part')) {
     const style = getComputedStyle(part);
     const preview = style.getPropertyValue('--art-preview').trim();
