@@ -95,11 +95,6 @@
 .bulk-bar-row { transition: background-color 240ms var(--ease-out); display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 18px; border-bottom: 1px solid var(--line-2); flex-wrap: wrap; }
 .bulk-bar-row.active { background: var(--accent-wash); }
 .bulk-bar-row .bulk-all { font-weight: 600; font-size: 14px; }
-.bulk-progress { display: grid; gap: 8px; }
-.bulk-progress .bulk-bar { height: 6px; border-radius: 3px; background: var(--line-2); overflow: hidden; }
-.bulk-progress .bulk-bar span { display: block; height: 100%; background: var(--accent); transition: width var(--dur-base) var(--ease-out); }
-.bulk-failures { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; max-height: 260px; overflow: auto; }
-.bulk-failures li { padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; }
 .ticket .t1 { font-weight: 700; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ticket .t2 { font-size: 13px; color: var(--mute); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
 .ticket .ticket-open { all: unset; cursor: pointer; display: inline-flex; gap: 8px; align-items: baseline; }
@@ -932,3 +927,66 @@ tr[data-preview-row] > td > * { transition: opacity 200ms var(--ease-out); }
 .bulk-action { display: inline-flex; }
 .bulk-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-inline-start: 6px; border-radius: 9px; background: color-mix(in srgb, currentColor 18%, transparent); font-size: 11px; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .bulk-actions.closing { animation-name: fade-out-only; } @keyframes fade-out-only { to { opacity: 0; } } .bulk-bar-row { transition: none; } }
+
+/* ---------- the bulk decision dialog (BulkActionDialog, BulkTargetList): the picked bookings in a side list, the decision
+   and the comments beside it; the move's colour is --tone (green / red / amber) */
+.bulk-split { --tone: var(--ok); --tone-w: var(--ok-w); display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 420px; margin: 0 -22px; border-block: 1px solid var(--line-2); }
+.bulk-split.tone-bad { --tone: var(--bad); --tone-w: var(--bad-w); }
+.bulk-split.tone-hold { --tone: var(--hold); --tone-w: var(--hold-w); }
+/* the side list */
+.bulk-side { background: var(--bg); border-inline-end: 1px solid var(--line-2); padding: 16px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.bulk-side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 6px; }
+.bulk-side-head b { font-size: 17px; }
+.bulk-side-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 440px; overflow-y: auto; }
+.bulk-req {
+  all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px;
+  cursor: pointer; border: 1.5px solid transparent; position: relative;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+}
+.bulk-req:hover { background: var(--surface); }
+.bulk-req.on { background: var(--surface); border-color: var(--accent); box-shadow: 0 4px 14px rgb(61 49 74 / .12); }
+.bulk-req:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bulk-req.invalid { border-color: var(--bad); }
+.bulk-req::before { content: ""; position: absolute; inset-inline-start: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--dc); opacity: .8; }
+.bulk-req-who { display: grid; min-width: 0; line-height: 1.3; }
+.bulk-req-who > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bulk-req-who b { font-size: 14px; }
+.bulk-own-mark { margin-inline-start: auto; flex: none; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-wash); padding: 2px 8px; border-radius: 999px; }
+.bulk-req.is-ok { background: color-mix(in srgb, var(--tone) 8%, var(--surface)); }
+.bulk-req.is-fail { background: var(--bad-w); }
+.bulk-req.is-waiting .bulk-req-who { opacity: .6; }
+/* a row's state during and after the run */
+.bulk-state { margin-inline-start: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--mute); white-space: nowrap; }
+.bulk-state .ico { width: 15px; height: 15px; stroke-width: 2.8; animation: stamp-in 260ms var(--ease-out); }
+.bulk-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.bulk-state.is-sending { color: var(--accent); }
+.bulk-state.is-sending .bulk-dot { width: 12px; height: 12px; background: none; border: 2px solid var(--accent-wash); border-top-color: var(--accent); animation: bulk-spin 700ms linear infinite; }
+@keyframes bulk-spin { to { transform: rotate(360deg); } }
+.bulk-state.is-ok { color: var(--tone); }
+.bulk-state.is-fail { color: var(--bad); }
+/* beside the list */
+.bulk-main { padding: 18px 22px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bulk-decision { display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr); align-items: center; gap: 8px; }
+.bulk-from { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line-2); font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.bulk-from b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.bulk-arrow { width: 26px; height: 26px; color: var(--tone); justify-self: center; animation: bulk-arrow-nudge 1.6s var(--ease-in-out) 400ms 2; }
+@keyframes bulk-arrow-nudge { 50% { translate: -4px 0; } }
+.bulk-to { padding: 12px 14px; border-radius: 12px; font-weight: 700; font-size: 14px; color: var(--tone); background: var(--tone-w); border: 1.5px solid color-mix(in srgb, var(--tone) 40%, transparent); }
+/* the picked booking's own comment (and, after the run, its result) */
+.bulk-own { display: grid; gap: 6px; padding: 14px; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent-wash) 45%, var(--surface)); animation: bulk-own-in 220ms var(--ease-out); }
+@keyframes bulk-own-in { from { opacity: 0; transform: translateY(4px); } }
+.bulk-own .field > span { font-size: 12px; font-weight: 400; color: var(--mute); }
+.bulk-own-head { display: flex; align-items: baseline; gap: 8px; }
+.bulk-own-clear { all: unset; margin-inline-start: auto; font-size: 13px; font-weight: 600; color: var(--accent); cursor: pointer; }
+.bulk-own-clear:hover { text-decoration: underline; }
+.bulk-own-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.bulk-result { border-style: solid; }
+.bulk-result.is-fail { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: var(--bad-w); color: var(--bad); }
+/* the run's progress */
+.bulk-progress { display: grid; gap: 8px; }
+.bulk-meter { height: 8px; border-radius: 999px; background: var(--line-2); overflow: hidden; }
+.bulk-meter span { display: block; height: 100%; border-radius: inherit; background: var(--tone); transition: width var(--dur-base) var(--ease-out); }
+.modal .bulk-go { flex: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .bulk-arrow, .bulk-state .ico, .bulk-state.is-sending .bulk-dot, .bulk-own { animation: none; }
+}

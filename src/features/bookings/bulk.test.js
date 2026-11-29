@@ -134,3 +134,25 @@ describe('runEach', () => {
     expect(onSettled).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('runBulkMove comments', () => {
+  it('sends each booking its own comment when it has one, and the shared comment otherwise', async () => {
+    const { runBulkMove } = await import('./bulk');
+    const sent = {};
+    const send = async (id, body) => {
+      sent[id] = body.comment;
+      return { message: 'ok' };
+    };
+    const bookings = [1, 2, 3].map((serial) => ({ serial_number: serial, uuid: `u${serial}`, version: 1, actions: [{ status_id: 4 }] }));
+    let key = 0;
+    await runBulkMove({ targets: bookings, action: { status_id: 4 }, comment: ' הערה משותפת ', comments: { 2: 'הערה נפרדת' }, attempts: new Map(), send, newKey: () => `k${(key += 1)}`, sleep: async () => {} });
+    expect(sent).toEqual({ u1: 'הערה משותפת', u2: 'הערה נפרדת', u3: 'הערה משותפת' });
+  });
+
+  it('sends no comment when neither is given', async () => {
+    const { runBulkMove } = await import('./bulk');
+    let body;
+    await runBulkMove({ targets: [{ serial_number: 1, uuid: 'u1', version: 1, actions: [{ status_id: 3 }] }], action: { status_id: 3 }, comment: '', attempts: new Map(), send: async (_, b) => { body = b; return {}; }, newKey: () => 'k', sleep: async () => {} });
+    expect(body.comment).toBeNull();
+  });
+});

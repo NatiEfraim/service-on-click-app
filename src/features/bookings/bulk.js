@@ -70,9 +70,10 @@ const pause = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds 
 /**
  * Runs `send(item)` for every item, `concurrency` at a time. A 429 waits what the server asked (Retry-After) and sends
  * that item again; any other failure is that item's result. Never throws: resolves to [{ item, ok, value | error }] in
- * the items' order. `onSettled(result)` reports each item as it ends, `onWaiting(seconds | null)` a throttle pause.
+ * the items' order. `onStart(item)` reports an item as it is sent, `onSettled(result)` as it ends, `onWaiting(seconds |
+ * null)` a throttle pause.
  */
-export async function runEach(items, send, { concurrency = BULK_CONCURRENCY, onSettled, onWaiting, sleep = pause } = {}) {
+export async function runEach(items, send, { concurrency = BULK_CONCURRENCY, onStart, onSettled, onWaiting, sleep = pause } = {}) {
   const results = new Array(items.length);
   let next = 0;
 
@@ -95,6 +96,7 @@ export async function runEach(items, send, { concurrency = BULK_CONCURRENCY, onS
     while (next < items.length) {
       const index = next;
       next += 1;
+      onStart?.(items[index]);
       results[index] = await one(items[index]);
       onSettled?.(results[index]);
     }
@@ -124,22 +126,26 @@ export function pickAll(picked, selectableSerials) {
 }
 
 /** A booking that no longer offers the move: often because it already moved (an answer lost on its way back) or someone else decided it. */
+/** The comment a booking is sent with: its own (`comments`, by serial) when it has one, else the shared one. */
+export const commentFor = (booking, shared, comments = {}) => (Object.hasOwn(comments, booking.serial_number) ? comments[booking.serial_number] : shared);
+
 export const NOT_OFFERED = 'הקריאה כבר לא ממתינה לפעולה הזו - ייתכן שהיא כבר עודכנה. אפשר לבדוק אותה ברשימה.';
 
 /**
- * One bulk run of `action` (its status_id) with one comment over `targets`, each sent with `send(id, body, key)`
+ * One bulk run of `action` (its status_id) over `targets`, each sent with `send(id, body, key)`: with `comment`, or the
+ * booking's own comment when `comments` (serial -> text) has one
  * (bookingsApi.changeStatus). `attempts` (a Map kept across runs) holds each booking's Idempotency-Key with the body it
  * was sent with: a retry of the same body reuses it (the first try may have arrived), a changed body gets a new one, and
  * a server answer under 500 ends the attempt. A booking that no longer offers the move fails without being sent.
  * Resolves to { moved: [serial], failures: [{ booking, message }] }; never throws.
  */
-export async function runBulkMove({ targets, action, comment, attempts, send, newKey, ...options }) {
-  const text = (comment ?? '').trim();
+export async function runBulkMove({ targets, action, comment, comments = {}, attempts, send, newKey, ...options }) {
   const results = await runEach(
     targets,
     async (booking) => {
       const offered = (booking.actions ?? []).some((one) => one.status_id === action.status_id);
       if (!offered) throw new ApiError(422, NOT_OFFERED);
+      const text = (commentFor(booking, comment, comments) ?? '').trim();
       const body = { status_id: action.status_id, version: booking.version, comment: text || null };
       const fingerprint = JSON.stringify(body);
       const id = booking.uuid ?? booking.serial_number;
