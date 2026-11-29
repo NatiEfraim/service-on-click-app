@@ -120,6 +120,7 @@
 .rq-err { color: var(--bad); font-size: 13px; }
 /* how much of its limit a long text has used, under the text area */
 .rq-count { align-self: flex-end; margin-top: -2px; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; }
+<<<<<<< HEAD
 .rq-declare { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; width: fit-content; }
 .rq-declare input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
 /* a declaration whose guidelines were not opened yet: its box waits, dimmed */
@@ -136,6 +137,9 @@
 .rq-lock { display: inline-block; margin-inline-start: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); vertical-align: middle; }
 .rq-fields .rq-locked .input[readonly] { background: var(--surface-2); color: var(--ink-2); cursor: default; }
 .rq-fields .rq-locked .input[readonly]:focus { box-shadow: none; }
+=======
+.rq-declare { font-size: 14px; width: fit-content; }
+>>>>>>> daniel
 /* what the person lookup by ID number said (RequestForm): looking, found and filled, not found, not available */
 .rq-lookup { font-size: 13px; color: var(--mute); }
 .rq-lookup.found { color: var(--ok); }

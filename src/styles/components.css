@@ -136,8 +136,6 @@ select.input {
 }
 [dir="ltr"] select.input { background-position: right 12px center; }
 textarea.input { min-height: 80px; resize: vertical; }
-.check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
-.check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .err { color: var(--bad); font-size: 13px; }
 .err:empty { display: none; }
 /* a Fold (components/ui/Fold: FormError, the errors under fields): its height unfolds (grid rows 0fr -> 1fr) and it fades in; on clearing it folds and fades out.
@@ -607,3 +605,36 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
 }
 @keyframes conflict-ring { 0% { opacity: .9; transform: scale(.92); } 70%, 100% { opacity: 0; transform: scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { .conflict-badge.pulse::after { animation: none; opacity: 0; } }
+
+/* ---------- Checkbox (ui/Checkbox.jsx): a rounded box that fills with --cbx and draws its check in; a dash when partly picked */
+.cbx { --cbx: var(--accent); position: relative; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+/* the real input covers the whole control, above the drawn box: every click anywhere on it lands on the input itself */
+.cbx input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.cbx-box {
+  position: relative; display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 6px;
+  background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--cbx) 35%, var(--line));
+  box-shadow: 0 1px 2px rgb(0 0 0 / .06), inset 0 1px 0 rgb(255 255 255 / .8);
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+.cbx-box svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.cbx-check { stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset 220ms var(--ease-out) 40ms; }
+.cbx-dash { stroke-dasharray: 7; stroke-dashoffset: 7; transition: stroke-dashoffset 180ms var(--ease-out); }
+.cbx:hover .cbx-box { border-color: var(--cbx); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cbx) 12%, transparent); }
+.cbx:active .cbx-box { transform: scale(.9); }
+.cbx input:checked + .cbx-box, .cbx input:indeterminate + .cbx-box {
+  background: var(--cbx); border-color: var(--cbx);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--cbx) 35%, transparent), inset 0 1px 0 rgb(255 255 255 / .18);
+}
+.cbx input:checked + .cbx-box { animation: cbx-pop 260ms var(--ease-out); }
+.cbx input:checked + .cbx-box .cbx-check { stroke-dashoffset: 0; }
+.cbx input:indeterminate:not(:checked) + .cbx-box .cbx-dash { stroke-dashoffset: 0; }
+.cbx input[aria-invalid="true"]:not(:checked) + .cbx-box { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 14%, transparent); }
+.cbx input:focus-visible + .cbx-box { outline: 2px solid var(--cbx); outline-offset: 2px; }
+.cbx:has(input:disabled) { cursor: not-allowed; }
+.cbx input:disabled + .cbx-box { opacity: .45; box-shadow: none; }
+.cbx:has(input:disabled):hover .cbx-box { border-color: color-mix(in srgb, var(--cbx) 35%, var(--line)); box-shadow: none; }
+@keyframes cbx-pop { 40% { transform: scale(1.14); } }
+@media (prefers-reduced-motion: reduce) {
+  .cbx-box, .cbx-check, .cbx-dash { transition: none; }
+  .cbx input:checked + .cbx-box { animation: none; }
+}

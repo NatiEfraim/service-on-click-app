@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { DatePicker } from '@/components/ui/DateRangePicker';
 import { EmptyState, ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
 import { Fold } from '@/components/ui/Fold';
@@ -284,11 +285,22 @@ export function RequestForm({ found, onHome, onDone }) {
                       ) : null}
                     </label>
                     {field.kind === 'declaration' ? (
+<<<<<<< HEAD
                       // the label above is the declaration's text; the box under it ticks it (sent as "1"), once its guidelines were opened
                       <label className={`rq-declare${needsHelp ? ' waiting' : ''}`} data-tip={needsHelp ? 'יש לפתוח את ההנחיות לפני האישור' : undefined}>
                         <input type="checkbox" id={props.id} checked={values[field.id] === '1'} disabled={needsHelp} onChange={(event) => set(field.id, event.target.checked ? '1' : '')} aria-invalid={Boolean(error) || undefined} />
+=======
+                      // the label above is the declaration's text; the box under it ticks it (sent as "1")
+                      <Checkbox
+                        className="rq-declare"
+                        id={props.id}
+                        checked={values[field.id] === '1'}
+                        onChange={(event) => set(field.id, event.target.checked ? '1' : '')}
+                        aria-invalid={Boolean(error) || undefined}
+                      >
+>>>>>>> daniel
                         מאשר/ת
-                      </label>
+                      </Checkbox>
                     ) : field.kind === 'textarea' ? (
                       <>
                         <textarea className="input" rows={4} {...props} />

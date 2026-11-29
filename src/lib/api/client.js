@@ -34,11 +34,13 @@ export class ApiError extends Error {
 
 
 
-  constructor(status, message, fieldErrors = {}) {
+  constructor(status, message, fieldErrors = {}, retryAfter = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.fieldErrors = fieldErrors;
+    /** 429: the seconds the server asks to wait (its Retry-After header), or null when it did not say. */
+    this.retryAfter = retryAfter;
   }
 
   get unauthenticated() {
@@ -56,6 +58,10 @@ export class ApiError extends Error {
   }
   get offline() {
     return this.status === 0;
+  }
+  /** 429: too many requests in the last minute; wait `retryAfter` seconds and send again. */
+  get throttled() {
+    return this.status === 429;
   }
 }
 
@@ -87,7 +93,7 @@ export function toApiError(error) {
   const response = (error).response;
   if (!response) return new ApiError(0, FALLBACK_MESSAGE[0]);
 
-  const { status, data } = response;
+  const { status, data, headers } = response;
   let message = null;
 
   if (typeof data === 'string') {
@@ -99,7 +105,8 @@ export function toApiError(error) {
     message ??= firstHebrewFieldError(body.errors);
   }
 
-  return new ApiError(status, message ?? fallbackFor(status), normalizeFieldErrors((data)?.errors));
+  const wait = Number(headers?.['retry-after']);
+  return new ApiError(status, message ?? fallbackFor(status), normalizeFieldErrors((data)?.errors), Number.isFinite(wait) && wait >= 0 ? wait : null);
 }
 
 

@@ -33,6 +33,7 @@ import { Reveal } from '@/components/ui/Reveal';
 import { hasOwnRoute } from '@/lib/routeTypes';
 import { ListEnd } from '@/components/ui/ListEnd';
 import { useBookingPages } from '@/features/bookings/useBookingPages';
+import { useBulkActions } from '@/features/bookings/useBulkActions';
 
 /** The assigned handler of a route type's request (the API's assigned_to): everyone's, mine, nobody's. */
 const ASSIGNED_OPTIONS = [
@@ -88,6 +89,8 @@ export function RequestsScreen() {
   // in once - the list never blinks out first. A reload for the same filters (after a decision) or a next page replaces
   // the rows in place: only a change of filters fades.
   const filtersKey = JSON.stringify(apiParams);
+  // several bookings decided together (up to 25); new filters drop the pick
+  const bulk = useBulkActions(rows, filtersKey, { decideMany: action.decideMany });
   const settled = !query.isPlaceholderData && query.data !== undefined;
 
   // The card ends at the bottom of the window and the list takes what the toolbar and filters leave, so only the list
@@ -234,14 +237,17 @@ export function RequestsScreen() {
             </div>
           ) : hasRows ? (
             // the next page loads as the bottom of the list scrolls into view
+            <>
+            {bulk.bar}
             <div ref={scroller} className="queue-scroll">
               <div className="tickets" aria-busy={query.isFetching || undefined}>
                 {rows.map((row) => (
-                  <Ticket key={row.serial_number} booking={row} onAction={action.start} outcome={action.outcomes[row.serial_number]} showSelectedIdentity={false} />
+                  <Ticket key={row.serial_number} booking={row} onAction={action.start} outcome={action.outcomes[row.serial_number]} showSelectedIdentity={false} select={bulk.select(row)} />
                 ))}
               </div>
               <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage}>{`הוצגו כל ${total} הקריאות.`}</ListEnd>
             </div>
+            </>
           ) : (
             <div className="fade-in">
               <EmptyState title="אין קריאות שמתאימות לסינון.">אפשר לבחור תצוגה אחרת או לנקות את הסינון.</EmptyState>
@@ -250,6 +256,7 @@ export function RequestsScreen() {
         </div>
       </section>
       {action.dialog}
+      {bulk.dialog}
     </div>
   );
 }

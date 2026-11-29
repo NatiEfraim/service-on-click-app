@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Chip, NeedsDecision, StatusChip } from '@/components/ui/Chips';
 import { Icon } from '@/components/ui/Icon';
 import { RowConflictDialog } from '@/features/bookings/RowConflictDialog';
@@ -52,8 +53,11 @@ function useCoveredBox(ref, selected) {
   return selected ? box : null;
 }
 
-/** One booking in a list, with the decisions available right now; `entering` marks a row that just arrived in the list. */
-export function Ticket({ booking: given, showActions = true, onAction, outcome, entering = false, showSelectedIdentity = true }) {
+/**
+ * One booking in a list, with the decisions available right now; `entering` marks a row that just arrived in the list.
+ * `select` ({ checked, disabled, tip, onChange }, from useBulkActions) adds a box to pick it for a bulk decision.
+ */
+export function Ticket({ booking: given, showActions = true, onAction, outcome, entering = false, showSelectedIdentity = true, select }) {
   // ביטחון מידע / תקשוב named by their one handler, wherever the booking came from (the dashboard's oldest too)
   const booking = topicBooking(given);
   const { catalog, me, unitName, can } = useSession();
@@ -175,16 +179,27 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
     <>
       <div
         ref={ref}
-        className={`ticket${outcome ? ` leaving ${outcome}` : ''}${lifted ? ' selected' : ''}${selected && !showSelectedIdentity ? ' hide-selected-identity' : ''}${covered ? ' covered' : ''}`}
+        className={`ticket${select ? ' selectable' : ''}${select?.checked ? ' picked' : ''}${outcome ? ` leaving ${outcome}` : ''}${lifted ? ' selected' : ''}${selected && !showSelectedIdentity ? ' hide-selected-identity' : ''}${covered ? ' covered' : ''}`}
         aria-current={selected ? 'true' : undefined}
         aria-hidden={outcome || covered ? true : undefined}
         inert={covered ? true : undefined}
         style={{ '--dc': domainColor(booking.booking_type_id), '--stamp-ms': `${ROW_STAMP_MS}ms` }}
         onClick={(event) => {
-          if ((event.target).closest('button, a')) return;
+          if ((event.target).closest('button, a, label, input')) return;
           open();
         }}
       >
+        {select ? (
+          // in the booking's domain colour
+          <Checkbox
+            className="ticket-pick"
+            tip={select.tip}
+            checked={select.checked}
+            disabled={select.disabled}
+            aria-label={`בחירת קריאה ${booking.serial_number} לפעולה משותפת`}
+            onChange={select.onChange}
+          />
+        ) : null}
         {identity(false)}
         {side}
         {outcome ? (
