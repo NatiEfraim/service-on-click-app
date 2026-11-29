@@ -285,20 +285,16 @@ export function RequestForm({ found, onHome, onDone }) {
                       ) : null}
                     </label>
                     {field.kind === 'declaration' ? (
-<<<<<<< HEAD
                       // the label above is the declaration's text; the box under it ticks it (sent as "1"), once its guidelines were opened
-                      <label className={`rq-declare${needsHelp ? ' waiting' : ''}`} data-tip={needsHelp ? 'יש לפתוח את ההנחיות לפני האישור' : undefined}>
-                        <input type="checkbox" id={props.id} checked={values[field.id] === '1'} disabled={needsHelp} onChange={(event) => set(field.id, event.target.checked ? '1' : '')} aria-invalid={Boolean(error) || undefined} />
-=======
-                      // the label above is the declaration's text; the box under it ticks it (sent as "1")
                       <Checkbox
-                        className="rq-declare"
+                        className={`rq-declare${needsHelp ? ' waiting' : ''}`}
+                        tip={needsHelp ? 'יש לפתוח את ההנחיות לפני האישור' : undefined}
                         id={props.id}
                         checked={values[field.id] === '1'}
+                        disabled={needsHelp}
                         onChange={(event) => set(field.id, event.target.checked ? '1' : '')}
                         aria-invalid={Boolean(error) || undefined}
                       >
->>>>>>> daniel
                         מאשר/ת
                       </Checkbox>
                     ) : field.kind === 'textarea' ? (
