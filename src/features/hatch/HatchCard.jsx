@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Seg } from '@/components/ui/Controls';
 import { Notice } from '@/components/ui/Feedback';
 import { ApiError } from '@/lib/api/client';
@@ -72,10 +73,14 @@ export function HatchCard({ title, hint, button, run, read, withForce = true, ch
             </fieldset>
           ) : null}
           {withForce ? (
-            <label className="check" data-tip={forceApplies ? undefined : 'במסלול ישירות ל-bucket אין לכך משמעות'}>
-              <input type="checkbox" checked={force} disabled={mutation.isPending || !forceApplies} onChange={(event) => setForce(event.target.checked)} />
+            <Checkbox
+              tip={forceApplies ? undefined : 'במסלול ישירות ל-bucket אין לכך משמעות'}
+              checked={force}
+              disabled={mutation.isPending || !forceApplies}
+              onChange={(event) => setForce(event.target.checked)}
+            >
               {forceLabel}
-            </label>
+            </Checkbox>
           ) : null}
           <Button variant="primary" loading={mutation.isPending} onClick={() => mutation.mutate()}>
             {button}

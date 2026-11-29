@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api/client';
+import { bulkActions, canBulkSelect, runEach } from './bulk';
+
+const action = (status_id, extra = {}) => ({ status_id, label: String(status_id), comment_required: false, ...extra });
+const booking = (serial, actions, extra = {}) => ({ serial_number: serial, booking_type_id: 1, actions, ...extra });
+
+describe('bulkActions', () => {
+  const ids = (moves) => moves.map((move) => move.status_id);
+  const targets = (moves, status) => moves.find((move) => move.status_id === status).targets.map((one) => one.serial_number);
+
+  it('offers every move any picked booking offers, each with the bookings that offer it', () => {
+    // a control officer's booking (17 / 18 / 19) and a domain commander's (3 / 4 / 19)
+    const officer = booking(1, [action(17, { label: 'אישור והעברה לגורם המטפל' }), action(18, { label: 'דחייה' }), action(19, { label: 'העבר לממתין לגורם חיצוני' })]);
+    const commander = booking(2, [action(3, { label: 'אישור סופי' }), action(4, { label: 'דחייה סופית' }), action(19, { label: 'העבר לממתין לגורם חיצוני' })]);
+    const moves = bulkActions([officer, commander]);
+    expect(ids(moves).sort((a, b) => a - b)).toEqual([3, 4, 17, 18, 19]);
+    expect(targets(moves, 19)).toEqual([1, 2]);
+    expect(targets(moves, 17)).toEqual([1]);
+    expect(targets(moves, 3)).toEqual([2]);
+  });
+
+  it('puts the moves forward first and the rejections last', () => {
+    const one = booking(1, [action(4), action(3), action(8), action(19)]);
+    const moves = bulkActions([one]);
+    expect(moves[0].status_id).toBe(3);
+    expect(moves.at(-1).status_id).toBe(4);
+  });
+
+  it('merges one target status under one button (an infosec request labels 3 its own way)', () => {
+    const route = booking(1, [action(3, { label: 'אישור סופי' })]);
+    const infosec = booking(2, [action(3, { label: 'אישור הבקשה' })], { booking_type_id: 15 });
+    const moves = bulkActions([route, infosec]);
+    expect(moves).toHaveLength(1);
+    expect(targets(moves, 3)).toEqual([1, 2]);
+  });
+
+  it('tells apart two moves that share a label by their target status', () => {
+    const officer = booking(1, [action(18, { label: 'דחייה' })]);
+    const vice = booking(2, [action(16, { label: 'דחייה' })]);
+    const names = { 16: 'נדחה ע"י מש"ק', 18: 'נדחה ע"י קצין בקרה' };
+    expect(bulkActions([officer, vice], (id) => names[id]).map((move) => move.label).sort()).toEqual(['דחייה (נדחה ע"י מש"ק)', 'דחייה (נדחה ע"י קצין בקרה)']);
+  });
+
+  it('asks for a comment when any target requires it', () => {
+    const a = booking(1, [action(4)]);
+    const b = booking(2, [action(4, { comment_required: true })]);
+    expect(bulkActions([a, b])[0].comment_required).toBe(true);
+  });
+
+  it('leaves a booking out of a move that is disabled on it, and every booking out of a move that asks for fields', () => {
+    const a = booking(1, [action(3), action(101, { required_fields: [7] })]);
+    const b = booking(2, [action(3, { enabled: false })]);
+    const moves = bulkActions([a, b]);
+    expect(ids(moves)).toEqual([3]);
+    expect(targets(moves, 3)).toEqual([1]);
+  });
+
+  it('marks a move that clears handler fields on any target', () => {
+    const a = booking(1, [action(102)]);
+    const b = booking(2, [action(102, { clears_fields: [5] })]);
+    expect(bulkActions([a, b])[0].clearsFields).toBe(true);
+  });
+
+  it('offers nothing for an empty selection', () => {
+    expect(bulkActions([])).toEqual([]);
+  });
+});
+
+describe('canBulkSelect', () => {
+  it('needs at least one move that fits a bulk run', () => {
+    expect(canBulkSelect(booking(1, [action(3)]))).toBe(true);
+    expect(canBulkSelect(booking(1, []))).toBe(false);
+    expect(canBulkSelect(booking(1, [action(101, { required_fields: [7] })]))).toBe(false);
+  });
+
+  it('never selects a booking with an open sync conflict', () => {
+    expect(canBulkSelect(booking(1, [action(3)], { has_conflict: true }))).toBe(false);
+  });
+});
+
+describe('runEach', () => {
+  it('returns every item’s result in order, failures included', async () => {
+    const send = async (n) => {
+      if (n === 2) throw new ApiError(409, 'השתנתה');
+      return n * 10;
+    };
+    const results = await runEach([1, 2, 3], send);
+    expect(results.map((r) => r.ok)).toEqual([true, false, true]);
+    expect(results[0].value).toBe(10);
+    expect(results[1].error.status).toBe(409);
+  });
+
+  it('never has more than `concurrency` items in flight', async () => {
+    let inFlight = 0;
+    let most = 0;
+    const send = async () => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight -= 1;
+    };
+    await runEach(Array.from({ length: 10 }, (_, i) => i), send, { concurrency: 3 });
+    expect(most).toBe(3);
+  });
+
+  it('waits out a 429 for the seconds the server asked, then sends again', async () => {
+    let calls = 0;
+    const send = async () => {
+      calls += 1;
+      if (calls === 1) throw new ApiError(429, 'בקשות מרובות', {}, 7);
+      return 'done';
+    };
+    const sleep = vi.fn(async () => {});
+    const onWaiting = vi.fn();
+    const [result] = await runEach(['x'], send, { sleep, onWaiting });
+    expect(result).toMatchObject({ ok: true, value: 'done' });
+    expect(sleep).toHaveBeenCalledWith(7);
+    expect(onWaiting.mock.calls).toEqual([[7], [null]]);
+  });
+
+  it('gives up on an item that stays throttled, and reports it as failed', async () => {
+    const send = async () => {
+      throw new ApiError(429, 'בקשות מרובות');
+    };
+    const [result] = await runEach(['x'], send, { sleep: async () => {} });
+    expect(result.ok).toBe(false);
+    expect(result.error.throttled).toBe(true);
+  });
+
+  it('reports each item as it ends', async () => {
+    const onSettled = vi.fn();
+    await runEach([1, 2], async (n) => n, { onSettled });
+    expect(onSettled).toHaveBeenCalledTimes(2);
+  });
+});

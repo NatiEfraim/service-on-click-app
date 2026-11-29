@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { DatePicker } from '@/components/ui/DateRangePicker';
 import { EmptyState, ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
 import { Fold } from '@/components/ui/Fold';
@@ -260,10 +261,15 @@ export function RequestForm({ found, onHome, onDone }) {
                     </label>
                     {field.kind === 'declaration' ? (
                       // the label above is the declaration's text; the box under it ticks it (sent as "1")
-                      <label className="rq-declare">
-                        <input type="checkbox" id={props.id} checked={values[field.id] === '1'} onChange={(event) => set(field.id, event.target.checked ? '1' : '')} aria-invalid={Boolean(error) || undefined} />
+                      <Checkbox
+                        className="rq-declare"
+                        id={props.id}
+                        checked={values[field.id] === '1'}
+                        onChange={(event) => set(field.id, event.target.checked ? '1' : '')}
+                        aria-invalid={Boolean(error) || undefined}
+                      >
                         מאשר/ת
-                      </label>
+                      </Checkbox>
                     ) : field.kind === 'textarea' ? (
                       <>
                         <textarea className="input" rows={4} {...props} />

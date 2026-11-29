@@ -79,6 +79,27 @@
 .ticket-stamp .ico { width: 30px; height: 30px; stroke-width: 2.8; animation: stamp-in calc(var(--stamp-ms, 300ms) * 0.5) var(--ease-out) calc(var(--stamp-ms, 300ms) * 0.1) both; }
 @keyframes stamp-in { from { opacity: 0; transform: scale(0.6); } }
 .ticket:hover { background: var(--hover); }
+/* bulk decisions (useBulkActions): a box at the row's start picks it; the bar above the list acts on the picked rows */
+.ticket.selectable { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+/* a picked row is tinted with its domain colour (its box is filled with it); the open row's own look (.selected) wins */
+.ticket.picked { background: color-mix(in srgb, var(--dc) 9%, var(--surface)); }
+.ticket.picked:hover { background: color-mix(in srgb, var(--dc) 14%, var(--surface)); }
+/* the box's hit area is the whole strip at the row's start: its full height, from the row's edge (over its padding) to
+   halfway into the gap before the picture, so a click near the box picks the row instead of opening it */
+.ticket-pick {
+  --cbx: var(--dc); align-self: stretch; justify-content: center;
+  margin-block: -13px; padding-block: 13px;
+  margin-inline: -18px -7px; padding-inline: 18px 7px;
+}
+.bulk-bar-wrap { flex: none; }
+.bulk-bar-row { transition: background-color 240ms var(--ease-out); display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 18px; border-bottom: 1px solid var(--line-2); flex-wrap: wrap; }
+.bulk-bar-row.active { background: var(--accent-wash); }
+.bulk-bar-row .bulk-all { font-weight: 600; font-size: 14px; }
+.bulk-progress { display: grid; gap: 8px; }
+.bulk-progress .bulk-bar { height: 6px; border-radius: 3px; background: var(--line-2); overflow: hidden; }
+.bulk-progress .bulk-bar span { display: block; height: 100%; background: var(--accent); transition: width var(--dur-base) var(--ease-out); }
+.bulk-failures { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; max-height: 260px; overflow: auto; }
+.bulk-failures li { padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; }
 .ticket .t1 { font-weight: 700; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ticket .t2 { font-size: 13px; color: var(--mute); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
 .ticket .ticket-open { all: unset; cursor: pointer; display: inline-flex; gap: 8px; align-items: baseline; }
@@ -118,6 +139,7 @@ img.dico { width: 18px; height: 18px; object-fit: contain; flex: none; vertical-
 .clip .ico { width: 14px; height: 14px; }
 @media (max-width: 980px) {
   .ticket { grid-template-columns: auto minmax(0, 1fr); }
+  .ticket.selectable { grid-template-columns: auto auto minmax(0, 1fr); }
   .ticket .side { grid-column: 1 / -1; flex-wrap: wrap; }
 }
 
@@ -602,7 +624,7 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .hatch-stack .card-body > .seg { margin-bottom: 12px; }
 .hatch-filters { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: inherit; transition: opacity var(--dur-fast) ease; }
 .hatch-filters:disabled { opacity: .5; }
-.hatch-form .check:has(input:disabled) { opacity: .5; }
+.hatch-form .cbx:has(input:disabled) { opacity: .5; }
 .report-export { display: inline-flex; align-items: center; gap: 12px; margin-inline-start: auto; }
 
 /* the two sync cards keep their own height; opening a file grows only its own card */
@@ -901,3 +923,12 @@ tr[data-preview-row] > td > * { transition: opacity 200ms var(--ease-out); }
 
 /* a single button across the row's two action columns (the conflict's "להכרעה") */
 .ticket .acts .acts-wide { grid-column: 1 / -1; }
+/* the bar's moves (useBulkActions): they rise in one by one as picking starts, and fold away together when it is cleared */
+.bulk-actions { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; flex-wrap: wrap; min-width: 0; }
+.bulk-actions { animation: bulk-actions-in 220ms var(--ease-out); }
+.bulk-actions.closing { animation: bulk-actions-out 200ms var(--ease-out) forwards; pointer-events: none; }
+@keyframes bulk-actions-in { from { opacity: 0; } }
+@keyframes bulk-actions-out { to { opacity: 0; transform: translateY(-3px); } }
+.bulk-action { display: inline-flex; }
+.bulk-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-inline-start: 6px; border-radius: 9px; background: color-mix(in srgb, currentColor 18%, transparent); font-size: 11px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .bulk-actions.closing { animation-name: fade-out-only; } @keyframes fade-out-only { to { opacity: 0; } } .bulk-bar-row { transition: none; } }
