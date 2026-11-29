@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Select } from '@/components/ui/Select';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { FieldError, FormError } from '@/components/ui/Feedback';
+import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { Seg } from '@/components/ui/Controls';
 import { FormDialog } from '@/components/ui/FormDialog';
@@ -43,6 +43,7 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
   const [extras, setExtras] = useState([]);
   const [problem, setProblem] = useState('');
   const [codeProblem, setCodeProblem] = useState('');
+  const { a11y, error: fieldError } = fieldErrors(ids, { name: problem, code: codeProblem });
   const [error, setError] = useState('');
   const savedCode = option?.code ?? '';
 
@@ -118,8 +119,7 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
           maxLength={50}
           value={name}
           autoFocus
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={`${ids}-err`}
+          {...a11y('name')}
           onChange={(event) => {
             setName(event.target.value);
             setProblem('');
@@ -156,17 +156,14 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
           maxLength={50}
           value={code}
           placeholder="secret, career…"
-          aria-invalid={codeProblem ? true : undefined}
-          aria-describedby={`${ids}-code-err`}
+          {...a11y('code')}
           onChange={(event) => {
             setCode(event.target.value);
             setCodeProblem('');
           }}
         />
       </Field>
-      <FieldError id={`${ids}-code-err`}>
-        {codeProblem}
-      </FieldError>
+      {fieldError('code')}
       <p className="small muted" style={{ margin: 0 }}>
         מזהה קבוע של האפשרות למערכת (אותיות באנגלית, ספרות, קו תחתון ומקף), שאינו משתנה כששמה משתנה.
       </p>
@@ -197,9 +194,7 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
         </div>
       ) : null}
 
-      <FieldError id={`${ids}-err`}>
-        {problem}
-      </FieldError>
+      {fieldError('name')}
       <p className="small muted" style={{ margin: 0 }}>
         השינוי נשמר מיד ונרשם בהיסטוריית השינויים.
       </p>

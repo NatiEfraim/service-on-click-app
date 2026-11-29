@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { FieldError, FormError } from '@/components/ui/Feedback';
+import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { Seg } from '@/components/ui/Controls';
 import { settingsApi } from '@/lib/api/endpoints';
@@ -26,6 +26,7 @@ export function StatementTab({ unitId, bookingTypeId, settings }) {
   const [active, setActive] = useState(server?.is_active ?? false);
   const [showTime, setShowTime] = useState(String(server?.show_time ?? 1));
   const [problem, setProblem] = useState('');
+  const { a11y, error: statementFieldError } = fieldErrors(ids, { statement: problem });
   const [error, setError] = useState('');
 
   // sync with the server value, adjusted during render
@@ -65,8 +66,7 @@ export function StatementTab({ unitId, bookingTypeId, settings }) {
           rows={5}
           value={text}
           disabled={!canEdit}
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={`${ids}-err`}
+          {...a11y('statement')}
           placeholder={canEdit ? 'אין הצהרה' : undefined}
           onChange={(event) => {
             setText(event.target.value);
@@ -74,9 +74,7 @@ export function StatementTab({ unitId, bookingTypeId, settings }) {
           }}
         />
       </Field>
-      <FieldError id={`${ids}-err`}>
-        {problem}
-      </FieldError>
+      {statementFieldError('statement')}
       {placeholders.length ? (
         <span className="small muted">
           אפשר לשלב בנוסח ערכים מהגדרות התפעול:{' '}

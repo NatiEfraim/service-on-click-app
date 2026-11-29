@@ -5,7 +5,7 @@ import { Select } from '@/components/ui/Select';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Seg } from '@/components/ui/Controls';
-import { FieldError, FormError } from '@/components/ui/Feedback';
+import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { settingsApi } from '@/lib/api/endpoints';
@@ -24,6 +24,9 @@ const COL_SPANS = [
   { value: 2, label: 'חצי שורה (2 מתוך 4)' },
   { value: 4, label: 'שורה שלמה (4 מתוך 4)' },
 ];
+
+/** A field error message drawn animated. */
+const animated = (message) => <AnimatedText>{message}</AnimatedText>;
 
 /**
  * Add or edit a field. An edit sends only the changed values with the shown `version` (stale means 409).
@@ -49,6 +52,7 @@ export function FieldDialog({ unitId, bookingTypeId, settings, field, onClose })
   const [colSpan, setColSpan] = useState(Number(field?.col_span) || 1);
   const [nameError, setNameError] = useState('');
   const [optionsError, setOptionsError] = useState('');
+  const { a11y, error: fieldError } = fieldErrors(ids, { name: nameError, options: optionsError });
   const [error, setError] = useState('');
 
   const currentType = fieldTypes.find((type) => type.id === typeId);
@@ -132,17 +136,14 @@ export function FieldDialog({ unitId, bookingTypeId, settings, field, onClose })
           className="input"
           maxLength={50}
           value={name}
-          aria-invalid={nameError ? true : undefined}
-          aria-describedby={`${ids}-name-err`}
+          {...a11y('name')}
           onChange={(event) => {
             setName(event.target.value);
             if (nameError) setNameError('');
           }}
         />
       </Field>
-      <FieldError id={`${ids}-name-err`}>
-        <AnimatedText>{nameError}</AnimatedText>
-      </FieldError>
+      {fieldError('name', animated)}
 
       <div className="field st-types">
         <label htmlFor={`${ids}-type`}>סוג השדה</label>
@@ -192,17 +193,14 @@ export function FieldDialog({ unitId, bookingTypeId, settings, field, onClose })
               className="input"
               rows={4}
               value={optionsText}
-              aria-invalid={optionsError ? true : undefined}
-              aria-describedby={`${ids}-opt-err`}
+              {...a11y('options')}
               onChange={(event) => {
                 setOptionsText(event.target.value);
                 if (optionsError) setOptionsError('');
               }}
             />
           </Field>
-          <FieldError id={`${ids}-opt-err`}>
-            <AnimatedText>{optionsError}</AnimatedText>
-          </FieldError>
+          {fieldError('options', animated)}
         </>
       ) : null}
       {!isNew && currentType?.has_options ? (

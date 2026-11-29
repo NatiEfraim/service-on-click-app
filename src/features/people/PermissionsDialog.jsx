@@ -4,7 +4,7 @@ import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Select } from '@/components/ui/Select';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { EmptyState, ErrorNotice, FieldError, FormError, Loading, Notice } from '@/components/ui/Feedback';
+import { EmptyState, ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { ApiError } from '@/lib/api/client';
@@ -206,7 +206,7 @@ export function PermissionsDialog({ target, onClose }) {
   const unitLabel = personData ? (personData.unit_name ?? unitName(personData.unit_id)) : '';
   const ownRowClosed = !me.is_super_admin && target.uuid === me.user.uuid;
   const busy = mutation.isPending;
-  const reasonErrorId = `${ids}-reason-error`;
+  const { a11y: reasonA11y, error: reasonFieldError } = fieldErrors(ids, { reason: reasonProblem });
 
   // The domains table's box gets the room the window has left: the window's cap (88% of the screen) minus all its other
   // parts. Those do not depend on the box's own height, so setting it never changes the sum again (no loop), and the
@@ -335,8 +335,7 @@ export function PermissionsDialog({ target, onClose }) {
               maxLength={REASON_MAX}
               placeholder='לדוגמה: מינוי למש"ק תחום המזון'
               aria-required="true"
-              aria-invalid={reasonProblem ? true : undefined}
-              aria-describedby={reasonProblem ? reasonErrorId : undefined}
+              {...reasonA11y('reason')}
               disabled={busy}
               onChange={(event) => {
                 setReason(event.target.value);
@@ -344,9 +343,7 @@ export function PermissionsDialog({ target, onClose }) {
               }}
             />
             </Field>
-            <FieldError id={reasonErrorId}>
-            {reasonProblem}
-            </FieldError>
+            {reasonFieldError('reason')}
           </Reveal>
 
           {alreadySaved ? <Notice tone="warn">{alreadySaved}</Notice> : null}

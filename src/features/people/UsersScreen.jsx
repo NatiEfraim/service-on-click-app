@@ -20,6 +20,7 @@ import { LOAD_AHEAD_PX } from '@/features/queue/constants';
 import { matchesSearch, parseSearch } from './search';
 import './people.css';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
+import { ListEnd } from '@/components/ui/ListEnd';
 
 
 
@@ -132,16 +133,9 @@ export function UsersScreen() {
             {allRows.length ? (
               <div ref={scroller} className="queue-scroll">
                 <PeopleTable rows={allRows} onOpen={openPermissions} />
-                <div ref={sentinel} />
-                {isFetchingNextPage ? (
-                  <div className="card-body">
-                    <Loading rows={2} />
-                  </div>
-                ) : hasNextPage ? null : allRows.length > PAGE_SIZE ? (
-                  <div className="pager">
-                    <span>הוצגו כל {allRows.length} המשתמשים.</span>
-                  </div>
-                ) : null}
+                <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage}>
+                  {allRows.length > PAGE_SIZE ? `הוצגו כל ${allRows.length} המשתמשים.` : null}
+                </ListEnd>
               </div>
             ) : (
               <EmptyState title="לא נמצאו משתמשים">אפשר לנסות שם אחר או מספר אישי אחר.</EmptyState>

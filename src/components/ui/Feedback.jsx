@@ -61,6 +61,22 @@ export function FieldError({ id, children }) {
   );
 }
 
+/**
+ * A form's field errors wired to their inputs: `a11y(name)` goes on the input (aria-invalid, and aria-describedby
+ * while it has an error), `error(name)` renders that field's FieldError (`render` draws the message, e.g. animated).
+ * `errors` maps a field name to its message.
+ */
+export function fieldErrors(formId, errors) {
+  const idOf = (name) => `${formId}-${name}-error`;
+  return {
+    a11y: (name) => ({
+      'aria-invalid': errors[name] ? true : undefined,
+      'aria-describedby': errors[name] ? idOf(name) : undefined,
+    }),
+    error: (name, render = (message) => message) => <FieldError id={idOf(name)}>{render(errors[name])}</FieldError>,
+  };
+}
+
 export function EmptyState({ title, children }) {
   return (
     <div className="empty">

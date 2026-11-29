@@ -1,6 +1,6 @@
 'use client';
 
-import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
@@ -15,10 +15,11 @@ import { bookingsReportApi } from '@/lib/api/endpoints';
 import { fmtDateTime } from '@/lib/format';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { useSession } from '@/providers/SessionProvider';
-import { usePublishDrawerList } from '@/features/bookings/drawerList';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { downloadBlob } from '@/lib/export/download';
 import { bookingKey } from '@/features/bookings/useBookingDrawer';
+import { ListEnd } from '@/components/ui/ListEnd';
+import { useBookingPages } from '@/features/bookings/useBookingPages';
 
 const PER_PAGE = 25;
 /** The table never gets shorter than this when the window is small. */
@@ -47,17 +48,8 @@ export function BookingsReportScreen() {
 
   // only the filters that are set go to the server; pages load as the table scrolls
   const sent = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''));
-  const query = useInfiniteQuery({
-    queryKey: ['reports', 'bookings', sent],
-    queryFn: ({ pageParam, signal }) => bookingsReportApi.list({ ...sent, page: pageParam, per_page: PER_PAGE }, signal),
-    initialPageParam: 1,
-    getNextPageParam: (last) => (last.meta.page < last.meta.last_page ? last.meta.page + 1 : undefined),
-    placeholderData: (previous) => previous,
-  });
-  const rows = query.data?.pages.flatMap((page) => page.data) ?? [];
-  const meta = query.data?.pages[0]?.meta;
   // the drawer steps through these rows (‹ › and ↑ ↓), in this order
-  usePublishDrawerList(rows.map(bookingKey), { total: meta?.total ?? null, hasMore: Boolean(query.hasNextPage), loadMore: () => void query.fetchNextPage() });
+  const { query, rows, meta } = useBookingPages(['reports', 'bookings', sent], (page, signal) => bookingsReportApi.list({ ...sent, page, per_page: PER_PAGE }, signal));
 
   // the card ends at the window's bottom and only the table scrolls inside it
   const card = useRef(null);
@@ -145,8 +137,7 @@ export function BookingsReportScreen() {
                   ))}
                 </tbody>
               </table>
-              <div ref={sentinel} />
-              {isFetchingNextPage ? <div className="card-body"><Loading rows={2} /></div> : null}
+              <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={query.hasNextPage} />
             </div>
           </div>
         )}

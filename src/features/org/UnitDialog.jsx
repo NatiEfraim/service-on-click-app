@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { FieldError, FormError } from '@/components/ui/Feedback';
+import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { orgApi } from '@/lib/api/endpoints';
@@ -33,6 +33,8 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
     onHandled: onClose,
   });
 
+  const { a11y, error } = fieldErrors(formId, errors);
+
   function submit(event) {
     event.preventDefault();
     setFormError('');
@@ -63,14 +65,11 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
                 maxLength={CODE_MAX}
                 readOnly={unit !== null}
                 autoComplete="off"
-                aria-invalid={errors.code ? true : undefined}
-                aria-describedby={`${formId}-code-error`}
+                {...a11y('code')}
                 onChange={(event) => setCode(cleanCode(event.target.value))}
               />
             </Field>
-            <FieldError id={`${formId}-code-error`}>
-              {errors.code}
-            </FieldError>
+            {error('code')}
           </div>
           <div>
             <Field label="שם היחידה (פנימי)">
@@ -80,14 +79,11 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
                 maxLength={NAME_MAX}
                 autoComplete="off"
                 placeholder="למשל: כנף צפון"
-                aria-invalid={errors.name ? true : undefined}
-                aria-describedby={`${formId}-name-error`}
+                {...a11y('name')}
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
-            <FieldError id={`${formId}-name-error`}>
-              {errors.name}
-            </FieldError>
+            {error('name')}
           </div>
         </div>
         <p className="small muted" style={{ margin: 0 }}>

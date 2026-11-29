@@ -1,6 +1,5 @@
 'use client';
 
-import { useInfiniteQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Ticket } from '@/components/booking/Ticket';
@@ -20,9 +19,9 @@ import { useDebounced } from '@/lib/useDebounced';
 import { useSession } from '@/providers/SessionProvider';
 import { CARD_EDGE, LOAD_AHEAD_PX, MIN_LIST_HEIGHT, PAGE_SIZE, SEARCH_DELAY_MS } from './constants';
 import { DomainFilter } from './DomainFilter';
-import { usePublishDrawerList } from '@/features/bookings/drawerList';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
-import { bookingKey } from '@/features/bookings/useBookingDrawer';
+import { ListEnd } from '@/components/ui/ListEnd';
+import { useBookingPages } from '@/features/bookings/useBookingPages';
 
 /** Bookings waiting for this user (`mine=1`), longest-waiting first; searched and filtered by stage on the server, 25 at a time. */
 export function QueueScreen() {
@@ -40,18 +39,8 @@ export function QueueScreen() {
   const [to, setTo] = useState('');
 
   const params = { mine: true, open_only: true, per_page: PAGE_SIZE, sort: 'stage_age_hours', dir: 'desc', q, stage, types, from, to };
-  const query = useInfiniteQuery({
-    queryKey: [...keys.bookingList(params), 'infinite'],
-    queryFn: ({ pageParam, signal }) => bookingsApi.list({ ...params, page: pageParam }, signal),
-    initialPageParam: 1,
-    getNextPageParam: (last) => (last.meta.page < last.meta.last_page ? last.meta.page + 1 : undefined),
-    placeholderData: (previous) => previous,
-  });
-
-  const rows = query.data?.pages.flatMap((page) => page.data) ?? [];
-  const total = query.data?.pages[0]?.meta.total ?? 0;
-  // the drawer steps through these rows (‹ › and ↑ ↓), in this order
-  usePublishDrawerList(rows.map(bookingKey), { total: total || null, hasMore: Boolean(query.hasNextPage), loadMore: () => void query.fetchNextPage() });
+  // pages load as the list scrolls; the drawer steps through these rows in this order
+  const { query, rows, total } = useBookingPages([...keys.bookingList(params), 'infinite'], (page, signal) => bookingsApi.list({ ...params, page }, signal));
   const filtered = Boolean(q || stage || types || from || to);
   const baseTitle = me.is_handler_only ? 'הקריאות שלי לטיפול' : 'ממתין לטיפולי';
   const title = types ? `${baseTitle}: ${typeName(Number(types))}` : baseTitle;
@@ -147,16 +136,9 @@ export function QueueScreen() {
                   <Ticket key={row.serial_number} booking={row} onAction={action.start} outcome={action.outcomes[row.serial_number]} />
                 ))}
               </div>
-              <div ref={sentinel} />
-              {isFetchingNextPage ? (
-                <div className="card-body">
-                  <Loading rows={2} />
-                </div>
-              ) : hasNextPage ? null : rows.length > PAGE_SIZE ? (
-                <div className="pager">
-                  <span>הוצגו כל {total} הקריאות.</span>
-                </div>
-              ) : null}
+              <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage}>
+                {rows.length > PAGE_SIZE ? `הוצגו כל ${total} הקריאות.` : null}
+              </ListEnd>
             </div>
           </>
         )}

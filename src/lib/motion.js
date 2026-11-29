@@ -15,6 +15,9 @@ export const RESIZE_MS = 260;
 /** Strong ease-in-out: something already on screen changing size or moving (`--ease-in-out` in tokens.css). */
 export const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
 
+/** Ease-out that overshoots a little and settles: a landing with a small bounce (the category pictures). */
+export const EASE_BACK = 'cubic-bezier(.34, 1.56, .64, 1)';
+
 /** A dialog fading out after it closed (`Modal`). */
 export const DIALOG_EXIT_MS = 150;
 

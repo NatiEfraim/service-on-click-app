@@ -1,4 +1,5 @@
-import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { EASE_BACK, EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { poseNow, sceneAnimator, scenePart, sceneParts, transformNow } from './sceneKit';
 
 /**
  * הובלות (8): the truck's back door drops into a ramp and the boxes come out, stacking into a pyramid on the ground; a
@@ -6,14 +7,14 @@ import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
  * hover only opens the door (openTruckDoor), and picking it unloads the boxes, which stay until it is let go (clearTruck).
  */
 
-const EASE_BACK = 'cubic-bezier(.34, 1.56, .64, 1)';
 // a short ramp, so the stack at its foot stays inside the picture's frame
 const RAMP = 'rotate(-101deg) scaleY(.35)';
 /** Marks the unloading's own animations, so cancelling them leaves every other one alone. */
 const KEY = 'truck-unload';
+const { run, cancel: cancelUnload } = sceneAnimator(KEY);
+const part = scenePart;
+const parts = sceneParts;
 
-const parts = (artwork, name) => [...artwork.querySelectorAll(`[data-scene-part="${name}"]`)];
-const part = (artwork, name) => artwork.querySelector(`[data-scene-part="${name}"]`);
 
 /** Whether a picture is the truck that unloads. */
 export const isUnloadingTruck = (artwork) => Boolean(artwork && part(artwork, 'door'));
@@ -21,18 +22,7 @@ export const isUnloadingTruck = (artwork) => Boolean(artwork && part(artwork, 'd
 /** Whether the truck is unloaded and kept that way (its category picked). */
 export const isTruckUnloaded = (artwork) => artwork?.dataset.unloaded === 'true';
 
-function cancelUnload(artwork) {
-  for (const element of artwork.querySelectorAll('[data-scene-part]')) {
-    for (const animation of element.getAnimations()) if (animation.id === KEY) animation.cancel();
-  }
-}
 
-function run(element, frames, options) {
-  if (!element) return null;
-  const animation = element.animate(frames, options);
-  animation.id = KEY;
-  return animation;
-}
 
 /**
  * Plays the unloading. `stay` false (hover): everything clears at the end. `stay` true (the category is picked): the
@@ -42,7 +32,7 @@ export function unloadTruck(artwork, { stay = false } = {}) {
   if (!isUnloadingTruck(artwork)) return false;
   // where the door is now (open from hover), read before the hover animation is cancelled, so it carries on from there
   const door = part(artwork, 'door');
-  const doorNow = getComputedStyle(door).transform;
+  const doorNow = transformNow(door);
   cancelUnload(artwork);
   artwork.dataset.unloaded = stay ? 'true' : '';
 
@@ -60,7 +50,7 @@ export function unloadTruck(artwork, { stay = false } = {}) {
 
   // the door drops into a ramp (when picked, from wherever hover left it)
   run(door, stay
-    ? [{ transform: doorNow === 'none' ? 'none' : doorNow }, { transform: RAMP }]
+    ? [{ transform: doorNow }, { transform: RAMP }]
     : [{ transform: 'none' }, { transform: RAMP, offset: 0.16, easing: EASE_OUT }, { transform: RAMP, offset: 0.84, easing: EASE_IN_OUT }, { transform: 'none' }],
   { duration: stay ? 430 : TOTAL, easing: EASE_BACK, fill });
 
@@ -110,19 +100,19 @@ export function unloadTruck(artwork, { stay = false } = {}) {
 export function openTruckDoor(artwork) {
   if (!isUnloadingTruck(artwork) || isTruckUnloaded(artwork) || prefersReducedMotion()) return;
   const door = part(artwork, 'door');
-  const now = getComputedStyle(door).transform;
+  const now = transformNow(door);
   cancelUnload(artwork);
-  run(door, [{ transform: now === 'none' ? 'none' : now }, { transform: RAMP }], { duration: 380, easing: EASE_BACK, fill: 'forwards' });
+  run(door, [{ transform: now }, { transform: RAMP }], { duration: 380, easing: EASE_BACK, fill: 'forwards' });
 }
 
 /** The mouse leaves a category that was not picked: the door closes again from where it is. */
 export function closeTruckDoor(artwork) {
   if (!isUnloadingTruck(artwork) || isTruckUnloaded(artwork)) return;
   const door = part(artwork, 'door');
-  const now = getComputedStyle(door).transform;
+  const now = transformNow(door);
   cancelUnload(artwork);
   if (prefersReducedMotion()) return;
-  run(door, [{ transform: now === 'none' ? 'none' : now }, { transform: 'none' }], { duration: 300, easing: EASE_IN_OUT });
+  run(door, [{ transform: now }, { transform: 'none' }], { duration: 300, easing: EASE_IN_OUT });
 }
 
 /** The category is let go: the kept boxes and ground fade out (from wherever they are) and the door closes. */
@@ -133,11 +123,7 @@ export function clearTruck(artwork) {
   const door = part(artwork, 'door');
 
   // carry on from where everything is now (the unloading may still be playing)
-  const snap = (element) => {
-    const style = getComputedStyle(element);
-    return { opacity: style.opacity, transform: style.transform === 'none' ? 'none' : style.transform };
-  };
-  const from = new Map([...kept, door].map((element) => [element, snap(element)]));
+  const from = new Map([...kept, door].map((element) => [element, poseNow(element)]));
   cancelUnload(artwork);
 
   if (prefersReducedMotion()) return;

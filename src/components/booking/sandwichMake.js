@@ -1,4 +1,5 @@
-import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { EASE_BACK, EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { poseNow, sceneAnimator, scenePart } from './sceneKit';
 
 /**
  * מזון מחוץ ליחידה (10): the sandwich. On a pressable category hover opens it (openSandwich): the top slice lifts up, the
@@ -7,42 +8,25 @@ import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
  * squashes once.
  */
 
-const EASE_BACK = 'cubic-bezier(.34, 1.56, .64, 1)';
 const TOP_OPEN = 'translateY(-9px) rotate(-4deg)';
 const BOTTOM_OPEN = 'translateY(2.5px)';
 /** The fillings, bottom to top: cheese, lettuce, tomato. */
 const FILLINGS = ['sw-layer-1', 'sw-layer-2', 'sw-layer-3'];
 /** Marks the sandwich's own animations, so cancelling them leaves every other one alone. */
 const KEY = 'sandwich-make';
+const { run, cancel: cancelSandwich } = sceneAnimator(KEY);
+const part = scenePart;
 
-const part = (artwork, name) => artwork.querySelector(`[data-scene-part="${name}"]`);
 
 /** Whether a picture is the sandwich. */
 export const isSandwich = (artwork) => Boolean(artwork && part(artwork, 'sw-all'));
 
-/** Where a part is drawn right now (opacity and transform, mid-move too), read before its animation is cancelled. */
-function now(element) {
-  const style = getComputedStyle(element);
-  return { opacity: style.opacity, transform: style.transform === 'none' ? 'none' : style.transform };
-}
 
-function cancelSandwich(artwork) {
-  for (const element of artwork.querySelectorAll('[data-scene-part]')) {
-    for (const animation of element.getAnimations()) if (animation.id === KEY) animation.cancel();
-  }
-}
-
-function run(element, frames, options) {
-  if (!element) return null;
-  const animation = element.animate(frames, options);
-  animation.id = KEY;
-  return animation;
-}
 
 /** Every moving part with where it is now, read at once (before anything is cancelled). */
 function snapshot(artwork) {
   const names = ['sw-layer-0', ...FILLINGS, 'sw-layer-4', 'sw-all'];
-  return new Map(names.map((name) => [name, now(part(artwork, name))]));
+  return new Map(names.map((name) => [name, poseNow(part(artwork, name))]));
 }
 
 /** Hover on a pressable category: the two slices part (top up, bottom down) and the fillings step out; it stays open. */

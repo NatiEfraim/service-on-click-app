@@ -1,4 +1,5 @@
-import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { EASE_BACK, EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { sceneAnimator, scenePart, sceneParts } from './sceneKit';
 
 /**
  * רכב שיתופי (1): three passengers get into the car. On a pressable category hover seats the first one (enterCar) and
@@ -7,24 +8,18 @@ import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
  * seats all three and leaving clears them.
  */
 
-const EASE_BACK = 'cubic-bezier(.34, 1.56, .64, 1)';
 /** Marks the ride's own animations, so cancelling them leaves every other one alone. */
 const KEY = 'car-ride';
+const { run } = sceneAnimator(KEY);
+const part = scenePart;
+const parts = sceneParts;
 const OUT = { opacity: 0, transform: 'translateY(5px) scale(.85)' };
 const IN = { opacity: 1, transform: 'none' };
 
-const parts = (artwork, name) => [...artwork.querySelectorAll(`[data-scene-part="${name}"]`)];
-const part = (artwork, name) => artwork.querySelector(`[data-scene-part="${name}"]`);
 
 /** Whether a picture is the car the passengers get into. */
 export const isCarRide = (artwork) => Boolean(artwork && part(artwork, 'ride-car'));
 
-function run(element, frames, options) {
-  if (!element) return null;
-  const animation = element.animate(frames, options);
-  animation.id = KEY;
-  return animation;
-}
 
 /** Cancels this element's ride animations, after reading where it stands now (so the next move carries on from there). */
 function settle(element) {

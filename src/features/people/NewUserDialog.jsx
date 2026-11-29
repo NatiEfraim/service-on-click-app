@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Select } from '@/components/ui/Select';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { FieldError, FormError } from '@/components/ui/Feedback';
+import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { ApiError } from '@/lib/api/client';
@@ -26,7 +26,6 @@ export function NewUserDialog({ onClose, onCreated }) {
   const toast = useToast();
   const { me, catalog } = useSession();
   const formId = useId();
-  const errorId = (field) => `${formId}-${field}-error`;
 
   const [firstName, setFirstName] = useState('');
   const [surname, setSurname] = useState('');
@@ -98,16 +97,7 @@ export function NewUserDialog({ onClose, onCreated }) {
     );
   }
 
-  const a11y = (name) => ({
-    'aria-invalid': errors[name] ? true : undefined,
-    'aria-describedby': errors[name] ? errorId(name) : undefined,
-  });
-
-  const fieldError = (name) => (
-    <FieldError id={errorId(name)}>
-      {errors[name]}
-    </FieldError>
-  );
+  const { a11y, error: fieldError } = fieldErrors(formId, errors);
 
   return (
     <FormDialog

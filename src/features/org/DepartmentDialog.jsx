@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { FieldError, FormError } from '@/components/ui/Feedback';
+import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { orgApi } from '@/lib/api/endpoints';
@@ -27,6 +27,8 @@ export function DepartmentDialog({ unit, department, onClose }) {
     onFailed: (error) => setFormError(error.message || 'השמירה נכשלה.'),
     onHandled: onClose,
   });
+
+  const { a11y, error } = fieldErrors(formId, { name: problem });
 
   function submit(event) {
     event.preventDefault();
@@ -54,14 +56,11 @@ export function DepartmentDialog({ unit, department, onClose }) {
               value={name}
               maxLength={NAME_MAX}
               autoComplete="off"
-              aria-invalid={problem ? true : undefined}
-              aria-describedby={`${formId}-error`}
+              {...a11y('name')}
               onChange={(event) => setName(event.target.value)}
             />
           </Field>
-          <FieldError id={`${formId}-error`}>
-            {problem}
-          </FieldError>
+          {error('name')}
         </div>
         <p className="small muted" style={{ margin: 0 }}>
           שם המחלקה פנימי בלבד ולא מועבר לאפליקציה.

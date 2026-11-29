@@ -1,6 +1,6 @@
 'use client';
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ticket } from '@/components/booking/Ticket';
@@ -28,11 +28,11 @@ import { useFitToWindow } from '@/lib/useFitToWindow';
 import { useSession } from '@/providers/SessionProvider';
 import { workflowFilterOptions, normalizeWorkflowFilters } from './workflow-filters';
 import { advancedCount, DEFAULT_FILTERS, parseFilters, SORTS, toApiParams, toSearchParams } from './filters';
-import { usePublishDrawerList } from '@/features/bookings/drawerList';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { Reveal } from '@/components/ui/Reveal';
-import { bookingKey } from '@/features/bookings/useBookingDrawer';
 import { hasOwnRoute } from '@/lib/routeTypes';
+import { ListEnd } from '@/components/ui/ListEnd';
+import { useBookingPages } from '@/features/bookings/useBookingPages';
 
 /** The assigned handler of a route type's request (the API's assigned_to): everyone's, mine, nobody's. */
 const ASSIGNED_OPTIONS = [
@@ -83,22 +83,12 @@ export function RequestsScreen() {
 
   // Pages load as the list scrolls, so the URL's page is ignored.
   const apiParams = useMemo(() => toApiParams({ ...filters, page: 1 }, PAGE_SIZE), [filters]);
-  const query = useInfiniteQuery({
-    queryKey: [...keys.bookingList(apiParams), 'infinite'],
-    queryFn: ({ pageParam, signal }) => bookingsApi.list({ ...apiParams, page: pageParam }, signal),
-    initialPageParam: 1,
-    getNextPageParam: (last) => (last.meta.page < last.meta.last_page ? last.meta.page + 1 : undefined),
-    placeholderData: (previous) => previous,
-  });
+  const { query, rows, total } = useBookingPages([...keys.bookingList(apiParams), 'infinite'], (page, signal) => bookingsApi.list({ ...apiParams, page }, signal));
   // While new filters load, the old rows stay on screen, dimmed (placeholder data). When the new results arrive they fade
   // in once - the list never blinks out first. A reload for the same filters (after a decision) or a next page replaces
   // the rows in place: only a change of filters fades.
   const filtersKey = JSON.stringify(apiParams);
   const settled = !query.isPlaceholderData && query.data !== undefined;
-  const rows = query.data?.pages.flatMap((page) => page.data) ?? [];
-  const total = query.data?.pages[0]?.meta.total ?? 0;
-  // the drawer steps through these rows (‹ › and ↑ ↓), in this order
-  usePublishDrawerList(rows.map(bookingKey), { total: total || null, hasMore: Boolean(query.hasNextPage), loadMore: () => void query.fetchNextPage() });
 
   // The card ends at the bottom of the window and the list takes what the toolbar and filters leave, so only the list
   // scrolls. Capping the card (whose top never moves) rather than the list lets the list shrink and grow with the
@@ -250,16 +240,7 @@ export function RequestsScreen() {
                   <Ticket key={row.serial_number} booking={row} onAction={action.start} outcome={action.outcomes[row.serial_number]} showSelectedIdentity={false} />
                 ))}
               </div>
-              <div ref={sentinel} />
-              {isFetchingNextPage ? (
-                <div className="card-body">
-                  <Loading rows={2} />
-                </div>
-              ) : hasNextPage ? null : (
-                <div className="pager">
-                  <span>הוצגו כל {total} הקריאות.</span>
-                </div>
-              )}
+              <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage}>{`הוצגו כל ${total} הקריאות.`}</ListEnd>
             </div>
           ) : (
             <div className="fade-in">

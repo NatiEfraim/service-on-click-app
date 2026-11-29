@@ -1,9 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { FieldInput } from '@/components/booking/FieldInput';
-import { FieldError, FormError, Loading, Notice } from '@/components/ui/Feedback';
+import { fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { ApiError } from '@/lib/api/client';
 import { bookingsApi } from '@/lib/api/endpoints';
@@ -29,6 +29,7 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   const toast = useToast();
   const { statusLabel } = useSession();
   const [comment, setComment] = useState('');
+  const commentFormId = useId();
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
   const attempt = useRef({ key: newKey(), fingerprint: '' });
@@ -118,6 +119,8 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
     mutation.mutate();
   }
 
+  const { a11y: commentA11y, error: commentFieldError } = fieldErrors(commentFormId, { comment: fieldError });
+
   return (
     <FormDialog
       dirty={comment.trim() !== '' || Object.keys(typed).length > 0}
@@ -180,8 +183,7 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
           value={comment}
           maxLength={COMMENT_MAX}
           placeholder={`אותיות בעברית ורווחים בלבד, עד ${COMMENT_MAX} תווים`}
-          aria-invalid={fieldError ? true : undefined}
-          aria-describedby="action-comment-error"
+          {...commentA11y('comment')}
           onChange={(event) => {
             // only Hebrew letters and spaces get in (the server's rule): digits, English, symbols and line breaks are dropped
             // as they are typed or pasted, and a short note says why nothing appeared
@@ -192,9 +194,7 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
           }}
         />
       </label>
-      <FieldError id="action-comment-error">
-        {fieldError}
-      </FieldError>
+      {commentFieldError('comment')}
       <FormError>{error}</FormError>
     </FormDialog>
   );

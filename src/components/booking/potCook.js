@@ -1,4 +1,5 @@
-import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { EASE_BACK, EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { sceneAnimator, scenePart, transformNow } from './sceneKit';
 
 /**
  * מזון בתוך היחידה (11): the pot. On a pressable category hover only lifts the lid (openPotLid, closed again on leave);
@@ -7,39 +8,22 @@ import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
  */
 
 const OPEN = 'translate(-9px, -12px) rotate(-38deg)';
-const EASE_BACK = 'cubic-bezier(.34, 1.56, .64, 1)';
 /** Marks the pot's own animations, so cancelling them leaves every other one alone. */
 const KEY = 'pot-cook';
+const { run, cancel: cancelPot } = sceneAnimator(KEY);
+const part = scenePart;
 
-const part = (artwork, name) => artwork.querySelector(`[data-scene-part="${name}"]`);
 
 /** Whether a picture is the pot. */
 export const isPot = (artwork) => Boolean(artwork && part(artwork, 'pot-lid'));
 
-function cancelPot(artwork) {
-  for (const element of artwork.querySelectorAll('[data-scene-part]')) {
-    for (const animation of element.getAnimations()) if (animation.id === KEY) animation.cancel();
-  }
-}
 
-function run(element, frames, options) {
-  if (!element) return null;
-  const animation = element.animate(frames, options);
-  animation.id = KEY;
-  return animation;
-}
-
-/** Where the lid is drawn right now (mid-move too), read before its animation is cancelled. */
-const lidNow = (lid) => {
-  const transform = getComputedStyle(lid).transform;
-  return transform === 'none' ? 'none' : transform;
-};
 
 /** Hover on a pressable category: the lid lifts open and stays open while the mouse is there. */
 export function openPotLid(artwork) {
   if (!isPot(artwork) || prefersReducedMotion()) return;
   const lid = part(artwork, 'pot-lid');
-  const from = lidNow(lid);
+  const from = transformNow(lid);
   cancelPot(artwork);
   run(lid, [{ transform: from }, { transform: OPEN }], { duration: 380, easing: EASE_OUT, fill: 'forwards' });
 }
@@ -48,7 +32,7 @@ export function openPotLid(artwork) {
 export function closePotLid(artwork) {
   if (!isPot(artwork)) return;
   const lid = part(artwork, 'pot-lid');
-  const from = lidNow(lid);
+  const from = transformNow(lid);
   cancelPot(artwork);
   if (prefersReducedMotion()) return;
   run(lid, [{ transform: from }, { transform: 'none' }], { duration: 300, easing: EASE_IN_OUT });
@@ -61,7 +45,7 @@ export function closePotLid(artwork) {
 export function cookPot(artwork) {
   if (!isPot(artwork) || prefersReducedMotion()) return;
   const lid = part(artwork, 'pot-lid');
-  const from = lidNow(lid);
+  const from = transformNow(lid);
   cancelPot(artwork);
   run(lid, [
     { transform: from, easing: EASE_OUT },

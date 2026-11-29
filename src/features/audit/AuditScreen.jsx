@@ -21,6 +21,7 @@ import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 import { useShowValue, useAuditPages } from './useAuditData';
 import { AuditPeople } from './AuditPeople';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
+import { ListEnd } from '@/components/ui/ListEnd';
 
 /** The table never gets shorter than this when the window is small. */
 const MIN_TABLE_HEIGHT = 320;
@@ -211,8 +212,7 @@ export function AuditScreen() {
                 })}
               </tbody>
             </table>
-            <div ref={sentinel} />
-            {isFetchingNextPage ? <div className="card-body"><Loading rows={2} /></div> : null}
+            <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={query.hasNextPage} />
           </div>
           </div>
         )}
