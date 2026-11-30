@@ -191,8 +191,16 @@ export const orgApi = {
   /** A unit's `code` is immutable; updates resend the same one. */
   createUnit: (body) => send('post', `${SUPER}/org/units`, body),
   updateUnit: (id, body) => send('put', `${SUPER}/org/units/${id}`, body),
-  createDepartment: (unitId, body) => send('post', `${SUPER}/org/units/${unitId}/departments`, body),
+  /** One unit's department rows (`list` already nests every unit's; this is for refreshing a single unit's card). */
+  departments: (unitId, signal) => getData(`${SUPER}/org/units/${unitId}/departments`, undefined, signal),
+  // Departments are never created through the API (2026-11-30): the set is fixed by the backend seeder, because a new
+  // id would be unknown to the mobile app. A POST here answers 405.
   updateDepartment: (id, body) => send('put', `${SUPER}/org/departments/${id}`, body),
+  /**
+   * Archives a department (`is_active: false`); it is never deleted, because a person or a booking may still point at
+   * its id. 409 while people are still in it, 422 on one of the six shared with the mobile app.
+   */
+  archiveDepartment: (id) => send('delete', `${SUPER}/org/departments/${id}`),
 };
 
 

@@ -7,14 +7,17 @@ import {
   buildMatrix,
   callerFrom,
   cellKey,
+  departmentRequiredRoles,
   grantChip,
   grantsFromApprover,
   grantsFromPermissionNames,
+  holdsControlOfficer,
   LOCK_DOMAIN,
   LOCK_SELF,
   LOCK_SUPER_ADMIN_ONLY,
   LOCK_TOPIC,
   lockReason,
+  needsDepartment,
   parsePermissionName,
   pendingChanges,
   reasonError,
@@ -529,6 +532,56 @@ describe('the ICT desk commander (is_admin_ict, assign-admin-role)', () => {
     ] };
     expect(adminAssignments(matrix, { 'admin_ict:21': true })).toEqual([{ booking_type_id: 21, is_admin_ict: true }]);
     expect(adminAssignments(matrix, { 'admin_ict:21': true, 'admin:1': true })).toEqual([{ booking_type_id: 1, is_admin: true }, { booking_type_id: 21, is_admin_ict: true }]);
+  });
+});
+
+describe('the departments a רמ"ד תו"ב must have (department_required_flags)', () => {
+  const officerRow = (flags) => ({ bookingTypeId: 8, cells: Object.fromEntries(Object.entries(flags).map(([role, value]) => [role, { value, lock: null }])) });
+
+  it('reads the roles from the server answer, stripping the is_ prefix', () => {
+    expect([...departmentRequiredRoles({ department_required_flags: ['is_transportation_control_officer'] })]).toEqual(['transportation_control_officer']);
+  });
+
+  it('falls back to the two רמ"ד תו"ב roles against a server that does not send the field', () => {
+    expect([...departmentRequiredRoles(undefined)].sort()).toEqual(['out_unit_food_control_officer', 'transportation_control_officer']);
+    expect([...departmentRequiredRoles({})].sort()).toEqual(['out_unit_food_control_officer', 'transportation_control_officer']);
+  });
+
+  it('answers nothing is required when the server sends an empty list', () => {
+    const matrix = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: true })] };
+    expect(needsDepartment(matrix, {}, departmentRequiredRoles({ department_required_flags: [] }))).toBe(false);
+  });
+
+  const required = departmentRequiredRoles(undefined);
+
+  it('is needed while the person holds the role, whether it is their current value or the pending edit', () => {
+    const held = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: true, approver: false })] };
+    expect(needsDepartment(held, {}, required)).toBe(true);
+    // turning it off in the same save: no department is needed any more
+    expect(needsDepartment(held, { [cellKey('transportation_control_officer', 8)]: false }, required)).toBe(false);
+
+    const free = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: false, approver: true })] };
+    expect(needsDepartment(free, {}, required)).toBe(false);
+    expect(needsDepartment(free, { [cellKey('transportation_control_officer', 8)]: true }, required)).toBe(true);
+  });
+
+  it('is not needed for any other role', () => {
+    const matrix = { roles: ['approver', 'vice_approver'], rows: [officerRow({ approver: true, vice_approver: true })] };
+    expect(needsDepartment(matrix, {}, required)).toBe(false);
+  });
+
+  it('names the רמ"ד תו"ב holders of a people row by their grants', () => {
+    expect(holdsControlOfficer([{ role: 'transportation_control_officer', bookingTypeIds: [8] }])).toBe(true);
+    expect(holdsControlOfficer([{ role: 'out_unit_food_control_officer', bookingTypeIds: [10] }])).toBe(true);
+    expect(holdsControlOfficer([{ role: 'approver', bookingTypeIds: [8] }, { role: 'user', bookingTypeIds: [1] }])).toBe(false);
+    expect(holdsControlOfficer([])).toBe(false);
+  });
+
+  it('binds each רמ"ד תו"ב role to its own type: shipments 8, out-unit food 10', () => {
+    expect(roleApplies('transportation_control_officer', 8)).toBe(true);
+    expect(roleApplies('transportation_control_officer', 10)).toBe(false);
+    expect(roleApplies('out_unit_food_control_officer', 10)).toBe(true);
+    expect(roleApplies('out_unit_food_control_officer', 11)).toBe(false);
   });
 });
 

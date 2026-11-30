@@ -54,6 +54,9 @@ export function fieldOfServerError(key) {
       return 'personalNumber';
     case 'phone':
       return 'phone';
+    // the department must be an active one of the chosen unit (422 המחלקה אינה שייכת ליחידה שנבחרה)
+    case 'department_id':
+      return 'departmentId';
     default:
       return null;
   }

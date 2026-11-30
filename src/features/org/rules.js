@@ -53,3 +53,17 @@ export function validateDepartment(name, siblings) {
 
 /** A unit whose name is still its letter has not been given a name yet. */
 export const isUnnamed = (unit) => unit.name === unit.code;
+
+/**
+ * The departments the mobile app knows (`is_shared`, the six under מפקדת מחנה): their ids are a contract with the app -
+ * the same id means the same department there, in the users file, in the bookings file and in the xlsx imports - and
+ * they are the only departments a רמ"ד תו"ב may belong to. The server refuses renaming one or switching it off (422),
+ * so the console does not offer it. Never a list of ids here: `is_shared` comes with every department row.
+ */
+export const SHARED_BADGE = 'משותפת';
+export const SHARED_TIP = 'מחלקה משותפת עם האפליקציה - השם והמצב קבועים';
+export const SHARED_LOCKED = 'מחלקה משותפת עם האפליקציה: לא ניתן לשנות את שמה או להשבית אותה';
+/** Switching off a department that still has people is refused (409); the head count says it before the attempt. */
+export const HAS_USERS_LOCKED = 'יש להעביר את המשתמשים למחלקה אחרת לפני ההשבתה';
+/** The set of departments is fixed on the server; a non-shared one (`is_shared: false`) is internal and never travels to the mobile app. */
+export const DEPARTMENTS_HINT = 'המחלקות מוגדרות בצד השרת; מחלקה משותפת מוכרת לאפליקציה, והשאר פנימיות בלבד';

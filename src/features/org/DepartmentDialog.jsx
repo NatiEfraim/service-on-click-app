@@ -9,18 +9,18 @@ import { useSaveMutation } from '@/lib/useSaveMutation';
 import { NAME_MAX, validateDepartment } from './rules';
 import { useAfterOrgChange } from './useAfterOrgChange';
 
-/** Add or rename a department of a unit. */
+/** Rename a department of a unit. Departments are never added from the console - the set is fixed on the server. */
 export function DepartmentDialog({ unit, department, onClose }) {
   const afterChange = useAfterOrgChange();
   const formId = useId();
 
-  const [name, setName] = useState(department?.name ?? '');
+  const [name, setName] = useState(department.name);
   const [start] = useState({ name }); // the values the dialog opened with
   const [problem, setProblem] = useState('');
   const [formError, setFormError] = useState('');
 
   const mutation = useSaveMutation({
-    mutationFn: (clean) => (department ? orgApi.updateDepartment(department.id, { name: clean }) : orgApi.createDepartment(unit.id, { name: clean })),
+    mutationFn: (clean) => orgApi.updateDepartment(department.id, { name: clean }),
     success: (result) => result.message || 'המחלקה נשמרה.',
     reload: afterChange,
     onSaved: onClose,
@@ -33,7 +33,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
   function submit(event) {
     event.preventDefault();
     setFormError('');
-    const siblings = unit.departments.filter((other) => other.id !== department?.id).map((other) => other.name);
+    const siblings = unit.departments.filter((other) => other.id !== department.id).map((other) => other.name);
     const found = validateDepartment(name, siblings);
     setProblem(found ?? '');
     if (found) return;
@@ -43,7 +43,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
   return (
     <FormDialog
       dirty={name !== start.name}
-      title={department ? 'עריכת מחלקה' : `מחלקה חדשה ביחידה ${unit.name}`}
+      title="עריכת מחלקה"
       onClose={onClose}
       busy={mutation.isPending}
       formId={formId}

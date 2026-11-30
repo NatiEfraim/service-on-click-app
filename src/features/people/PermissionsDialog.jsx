@@ -19,6 +19,10 @@ import {
   callerFrom,
   cellKey,
   controlOfficerTypesOf,
+  DEPARTMENT_MUST_BE_SHARED,
+  DEPARTMENT_REQUIRED,
+  departmentRequiredRoles,
+  needsDepartment,
   pendingChanges,
   reasonError,
   REASON_MAX,
@@ -59,7 +63,7 @@ const ROOM_SLACK_PX = 6;
 export function PermissionsDialog({ target, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
-  const { me, catalog, typeName, unitName } = useSession();
+  const { me, catalog, typeName, unitName, departmentName } = useSession();
   const caller = useMemo(() => callerFrom(me), [me]);
   const ids = useId();
 
@@ -92,6 +96,14 @@ export function PermissionsDialog({ target, onClose }) {
     });
     setFormError('');
   };
+  /**
+   * The requester flag (פתיחת קריאה, `is_user`): whether the person may open requests of the domain. Not one of the
+   * domain's roles - it is set and unset on its own, and a role change never touches it.
+   */
+  const setRequester = (row, value) => {
+    setEdits((current) => ({ ...current, [cellKey(REQUESTER, row.bookingTypeId)]: value }));
+    setFormError('');
+  };
   const [departmentEdit, setDepartmentEdit] = useState(null);
   const [reason, setReason] = useState('');
   const [reasonProblem, setReasonProblem] = useState('');
@@ -117,16 +129,37 @@ export function PermissionsDialog({ target, onClose }) {
   const changes = matrix ? pendingChanges(matrix, edits) : [];
   const changed = new Set(changes.map((change) => cellKey(change.role, change.bookingTypeId)));
 
-  const currentDepartment = personData?.department_id ?? null;
+  // the same person from both answers: the user record and `get-approver-permissions.user` (unit_id, department_id,
+  // department_name), whichever carries the field
+  const approverUser = approver.data?.user ?? null;
+  const unitId = personData?.unit_id ?? approverUser?.unit_id ?? null;
+  const currentDepartment = personData?.department_id ?? approverUser?.department_id ?? null;
   const chosenDepartment = departmentEdit === null ? currentDepartment : departmentEdit === '' ? null : Number(departmentEdit);
   const departmentChanged = departmentEdit !== null && chosenDepartment !== currentDepartment;
   const changeCount = changes.length + (departmentChanged ? 1 : 0);
 
-  // active departments of the unit; the current one stays selectable even if disabled
-  const departments = personData ? catalog.departments.filter((department) => department.unit_id === personData.unit_id && department.is_active !== false) : [];
-  const inactiveCurrent =
-    personData && personData.department_id !== null && !departments.some((department) => department.id === personData.department_id)
-      ? { id: personData.department_id, name: personData.department_name ?? 'מחלקה' }
+  /**
+   * Whether the save leaves the person a רמ"ד תו"ב: that role is scoped by department on both systems, so it may be
+   * held only with one, and only with one of the departments the mobile app knows (`is_shared`). The roles that demand
+   * it are the server's own answer (`department_required_flags`), never a list of our own.
+   */
+  const requiredRoles = useMemo(() => departmentRequiredRoles(approver.data), [approver.data]);
+  const officerAfterSave = matrix ? needsDepartment(matrix, edits, requiredRoles) : false;
+
+  // active departments of the person's own unit (never the viewer's: a super admin sees every unit's)
+  const departments = unitId === null ? [] : catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
+  // an older server sends no `is_shared`: then nothing is filtered out and the server's 422 remains the answer
+  const knowsShared = departments.some((department) => department.is_shared !== undefined);
+  const options = officerAfterSave && knowsShared ? departments.filter((department) => department.is_shared) : departments;
+  // the current department stays visible even when it is no longer an option - switched off, or (for a רמ"ד תו"ב) a
+  // local department the app does not know - so the select shows where the person sits instead of someone else's row
+  const currentOutside =
+    currentDepartment !== null && !options.some((department) => department.id === currentDepartment)
+      ? {
+          id: currentDepartment,
+          name: personData?.department_name ?? approverUser?.department_name ?? departmentName(currentDepartment) ?? 'מחלקה',
+          why: departments.some((department) => department.id === currentDepartment) ? 'לא מוכרת לאפליקציה' : 'מושבתת',
+        }
       : null;
 
   async function reload() {
@@ -137,17 +170,37 @@ export function PermissionsDialog({ target, onClose }) {
     mutationFn: async (plan) => {
       const saved = [];
       try {
-        if (plan.department !== undefined) {
+        /*
+         * Granting a רמ"ד תו"ב: the department rides along with the grant (`department_id` on assign-approver-role).
+         * A call of its own would be refused while the person still has no department, and two calls would write two
+         * audit rows for one decision. Without a role change there is nothing to ride along with, so the department
+         * goes on its own.
+         */
+        const withGrant = plan.officer && plan.department !== undefined && plan.department !== null && plan.approver.length > 0;
+
+        if (plan.department !== undefined && plan.department !== null && !withGrant) {
           await peopleApi.setDepartment(target.uuid, plan.department);
           saved.push('department');
         }
         if (plan.approver.length) {
-          await peopleApi.assignApprover({ uuid: target.uuid, reason: plan.reason, role_assignments: plan.approver });
+          await peopleApi.assignApprover({
+            uuid: target.uuid,
+            reason: plan.reason,
+            role_assignments: plan.approver,
+            ...(withGrant ? { department_id: plan.department } : {}),
+          });
           saved.push('roles');
+          if (withGrant) saved.push('department');
         }
         if (plan.admin.length) {
           await peopleApi.assignAdmin({ uuid: target.uuid, reason: plan.reason, role_assignments: plan.admin });
           saved.push('admin');
+        }
+        // Taking a department away only works once the רמ"ד תו"ב role is gone (assign-approver-role never clears one),
+        // so it goes last.
+        if (plan.department === null) {
+          await peopleApi.setDepartment(target.uuid, null);
+          saved.push('department');
         }
       } catch (e) {
         throw new SaveFailure(e instanceof ApiError ? e : new ApiError(0, 'השמירה נכשלה.'), saved);
@@ -193,9 +246,21 @@ export function PermissionsDialog({ target, onClose }) {
       setFormError('לא בוצע שינוי.');
       return;
     }
+    // the server's own refusals, said before the save instead of after it (nothing of a refused call is written)
+    if (officerAfterSave) {
+      if (chosenDepartment === null) {
+        setFormError(DEPARTMENT_REQUIRED);
+        return;
+      }
+      if (knowsShared && !options.some((department) => department.id === chosenDepartment)) {
+        setFormError(DEPARTMENT_MUST_BE_SHARED);
+        return;
+      }
+    }
     if (problem) return;
     mutation.mutate({
       department: departmentChanged ? chosenDepartment : undefined,
+      officer: officerAfterSave,
       approver: approverAssignments(matrix, edits),
       admin: adminAssignments(matrix, edits),
       reason: reason.trim() || null,
@@ -290,18 +355,34 @@ export function PermissionsDialog({ target, onClose }) {
               </span>
             </div>
             {SHOW_DEPARTMENTS ? (
-            <Field label="מחלקה">
+            <Field label={officerAfterSave ? 'מחלקה (חובה לרמ"ד תו"ב)' : 'מחלקה'}>
               <Select
                 className="input"
                 value={departmentEdit ?? (currentDepartment === null ? '' : String(currentDepartment))}
                 disabled={busy}
-                onChange={(event) => setDepartmentEdit(event.target.value)}
+                aria-required={officerAfterSave ? 'true' : undefined}
+                onChange={(event) => {
+                  setDepartmentEdit(event.target.value);
+                  setFormError('');
+                }}
               >
-                <option value="">ללא מחלקה</option>
-                {inactiveCurrent ? (
-                  <option value={inactiveCurrent.id}>{inactiveCurrent.name} (מושבתת)</option>
+                {/* a רמ"ד תו"ב may not be left without a department: the empty choice turns into a prompt, kept as an
+                    option so the box shows it instead of silently landing on the first department */}
+                {officerAfterSave ? (
+                  chosenDepartment === null ? (
+                    <option value="" disabled>
+                      יש לבחור מחלקה
+                    </option>
+                  ) : null
+                ) : (
+                  <option value="">ללא מחלקה</option>
+                )}
+                {currentOutside ? (
+                  <option value={currentOutside.id} disabled={officerAfterSave}>
+                    {currentOutside.name} ({currentOutside.why})
+                  </option>
                 ) : null}
-                {departments.map((department) => (
+                {options.map((department) => (
                   <option key={department.id} value={department.id}>
                     {department.name}
                   </option>
@@ -315,7 +396,7 @@ export function PermissionsDialog({ target, onClose }) {
 
           {matrix.rows.length ? (
             <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
-              <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} typeName={typeName} />
+              <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
             </div>
           ) : (
             <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>

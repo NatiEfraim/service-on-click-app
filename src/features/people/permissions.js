@@ -153,8 +153,16 @@ const isApproverSide = (role) => !COMMANDER_ROLES.has(role) && !NOT_A_GRANT.has(
 /** Statuses only a control officer sets; a type reaching them has the control officer step. */
 const CONTROL_OFFICER_STATUSES = [14, 17, 18];
 
-/** Each control-officer role (רמ"ד תו"ב) is bound to one booking type (the API's RoleEnum): shipments 8, in-unit food 11. */
-const CONTROL_OFFICER_TYPE = { transportation_control_officer: 8, in_unit_food_control_officer: 11 };
+/**
+ * Each control-officer role (רמ"ד תו"ב) is bound to one booking type (the API's RoleEnum): shipments 8, out-unit food 10.
+ * Since the mobile release of 2026-11-25 the food officer is `out_unit_food_control_officer` on 10; its old name
+ * (`in_unit_food_control_officer`, on 11) is still read where it appears - see `roleApplies` - but is not one of these.
+ */
+const CONTROL_OFFICER_TYPE = { transportation_control_officer: 8, out_unit_food_control_officer: 10 };
+const CONTROL_OFFICER_ROLES = new Set(Object.keys(CONTROL_OFFICER_TYPE));
+
+/** True when one of a person's grants is a רמ"ד תו"ב role - the role whose department decides which requests they see. */
+export const holdsControlOfficer = (grants) => grants.some((grant) => CONTROL_OFFICER_ROLES.has(grant.role));
 
 /** The booking types with a control officer step, from `catalog.booking_type_statuses`. */
 export function controlOfficerTypesOf(catalog) {
@@ -188,7 +196,7 @@ export function roleApplies(role, bookingTypeId) {
   if (role === 'in_unit_food_control_officer') return id === 11;
   if (role === 'admin_ict') return id >= 20 && id <= 25;
   if (role === 'vice_approver') return id !== 5;
-  if (role in CONTROL_OFFICER_TYPE) return id === CONTROL_OFFICER_TYPE[role];
+  if (CONTROL_OFFICER_ROLES.has(role)) return id === CONTROL_OFFICER_TYPE[role];
   return true;
 }
 
@@ -202,7 +210,7 @@ export function buildMatrix({ approver, admin, permissionNames, caller, targetUu
     // The barber answers as the approver; stale permission names must not revive a handler role.
     if (Number(bookingTypeId) === 5 && role === 'vice_approver') return;
     // A control officer (רמ"ד תו"ב) exists only on the types with that step; the server's own rows always pass.
-    if (role in CONTROL_OFFICER_TYPE && controlOfficerTypes && !controlOfficerTypes.includes(Number(bookingTypeId))) return;
+    if (CONTROL_OFFICER_ROLES.has(role) && controlOfficerTypes && !controlOfficerTypes.includes(Number(bookingTypeId))) return;
     const row = rows.get(bookingTypeId) ?? { bookingTypeId, cells: {} };
     row.cells[role] = { value, lock: lockReason(caller, targetUuid, bookingTypeId, role) };
     rows.set(bookingTypeId, row);
@@ -257,6 +265,27 @@ export function shownValue(row, role, edits) {
 }
 
 
+
+/**
+ * The flags of `get-approver-permissions.department_required_flags`, used only against a server that does not send the
+ * field yet: the two רמ"ד תו"ב roles, which are scoped by department on both systems and cannot be held without one.
+ */
+const DEPARTMENT_REQUIRED_FLAGS = ['is_transportation_control_officer', 'is_out_unit_food_control_officer'];
+
+/** The roles that demand a department, as the server names them (`is_<role>` → `<role>`). */
+export function departmentRequiredRoles(approver) {
+  const flags = approver?.department_required_flags ?? DEPARTMENT_REQUIRED_FLAGS;
+  return new Set(flags.map((flag) => flag.replace(/^is_/, '')));
+}
+
+/** True when the pending changes leave the person holding a role that must have a department (a רמ"ד תו"ב). */
+export function needsDepartment(matrix, edits, requiredRoles) {
+  return matrix.rows.some((row) => [...requiredRoles].some((role) => shownValue(row, role, edits) === true));
+}
+
+/** The server's own wording, reused for the pre-checks so the user reads the same sentence either way. */
+export const DEPARTMENT_REQUIRED = 'רמ"ד תו"ב חייב להיות משויך למחלקה - יש לבחור מחלקה';
+export const DEPARTMENT_MUST_BE_SHARED = 'רמ"ד תו"ב יכול להיות משויך רק למחלקה המוכרת לאפליקציה';
 
 export function pendingChanges(matrix, edits) {
   const changes = [];

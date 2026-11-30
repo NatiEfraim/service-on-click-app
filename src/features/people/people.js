@@ -7,6 +7,13 @@ export const PAGE_SIZE = 20;
 
 
 
+/**
+ * The person's department as the lists show it, or null when they have none. `department_name` can be null while the
+ * id is set (the server did not load the relation for that call); the id is never mapped to a name here - the names
+ * the console shows are the server's.
+ */
+const departmentOf = (row) => (row.department_id == null ? null : { id: row.department_id, name: row.department_name ?? null });
+
 export function personFromUser(user) {
   return {
     uuid: user.uuid,
@@ -14,7 +21,8 @@ export function personFromUser(user) {
     personalNumber: user.personal_number,
     personalId: user.personal_id,
     phone: user.phone,
-    affiliation: { unitName: user.unit_name, departmentName: user.department_name },
+    affiliation: { unitName: user.unit_name },
+    department: departmentOf(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
     grants: grantsFromPermissionNames(user.permissions.map((permission) => permission.name)),
   };
@@ -38,7 +46,11 @@ export function compareByName(a, b) {
   return NAME_COLLATOR.compare(a.name, b.name);
 }
 
-/** One role holder as the people list shows them: from their API row, with their phone and grants. */
+/**
+ * One role holder as the people list shows them: from their API row, with their phone and grants. The list says
+ * nothing about the unit, but `get-approvers` rows carry the department - and for a רמ"ד תו"ב that is what decides
+ * which requests they see.
+ */
 const holderRow = (row, phone, grants) => ({
   uuid: row.uuid,
   name: row.full_name,
@@ -46,6 +58,7 @@ const holderRow = (row, phone, grants) => ({
   personalId: null,
   phone,
   affiliation: null,
+  department: departmentOf(row),
   isSuperAdmin: false,
   grants,
 });

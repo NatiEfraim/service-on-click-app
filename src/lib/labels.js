@@ -193,5 +193,9 @@ export function commentError(comment, required) {
 
 export const STAGE_FILTER_ORDER = ['barber', ...STAGE_ORDER.filter((stage) => stage !== 'barber')];
 
-/** Departments are hidden in the console for now; flip to true to show them again (data and API are untouched). */
-export const SHOW_DEPARTMENTS = false;
+/**
+ * Departments are shown in the console: since the server made a department a required part of the רמ"ד תו"ב role
+ * (transport 8 / out-unit food 10), it is not decoration any more. Flip to false to hide them again (data and API are
+ * untouched) - but then a רמ"ד תו"ב can no longer be granted here, because the grant must carry a department.
+ */
+export const SHOW_DEPARTMENTS = true;

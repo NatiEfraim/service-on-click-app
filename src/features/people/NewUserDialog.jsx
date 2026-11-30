@@ -74,6 +74,8 @@ export function NewUserDialog({ onClose, onCreated }) {
         if (field && messages[0] && !fromServer[field]) fromServer[field] = messages[0];
       }
       setErrors(fromServer);
+      // a department the chosen unit does not own is dropped, so the next attempt starts from a valid choice
+      if (fromServer.departmentId) setDepartmentId('');
       // messages tied to no field are shown once for the form
       setFormError(Object.keys(fromServer).length ? '' : apiError.message);
     },
@@ -192,9 +194,24 @@ export function NewUserDialog({ onClose, onCreated }) {
             </Field>
           ) : null}
           {SHOW_DEPARTMENTS ? (
-          <Field label="מחלקה (רשות)">
-            <Select className="input" value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} all="ללא מחלקה" options={departments} optionLabel={(department) => department.name} />
-          </Field>
+          <div>
+            {/* nothing is required here: a new person is created as a plain user, and no plain user needs a department */}
+            <Field label="מחלקה (רשות)">
+              <Select
+                className="input"
+                value={departmentId}
+                onChange={(event) => {
+                  setDepartmentId(event.target.value);
+                  setErrors((current) => ({ ...current, departmentId: undefined }));
+                }}
+                all="ללא מחלקה"
+                options={departments}
+                optionLabel={(department) => department.name}
+                {...a11y('departmentId')}
+              />
+            </Field>
+            {fieldError('departmentId')}
+          </div>
           ) : null}
         </div>
 

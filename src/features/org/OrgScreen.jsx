@@ -1,58 +1,36 @@
 'use client';
 
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chips';
 import { DataTable } from '@/components/ui/DataTable';
-import { EmptyState, ErrorNotice, Loading, Notice } from '@/components/ui/Feedback';
+import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { PageHead } from '@/components/ui/PageHead';
-import { ApiError } from '@/lib/api/client';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 
-import { useToast } from '@/providers/UiProvider';
-import { DepartmentDialog } from './DepartmentDialog';
+import { DepartmentsCard } from './DepartmentsCard';
 import { isUnnamed } from './rules';
 import { UnitDialog } from './UnitDialog';
-import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
-/** Units and departments (super admin). The unit letter is all the mobile app knows; departments are local. */
+/**
+ * Units and departments (super admin). The unit letter is all the mobile app knows; of the departments, the six shared
+ * ones (`is_shared`) are a contract with it and anything added here is internal - see `DepartmentsCard`.
+ */
 export function OrgScreen() {
-  const toast = useToast();
-  const afterChange = useAfterOrgChange();
   const org = useQuery({ queryKey: keys.org, queryFn: ({ signal }) => orgApi.list(signal) });
 
   const [pickedId, setPickedId] = useState(null);
   const [unitDialog, setUnitDialog] = useState(null);
-  const [departmentDialog, setDepartmentDialog] = useState(null);
-  const [actionError, setActionError] = useState('');
 
   const units = org.data ?? [];
   const selected = units.find((unit) => unit.id === pickedId) ?? units[0] ?? null;
 
-  const toggle = useMutation({
-    mutationFn: (department) => orgApi.updateDepartment(department.id, { is_active: !department.is_active }),
-    onSuccess: async (_result, department) => {
-      setActionError('');
-      toast(department.is_active ? 'המחלקה הושבתה.' : 'המחלקה הופעלה.', 'ok');
-      await afterChange();
-    },
-    onError: async (e) => {
-      const apiError = e instanceof ApiError ? e : new ApiError(0, 'הפעולה נכשלה.');
-      // 409 (people still assigned) also means the head counts may be stale
-      setActionError(apiError.message);
-      if (apiError.stale) await afterChange();
-    },
-  });
-
-  const pick = (id) => {
-    setPickedId(id);
-    setActionError('');
-  };
+  const pick = (id) => setPickedId(id);
 
   const unitColumns = [
     { id: 'code', header: 'אות (מוצגת באפליקציה)', sortValue: (unit) => unit.code, cell: (unit) => <span className="code">{unit.code}</span> },
@@ -124,75 +102,9 @@ export function OrgScreen() {
         )}
       </Card>
 
-      {SHOW_DEPARTMENTS && selected ? (
-        <Card
-          spaced
-          aria-label={`מחלקות ביחידה ${selected.name}`}
-          title={`מחלקות ביחידה ${selected.name}`}
-          hint="פנימי בלבד, לא מועבר לאפליקציה"
-          tools={
-            <Button size="sm" variant="primary" icon="plus" onClick={() => setDepartmentDialog({ department: null })}>
-              מחלקה חדשה
-            </Button>
-          }
-        >
-          {actionError ? (
-            <CardBody>
-              <Notice tone="bad">{actionError}</Notice>
-            </CardBody>
-          ) : null}
-          {selected.departments.length ? (
-            <div className="tbl-wrap">
-              <table className="t">
-                <thead>
-                  <tr>
-                    <th scope="col">שם המחלקה</th>
-                    <th scope="col" className="num">
-                      משתמשים
-                    </th>
-                    <th scope="col">מצב</th>
-                    <th scope="col">
-                      <span className="sr">פעולות</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selected.departments.map((department) => (
-                    <tr key={department.id}>
-                      <td>
-                        <b>{department.name}</b>
-                      </td>
-                      <td className="num">{department.users}</td>
-                      <td>{department.is_active ? <Chip tone="ok">פעילה</Chip> : <Chip>מושבתת</Chip>}</td>
-                      <td className="org-act">
-                        <Button size="sm" icon="edit" data-tip="עריכה" aria-label={`עריכת המחלקה ${department.name}`} onClick={() => setDepartmentDialog({ department })} />
-                        <Button
-                          size="sm"
-                          variant={department.is_active ? 'danger' : 'default'}
-                          loading={toggle.isPending && toggle.variables?.id === department.id}
-                          disabled={toggle.isPending}
-                          aria-label={`${department.is_active ? 'השבתת' : 'הפעלת'} המחלקה ${department.name}`}
-                          onClick={() => {
-                            setActionError('');
-                            toggle.mutate(department);
-                          }}
-                        >
-                          {department.is_active ? 'השבתה' : 'הפעלה'}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <EmptyState title="אין מחלקות ביחידה זו">אפשר להוסיף מחלקה חדשה.</EmptyState>
-          )}
-        </Card>
-      ) : null}
+      {SHOW_DEPARTMENTS && selected ? <DepartmentsCard unit={selected} /> : null}
 
       {unitDialog ? <UnitDialog unit={unitDialog.unit} units={units} onClose={() => setUnitDialog(null)} onSaved={pick} /> : null}
-      {departmentDialog && selected ? <DepartmentDialog unit={selected} department={departmentDialog.department} onClose={() => setDepartmentDialog(null)} /> : null}
     </div>
   );
 }

@@ -35,8 +35,15 @@ describe('personFromUser', () => {
       { role: 'approver', bookingTypeIds: [1, 3] },
       { role: 'user', bookingTypeIds: [1] },
     ]);
-    expect(person.affiliation).toEqual({ unitName: 'N', departmentName: 'לוגיסטיקה' });
+    expect(person.affiliation).toEqual({ unitName: 'N' });
     expect(person.isSuperAdmin).toBe(false);
+  });
+
+  it('reads the department as { id, name }, and null when the person has none', () => {
+    expect(personFromUser(user({ department_id: 7, department_name: 'לוגיסטיקה' })).department).toEqual({ id: 7, name: 'לוגיסטיקה' });
+    expect(personFromUser(user()).department).toBeNull();
+    // the id with no name: the server did not load the relation for that call - the id is never mapped to a name here
+    expect(personFromUser(user({ department_id: 5, department_name: null })).department).toEqual({ id: 5, name: null });
   });
 
   it('marks the super admin and copes with a person known by ID number only', () => {
@@ -68,6 +75,15 @@ describe('mergeRoleHolders', () => {
 
   it('does not repeat a commander twice', () => {
     expect(mergeRoleHolders([], [admin('1', 'נתנאל'), admin('1', 'נתנאל')])).toHaveLength(1);
+  });
+
+  it('keeps the department of a get-approvers row (the list carries it; the commanders list does not)', () => {
+    const rows = mergeRoleHolders(
+      [{ ...approver('2', 'דניאל', [['transportation_control_officer', 8]]), department_id: 5, department_name: 'לי"ד' }],
+      [admin('1', 'נתנאל')],
+    );
+    expect(rows.find((row) => row.uuid === '2')?.department).toEqual({ id: 5, name: 'לי"ד' });
+    expect(rows.find((row) => row.uuid === '1')?.department).toBeNull();
   });
 });
 
