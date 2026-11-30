@@ -43,7 +43,8 @@ export const requesterApi = {
   /** What the user may open (GET /requester/catalog): `topics` (infosec / ICT → groups → booking types) and plain `domains`; permission + unit filtered. */
   catalog: (signal) => getData('/requester/catalog', undefined, signal),
   /** One booking type's form fields (GET /requester/form/{id}), with select `options` and `children`; filtered to the user's unit. */
-  form: (bookingTypeId, signal) => getData(`/requester/form/${bookingTypeId}`, undefined, signal),
+  /** `{ data: fields[], allows_attachments }` - the תקשוב types take no files, and the form says so. */
+  form: (bookingTypeId, signal) => getPage(`/requester/form/${bookingTypeId}`, undefined, signal),
   /**
    * A person's details from an ID number (GET /requester/person-lookup), for a form whose field carries
    * `lookup_source: "person"`: `{ found, person: { personal_number, first_name, last_name, rank } | null, message }`.

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { counterOf, fetchMyRequests, requestCategories, requestRoute, shownFields, stageOf, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
+import { counterOf, fetchForm, fetchMyRequests, requestCategories, requestRoute, shownFields, stageOf, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
 
 /** Booking type ids: a plain domain (בינוי), הובלות (starts at the control officer), the barber. */
 const CONSTRUCTION = 13;
@@ -21,6 +21,36 @@ describe('fetchMyRequests', () => {
       expect(requests.at(-1)).toMatchObject({ id: 'older', statusId: 8 });
     } finally {
       myBookings.mockRestore();
+    }
+  });
+});
+
+describe('fetchForm', () => {
+  it('reads the attachment flag and keeps only the form fields, in order', async () => {
+    const form = vi.spyOn(requesterApi, 'form').mockResolvedValue({
+      allows_attachments: false,
+      data: [
+        { id: 2, field_name: 'b', field_type: { name: 'text' }, position: 2 },
+        { id: 9, field_name: 'up', field_type: { name: 'file' }, position: 0 },
+        { id: 8, field_name: 'h', field_type: { name: 'text' }, section: 'handler', position: 1 },
+        { id: 1, field_name: 'a', field_type: { name: 'text' }, position: 1 },
+      ],
+    });
+    try {
+      const { fields, allowsFiles } = await fetchForm(20);
+      expect(allowsFiles).toBe(false);
+      expect(fields.map((field) => field.id)).toEqual([1, 2]);
+    } finally {
+      form.mockRestore();
+    }
+  });
+
+  it('allows attachments when the server does not say otherwise (an older server sends no flag)', async () => {
+    const form = vi.spyOn(requesterApi, 'form').mockResolvedValue({ data: [] });
+    try {
+      expect((await fetchForm(13)).allowsFiles).toBe(true);
+    } finally {
+      form.mockRestore();
     }
   });
 });

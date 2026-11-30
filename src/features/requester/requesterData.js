@@ -254,15 +254,18 @@ export function shownFields(fields, values) {
 }
 
 /**
- * GET /requester/form/{id}: the fields in order (the server filters them to the user's unit). Upload fields are left
- * to the form's own attachments; the handler section (filled during the handling) is never part of the submission.
+ * GET /requester/form/{id}: the fields in order (the server filters them to the user's unit), and whether the type
+ * takes attachments (`allows_attachments`: false on the תקשוב types - never decided by the type id here). Upload
+ * fields are left to the form's own attachments; the handler section (filled during the handling) is never sent.
  */
 export async function fetchForm(typeId, signal) {
-  const data = await requesterApi.form(typeId, signal);
-  return [...(data ?? [])]
+  const response = await requesterApi.form(typeId, signal);
+  const fields = [...(response?.data ?? [])]
     .filter((raw) => !['file', 'image', 'hidden'].includes(raw.field_type?.name) && raw.section !== 'handler')
     .sort((a, b) => a.position - b.position)
     .map(toField);
+  // only an explicit false closes the block, so an older server (which sends no flag) keeps files as before
+  return { fields, allowsFiles: response?.allows_attachments !== false };
 }
 
 /**

@@ -10,6 +10,7 @@ import { Fold } from '@/components/ui/Fold';
 import { Icon } from '@/components/ui/Icon';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { requesterApi } from '@/lib/api/endpoints';
+import { openHelpDocument } from '@/lib/api/openDocument';
 import { validateValue } from '@/lib/form-fields';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { ChoiceField } from './ChoiceField';
@@ -57,6 +58,9 @@ function spanOf(field, columns) {
 const LOOKUP_DELAY_MS = 500;
 const ID_NUMBER = /^\d{9}$/;
 
+/** The lookup found the person but ותיקן sent no rank: the field stays the user's to fill, and it is told so. */
+const RANK_MISSING_MESSAGE = 'דרגה לא התקבלה מהוותיקן - נא להזין ידנית';
+
 /**
  * One request form, built from GET /requester/form/{id}: breadcrumb, title, the fields the server sends (a select sends
  * its option id), attachments, send (POST /bookings/{id}). Server-side errors (422) show under their own field.
@@ -70,7 +74,9 @@ const ID_NUMBER = /^\d{9}$/;
 export function RequestForm({ found, onHome, onDone }) {
   const { topic, group, type } = found;
   const form = useQuery({ queryKey: [...REQUESTER_KEY, 'form', type.id], queryFn: ({ signal }) => fetchForm(type.id, signal), staleTime: 5 * 60_000 });
-  const allFields = flatten(form.data ?? []);
+  const allFields = flatten(form.data?.fields ?? []);
+  // the תקשוב types take no attachments (allows_attachments: false) - read from the form, never from the type id
+  const allowsFiles = form.data?.allowsFiles !== false;
   const [values, setValues] = useState({});
   // what is drawn and sent now: a field tied to another field's choice (the printer's IP) only while that choice is picked
   const fields = shownFields(allFields, values);
@@ -97,6 +103,17 @@ export function RequestForm({ found, onHome, onDone }) {
   const [lookup, setLookup] = useState({ state: 'idle', message: '' });
   const lookedUp = useRef('');
   const lookupValue = lookupField ? String(values[lookupField.id] ?? '').trim() : '';
+  // the person was found but came without a rank: the דרגה field waits for the user, with a word saying so
+  const rankField = fields.find((field) => field.autofillKey === 'rank') ?? null;
+  const [rankMissing, setRankMissing] = useState(false);
+
+  // a type without attachments: nothing picked on an earlier form may ride along
+  useEffect(() => {
+    if (!allowsFiles) {
+      setFiles([]);
+      setFileNote('');
+    }
+  }, [allowsFiles]);
 
   const runLookup = async (idNumber) => {
     if (!lookupField || !ID_NUMBER.test(idNumber) || idNumber === lookedUp.current) return;
@@ -112,14 +129,19 @@ export function RequestForm({ found, onHome, onDone }) {
         const lockedNow = filled.filter((field) => field.autofillLocked).map((field) => field.id);
         setLocked(new Set(lockedNow));
         setLookup({ state: 'found', message: lockedNow.length ? 'הפרטים אותרו ומולאו בטופס; מה שמולא מהמאגר נעול, ואת השאר ניתן לתקן לפני השליחה.' : 'הפרטים אותרו ומולאו בטופס; ניתן לתקן אותם לפני השליחה.' });
+        // found, but ותיקן sent no rank (the column not configured, or it has none for this person): say so under דרגה
+        const rank = data.person.rank;
+        setRankMissing(fields.some((field) => field.autofillKey === 'rank') && (rank === null || rank === undefined || rank === ''));
       } else {
         setLocked(new Set());
+        setRankMissing(false);
         setLookup({ state: 'none', message: data?.message || 'לא נמצאו פרטים עבור תעודת הזהות שהוזנה' });
       }
     } catch (error) {
       // the source is down (503), too many lookups (429) or a refused number (422): the fields stay the user's to fill
       lookedUp.current = '';
       setLocked(new Set());
+      setRankMissing(false);
       setLookup({ state: 'error', message: error?.message || 'שירות איתור הפרטים אינו זמין כעת, ניתן להזין את הפרטים ידנית' });
     }
   };
@@ -130,7 +152,7 @@ export function RequestForm({ found, onHome, onDone }) {
   }, [lookupValue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = useMutation({
-    mutationFn: () => submitRequest(type.id, Object.fromEntries(fields.map((field) => [field.id, values[field.id]])), files, typed),
+    mutationFn: () => submitRequest(type.id, Object.fromEntries(fields.map((field) => [field.id, values[field.id]])), allowsFiles ? files : [], typed),
     onSuccess: (booking) => {
       // the user's own new request is already "seen": it must not stand out as changed
       if (booking?.uuid) markSeen([{ id: booking.uuid, statusId: booking.status_id ?? booking.status?.id }]);
@@ -163,10 +185,19 @@ export function RequestForm({ found, onHome, onDone }) {
     if (lookupField && id === lookupField.id && String(value ?? '').trim() !== lookedUp.current) {
       setLookup({ state: 'idle', message: '' });
       setLocked(new Set());
+      setRankMissing(false);
     }
+    // the user typed the rank themselves: the manual-fill word has done its job
+    if (rankField && id === rankField.id && String(value ?? '').trim() !== '') setRankMissing(false);
   };
-  // a declaration with guidelines may be ticked only once its link was opened (the link opens in a new tab)
-  const openHelp = (id) => setHelpSeen((previous) => new Set(previous).add(id));
+  // a declaration with guidelines may be ticked only once its link was opened (the link opens in a new tab); the
+  // guidelines themselves may sit behind the API (a relative help_url needs the login), so the client fetches them
+  const openHelp = (field) => {
+    setHelpSeen((previous) => new Set(previous).add(field.id));
+    openHelpDocument(field.helpUrl, `הנחיות - ${type.name}.pdf`).catch((error) => {
+      setServerErrors((previous) => ({ ...previous, [field.id]: error?.message || 'לא ניתן לפתוח את ההנחיות כעת.' }));
+    });
+  };
 
   const addFiles = (list) => {
     const picked = Array.from(list ?? []);
@@ -276,9 +307,16 @@ export function RequestForm({ found, onHome, onDone }) {
                       {field.required ? <span className="req" aria-hidden> *</span> : null}
                       {/* filled from the registry by the ID number: marked, and read only */}
                       {isLocked ? <span id={`rq-${field.id}-lock`} className="rq-lock" data-tip="מולא מהמאגר לפי תעודת הזהות ואינו ניתן לעריכה">מולא מהמאגר</span> : null}
-                      {/* the guidelines behind the field (the infosec guidelines of a new user), in a new tab */}
+                      {/* the guidelines behind the field (the infosec guidelines of a new user), in a new tab; the
+                          anchor never navigates itself - a relative help_url is the API's and must carry the login */}
                       {field.helpUrl ? (
-                        <a className="rq-help" href={field.helpUrl} target="_blank" rel="noopener noreferrer" onClick={() => openHelp(field.id)}>
+                        <a
+                          className="rq-help"
+                          href={field.helpUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => { event.preventDefault(); openHelp(field); }}
+                        >
                           <Icon name="file" />
                           להנחיות
                         </a>
@@ -339,35 +377,42 @@ export function RequestForm({ found, onHome, onDone }) {
                     <Fold show={isLookup && lookup.state !== 'idle'}>
                       <span className={`rq-lookup ${lookup.state}`} aria-live="polite">{lookup.message}</span>
                     </Fold>
+                    {/* the person was found but ותיקן carries no rank: the word under דרגה, until a rank is typed */}
+                    <Fold show={field.autofillKey === 'rank' && rankMissing}>
+                      <span className="rq-lookup none" aria-live="polite">{RANK_MISSING_MESSAGE}</span>
+                    </Fold>
                   </div>
                 );
               })}
-              <div className="field wide">
-                <span className="label">קבצים מצורפים</span>
-                <div
-                  className="rq-drop"
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files); }}
-                >
-                  <Button size="sm" icon="clip" onClick={() => picker.current?.click()} disabled={files.length >= MAX_FILES}>צירוף קבצים</Button>
-                  <span className="small muted">תמונות או PDF, עד {MAX_FILES} קבצים, עד 10MB כל אחד (לא חובה)</span>
-                  <input ref={picker} type="file" hidden multiple accept={ATTACH_ACCEPT} onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }} />
+              {/* a type without attachments (allows_attachments: false, the תקשוב forms) has no files block at all */}
+              {allowsFiles ? (
+                <div className="field wide">
+                  <span className="label">קבצים מצורפים</span>
+                  <div
+                    className="rq-drop"
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files); }}
+                  >
+                    <Button size="sm" icon="clip" onClick={() => picker.current?.click()} disabled={files.length >= MAX_FILES}>צירוף קבצים</Button>
+                    <span className="small muted">תמונות או PDF, עד {MAX_FILES} קבצים, עד 10MB כל אחד (לא חובה)</span>
+                    <input ref={picker} type="file" hidden multiple accept={ATTACH_ACCEPT} onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }} />
+                  </div>
+                  {fileNote || serverErrors.files ? <span className="rq-err">{serverErrors.files || fileNote}</span> : null}
+                  {files.length ? (
+                    <ul className="rq-files">
+                      {files.map((file) => (
+                        <li key={`${file.name}-${file.size}`}>
+                          <Icon name={file.type === 'application/pdf' ? 'file' : 'image'} />
+                          <span>{file.name}</span>
+                          <button type="button" aria-label={`הסרת ${file.name}`} onClick={() => setFiles((previous) => previous.filter((other) => other !== file))}>
+                            <Icon name="x" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
-                {fileNote || serverErrors.files ? <span className="rq-err">{serverErrors.files || fileNote}</span> : null}
-                {files.length ? (
-                  <ul className="rq-files">
-                    {files.map((file) => (
-                      <li key={`${file.name}-${file.size}`}>
-                        <Icon name={file.type === 'application/pdf' ? 'file' : 'image'} />
-                        <span>{file.name}</span>
-                        <button type="button" aria-label={`הסרת ${file.name}`} onClick={() => setFiles((previous) => previous.filter((other) => other !== file))}>
-                          <Icon name="x" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
+              ) : null}
             </div>
             </div>
             {/* outside the scroll: the error and the send bar stay in view whatever the fields' length */}
