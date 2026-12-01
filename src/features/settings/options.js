@@ -1,5 +1,5 @@
 
-import { OPTION_FIELD_TYPES } from '@/lib/labels';
+import { CHOICE_LIST_FIELD_TYPES } from '@/lib/labels';
 
 
 
@@ -25,11 +25,12 @@ export function countOptions(nodes) {
 const FIELD_TYPE_FILE = 13;
 
 /**
- * The fields whose options can be edited, exactly as the mobile app lists them (index-selects):
- * a top-level choice field, and choice fields nested under one. A field with a file child is an upload, not a choice, so it is left out.
+ * The fields whose options can be edited, exactly as `index-selects` lists them: a top-level choice LIST, and choice
+ * lists nested under one. A field with a file child is an upload, not a choice, so it is left out; neither is a
+ * checkbox a list to choose from - the server refuses its options, so no editor is drawn for it.
  */
 export function choiceFields(fields) {
-  const isChoice = (field) => OPTION_FIELD_TYPES.includes(field.field_type_id);
+  const isChoice = (field) => CHOICE_LIST_FIELD_TYPES.includes(field.field_type_id);
   const childrenOf = (id) => fields.filter((field) => field.parent_id === id);
   const hasFileChild = (field) => childrenOf(field.id).some((child) => child.field_type_id === FIELD_TYPE_FILE);
   const result = [];

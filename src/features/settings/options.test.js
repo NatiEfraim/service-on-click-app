@@ -48,7 +48,12 @@ describe('choiceFields / fieldPath', () => {
   const fields = [field(1, 5), field(2, 2), field(3, 20, 1), field(4, 1, 3), field(5, 14, 3)];
 
   it('keeps the fields that carry a list of options', () => {
-    expect(choiceFields(fields).map((f) => f.id)).toEqual([1, 3, 5]);
+    expect(choiceFields(fields).map((f) => f.id)).toEqual([1, 3]);
+  });
+
+  // a checkbox (the declaration) holds options but is not a list to choose from: the server refuses every write to one
+  it('leaves out a checkbox, so no editor is offered for a field the server refuses', () => {
+    expect(choiceFields([field(9, 14)])).toEqual([]);
   });
 
   it('names a field inside others with the path to it', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { counterOf, fetchForm, fetchMyRequests, requestCategories, requestRoute, shownFields, stageOf, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
+import { autofillValue, counterOf, fetchForm, fetchMyRequests, requestCategories, requestRoute, shownFields, stageOf, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
 
 /** Booking type ids: a plain domain (בינוי), הובלות (starts at the control officer), the barber. */
 const CONSTRUCTION = 13;
@@ -313,8 +313,10 @@ describe('cleanInput (what may be typed in a form field)', () => {
   it('ID number: digits only, at most 9', () => {
     expect(cleanInput(inputRuleOf('personal_id'), '12a3-456 78901')).toBe('123456789');
   });
-  it('personal number: digits only, at most 8', () => {
-    expect(cleanInput(inputRuleOf('personal_number'), '123456789')).toBe('12345678');
+  // the lookup key since 2026-12-01: the server takes 5 to 9 digits, so a 9-digit personal number must be typable
+  it('personal number: digits only, at most 9', () => {
+    expect(cleanInput(inputRuleOf('personal_number'), '123456789')).toBe('123456789');
+    expect(cleanInput(inputRuleOf('personal_number'), '12a3-456 78901')).toBe('123456789');
   });
   it('phone: digits only, at most 10', () => {
     expect(cleanInput(inputRuleOf('phone'), '054-123 45678')).toBe('0541234567');
@@ -383,5 +385,31 @@ describe('the food control officer switch (11 -> 10)', () => {
     expect(labelsOf(requestRoute(1, 11))).toEqual(['התקבלה', 'מש"ק תחום', 'מפקד תחום', 'מימוש', 'סגירה']);
     expect(requestRoute(1, 11).here).toBe(1);
     expect(requestRoute(17, 10).here).toBe(2);
+  });
+});
+
+describe('what the person lookup fills (autofillValue)', () => {
+  const text = { options: [] };
+  const choice = { options: [{ id: 7, name: 'קבע' }, { id: 8, name: 'חובה' }] };
+
+  it('fills a plain field with the value as it came', () => {
+    expect(autofillValue(text, 'סרן')).toBe('סרן');
+    expect(autofillValue(text, 315552810)).toBe('315552810');
+  });
+
+  // the registry answers null for a detail it does not hold (a person with no rank): the field stays the user's
+  it('fills nothing when the registry holds no value', () => {
+    expect(autofillValue(text, null)).toBeNull();
+    expect(autofillValue(text, undefined)).toBeNull();
+    expect(autofillValue(text, '')).toBeNull();
+  });
+
+  // a choice field is sent as an option id, so the name the registry holds has to be matched to its option
+  it('picks the option carrying the name the registry sent', () => {
+    expect(autofillValue(choice, 'קבע')).toBe('7');
+  });
+
+  it('leaves a choice open when no option carries that name', () => {
+    expect(autofillValue(choice, 'אע"צ')).toBeNull();
   });
 });

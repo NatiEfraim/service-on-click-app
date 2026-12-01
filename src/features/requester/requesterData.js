@@ -133,6 +133,20 @@ export function choicePath(options, id) {
   return [];
 }
 
+/**
+ * What the person lookup puts in one field, or null for "nothing to fill - the field stays the user's": a choice field
+ * takes the option carrying the name the registry sent (the form posts option ids, so the id is the value), and a name
+ * no list offers leaves the choice open; every other field takes the value as it came. The registry answers `null` for
+ * a detail it does not hold.
+ */
+export function autofillValue(field, looked) {
+  if (looked === null || looked === undefined || looked === '') return null;
+  const text = String(looked);
+  if (!field.options.length) return text;
+  const match = field.options.find((option) => option.name === text);
+  return match ? String(match.id) : null;
+}
+
 /** The field this one depends on and the choices (by name) that show it: `{ field, values }`, or null. */
 function toDependsOn(raw) {
   if (!raw || typeof raw !== 'object' || !raw.field) return null;
@@ -188,7 +202,8 @@ const COMPUTER_NAME = { allow: /[A-Za-z0-9-]/, ltr: true };
 const INPUT_RULES = {
   // people (the clearance grant, פתיחת משתמש)
   personal_id: { digits: true, max: 9 },
-  personal_number: { digits: true, max: 8 },
+  // the lookup key on the forms that have one: the server takes 5 to 9 digits
+  personal_number: { digits: true, max: 9 },
   phone: { digits: true, max: 10 },
   commander_phone: { digits: true, max: 10 },
   first_name: { letters: true },

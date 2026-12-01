@@ -10,12 +10,11 @@ import { Fold } from '@/components/ui/Fold';
 import { Icon } from '@/components/ui/Icon';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { requesterApi } from '@/lib/api/endpoints';
-import { loadHelpDocument } from '@/lib/api/openDocument';
-import { Modal } from '@/components/ui/Modal';
+import { DocumentModal, useDocumentPopup } from '@/components/ui/DocumentModal';
 import { validateValue } from '@/lib/form-fields';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { ChoiceField } from './ChoiceField';
-import { ATTACH_ACCEPT, choicePath, cleanInput, fetchForm, inputRuleOf, MAX_FILE_BYTES, MAX_FILES, shownFields, submitRequest, todayIso } from './requesterData';
+import { ATTACH_ACCEPT, autofillValue, choicePath, cleanInput, fetchForm, inputRuleOf, MAX_FILE_BYTES, MAX_FILES, shownFields, submitRequest, todayIso } from './requesterData';
 import { markSeen } from './seen';
 import { REQUESTER_KEY } from './useRequester';
 import { TypePicture } from '@/components/booking/TypePicture';
@@ -55,9 +54,10 @@ function spanOf(field, columns) {
   return field.kind === 'textarea' ? 2 : 1;
 }
 
-/** How long after the ID number is complete the person lookup runs: not on every keystroke (20 lookups a minute). */
+/** How long after the number is complete the person lookup runs: not on every keystroke (20 lookups a minute). */
 const LOOKUP_DELAY_MS = 500;
-const ID_NUMBER = /^\d{9}$/;
+/** The lookup key is the PERSONAL NUMBER (the server's own rule: 5 to 9 digits), never the ID number. */
+const PERSONAL_NUMBER = /^\d{5,9}$/;
 
 /** The lookup found the person but ותיקן sent no rank: the field stays the user's to fill, and it is told so. */
 const RANK_MISSING_MESSAGE = 'דרגה לא התקבלה מהוותיקן - נא להזין ידנית';
@@ -65,10 +65,11 @@ const RANK_MISSING_MESSAGE = 'דרגה לא התקבלה מהוותיקן - נא
 /**
  * One request form, built from GET /requester/form/{id}: breadcrumb, title, the fields the server sends (a select sends
  * its option id), attachments, send (POST /bookings/{id}). Server-side errors (422) show under their own field.
- * A field with `lookup_source: "person"` (the candidate's ID number on the clearance grant, the new user's on פתיחת
- * משתמש) looks the person up once it holds 9 digits and fills the fields whose `autofill_key` the answer carries: a
- * filled field is then locked (the server writes it again on submission), unless the server marks it editable
- * (`autofill_locked: false`, the mobile phone). A field may carry a help line (`hint`), a link beside its label
+ * A field with `lookup_source: "person"` (the candidate's personal number on the clearance grant, the new user's on
+ * פתיחת משתמש) looks the person up once it holds 5 to 9 digits and fills the fields whose `autofill_key` the answer
+ * carries - choice fields included (the option whose name the registry sent): a filled field is then locked (the server
+ * writes it again on submission), unless the server marks it editable (`autofill_locked: false`: the mobile phone, and
+ * the clearance level a request may be asking to raise). A field may carry a help line (`hint`), a link beside its label
  * (`help_url`: a declaration may be ticked only once its guidelines were opened) or depend on another field's choice
  * (`depends_on`: shown, and required, only while that choice is picked).
  */
@@ -116,18 +117,21 @@ export function RequestForm({ found, onHome, onDone }) {
     }
   }, [allowsFiles]);
 
-  const runLookup = async (idNumber) => {
-    if (!lookupField || !ID_NUMBER.test(idNumber) || idNumber === lookedUp.current) return;
-    lookedUp.current = idNumber;
+  const runLookup = async (personalNumber) => {
+    if (!lookupField || !PERSONAL_NUMBER.test(personalNumber) || personalNumber === lookedUp.current) return;
+    lookedUp.current = personalNumber;
     setLookup({ state: 'busy', message: 'מאתר פרטים…' });
     try {
-      const data = await requesterApi.personLookup(type.id, idNumber);
+      const data = await requesterApi.personLookup(type.id, personalNumber);
       if (data?.found && data.person) {
-        // every non-empty detail lands in the field whose autofill_key it names and locks it there - the server writes
-        // those again on submission; a field marked editable (the mobile phone) and the rest (the rank) stay the user's
-        const filled = fields.filter((field) => field.autofillKey && data.person[field.autofillKey] !== null && data.person[field.autofillKey] !== undefined && data.person[field.autofillKey] !== '');
-        setValues((previous) => ({ ...previous, ...Object.fromEntries(filled.map((field) => [field.id, String(data.person[field.autofillKey])])) }));
-        const lockedNow = filled.filter((field) => field.autofillLocked).map((field) => field.id);
+        // every detail the registry sent lands in the field whose autofill_key names it and locks it there - the server
+        // writes those again on submission; a field marked editable (the mobile phone, the asked-for clearance level)
+        // and anything the registry holds none of stay the user's
+        const filled = fields
+          .map((field) => ({ field, value: field.autofillKey ? autofillValue(field, data.person[field.autofillKey]) : null }))
+          .filter((entry) => entry.value !== null);
+        setValues((previous) => ({ ...previous, ...Object.fromEntries(filled.map(({ field, value }) => [field.id, value])) }));
+        const lockedNow = filled.filter(({ field }) => field.autofillLocked).map(({ field }) => field.id);
         setLocked(new Set(lockedNow));
         setLookup({ state: 'found', message: lockedNow.length ? 'הפרטים אותרו ומולאו בטופס; מה שמולא מהמאגר נעול, ואת השאר ניתן לתקן לפני השליחה.' : 'הפרטים אותרו ומולאו בטופס; ניתן לתקן אותם לפני השליחה.' });
         // found, but ותיקן sent no rank (the column not configured, or it has none for this person): say so under דרגה
@@ -136,7 +140,7 @@ export function RequestForm({ found, onHome, onDone }) {
       } else {
         setLocked(new Set());
         setRankMissing(false);
-        setLookup({ state: 'none', message: data?.message || 'לא נמצאו פרטים עבור תעודת הזהות שהוזנה' });
+        setLookup({ state: 'none', message: data?.message || 'לא נמצאו פרטים עבור המספר האישי שהוזן' });
       }
     } catch (error) {
       // the source is down (503), too many lookups (429) or a refused number (422): the fields stay the user's to fill
@@ -147,7 +151,7 @@ export function RequestForm({ found, onHome, onDone }) {
     }
   };
   useEffect(() => {
-    if (!lookupField || !ID_NUMBER.test(lookupValue)) return undefined;
+    if (!lookupField || !PERSONAL_NUMBER.test(lookupValue)) return undefined;
     const timer = window.setTimeout(() => void runLookup(lookupValue), LOOKUP_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [lookupValue]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -201,21 +205,16 @@ export function RequestForm({ found, onHome, onDone }) {
     if (rankField && id === rankField.id && String(value ?? '').trim() !== '') setRankMissing(false);
   };
   // a declaration with guidelines may be ticked only once its link was opened; the guidelines themselves may sit
-  // behind the API (a relative help_url needs the login), so the client fetches them and shows them in a popup here
-  const [helpDoc, setHelpDoc] = useState(null); // the guidelines blob's object URL, while the popup is open
+  // behind the API (a relative help_url needs the login), so they are fetched and shown in a popup over the form
+  const guidelines = useDocumentPopup();
+  // which declaration the open popup belongs to, so its own action can tick it
+  const [helpFieldId, setHelpFieldId] = useState(null);
   const openHelp = (field) => {
     setHelpSeen((previous) => new Set(previous).add(field.id));
-    loadHelpDocument(field.helpUrl)
-      .then((url) => {
-        if (url) setHelpDoc(url);
-      })
-      .catch((error) => {
-        setServerErrors((previous) => ({ ...previous, [field.id]: error?.message || 'לא ניתן לפתוח את ההנחיות כעת.' }));
-      });
-  };
-  const closeHelp = () => {
-    if (helpDoc) URL.revokeObjectURL(helpDoc);
-    setHelpDoc(null);
+    setHelpFieldId(field.id);
+    guidelines.show(field.helpUrl).catch((error) => {
+      setServerErrors((previous) => ({ ...previous, [field.id]: error?.message || 'לא ניתן לפתוח את ההנחיות כעת.' }));
+    });
   };
 
   const addFiles = (list) => {
@@ -307,7 +306,7 @@ export function RequestForm({ found, onHome, onDone }) {
                   'aria-invalid': error ? true : undefined,
                   'aria-required': field.required || undefined,
                   dir: field.ltr ? 'ltr' : undefined,
-                  // the ID number: looked up as soon as the field is left (the pause after typing does it too)
+                  // the personal number: looked up as soon as the field is left (the pause after typing does it too)
                   ...(isLookup ? { onBlur: (event) => void runLookup(event.target.value.trim()), inputMode: 'numeric', autoComplete: 'off' } : {}),
                   // the length cap; a number field gets the numeric keypad; numbers, paths, names of computers go left to right
                   ...(lengthCap ? { maxLength: lengthCap } : {}),
@@ -325,7 +324,7 @@ export function RequestForm({ found, onHome, onDone }) {
                       {field.label}
                       {field.required ? <span className="req" aria-hidden> *</span> : null}
                       {/* filled from the registry by the ID number: marked, and read only */}
-                      {isLocked ? <span id={`rq-${field.id}-lock`} className="rq-lock" data-tip="מולא מהמאגר לפי תעודת הזהות ואינו ניתן לעריכה">מולא מהמאגר</span> : null}
+                      {isLocked ? <span id={`rq-${field.id}-lock`} className="rq-lock" data-tip="מולא מהמאגר לפי המספר האישי ואינו ניתן לעריכה">מולא מהמאגר</span> : null}
                       {/* the guidelines behind the field (the infosec guidelines of a new user), in a popup; the
                           anchor never navigates itself - a relative help_url is the API's and must carry the login */}
                       {field.helpUrl ? (
@@ -367,6 +366,8 @@ export function RequestForm({ found, onHome, onDone }) {
                         value={values[field.id] ?? ''}
                         typed={typed[field.id] ?? ''}
                         invalid={Boolean(error)}
+                        // a choice the registry filled and the server locked (סוג שירות) is read only, like a locked input
+                        disabled={isLocked}
                         onChange={(value) => set(field.id, value)}
                         onTyped={(value) => setTyped((previous) => ({ ...previous, [field.id]: value }))}
                       />
@@ -445,12 +446,13 @@ export function RequestForm({ found, onHome, onDone }) {
           </>
         )}
       </section>
-      {/* the guidelines, inside the page (a popup) rather than a tab of their own; the blob URL is revoked on close */}
-      {helpDoc ? (
-        <Modal wide title="הנחיות" onClose={closeHelp} footer={<Button onClick={closeHelp}>סגירה</Button>}>
-          <iframe className="rq-help-frame" src={helpDoc} title="הנחיות ביטחון המידע" />
-        </Modal>
-      ) : null}
+      {/* the guidelines, inside the page (a popup) rather than a tab of their own; its own action approves the
+          declaration they belong to, so reading and confirming are one gesture (ticking the box by hand still works) */}
+      <DocumentModal
+        popup={guidelines}
+        title="הנחיות ביטחון המידע"
+        onApprove={helpFieldId ? () => set(helpFieldId, '1') : undefined}
+      />
     </form>
   );
 }

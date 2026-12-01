@@ -9,7 +9,6 @@ import { ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-import { domainColor } from '@/lib/labels';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
 import { useAfterOrgChange } from './useAfterOrgChange';
@@ -87,7 +86,8 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
       submitDisabled={query.isPending || query.isError}
       onSubmit={submit}
     >
-      <div style={{ display: 'grid', gap: 14 }}>
+      {/* the organisation's screens wear one colour (the navbar's), never a colour a booking type: org.css */}
+      <div className="org-dialog">
         <p className="small muted" style={{ margin: 0 }}>
           {forDepartment
             ? 'שיוך תצוגתי - אינו מגביל עדיין את אנשי המחלקה. לבחירה עומדים רק הסוגים המשויכים ליחידה.'
@@ -130,7 +130,6 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
                     key={row.id}
                     checked={checkedOf(row)}
                     disabled={mutation.isPending}
-                    style={{ '--cbx': domainColor(row.id) }}
                     onChange={(event) => {
                       const checked = event.target.checked;
                       setEdits((prev) => ({ ...prev, [row.id]: checked }));

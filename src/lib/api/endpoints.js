@@ -46,11 +46,12 @@ export const requesterApi = {
   /** `{ data: fields[], allows_attachments }` - the תקשוב types take no files, and the form says so. */
   form: (bookingTypeId, signal) => getPage(`/requester/form/${bookingTypeId}`, undefined, signal),
   /**
-   * A person's details from an ID number (GET /requester/person-lookup), for a form whose field carries
-   * `lookup_source: "person"`: `{ found, person: { personal_number, first_name, last_name, rank } | null, message }`.
-   * 422 a bad number, 503 the source is down, 429 past 20 a minute - never call it on every keystroke.
+   * A person's details from their PERSONAL NUMBER (GET /requester/person-lookup), for a form whose field carries
+   * `lookup_source: "person"`: `{ found, person: { personal_id, first_name, last_name, rank, phone, service_type,
+   * requested_level } | null, message }`. Vatican is keyed by the personal number, so people the system never met are
+   * found too; any key may be null. 422 a number that is not 5-9 digits, 503 the source is down, 429 past 20 a minute.
    */
-  personLookup: (bookingTypeId, personalId, signal) => getData('/requester/person-lookup', { booking_type_id: bookingTypeId, personal_id: personalId }, signal),
+  personLookup: (bookingTypeId, personalNumber, signal) => getData('/requester/person-lookup', { booking_type_id: bookingTypeId, personal_number: personalNumber }, signal),
   /** The four home counters of the user's own bookings (GET /requester/counters): open, action, handling, done. */
   counters: (signal) => getData('/requester/counters', undefined, signal),
   /** Opens a booking (POST /bookings/{id}, multipart): `values[<field id>]`, optional `files[]`. Not idempotent. */
@@ -158,9 +159,10 @@ export const settingsApi = {
 
 /**
  * The choice-list editor (2026-12-01): the same paths exist on two bases - the super admin's (everything) and the
- * admin's, where an ADMIN / ICT desk commander edits only the choice lists of a type they administer, in their own
- * unit (anything else answers 403 with the server's message). The רמ"ד תו"ב contract fields (106/107) and org-driven
- * fields (`options_source`) are never listed and never writable, on either base - nothing to special-case here.
+ * admin's, where an ADMIN / ICT desk commander / infosec commander edits only the choice lists of a type they
+ * administer, in their own unit (anything else answers 403 with the server's message). The רמ"ד תו"ב contract fields
+ * (106/107) and org-driven fields (`options_source`) are never listed and never writable, on either base - nothing to
+ * special-case here, and since 2026-12-01 `index-selects` serves only real choice lists (a checkbox is not one).
  */
 export const selectsApi = {
   /** `{ details: [{ id, form_field_name, form_fields? }], booking_type }`; the route name is the type's name with dashes. */
@@ -173,6 +175,21 @@ export const selectsApi = {
   /** Off the form: archived when bookings chose it, deleted outright otherwise. */
   removeOption: (isSuper, formFieldId, optionId) =>
     send('delete', `${isSuper ? SUPER : ADMIN}/remove-option/${formFieldId}`, { option_id: optionId }),
+  /**
+   * A field's Hebrew label, on ANY field of the type - a typed input, a field the lookup fills, the declaration
+   * checkbox - except the shared mobile contract's (403 `שדה זה אינו ניתן לשינוי במסך זה`). Up to 255 characters.
+   */
+  saveFieldLabel: (isSuper, formFieldId, displayName) =>
+    send('put', `${isSuper ? SUPER : ADMIN}/update-field-label/${formFieldId}`, { field_display_name: displayName }),
+  /**
+   * The real הנחיות ביטחון המידע PDF (multipart `file`, up to 10MB): from here on every requester's popup serves it
+   * instead of the placeholder. Reserved for the three commanders - a camp ADMIN answers 403.
+   */
+  uploadGuidelines: (isSuper, file) => {
+    const body = new FormData();
+    body.append('file', file);
+    return send('post', `${isSuper ? SUPER : ADMIN}/infosec-guidelines`, body);
+  },
 };
 
 

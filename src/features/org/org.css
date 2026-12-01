@@ -6,10 +6,16 @@
 .org-act .btn + .btn { margin-inline-start: 6px; }
 .org-code { text-transform: uppercase; letter-spacing: .08em; }
 
-/* The booking-types checklist: one group per main category, its heading small above its rows */
+/* The organisation's dialogs wear ONE colour - the navbar's - never a colour a booking type: the units and the
+   departments are the system's own structure, so nothing here is tinted per domain. */
+.org-dialog { --org-accent: var(--nav); display: grid; gap: 14px; }
+/* .cbx sets --cbx on itself (the accent), so the org colour has to be set on the checkbox, not inherited into it */
+.org-dialog .cbx { --cbx: var(--org-accent); }
+
+/* The booking-types checklist: one group per main category, its heading above its rows in the org colour */
 .org-bt-all { display: flex; gap: 8px; margin-bottom: 4px; }
 .org-bt-group { display: grid; gap: 8px; }
-.org-bt-group h3 { margin: 0; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.org-bt-group h3 { margin: 0; font-size: .82rem; font-weight: 800; color: var(--org-accent, var(--muted)); }
 .org-bt-group .cbx { justify-self: start; }
 .org-bt-group-head { display: flex; align-items: center; gap: 8px; }
 .org-bt-group-head .cbx { justify-self: unset; }

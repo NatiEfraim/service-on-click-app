@@ -37,8 +37,10 @@ export function DomainCard({ unitId, bookingTypeId, index }) {
   const { catalog, typeName, me } = useSession();
   const query = useSettingsQuery(unitId, bookingTypeId);
   const name = typeName(bookingTypeId);
-  // the choice-list editor is the type administrator's (the server refuses anyone else regardless)
-  const administersChoices = me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`) || me.permissions.includes(`admin_ict_${bookingTypeId}`);
+  // the choice-list editor is the type administrator's - the camp admin, the ICT desk commander or the infosec
+  // commander of this very type (the server refuses anyone else regardless)
+  const administersChoices = me.is_super_admin
+    || ['admin_', 'admin_ict_', 'infosec_officer_'].some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`));
 
   const managers = query.data?.managers ?? [];
   const admins = campCommanders(managers);

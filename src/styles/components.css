@@ -638,3 +638,6 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
   .cbx-box, .cbx-check, .cbx-dash { transition: none; }
   .cbx input:checked + .cbx-box { animation: none; }
 }
+
+/* A document (PDF) shown in a popup over the screen (DocumentModal): fills the dialog's body, scrolls on its own */
+.doc-frame { display: block; width: 100%; height: min(70vh, 640px); border: 0; border-radius: 8px; background: var(--surface-2); }

@@ -174,6 +174,12 @@ export function actionVariant(action) {
 
 /** Field types with options: select, radio, checkbox, multi-select. */
 export const OPTION_FIELD_TYPES = [5, 8, 14, 20];
+/**
+ * The field types whose option list may be EDITED - a real choice list: select, radio, multi-select. A checkbox holds
+ * options but is not a list to choose from (the declaration), and the server refuses every write to one since
+ * 2026-12-01 (`FieldTypeEnum::choiceListTypeIds`), so the editors never offer it.
+ */
+export const CHOICE_LIST_FIELD_TYPES = [5, 8, 20];
 /** Approvers may correct only dates and times. */
 export const EDITABLE_FIELD_TYPES = [3, 4];
 export const FIELD_TYPE_DATE = 3;
