@@ -156,6 +156,25 @@ export const settingsApi = {
     send('put', `${SUPER}/update-statement/${unitId}/${bookingTypeId}`, body),
 };
 
+/**
+ * The choice-list editor (2026-12-01): the same paths exist on two bases - the super admin's (everything) and the
+ * admin's, where an ADMIN / ICT desk commander edits only the choice lists of a type they administer, in their own
+ * unit (anything else answers 403 with the server's message). The רמ"ד תו"ב contract fields (106/107) and org-driven
+ * fields (`options_source`) are never listed and never writable, on either base - nothing to special-case here.
+ */
+export const selectsApi = {
+  /** `{ details: [{ id, form_field_name, form_fields? }], booking_type }`; the route name is the type's name with dashes. */
+  fields: (isSuper, unitId, typeRoute, signal) =>
+    getData(`${isSuper ? SUPER : ADMIN}/index-selects/${unitId}/${typeRoute}`, undefined, signal),
+  /** One field's active options: [{ option_id, option_name, has_category, option_fields? }]. */
+  options: (isSuper, formFieldId, signal) => getData(`${isSuper ? SUPER : ADMIN}/get-select-options/${formFieldId}`, undefined, signal),
+  /** Adds a choice (or renames one when `option_id` rides along); 1-50 letters, digits and basic signs. */
+  saveOption: (isSuper, formFieldId, body) => send('put', `${isSuper ? SUPER : ADMIN}/update-option/${formFieldId}`, body),
+  /** Off the form: archived when bookings chose it, deleted outright otherwise. */
+  removeOption: (isSuper, formFieldId, optionId) =>
+    send('delete', `${isSuper ? SUPER : ADMIN}/remove-option/${formFieldId}`, { option_id: optionId }),
+};
+
 
 
 

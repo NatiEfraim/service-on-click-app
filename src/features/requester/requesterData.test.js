@@ -53,6 +53,24 @@ describe('fetchForm', () => {
       form.mockRestore();
     }
   });
+
+  it('renders an org-driven field (options_source) as a select although its field_type stays text', async () => {
+    const form = vi.spyOn(requesterApi, 'form').mockResolvedValue({
+      data: [{
+        id: 5, field_name: 'department', field_type: { name: 'text' }, position: 1,
+        options_source: 'unit_departments', depends_on: { field: 'unit' },
+        options: [{ id: 'נס"א', name: 'נס"א', unit_id: 1, unit_name: 'חט"ל' }],
+      }],
+    });
+    try {
+      const { fields } = await fetchForm(24);
+      expect(fields[0]).toMatchObject({ kind: 'select', optionsSource: 'unit_departments', dependsOn: { field: 'unit', values: [] } });
+      // the option id IS the display name (the stored value is the name as plain text), and it knows its unit
+      expect(fields[0].options[0]).toMatchObject({ id: 'נס"א', name: 'נס"א', unitName: 'חט"ל' });
+    } finally {
+      form.mockRestore();
+    }
+  });
 });
 
 describe('requestCategories', () => {
@@ -194,6 +212,32 @@ describe('shownFields (a field that depends on another field\'s choice: the serv
   it('leaves a form without dependent fields as it is', () => {
     const plain = [installType, { ...printerIp, dependsOn: null }];
     expect(shownFields(plain, {})).toBe(plain);
+  });
+});
+
+describe('the org-driven unit → department cascade (options_source, depends_on without values)', () => {
+  const unitChoice = (name) => ({ id: name, name, code: null, unitName: null, isInput: false, inputType: 'text', ltr: false, children: [] });
+  const departmentChoice = (name, unitName) => ({ id: name, name, code: null, unitName, isInput: false, inputType: 'text', ltr: false, children: [] });
+  const unit = {
+    id: 1, fieldName: 'unit', kind: 'select', required: true, optionsSource: 'units', dependsOn: null,
+    options: [unitChoice('חט"ל'), unitChoice('מקטנא"ר')],
+  };
+  const department = {
+    id: 2, fieldName: 'department', kind: 'select', required: true, optionsSource: 'unit_departments',
+    dependsOn: { field: 'unit', values: [] },
+    options: [departmentChoice('נס"א', 'חט"ל'), departmentChoice('גבולות וחשיפה', 'חט"ל'), departmentChoice('תוא"ם', 'מקטנא"ר')],
+  };
+  const fields = [unit, department];
+
+  it('hides the department until any unit is chosen (depends_on without named values)', () => {
+    expect(shownFields(fields, {}).map((f) => f.id)).toEqual([1]);
+  });
+
+  it('shows the department once a unit holds anything, narrowed to that unit\'s departments', () => {
+    const shown = shownFields(fields, { 1: 'חט"ל' });
+    expect(shown.map((f) => f.id)).toEqual([1, 2]);
+    expect(shown[1].options.map((option) => option.name)).toEqual(['נס"א', 'גבולות וחשיפה']);
+    expect(shownFields(fields, { 1: 'מקטנא"ר' })[1].options.map((option) => option.name)).toEqual(['תוא"ם']);
   });
 });
 

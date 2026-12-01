@@ -21,6 +21,10 @@ export const keys = {
 
   settings: (unitId, bookingTypeId) => ['settings', unitId, bookingTypeId],
   settingsAll: ['settings'],
+  /** The choice-list editor: a type's selectable fields, and one field's options. */
+  selectFields: (unitId, bookingTypeId) => ['selects', 'fields', unitId, bookingTypeId],
+  selectOptions: (formFieldId) => ['selects', 'options', formFieldId],
+  selectsAll: ['selects'],
 
   users: (query, page) => ['users', query, page],
   usersAll: ['users'],

@@ -37,6 +37,8 @@ export function DomainCard({ unitId, bookingTypeId, index }) {
   const { catalog, typeName, me } = useSession();
   const query = useSettingsQuery(unitId, bookingTypeId);
   const name = typeName(bookingTypeId);
+  // the choice-list editor is the type administrator's (the server refuses anyone else regardless)
+  const administersChoices = me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`) || me.permissions.includes(`admin_ict_${bookingTypeId}`);
 
   const managers = query.data?.managers ?? [];
   const admins = campCommanders(managers);
@@ -63,6 +65,11 @@ export function DomainCard({ unitId, bookingTypeId, index }) {
         </div>
         {query.data ? (
           <span className="tools">
+            {administersChoices ? (
+              <Link className="btn sm ghost" href={`/manage/choices/${unitId}/${bookingTypeId}`}>
+                ניהול בחירות
+              </Link>
+            ) : null}
             <Link className="btn sm ghost" href={`/requests?view=open&types=${bookingTypeId}${me.is_super_admin ? `&units=${unitId}` : ''}`}>
               {query.data.open_count} פתוחות
             </Link>

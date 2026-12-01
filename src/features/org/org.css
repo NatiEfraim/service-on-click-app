@@ -7,6 +7,9 @@
 .org-code { text-transform: uppercase; letter-spacing: .08em; }
 
 /* The booking-types checklist: one group per main category, its heading small above its rows */
+.org-bt-all { display: flex; gap: 8px; margin-bottom: 4px; }
 .org-bt-group { display: grid; gap: 8px; }
 .org-bt-group h3 { margin: 0; font-size: .8rem; font-weight: 700; color: var(--muted); }
 .org-bt-group .cbx { justify-self: start; }
+.org-bt-group-head { display: flex; align-items: center; gap: 8px; }
+.org-bt-group-head .cbx { justify-self: unset; }

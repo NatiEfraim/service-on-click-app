@@ -105,7 +105,8 @@ export function findType(catalog, typeId) {
 /**
  * A choice as the form uses it: a "type in a value" choice (isInput) asks for a value of its own type (inputType, as
  * lib/form-fields maps the server's type name); a list carries its sub-choices (children). `code` is the option's
- * stable code (`secret`, `career`…) for UI logic only - the option id is what is sent.
+ * stable code (`secret`, `career`…) for UI logic only - the option id is what is sent. An org-driven choice
+ * (`options_source`) names the unit it belongs to (`unitName`), so the department list narrows to the chosen unit.
  */
 function toChoice(raw) {
   const { inputType, ltr } = fieldKind(raw.field_type?.name);
@@ -113,6 +114,7 @@ function toChoice(raw) {
     id: raw.id,
     name: raw.name ?? '',
     code: raw.code ?? null,
+    unitName: raw.unit_name ?? null,
     isInput: Boolean(raw.is_input),
     inputType,
     ltr,
@@ -149,11 +151,15 @@ function toField(raw) {
   const rules = fieldRules(raw.validations);
   // a checkbox without options is a declaration to tick (פתיחת משתמש, העברת משתמש יחידה): sent as "1" when ticked
   const declaration = raw.field_type?.name === 'checkbox' && !(raw.options ?? []).length;
+  // an org-driven choice (units, unit_departments): a dropdown although its field_type stays text - the chosen
+  // option's id IS the display name, so posting the id (as every select does) stores the name as plain text
+  const orgChoice = raw.options_source != null;
   return {
     id: raw.id,
+    optionsSource: orgChoice ? String(raw.options_source) : null,
     fieldName: raw.field_name ?? '',
     label: raw.field_display_name ?? raw.field_name ?? '',
-    kind: declaration ? 'declaration' : kind,
+    kind: declaration ? 'declaration' : orgChoice ? 'select' : kind,
     inputType,
     ltr,
     required: Boolean(raw.is_required),
@@ -235,22 +241,34 @@ export function todayIso(now = new Date()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/** What a field holds now, as the server compares it: a select by its chosen choice's name, the rest by the value. */
+const heldValue = (field, values) => (field.kind === 'select' ? choicePath(field.options, values[field.id]).at(-1)?.name : values[field.id]);
+
 /**
  * The fields to draw and send now, by the values chosen so far. A field that depends on another (`dependsOn`, the
  * server's `depends_on`: התקנת מדפסת's printer IP on "מדפסת מחוברת") is shown - and required, when the server marks it so -
  * only while the field it names holds one of the named choices (compared by the choice's name, as the server does), and
- * is never sent otherwise; a field whose parent is not on the form stays hidden, as the server would skip it. The same
- * list when nothing depends on anything.
+ * is never sent otherwise; a `depends_on` without named values (the department after the unit) shows the field once the
+ * named field holds anything. A field whose parent is not on the form stays hidden, as the server would skip it.
+ * An org-driven department list (`options_source: "unit_departments"`) is narrowed to the chosen unit's departments.
+ * The same list when nothing depends on anything.
  */
 export function shownFields(fields, values) {
   if (!fields.some((field) => field.dependsOn)) return fields;
-  return fields.filter((field) => {
-    if (!field.dependsOn) return true;
-    const on = fields.find((other) => other.fieldName === field.dependsOn.field);
-    if (!on) return false;
-    const held = on.kind === 'select' ? choicePath(on.options, values[on.id]).at(-1)?.name : values[on.id];
-    return field.dependsOn.values.includes(String(held ?? ''));
-  });
+  return fields
+    .filter((field) => {
+      if (!field.dependsOn) return true;
+      const on = fields.find((other) => other.fieldName === field.dependsOn.field);
+      if (!on) return false;
+      const held = String(heldValue(on, values) ?? '');
+      return field.dependsOn.values.length ? field.dependsOn.values.includes(held) : held !== '';
+    })
+    .map((field) => {
+      if (field.optionsSource !== 'unit_departments' || !field.dependsOn) return field;
+      const on = fields.find((other) => other.fieldName === field.dependsOn.field);
+      const unit = on ? String(heldValue(on, values) ?? '') : '';
+      return { ...field, options: field.options.filter((option) => option.unitName === unit) };
+    });
 }
 
 /**

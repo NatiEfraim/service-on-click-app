@@ -255,3 +255,13 @@
 .st-pv-field { display: grid; gap: 12px; min-width: 0; }
 .st-pv-section + .st-pv-section { margin-top: 14px; }
 .st-pv-section-title { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+
+/* The choice-list editor (ניהול בחירות, prefix ch-): one field's options as plain removable rows, an add input above */
+.ch-panel { min-width: 0; padding: 14px 18px; display: grid; gap: 12px; align-content: start; }
+.ch-panel h3 { margin: 0; }
+.ch-add { display: flex; gap: 8px; }
+.ch-add .input { max-width: 320px; }
+.ch-opts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ch-opt { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border: 1px solid var(--line-2); border-radius: var(--r-sm); }
+.ch-opt .name { flex: 1; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.ch-opts ul { margin-top: 6px; }

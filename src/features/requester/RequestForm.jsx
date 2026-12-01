@@ -10,7 +10,8 @@ import { Fold } from '@/components/ui/Fold';
 import { Icon } from '@/components/ui/Icon';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { requesterApi } from '@/lib/api/endpoints';
-import { openHelpDocument } from '@/lib/api/openDocument';
+import { loadHelpDocument } from '@/lib/api/openDocument';
+import { Modal } from '@/components/ui/Modal';
 import { validateValue } from '@/lib/form-fields';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { ChoiceField } from './ChoiceField';
@@ -174,7 +175,16 @@ export function RequestForm({ found, onHome, onDone }) {
   const errors = Object.fromEntries(fields.map((field) => [field.id, fieldError(field, values[field.id], typed[field.id])]));
   const valid = fields.every((field) => !errors[field.id]);
   const set = (id, value) => {
-    setValues((previous) => ({ ...previous, [id]: value }));
+    setValues((previous) => {
+      if (previous[id] === value) return previous;
+      const next = { ...previous, [id]: value };
+      // a new choice narrows its org-driven dependents (the unit's departments): what was chosen there no longer applies
+      const changed = allFields.find((field) => field.id === id);
+      for (const field of allFields) {
+        if (changed && field.optionsSource && field.dependsOn?.field === changed.fieldName) delete next[field.id];
+      }
+      return next;
+    });
     setServerErrors((previous) => {
       if (!previous[id]) return previous;
       const next = { ...previous };
@@ -190,13 +200,22 @@ export function RequestForm({ found, onHome, onDone }) {
     // the user typed the rank themselves: the manual-fill word has done its job
     if (rankField && id === rankField.id && String(value ?? '').trim() !== '') setRankMissing(false);
   };
-  // a declaration with guidelines may be ticked only once its link was opened (the link opens in a new tab); the
-  // guidelines themselves may sit behind the API (a relative help_url needs the login), so the client fetches them
+  // a declaration with guidelines may be ticked only once its link was opened; the guidelines themselves may sit
+  // behind the API (a relative help_url needs the login), so the client fetches them and shows them in a popup here
+  const [helpDoc, setHelpDoc] = useState(null); // the guidelines blob's object URL, while the popup is open
   const openHelp = (field) => {
     setHelpSeen((previous) => new Set(previous).add(field.id));
-    openHelpDocument(field.helpUrl, `הנחיות - ${type.name}.pdf`).catch((error) => {
-      setServerErrors((previous) => ({ ...previous, [field.id]: error?.message || 'לא ניתן לפתוח את ההנחיות כעת.' }));
-    });
+    loadHelpDocument(field.helpUrl)
+      .then((url) => {
+        if (url) setHelpDoc(url);
+      })
+      .catch((error) => {
+        setServerErrors((previous) => ({ ...previous, [field.id]: error?.message || 'לא ניתן לפתוח את ההנחיות כעת.' }));
+      });
+  };
+  const closeHelp = () => {
+    if (helpDoc) URL.revokeObjectURL(helpDoc);
+    setHelpDoc(null);
   };
 
   const addFiles = (list) => {
@@ -307,7 +326,7 @@ export function RequestForm({ found, onHome, onDone }) {
                       {field.required ? <span className="req" aria-hidden> *</span> : null}
                       {/* filled from the registry by the ID number: marked, and read only */}
                       {isLocked ? <span id={`rq-${field.id}-lock`} className="rq-lock" data-tip="מולא מהמאגר לפי תעודת הזהות ואינו ניתן לעריכה">מולא מהמאגר</span> : null}
-                      {/* the guidelines behind the field (the infosec guidelines of a new user), in a new tab; the
+                      {/* the guidelines behind the field (the infosec guidelines of a new user), in a popup; the
                           anchor never navigates itself - a relative help_url is the API's and must carry the login */}
                       {field.helpUrl ? (
                         <a
@@ -426,6 +445,12 @@ export function RequestForm({ found, onHome, onDone }) {
           </>
         )}
       </section>
+      {/* the guidelines, inside the page (a popup) rather than a tab of their own; the blob URL is revoked on close */}
+      {helpDoc ? (
+        <Modal wide title="הנחיות" onClose={closeHelp} footer={<Button onClick={closeHelp}>סגירה</Button>}>
+          <iframe className="rq-help-frame" src={helpDoc} title="הנחיות ביטחון המידע" />
+        </Modal>
+      ) : null}
     </form>
   );
 }
