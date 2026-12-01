@@ -35,6 +35,8 @@ export const keys = {
   permissionsAll: ['permissions'],
 
   org: ['org'],
+  /** A unit's or a department's booking-type checklist; under `org` so an org invalidation refetches it too. */
+  orgBookingTypes: (kind, id) => ['org', 'booking-types', kind, id],
   audit: (params) => ['audit', 'list', params],
   auditAll: ['audit'],
   auditVerify: ['audit', 'verify'],

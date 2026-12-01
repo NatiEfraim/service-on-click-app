@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { cleanCode, CODE_ERROR, isUnnamed, nameError, NAME_CHARS_ERROR, NAME_LENGTH_ERROR, validateDepartment, validateUnit } from './rules';
+import {
+  cleanCode,
+  cleanCodeName,
+  cleanCodeNum,
+  cleanNameEn,
+  CODE_ERROR,
+  CODE_NAME_ERROR,
+  CODE_NUM_ERROR,
+  isUnnamed,
+  NAME_CHARS_ERROR,
+  NAME_EN_ERROR,
+  NAME_LENGTH_ERROR,
+  nameError,
+  validateDepartment,
+  validateExportCodes,
+  validateUnit,
+} from './rules';
 
 describe('nameError', () => {
   it('accepts Hebrew, English, digits and the basic signs', () => {
@@ -65,6 +81,44 @@ describe('validateDepartment', () => {
 
   it('uses the name rules', () => {
     expect(validateDepartment('א', [])).toBe(NAME_LENGTH_ERROR);
+  });
+});
+
+describe('validateExportCodes (the optional future-export fields)', () => {
+  it('accepts empties (not set) and sane values', () => {
+    expect(validateExportCodes({})).toEqual({});
+    expect(validateExportCodes({ nameEn: '', codeName: '', codeNum: '' })).toEqual({});
+    expect(validateExportCodes({ nameEn: 'North Wing 2.0', codeName: 'LOG_1-A', codeNum: '901' })).toEqual({});
+    expect(validateExportCodes({ codeNum: '999999999' })).toEqual({});
+  });
+
+  it('refuses a bad English name (characters or over 100)', () => {
+    expect(validateExportCodes({ nameEn: 'כנף' }).name_en).toBe(NAME_EN_ERROR);
+    expect(validateExportCodes({ nameEn: 'a'.repeat(101) }).name_en).toBe(NAME_EN_ERROR);
+  });
+
+  it('refuses a bad code name (characters, spaces or over 10)', () => {
+    expect(validateExportCodes({ codeName: 'LOG 1' }).code_name).toBe(CODE_NAME_ERROR);
+    expect(validateExportCodes({ codeName: 'ABCDEFGHIJK' }).code_name).toBe(CODE_NAME_ERROR);
+  });
+
+  it('wants a positive number of at most nine digits for code_num', () => {
+    expect(validateExportCodes({ codeNum: '0' }).code_num).toBe(CODE_NUM_ERROR);
+    expect(validateExportCodes({ codeNum: '-5' }).code_num).toBe(CODE_NUM_ERROR);
+    expect(validateExportCodes({ codeNum: '12a' }).code_num).toBe(CODE_NUM_ERROR);
+    expect(validateExportCodes({ codeNum: '1000000000' }).code_num).toBe(CODE_NUM_ERROR);
+  });
+
+  it('reports each bad field under its own key', () => {
+    expect(Object.keys(validateExportCodes({ nameEn: 'א', codeName: 'א', codeNum: 'x' })).sort()).toEqual(['code_name', 'code_num', 'name_en']);
+  });
+});
+
+describe('the export-field input cleaners', () => {
+  it('keep only what the server accepts, at the length it accepts', () => {
+    expect(cleanNameEn('North Wing 2.0!@')).toBe('North Wing 2.0');
+    expect(cleanCodeName('log 1*2345678901')).toBe('log1234567');
+    expect(cleanCodeNum('12a34567890')).toBe('123456789');
   });
 });
 

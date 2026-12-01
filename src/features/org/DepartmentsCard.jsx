@@ -10,21 +10,23 @@ import { EmptyState, Notice } from '@/components/ui/Feedback';
 import { ApiError } from '@/lib/api/client';
 import { orgApi } from '@/lib/api/endpoints';
 import { useToast } from '@/providers/UiProvider';
+import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentDialog } from './DepartmentDialog';
 import { DEPARTMENTS_HINT, HAS_USERS_LOCKED, SHARED_BADGE, SHARED_LOCKED, SHARED_TIP } from './rules';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
 /**
- * One unit's departments (super admin). The set is fixed on the server (a new department is a backend seeder change,
- * never a console action), and a department is never deleted - its id may still be pointed at by a person or a
- * booking - only switched off (archived). The six shared with the mobile app are fixed further: neither renamed nor
- * switched off. Whether a department is one of those is `is_shared` on the row, never a list of ids here.
+ * One unit's departments (super admin). A department made here is internal (the mobile app knows only the six shared
+ * ones), and is never deleted - its id may still be pointed at by a person or a booking - only switched off
+ * (archived). The six shared with the mobile app keep their Hebrew name and state; their future-export fields are
+ * editable like everyone's. Whether a department is one of those is `is_shared` on the row, never a list of ids here.
  */
 export function DepartmentsCard({ unit }) {
   const toast = useToast();
   const afterChange = useAfterOrgChange();
   const [dialog, setDialog] = useState(null);
+  const [typesFor, setTypesFor] = useState(null); // the department whose booking types are being edited
   const [actionError, setActionError] = useState('');
 
   const change = useMutation({
@@ -68,8 +70,8 @@ export function DepartmentsCard({ unit }) {
       header: <span className="sr">פעולות</span>,
       className: 'org-act',
       cell: (department) => {
-        // a shared department's name and state belong to the mobile app; a department with people in it is switched
-        // off only after they move (the server refuses it with the count, 409)
+        // a shared department's Hebrew name and state belong to the mobile app (the dialog locks the name); one with
+        // people in it is switched off only after they move (the server refuses it with the count, 409)
         const hasUsers = department.is_active && department.users > 0;
         const stateTip = department.is_shared ? SHARED_LOCKED : hasUsers ? HAS_USERS_LOCKED : undefined;
         return (
@@ -77,10 +79,16 @@ export function DepartmentsCard({ unit }) {
             <Button
               size="sm"
               icon="edit"
-              data-tip={department.is_shared ? SHARED_LOCKED : 'עריכה'}
-              disabled={department.is_shared}
+              data-tip="עריכה"
               aria-label={`עריכת המחלקה ${department.name}`}
               onClick={() => setDialog({ department })}
+            />
+            <Button
+              size="sm"
+              icon="list"
+              data-tip="סוגי קריאות"
+              aria-label={`סוגי הקריאות של המחלקה ${department.name}`}
+              onClick={() => setTypesFor(department)}
             />
             <Button
               size="sm"
@@ -109,6 +117,9 @@ export function DepartmentsCard({ unit }) {
         aria-label={`מחלקות ביחידה ${unit.name}`}
         title={`מחלקות ביחידה ${unit.name}`}
         hint={DEPARTMENTS_HINT}
+        tools={
+          <Button size="sm" variant="primary" icon="plus" aria-label="מחלקה חדשה" data-tip="מחלקה חדשה" onClick={() => setDialog({ department: null })} />
+        }
       >
         {actionError ? (
           <CardBody>
@@ -120,11 +131,12 @@ export function DepartmentsCard({ unit }) {
           columns={columns}
           rows={unit.departments ?? []}
           rowKey={(department) => department.id}
-          empty={<EmptyState title="אין מחלקות ביחידה זו">מחלקות מוגדרות על ידי מנהל המערכת בצד השרת.</EmptyState>}
+          empty={<EmptyState title="אין מחלקות ביחידה זו">אפשר להוסיף מחלקה חדשה.</EmptyState>}
         />
       </Card>
 
       {dialog ? <DepartmentDialog unit={unit} department={dialog.department} onClose={() => setDialog(null)} /> : null}
+      {typesFor ? <BookingTypesDialog unit={unit} department={typesFor} onClose={() => setTypesFor(null)} /> : null}
     </>
   );
 }

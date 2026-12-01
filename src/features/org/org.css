@@ -5,3 +5,8 @@
 .org-act { text-align: end; white-space: nowrap; }
 .org-act .btn + .btn { margin-inline-start: 6px; }
 .org-code { text-transform: uppercase; letter-spacing: .08em; }
+
+/* The booking-types checklist: one group per main category, its heading small above its rows */
+.org-bt-group { display: grid; gap: 8px; }
+.org-bt-group h3 { margin: 0; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.org-bt-group .cbx { justify-self: start; }

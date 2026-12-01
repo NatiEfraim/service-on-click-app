@@ -189,19 +189,29 @@ export const peopleApi = {
 
 export const orgApi = {
   list: (signal) => getData(`${SUPER}/org`, undefined, signal),
-  /** A unit's `code` is immutable; updates resend the same one. */
+  /** A unit's `code` is immutable; updates resend the same one. The body may carry `name_en` / `code_num`. */
   createUnit: (body) => send('post', `${SUPER}/org/units`, body),
   updateUnit: (id, body) => send('put', `${SUPER}/org/units/${id}`, body),
+  /** Archives a unit (the row stays). 422 on מפקדת המחנה, 409 while people or active departments are still in it. */
+  archiveUnit: (id) => send('delete', `${SUPER}/org/units/${id}`),
   /** One unit's department rows (`list` already nests every unit's; this is for refreshing a single unit's card). */
   departments: (unitId, signal) => getData(`${SUPER}/org/units/${unitId}/departments`, undefined, signal),
-  // Departments are never created through the API (2026-11-30): the set is fixed by the backend seeder, because a new
-  // id would be unknown to the mobile app. A POST here answers 405.
+  /** A department made here is internal: the mobile app knows only the six shared ones. */
+  createDepartment: (unitId, body) => send('post', `${SUPER}/org/units/${unitId}/departments`, body),
   updateDepartment: (id, body) => send('put', `${SUPER}/org/departments/${id}`, body),
   /**
    * Archives a department (`is_active: false`); it is never deleted, because a person or a booking may still point at
    * its id. 409 while people are still in it, 422 on one of the six shared with the mobile app.
    */
   archiveDepartment: (id) => send('delete', `${SUPER}/org/departments/${id}`),
+  /** Every booking type, each with `assigned` for this unit. */
+  unitBookingTypes: (unitId, signal) => getData(`${SUPER}/org/units/${unitId}/booking-types`, undefined, signal),
+  /** Replaces the unit's whole set - live: its people see exactly these types in the requester portal. */
+  syncUnitBookingTypes: (unitId, ids) => send('put', `${SUPER}/org/units/${unitId}/booking-types`, { booking_type_ids: ids }),
+  /** Only the unit's own types are listed - a department picks from its unit's set. */
+  departmentBookingTypes: (id, signal) => getData(`${SUPER}/org/departments/${id}/booking-types`, undefined, signal),
+  /** Must stay ⊆ the unit's set (422 otherwise). Stored and shown; the requester catalog does not filter by it yet. */
+  syncDepartmentBookingTypes: (id, ids) => send('put', `${SUPER}/org/departments/${id}/booking-types`, { booking_type_ids: ids }),
 };
 
 
