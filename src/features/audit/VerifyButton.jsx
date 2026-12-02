@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/Button';
 import { auditApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 
-/** The chain check, run on demand (it walks the whole log). */
 export function VerifyButton() {
   const [asked, setAsked] = useState(false);
   const verify = useQuery({ queryKey: keys.auditVerify, queryFn: ({ signal }) => auditApi.verify(signal), enabled: asked, staleTime: 0 });

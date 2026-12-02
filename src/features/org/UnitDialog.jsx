@@ -20,10 +20,6 @@ import {
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
-/**
- * Add or rename a unit. The letter is fixed once created (the mobile app relies on it); edits resend it.
- * The optional future-export fields (name_en, code_num) ride along; an empty code_num means "the row id".
- */
 export function UnitDialog({ unit, units, onClose, onSaved }) {
   const afterChange = useAfterOrgChange();
   const formId = useId();
@@ -31,9 +27,8 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
   const [code, setCode] = useState(unit?.code ?? '');
   const [name, setName] = useState(unit && !isUnnamed(unit) ? unit.name : '');
   const [nameEn, setNameEn] = useState(unit?.name_en ?? '');
-  // the server answers with the id-default when none is set; an explicit value is shown, the default stays a placeholder
   const [codeNum, setCodeNum] = useState(unit && unit.code_num !== unit.id ? String(unit.code_num) : '');
-  const [start] = useState({ code, name, nameEn, codeNum }); // the values the dialog opened with
+  const [start] = useState({ code, name, nameEn, codeNum });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
@@ -58,7 +53,6 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
     const found = { ...validateUnit({ code, name }, others), ...validateExportCodes({ nameEn, codeNum }) };
     setErrors(found);
     if (Object.keys(found).length) return;
-    // an empty export field clears the override on the server (code_num falls back to the id)
     mutation.mutate({ code: code.trim().toUpperCase(), name: name.trim(), name_en: nameEn.trim(), code_num: codeNum.trim() });
   }
 

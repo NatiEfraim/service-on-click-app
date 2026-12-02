@@ -15,14 +15,11 @@ import { notifyBookingDecision } from '@/lib/booking-decisions';
 import { useToast } from '@/providers/UiProvider';
 import { DeviceArt } from './DeviceArt';
 
-/** The action button's text for each choice; the button keeps the widest one's width so the footer never shifts. */
 const SUBMIT_LABELS = { none: 'הכרעה', keep_internal: 'להשאיר את המצב באתר', accept_external: 'לעבור למצב באפליקציה' };
 const SUBMIT_RESERVE = Object.values(SUBMIT_LABELS);
 
-/** The requester's own cancellation in the app: it always stands, so the site's status cannot be kept over it. */
 const CANCELED_BY_USER = 6;
 
-/** One side of the conflict: where the status was set, the status itself, and what choosing it does. A custom tile, so a raw button. */
 function Side({ icon, where, statusId, label, bookingTypeId, outcome, selected, disabled, note, onPick }) {
   return (
     <button
@@ -49,10 +46,6 @@ function Side({ icon, where, statusId, label, bookingTypeId, outcome, selected, 
   );
 }
 
-/**
- * Super admin settles a sync conflict: the site's status and the app's status side by side, one is picked
- * (`keep_internal` or `accept_external`) and a reason goes to the audit log.
- */
 export function ResolveConflictDialog({ booking, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -68,7 +61,6 @@ export function ResolveConflictDialog({ booking, onClose }) {
     mutationFn: () => syncApi.resolveConflict(conflict.id, { resolution, reason: reason.trim() }),
     onSuccess: async () => {
       toast('ההכרעה נשמרה ונרשמה בהיסטוריית השינויים.', 'ok');
-      // either way the conflict is settled, so a list shown behind slides the row out green (as an approval does) and reloads
       const animated = notifyBookingDecision(booking.serial_number, 'ok');
       onClose();
       if (!animated) await invalidateWork(client);

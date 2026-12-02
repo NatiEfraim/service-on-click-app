@@ -1,6 +1,5 @@
 import { ROLE_NAME } from '@/lib/labels';
 
-/** Highest first: the commanders, the domain commander, the handlers. Roles sharing a label count as one role. */
 const RANK = [
   'super_admin',
   'admin',
@@ -18,10 +17,6 @@ const RANK = [
 
 const PERMISSION = /^(.+)_(\d+)$/;
 
-/**
- * The user's roles as their profile shows them, highest first: one entry per role label (the two רמ"ד תו"ב roles are
- * one role, on different categories), each with the category ids it holds (`typeIds`, from the `{role}_{id}` permissions).
- */
 export function userRoles(me) {
   if (me.is_super_admin) return [{ label: ROLE_NAME.super_admin, typeIds: [] }];
   const byLabel = new Map();

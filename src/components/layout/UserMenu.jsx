@@ -11,7 +11,6 @@ export function UserMenu() {
   const { open, toggle, ref, hover, presence } = useDropdown();
 
   const name = me.user.full_name ?? me.user.personal_number;
-  // the bar shows the highest role; the menu (it opens on hover) lists every role with its categories
   const roles = userRoles(me);
   const top = roles[0]?.label ?? '';
   const more = roles.length - 1;

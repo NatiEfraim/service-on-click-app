@@ -42,7 +42,6 @@ describe('personFromUser', () => {
   it('reads the department as { id, name }, and null when the person has none', () => {
     expect(personFromUser(user({ department_id: 7, department_name: 'לוגיסטיקה' })).department).toEqual({ id: 7, name: 'לוגיסטיקה' });
     expect(personFromUser(user()).department).toBeNull();
-    // the id with no name: the server did not load the relation for that call - the id is never mapped to a name here
     expect(personFromUser(user({ department_id: 5, department_name: null })).department).toEqual({ id: 5, name: null });
   });
 
@@ -98,7 +97,6 @@ describe('attachCommanderGrants', () => {
     const named = await attachCommanderGrants(rows, async (row) => records[row.uuid] ?? null);
     expect(named.find((row) => row.uuid === '1')?.grants).toEqual([{ role: 'admin', bookingTypeIds: [1, 2] }]);
     expect(named.find((row) => row.uuid === '2')?.grants).toEqual([{ role: 'admin_ict', bookingTypeIds: [20, 21] }]);
-    // a record that cannot be read keeps the generic chip; a plain approver is not read at all
     expect(named.find((row) => row.uuid === '3')?.grants.map((grant) => grant.role)).toEqual(['commander', 'vice_approver']);
     expect(named).not.toBe(rows);
   });

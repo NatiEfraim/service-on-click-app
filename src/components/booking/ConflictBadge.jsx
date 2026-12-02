@@ -1,6 +1,5 @@
 import { Icon } from '@/components/ui/Icon';
 
-/** The red warning square of a booking whose status needs a decision (sync conflict); `size` in px, a slow pulsing ring by default. */
 export function ConflictBadge({ size = 46, pulse = true, title }) {
   return (
     <span

@@ -10,11 +10,6 @@ import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { buildOptionTree, choiceFields, countOptions } from './options';
 import { FieldOptionsEditor } from './FieldOptionsEditor';
 
-/**
- * The choices of each field. `editable` (the system admin, on a website-only form - ביטחון מידע / תקשוב): add, rename
- * and remove choices at any depth (OptionDialog); a removed choice that requests already used is archived, not deleted.
- * Otherwise view only (the mobile app's forms, until mobile synchronization is available).
- */
 export function OptionsTab({ unitId, bookingTypeId, settings, editable = false }) {
   const canEdit = editable && Boolean(settings.can_edit_global);
   const search = useSearchParams();
@@ -22,7 +17,6 @@ export function OptionsTab({ unitId, bookingTypeId, settings, editable = false }
 
   const fields = useMemo(() => choiceFields(settings.form_fields).sort((a, b) => a.position - b.position || a.id - b.id), [settings.form_fields]);
   const wanted = Number(search.get('field'));
-  // as in the mobile app: the side list holds the top-level fields; a field with sub-fields opens them, a field without opens its options
   const roots = useMemo(() => fields.filter((field) => !fields.some((other) => other.id === field.parent_id)), [fields]);
   const subFields = (id) => fields.filter((field) => field.parent_id === id);
   const current = fields.find((field) => field.id === wanted) ?? roots[0];
@@ -33,7 +27,6 @@ export function OptionsTab({ unitId, bookingTypeId, settings, editable = false }
   };
   const rootId = current ? trail(current)[0].id : null;
 
-  // The panel keeps showing the previous field while it fades out, then swaps and fades in.
   const [shownId, setShownId] = useState(current?.id);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {

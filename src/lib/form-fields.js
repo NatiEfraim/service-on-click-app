@@ -1,14 +1,3 @@
-/**
- * What a form field says about itself, read the same way everywhere a field is drawn (the request form, the handler
- * section of a route request, a move's dialog): how its server type is drawn, and the rules in its `validations`.
- *
- * `validations` is an object `{ "rule": "Hebrew message" }` or null (every type, since the clearance grant refactor);
- * older answers were a JSON string - sometimes double-encoded - with a bare `regex` key. Both shapes are read, so a
- * server that still sends the old one breaks nothing. The client checks required / regex / max / min and the type's own
- * format before sending; the server enforces the same rules (and more) with the same messages.
- */
-
-/** How a server field type is drawn: the input's kind (`text` | `textarea` | `select`) and the HTML type of a plain input. */
 const FIELD_KIND = {
   text: ['text', 'text'],
   text_box: ['text', 'text'],
@@ -28,16 +17,13 @@ const FIELD_KIND = {
 
 const LTR_INPUTS = ['tel', 'email', 'url', 'number'];
 
-/** `{ kind, inputType, ltr }` of a server field type name; an unknown type is a plain text input. */
 export function fieldKind(typeName) {
   const [kind, inputType] = FIELD_KIND[typeName] ?? ['text', 'text'];
   return { kind, inputType, ltr: LTR_INPUTS.includes(inputType) };
 }
 
-/** The `validations` of a field as an object, whatever shape it arrived in. */
 export function parseValidations(raw) {
   let value = raw;
-  // a JSON string, possibly encoded twice
   for (let round = 0; round < 2 && typeof value === 'string'; round += 1) {
     try {
       value = JSON.parse(value);
@@ -45,12 +31,10 @@ export function parseValidations(raw) {
       return {};
     }
   }
-  // PHP serialises an empty array as [] - no rules
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   return value;
 }
 
-/** A PHP pattern (`/^\d{9}$/`, `~...~u`) as a RegExp; null when it cannot be read. */
 export function regexFrom(pattern) {
   const text = String(pattern ?? '').trim();
   if (!text) return null;
@@ -69,10 +53,6 @@ const number = (text) => {
   return Number.isFinite(value) ? value : null;
 };
 
-/**
- * The rules of a field, ready to check: the required message, the regex and its message, the max / min (a length for
- * text, a value for a number) and their messages, plus every message by its rule (`messages`).
- */
 export function fieldRules(raw) {
   const messages = parseValidations(raw);
   const rules = { required: null, regex: null, regexMessage: null, max: null, maxMessage: null, min: null, minMessage: null, messages };
@@ -80,7 +60,6 @@ export function fieldRules(raw) {
     const text = typeof message === 'string' ? message : null;
     if (rule === 'required') rules.required = text;
     else if (rule === 'regex') {
-      // the old shape: the pattern itself, with no message
       rules.regex = regexFrom(message);
     } else if (rule.startsWith('regex:')) {
       rules.regex = regexFrom(rule.slice('regex:'.length));
@@ -99,11 +78,6 @@ export function fieldRules(raw) {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 
-/**
- * The error of one value against its field's rules, or null when it is fine (the server checks the same again).
- * `kind` is the input's HTML type (`text`, `number`, `date`, `time`...): it decides whether max / min bound a length or
- * a value, and which format the value must have. An empty value is only an error when the field is required.
- */
 export function validateValue(rules, value, { required = false, kind = 'text' } = {}) {
   const text = String(value ?? '').trim();
   if (!text) return required ? rules.required ?? 'שדה חובה' : null;

@@ -11,7 +11,6 @@ import { STAGE_COLOR, STAGE_SHORT } from '@/lib/labels';
 import { CHART_STAGE_ORDER, chartStageCounts, chartStageLabel, workflowColumns } from './constants';
 import { useSession } from '@/providers/SessionProvider';
 
-/** A stacked column per domain (tallest first), split by the stage its open bookings are in, the stage legend beside it; a segment opens those bookings. */
 export function StageBars({ byTypeStage, onlyTypes, onPickType, pickedType }) {
   const router = useRouter();
   const { typeName } = useSession();
@@ -90,11 +89,8 @@ export function StageBars({ byTypeStage, onlyTypes, onPickType, pickedType }) {
   );
 }
 
-/** A column per stage with its count above it; a column opens those bookings. */
 export function StageColumns({ stages, onPick, bookingTypeId }) {
   const { catalog } = useSession();
-  // only the stages of this domain's workflow (the barber has one, a shipment has the control officer and the suppliers);
-  // a stage that still holds bookings always shows, so nothing open is hidden
   const shown = workflowColumns(bookingTypeId, catalog, stages, CHART_STAGE_ORDER);
   const tallest = Math.max(1, ...shown.map((id) => stages[id] ?? 0));
 

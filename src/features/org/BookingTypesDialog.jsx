@@ -14,15 +14,8 @@ import { useConfirm } from '@/providers/UiProvider';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
-/** The server's `domain` of a booking-type row → the main category (TOPIC_SECTIONS) that labels its group. */
 const SECTION_OF_DOMAIN = { camp: 'service', infosec: 'infosec', ict: 'ict' };
 
-/**
- * Which booking types a unit offers, or which of its unit's a department is wired to - a checklist grouped the way
- * the catalog is (מפקדת מחנה, ביטחון מידע, תקשוב), saved as one whole set (the PUT replaces).
- * The unit's set is live behavior - its people see exactly these types in the requester portal, so removals ask
- * first. The department's is bookkeeping for now: stored and shown, not yet enforced - the hint says so.
- */
 export function BookingTypesDialog({ unit, department = null, onClose }) {
   const confirm = useConfirm();
   const afterChange = useAfterOrgChange();
@@ -34,7 +27,7 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
       forDepartment ? orgApi.departmentBookingTypes(department.id, signal) : orgApi.unitBookingTypes(unit.id, signal),
   });
 
-  const [edits, setEdits] = useState({}); // id -> checked, overlaying the fetched `assigned`
+  const [edits, setEdits] = useState({});
   const [formError, setFormError] = useState('');
 
   const rows = query.data ?? [];
@@ -86,7 +79,6 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
       submitDisabled={query.isPending || query.isError}
       onSubmit={submit}
     >
-      {/* the organisation's screens wear one colour (the navbar's), never a colour a booking type: org.css */}
       <div className="org-dialog">
         <p className="small muted" style={{ margin: 0 }}>
           {forDepartment

@@ -2,7 +2,6 @@
 
 import { TypePicture } from '@/components/booking/TypePicture';
 
-/** One domain as a compact line (a group tile split by sub-group): its picture, name and open count. */
 export function DomainLine({ iconType, name, open }) {
   return (
     <>
@@ -13,10 +12,6 @@ export function DomainLine({ iconType, name, open }) {
   );
 }
 
-/**
- * Icon, name and counts of a domain tile (or of a group, or of one domain inside an opened group). `playOn` is passed to
- * the picture: a group's face uses "state", so its picture stays open while the group's domains show (aria-expanded).
- */
 export function TileBody({ iconType, iconSrc, name, open, overdue, playOn = 'hover' }) {
   return (
     <>

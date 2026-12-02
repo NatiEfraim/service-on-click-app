@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
 import { autofillValue, counterOf, fetchForm, fetchMyRequests, requestCategories, requestRoute, shownFields, stageOf, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
 
-/** Booking type ids: a plain domain (בינוי), הובלות (starts at the control officer), the barber. */
 const CONSTRUCTION = 13;
 const TRANSPORT = 8;
 const BARBER = 5;
@@ -65,7 +64,6 @@ describe('fetchForm', () => {
     try {
       const { fields } = await fetchForm(24);
       expect(fields[0]).toMatchObject({ kind: 'select', optionsSource: 'unit_departments', dependsOn: { field: 'unit', values: [] } });
-      // the option id IS the display name (the stored value is the name as plain text), and it knows its unit
       expect(fields[0].options[0]).toMatchObject({ id: 'נס"א', name: 'נס"א', unitName: 'חט"ל' });
     } finally {
       form.mockRestore();
@@ -313,7 +311,6 @@ describe('cleanInput (what may be typed in a form field)', () => {
   it('ID number: digits only, at most 9', () => {
     expect(cleanInput(inputRuleOf('personal_id'), '12a3-456 78901')).toBe('123456789');
   });
-  // the lookup key since 2026-12-01: the server takes 5 to 9 digits, so a 9-digit personal number must be typable
   it('personal number: digits only, at most 9', () => {
     expect(cleanInput(inputRuleOf('personal_number'), '123456789')).toBe('123456789');
     expect(cleanInput(inputRuleOf('personal_number'), '12a3-456 78901')).toBe('123456789');
@@ -397,14 +394,12 @@ describe('what the person lookup fills (autofillValue)', () => {
     expect(autofillValue(text, 315552810)).toBe('315552810');
   });
 
-  // the registry answers null for a detail it does not hold (a person with no rank): the field stays the user's
   it('fills nothing when the registry holds no value', () => {
     expect(autofillValue(text, null)).toBeNull();
     expect(autofillValue(text, undefined)).toBeNull();
     expect(autofillValue(text, '')).toBeNull();
   });
 
-  // a choice field is sent as an option id, so the name the registry holds has to be matched to its option
   it('picks the option carrying the name the registry sent', () => {
     expect(autofillValue(choice, 'קבע')).toBe('7');
   });

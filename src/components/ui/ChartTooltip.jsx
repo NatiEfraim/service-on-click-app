@@ -4,17 +4,9 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePresence } from './usePresence';
 
-/** Space kept between the cursor and the card, and from the window's edges. */
 const GAP = 14;
 
-/**
- * Hover card for a chart mark: a colour dot, a title, the count in large digits and an optional line under it.
- * It follows the cursor, flips to the other side near a window edge, and fades in and out (rendered in <body>).
- *
- * Usage: `const tip = useChartTooltip();` then spread `tip.bind({ ... })` on each mark and render `tip.node` once.
- */
 export function useChartTooltip() {
-  // the content stays after the mouse leaves, so the card keeps it while it fades out
   const [content, setContent] = useState(null);
   const [open, setOpen] = useState(false);
   const [point, setPoint] = useState({ x: 0, y: 0 });
@@ -29,7 +21,6 @@ export function useChartTooltip() {
       },
       onMouseMove: (event) => setPoint({ x: event.clientX, y: event.clientY }),
       onMouseLeave: () => setOpen(false),
-      // keyboard: the card sits by the focused mark
       onFocus: (event) => {
         const box = event.currentTarget.getBoundingClientRect();
         setPoint({ x: box.left + box.width / 2, y: box.top });
@@ -49,7 +40,6 @@ function ChartTooltipCard({ data, point, closing }) {
   const ref = useRef(null);
   const [place, setPlace] = useState(null);
 
-  // above the cursor and to its start (rtl: right); flipped below / to the other side when the window has no room
   useLayoutEffect(() => {
     const card = ref.current;
     if (!card) return;

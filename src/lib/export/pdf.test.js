@@ -59,7 +59,6 @@ describe('fit', () => {
     expect(cut.endsWith('…')).toBe(true);
     expect(cut.length).toBeLessThan(long.length);
     expect(doc.getTextWidth(cut)).toBeLessThanOrEqual(60);
-    // and it is the longest start that fits
     expect(doc.getTextWidth(`${long.slice(0, cut.length)}…`)).toBeGreaterThan(60);
   });
 
@@ -84,7 +83,6 @@ describe('buildPdfDocument', () => {
 
   it('flows a long report over several pages', async () => {
     const doc = await buildPdfDocument(report(4, 200), fonts);
-    // portrait A4: (842 - 2*32 - 14 - title block) / 19pt rows is about 38 rows a page
     expect(doc.getNumberOfPages()).toBeGreaterThanOrEqual(5);
     expect(doc.getNumberOfPages()).toBeLessThanOrEqual(7);
   });

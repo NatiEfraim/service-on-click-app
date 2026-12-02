@@ -14,8 +14,6 @@ import { useCatalog } from './useRequester';
 import './requester.css';
 import { TypePicture } from '@/components/booking/TypePicture';
 
-
-/** The search box: finds a form by its name, group or topic. */
 function TypeSearch({ topics, onPick }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
@@ -61,19 +59,13 @@ function TypeSearch({ topics, onPick }) {
   );
 }
 
-/** The signed-in user's name and role (GET /user); the personal number only if there is no name. */
 export function useRequesterUser() {
   const user = useQuery({ queryKey: ['requester', 'user'], queryFn: ({ signal }) => requesterApi.user(signal), retry: false });
-  // GET /user (website API, UserResource) sends the full name as `name`
   const name = user.data?.name || user.data?.full_name || user.data?.personal_number || '';
   const role = user.data?.roles?.[0]?.display_name || 'משתמש';
   return { user, name, role };
 }
 
-/**
- * What a plain user (no management role) sees: the requester screen inside a top bar of its own (home, "הקריאות שלי",
- * a form search, the user, sign out). `fallback` is shown when even GET /user fails (the account is not a known user).
- */
 export function RequesterHome({ onSignOut, fallback }) {
   const { user, name, role } = useRequesterUser();
   const { view, go, openType } = useRequesterView();

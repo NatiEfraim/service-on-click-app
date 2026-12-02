@@ -8,7 +8,6 @@ import { useSession } from '@/providers/SessionProvider';
 import { DomainDashboard } from './DomainDashboard';
 import { HomeScreen } from './HomeScreen';
 
-/** Routes `/` by role: admins get domain tiles, commanders their domain, handlers their queue. */
 export function HomeRouter() {
   const { me } = useSession();
   const router = useRouter();

@@ -10,7 +10,6 @@ const PEOPLE = [
   [27.5, '#9B6BD9', '#8D5A3B', '#B4532A'],
 ];
 
-/** The supplied three-passenger car, with a separate windshield clip for every instance. */
 export function SharedCarArtwork() {
   const windowId = useId();
   return (

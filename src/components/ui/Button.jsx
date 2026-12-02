@@ -1,9 +1,4 @@
-
 import { Icon } from './Icon';
-
-
-
-
 
 const VARIANT_CLASS = {
   default: '',
@@ -21,7 +16,6 @@ export function Button({ variant = 'default', size = 'md', icon, loading = false
       {icon ? (
         loading ? <span className="spin" aria-hidden="true" /> : <Icon name={icon} />
       ) : (
-        // always there, so the spinner can open its room smoothly instead of the button jumping wider
         <span className="spin-slot" aria-hidden="true">
           <span className="spin" />
         </span>
@@ -29,8 +23,6 @@ export function Button({ variant = 'default', size = 'md', icon, loading = false
       {children}
     </button>
   );
-  // a disabled button gets no pointer events, so its hint (often: why it is disabled) sits on a thin wrapper
-  // (only when disabled, not while loading: swapping the wrapper in would drop the keyboard focus mid-action)
   return disabled && tip ? (
     <span className="btn-tip" data-tip={tip}>
       {button}

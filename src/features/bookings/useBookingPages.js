@@ -4,12 +4,6 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { usePublishDrawerList } from './drawerList';
 import { bookingKey } from './useBookingDrawer';
 
-/**
- * A booking list that loads page after page as it scrolls (the queue, the requests list, the bookings report):
- * `fetchPage(page, signal)` returns one page ({ data, meta: { page, last_page, total } }). While new filters load the
- * old rows stay (placeholder data). The rows are published to the booking drawer, which steps through them in order
- * (‹ › and ↑ ↓) and asks for the next page at the end.
- */
 export function useBookingPages(queryKey, fetchPage) {
   const query = useInfiniteQuery({
     queryKey,

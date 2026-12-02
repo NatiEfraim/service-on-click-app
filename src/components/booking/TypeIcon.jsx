@@ -1,14 +1,7 @@
 'use client';
 
-/**
- * The pictures of the ICT request types added with the installations / faults / user-management groups (booking types
- * 20-25), drawn inline so their parts can move, in the style of the permissions window's category pictures (people/
- * ServiceIcon): soft fills with a dark outline. They rest still; hovering the button that holds them (a request type, a
- * category, a row) plays a short sequence that tells what the request does, and leaving reverses it. Motion: components.css (.ti-*).
- */
 const STROKE = { stroke: '#26232B', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
-/** התקנת תוכנה - a screen: the download arrow drops in and the progress bar fills. */
 function SoftwareInstall() {
   return (
     <>
@@ -24,7 +17,6 @@ function SoftwareInstall() {
   );
 }
 
-/** התקנת מדפסת - a printer: the page slides out and its light turns green. */
 function PrinterInstall() {
   return (
     <>
@@ -40,7 +32,6 @@ function PrinterInstall() {
   );
 }
 
-/** תקלה במייל - an envelope with a warning badge: the flap opens, the letter rises out and the badge pops. */
 function EmailFault() {
   return (
     <>
@@ -63,7 +54,6 @@ function EmailFault() {
   );
 }
 
-/** שינוי שם משתמש - a user card: the pencil writes the new name line. */
 function UserRename() {
   return (
     <>
@@ -80,7 +70,6 @@ function UserRename() {
   );
 }
 
-/** פתיחת משתמש - a person with a plus badge: the badge spins in and grows. */
 function UserOpen() {
   return (
     <>
@@ -94,7 +83,6 @@ function UserOpen() {
   );
 }
 
-/** העברת משתמש יחידה - a person beside a building: the arrow pushes and the person steps across. */
 function UserMove() {
   return (
     <>
@@ -112,13 +100,10 @@ function UserMove() {
   );
 }
 
-/** By booking type id. */
 const PICTURES = { 20: SoftwareInstall, 21: PrinterInstall, 22: EmailFault, 23: UserRename, 24: UserOpen, 25: UserMove };
 
-/** Whether a booking type has an interactive picture here. */
 export const hasTypeIcon = (bookingTypeId) => Boolean(PICTURES[Number(bookingTypeId)]);
 
-/** The type's interactive picture (null when it has none); `size` in px. */
 export function TypeIcon({ bookingTypeId, size = 28, className = '' }) {
   const Picture = PICTURES[Number(bookingTypeId)];
   if (!Picture) return null;

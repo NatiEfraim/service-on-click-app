@@ -1,6 +1,5 @@
 'use client';
 
-/** Dates travel as 'YYYY-MM-DD' (what the API's from / to take). */
 export const pad = (n) => String(n).padStart(2, '0');
 
 export const toIso = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -27,7 +26,6 @@ export function presets() {
   ];
 }
 
-/** The 6 x 7 days shown for a month, starting on the Sunday on or before its 1st. */
 export function monthGrid(month) {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const start = addDays(first, -first.getDay());

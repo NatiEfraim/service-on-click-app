@@ -1,4 +1,3 @@
-/** Existing API constraints: 1..4320 hours and 0 < warning ratio < 1. */
 export function validateTargetInput(value, unit, percent) {
   if (!/^\d{1,3}$/.test(value) || Number(value) < 1) return 'יש להזין יעד של 1 עד 3 ספרות, גדול מאפס.';
   if (unit === 'd' && Number(value) > 180) return 'יעד הטיפול יכול להיות עד 180 ימים.';

@@ -1,36 +1,18 @@
 import { EASE_BACK, EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { poseNow, sceneAnimator, scenePart, sceneParts, transformNow } from './sceneKit';
 
-/**
- * הובלות (8): the truck's back door drops into a ramp and the boxes come out, stacking into a pyramid on the ground; a
- * In a list row hover plays the whole scene, which clears; on a pressable category
- * hover only opens the door (openTruckDoor), and picking it unloads the boxes, which stay until it is let go (clearTruck).
- */
-
-// a short ramp, so the stack at its foot stays inside the picture's frame
 const RAMP = 'rotate(-101deg) scaleY(.35)';
-/** Marks the unloading's own animations, so cancelling them leaves every other one alone. */
 const KEY = 'truck-unload';
 const { run, cancel: cancelUnload } = sceneAnimator(KEY);
 const part = scenePart;
 const parts = sceneParts;
 
-
-/** Whether a picture is the truck that unloads. */
 export const isUnloadingTruck = (artwork) => Boolean(artwork && part(artwork, 'door'));
 
-/** Whether the truck is unloaded and kept that way (its category picked). */
 export const isTruckUnloaded = (artwork) => artwork?.dataset.unloaded === 'true';
 
-
-
-/**
- * Plays the unloading. `stay` false (hover): everything clears at the end. `stay` true (the category is picked): the
- * boxes, the ramp and the ground stay until clearTruck. Returns false for a picture that is not the truck.
- */
 export function unloadTruck(artwork, { stay = false } = {}) {
   if (!isUnloadingTruck(artwork)) return false;
-  // where the door is now (open from hover), read before the hover animation is cancelled, so it carries on from there
   const door = part(artwork, 'door');
   const doorNow = transformNow(door);
   cancelUnload(artwork);
@@ -39,7 +21,6 @@ export function unloadTruck(artwork, { stay = false } = {}) {
   const boxes = parts(artwork, 'box');
   const fill = stay ? 'forwards' : 'none';
 
-  // reduced motion: a picked category shows its stack at once (a short fade), with no path; hover shows nothing
   if (prefersReducedMotion()) {
     if (!stay) return true;
     for (const element of [...boxes, part(artwork, 'ground')]) run(element, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, fill: 'forwards' });
@@ -48,19 +29,16 @@ export function unloadTruck(artwork, { stay = false } = {}) {
 
   const TOTAL = 2700;
 
-  // the door drops into a ramp (when picked, from wherever hover left it)
   run(door, stay
     ? [{ transform: doorNow }, { transform: RAMP }]
     : [{ transform: 'none' }, { transform: RAMP, offset: 0.16, easing: EASE_OUT }, { transform: RAMP, offset: 0.84, easing: EASE_IN_OUT }, { transform: 'none' }],
   { duration: stay ? 430 : TOTAL, easing: EASE_BACK, fill });
 
-  // the ground line under the stack
   run(part(artwork, 'ground'), stay
     ? [{ opacity: 0 }, { opacity: 1 }]
     : [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }],
   { duration: stay ? 300 : TOTAL, fill });
 
-  // the boxes leave the cargo hold and stack into the pyramid, row after row
   boxes.forEach((box, i) => {
     const row = i > 4 ? 2 : i > 2 ? 1 : 0;
     const way = [
@@ -88,7 +66,6 @@ export function unloadTruck(artwork, { stay = false } = {}) {
     run(box, frames, { duration: total, delay: 380 + i * 170, easing: EASE_OUT, fill: stay ? 'both' : 'backwards' });
   });
 
-  // the truck settles a little as each box leaves
   run(part(artwork, 'cargo'), [
     { transform: 'none' }, { transform: 'translateY(.4px)', offset: 0.3 }, { transform: 'none', offset: 0.6 }, { transform: 'none' },
   ], { duration: 1400, delay: 380, easing: EASE_IN_OUT });
@@ -96,7 +73,6 @@ export function unloadTruck(artwork, { stay = false } = {}) {
   return true;
 }
 
-/** Hover on a pressable category: only the back door opens into the ramp (and stays open while the mouse is there). */
 export function openTruckDoor(artwork) {
   if (!isUnloadingTruck(artwork) || isTruckUnloaded(artwork) || prefersReducedMotion()) return;
   const door = part(artwork, 'door');
@@ -105,7 +81,6 @@ export function openTruckDoor(artwork) {
   run(door, [{ transform: now }, { transform: RAMP }], { duration: 380, easing: EASE_BACK, fill: 'forwards' });
 }
 
-/** The mouse leaves a category that was not picked: the door closes again from where it is. */
 export function closeTruckDoor(artwork) {
   if (!isUnloadingTruck(artwork) || isTruckUnloaded(artwork)) return;
   const door = part(artwork, 'door');
@@ -115,14 +90,12 @@ export function closeTruckDoor(artwork) {
   run(door, [{ transform: now }, { transform: 'none' }], { duration: 300, easing: EASE_IN_OUT });
 }
 
-/** The category is let go: the kept boxes and ground fade out (from wherever they are) and the door closes. */
 export function clearTruck(artwork) {
   if (!isTruckUnloaded(artwork)) return;
   artwork.dataset.unloaded = '';
   const kept = [...parts(artwork, 'box'), part(artwork, 'ground')].filter(Boolean);
   const door = part(artwork, 'door');
 
-  // carry on from where everything is now (the unloading may still be playing)
   const from = new Map([...kept, door].map((element) => [element, poseNow(element)]));
   cancelUnload(artwork);
 

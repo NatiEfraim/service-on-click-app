@@ -22,7 +22,6 @@ import { REQUESTER_KEY, useCatalog } from './useRequester';
 import { CommentsPanel } from '@/components/booking/CommentsPanel';
 import { StepperNav, useStepKeys } from '@/components/booking/StepperNav';
 
-/** A form value as text: plain values as they are, a list joined, an object by its name. */
 function valueText(value) {
   if (value == null || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'כן' : 'לא';
@@ -31,12 +30,6 @@ function valueText(value) {
   return String(value);
 }
 
-/** A date from the server as the rest of the app shows it; a value it cannot read stays as it came. */
-/**
- * A date from the server as the rest of the app shows it. The requester endpoints send a day as "d/m/Y" (day first),
- * which the shared parser would read month first (04/11 as April 11): those are read here; anything else (a comment's
- * full timestamp) goes through fmtDateTime; a value neither can read stays as it came.
- */
 const when = (value) => {
   if (!value) return '—';
   if (/^d{1,2}[/.]d{1,2}[/.]d{2,4}$/.test(String(value).trim())) {
@@ -47,7 +40,6 @@ const when = (value) => {
   return text === '—' ? String(value) : text;
 };
 
-/** "‹ 3 מתוך 47 ›" in the drawer's head, as in the management drawer: the previous / next request of the list it was opened from (↑ / ↓ too). */
 function RequestStepper({ row, rows, onGo }) {
   const index = rows.findIndex((candidate) => candidate.id === row.id);
   const previous = index > 0 ? rows[index - 1] : null;
@@ -69,22 +61,12 @@ function RequestStepper({ row, rows, onGo }) {
   );
 }
 
-/**
- * The request's route, the same stations the management screens show for its domain (requestRoute) - or, for a type
- * with a route of its own, the server's progress bar (`progress`, with the time each step was reached): passed ones
- * filled, the current one marked (on hold, stopped or finished in its colour), with the status and how long it has been there.
- */
-/** How long the station's celebration takes to fade out once it ends (requester.css: .rq-celebrate.leaving). */
 const CELEBRATION_EXIT_MS = 450;
 
 function ProgressRail({ statusId, bookingTypeId, progress, label, since, celebrate = false, onCelebrated }) {
-  // closed without completing (cancelled, closed without doing): the server's bar does not know that end, so it is told
   const stopped = CLOSED_STATUS_IDS.includes(Number(statusId)) && !isFinishedStatus(statusId) ? label : null;
   const { stations, here, mode, branch } = progress ? progressRoute(progress, stopped) : requestRoute(statusId, bookingTypeId);
-  // how long it has been at this step (from its last update), while it is still moving: not once completed or stopped
   const waited = mode === 'here' || mode === 'hold' ? waitedLabel(daysSince(since)) : '';
-  // the celebration fades out however it ends (its own timer, or the same request's celebration in the list finishing
-  // first): it stays mounted for its exit instead of vanishing
   const presence = usePresence(Boolean(celebrate), CELEBRATION_EXIT_MS);
   const [lastCelebration, setLastCelebration] = useState(celebrate);
   if (celebrate && celebrate !== lastCelebration) setLastCelebration(celebrate);
@@ -97,7 +79,6 @@ function ProgressRail({ statusId, bookingTypeId, progress, label, since, celebra
   );
 }
 
-/** The rows of a details list (`dl.kv`): a label and its value, sub-fields indented. */
 function ValueRows({ items }) {
   return items.map((item, index) => (
     <Fragment key={`${item.label}-${index}`}>
@@ -109,17 +90,10 @@ function ValueRows({ items }) {
   ));
 }
 
-/**
- * One of the user's requests in full, sliding in from the side, laid out like the management view of a request:
- * domain and status on top, the status message, the details (requester, dates, every value filled in - and, on a type
- * with a route of its own, the handler's name and what the handlers filled, under their own heading), comments and
- * attachments. View only. The status history is not shown: the requester endpoint does not send it.
- */
 export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false, onCelebrated }) {
   const query = useQuery({
     queryKey: [...REQUESTER_KEY, 'request', row.id],
     queryFn: ({ signal }) => fetchRequestDetails(row, signal),
-    // Discard signed URLs when the drawer closes and request fresh URLs on mount.
     gcTime: 0,
     refetchOnMount: 'always',
     retry: false,
@@ -153,7 +127,6 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
       ) : (
         <div className="rq-drawer">
           <div className="rq-drawer-top">
-            {/* a ביטחון מידע / תקשוב type has its own picture (catalog); every other domain its domain badge */}
             {typeImg ? <span className="rq-drawer-pic"><img src={typeImg} alt="" /></span> : <DomainBadge bookingTypeId={row.bookingTypeId} />}
             <StatusChip statusId={details.statusId} label={details.statusName} />
             <Chip>{row.typeName}</Chip>
@@ -203,7 +176,6 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
                   ) : null}
                   <ValueRows items={requesterValues} />
                 </dl>
-                {/* what the handlers filled during the route (the interview's place, date and time), once they have */}
                 {handlerValues.length ? (
                   <>
                     <h3 className="rq-drawer-sub">{SECTION_LABELS.handler}</h3>
@@ -218,7 +190,6 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
             <CommentsPanel comments={details.comments.map((comment) => ({ id: comment.id, author: comment.author || 'מערכת', when: when(comment.createdAt), text: comment.text }))} />
           </div>
 
-          {/* the same panel as the management side: pictures shown, images and PDFs open in the viewer (Attachments) */}
           {details.files.length ? <AttachmentsPanel attachments={details.files} /> : null}
         </div>
       )}

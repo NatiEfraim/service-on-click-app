@@ -50,7 +50,6 @@ describe('domainIconSrc', () => {
   it('points at the bundled icon of a known domain and at nothing for an unknown one', () => {
     expect(domainIconSrc(13)).toBe('/icons/domains/13.svg');
     expect(domainIconSrc(14)).toBe('/icons/requester/clearance-grant.svg');
-    // the service desk's types have no picture file: TypePicture draws theirs (TypeIcon)
     expect(domainIconSrc(20, 'software_install')).toBeNull();
     expect(domainIconSrc(99)).toBeNull();
   });

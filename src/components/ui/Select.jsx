@@ -2,14 +2,6 @@
 
 import { SmoothSelect } from './SmoothSelect';
 
-/**
- * The app's select box: every select uses it, so they all share the styled `select.input` look (selects.css).
- * `autoWidth` sizes it to the chosen label and glides when that changes (toolbars, filters); `fadeOnChange` adds a fade.
- *
- * A list instead of children: `options` (items) drawn with `optionValue` / `optionLabel` (by default an item's `value` ??
- * `id` and its `label` ?? `display_name` ?? `name`; a plain string is both), and `all`: the label of a first, empty choice
- * ("כל התחומים" in a filter).
- */
 const valueOf = (item) => (typeof item === 'object' ? item.value ?? item.id : item);
 const labelOf = (item) => (typeof item === 'object' ? item.label ?? item.display_name ?? item.name : item);
 

@@ -21,26 +21,18 @@ import Link from 'next/link';
 import { TileBody } from './TileBody';
 import { ICT_TYPES, INFOSEC_TYPES } from '@/lib/topicTypes';
 
-/** Matches the .chart-fade transition in screens.css. */
 const CHART_FADE_MS = 130;
 
-/** The whole screen fading in once its data arrives: a rare, whole-page moment, so a little longer than a list. */
 const HOME_FADE_MS = 260;
 
-/** Domains shown as one tile on the home screen (booking type ids), with the mobile app's category icon (shirt, car, sandwich). */
 const TILE_GROUPS = [
   { name: 'רכב', types: [1, 2], iconType: 1, iconSrc: '/icons/groups/car.svg' },
   { name: 'ציוד', types: [3, 4], iconType: 3, iconSrc: '/icons/groups/equipment.svg' },
   { name: 'מזון', types: [10, 11], iconType: 10, iconSrc: '/icons/groups/food.svg' },
-  // the two request topics, all their types in one tile each (lib/topicTypes: תקשוב is 20-25, the service desk)
   { name: 'ביטחון מידע', types: INFOSEC_TYPES, iconType: 14, iconSrc: '/icons/requester/infosec.svg' },
   { name: 'תקשוב', types: ICT_TYPES, iconType: 20, iconSrc: '/icons/requester/it.svg' },
 ];
 
-/**
- * A group tile's domains by their sub-group (the API's `group`: הרשאות, התקנות…), in the order of their first domain;
- * one entry when the domains have no sub-group (רכב, ציוד, מזון) or all share one.
- */
 function subGroups(members) {
   const byName = new Map();
   for (const domain of [...members].sort((a, b) => a.booking_type_id - b.booking_type_id)) {
@@ -51,10 +43,6 @@ function subGroups(members) {
   return [...byName.values()];
 }
 
-/**
- * The home data for a domain commander of several domains, built from GET overview (GET admin/home is admin-only on
- * the API): their domains with open bookings, and open bookings per domain and stage. Overdue is not split by domain there.
- */
 function homeFromOverview(overview, typeIds, typeName) {
   return {
     domains: typeIds.map((id) => ({ booking_type_id: id, name: typeName(id), open: overview.by_type?.[id] ?? 0, overdue: null })),
@@ -62,12 +50,9 @@ function homeFromOverview(overview, typeIds, typeName) {
   };
 }
 
-/** Home: domain tiles beside the picked domain's doughnut by stage (domain picker in its head), then its columns by stage. */
 export function HomeScreen() {
   const router = useRouter();
   const { me, typeName } = useSession();
-  // the system admin and camp commanders read GET admin/home (the API serves it to them alone); a domain commander's
-  // and the service desk commander's tiles come from GET overview
   const fullHome = me.is_super_admin || me.is_admin;
   const query = useQuery(
     fullHome
@@ -75,9 +60,7 @@ export function HomeScreen() {
       : { queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), select: (data) => homeFromOverview(data, me.dashboard_booking_types, typeName) },
   );
   const [pickedType, setPickedType] = useState(null);
-  // Drawn once per visit, so the chart does not jump on every refetch.
   const [randomPick] = useState(() => Math.random());
-  // The domain whose chart is on screen; trails the pick by the fade-out.
   const [chartType, setChartType] = useState(null);
   const [fading, setFading] = useState(false);
   const pendingType = useRef(null);
@@ -89,7 +72,6 @@ export function HomeScreen() {
     }, CHART_FADE_MS);
     return () => window.clearTimeout(timer);
   }, [fading]);
-  // The home screen fills the window without scrolling: its height runs from where it starts to the window bottom.
   const fitRef = useCallback((node) => {
     if (!node) return;
     const fit = () => node.style.setProperty('--home-top', `${node.getBoundingClientRect().top + window.scrollY}px`);
@@ -103,10 +85,8 @@ export function HomeScreen() {
 
   const { domains, by_type_stage: byTypeStage } = query.data;
 
-  // Until a domain name is clicked, show a random domain that has open bookings.
   const withOpen = Object.keys(byTypeStage).map(Number).filter((type) => Object.values(byTypeStage[type] ?? {}).some((n) => n));
   const shownType = pickedType ?? (withOpen.length ? withOpen[Math.floor(randomPick * withOpen.length)] : null);
-  // A new pick first fades the old chart out, then the new one fades in.
   if (shownType !== chartType && !fading) {
     if (chartType === null) setChartType(shownType);
     else setFading(true);
@@ -114,8 +94,6 @@ export function HomeScreen() {
   const shownStages = chartType === null ? {} : chartStageCounts(chartType, byTypeStage[chartType] ?? {});
   pendingType.current = shownType;
   const shownTotal = Object.values(shownStages).reduce((sum, n) => sum + (n ?? 0), 0);
-
-  // Related domains share one tile; a group with a single domain present is shown as that domain's own tile.
 
   const tiles = [];
   for (const domain of domains) {
@@ -131,7 +109,6 @@ export function HomeScreen() {
     tile.overdue += domain.overdue ?? 0;
     if (group && tile.members.length > 1) tile.name = group.name;
   }
-  // Food takes the barbershop's place (and the barbershop food's).
   const food = tiles.findIndex((t) => t.key === 'מזון');
   const barber = tiles.findIndex((t) => t.members.some((m) => m.booking_type_id === 5));
   if (food >= 0 && barber >= 0) [tiles[food], tiles[barber]] = [tiles[barber], tiles[food]];
@@ -140,7 +117,6 @@ export function HomeScreen() {
   const perRow = Math.ceil(tiles.length / rows);
   const expandLastRow = tiles.length === 8;
 
-  // everything appears together, fading in, once the data is here
   return (
     <FadeIn duration={HOME_FADE_MS}>
       <PageHead
@@ -157,7 +133,6 @@ export function HomeScreen() {
               </Link>
             ) : (
               subGroups(tile.members).length > 1 ? (
-                // several sub-groups (תקשוב): a panel under the tile, wide enough to read (GroupTile)
                 <GroupTile key={tile.key} tile={tile} subs={subGroups(tile.members)} index={index} />
               ) : (
                 <InlineCategoryGroup key={tile.key} tile={tile} index={index} />
@@ -205,7 +180,6 @@ export function HomeScreen() {
       >
         <div className="hcols">
           <div className="hcols-main">
-            {/* first in the DOM, so in right-to-left it sits on the right */}
             <div className="legend hcols-legend">
               {CHART_STAGE_ORDER.filter((id) => shownStages[id] > 0).map((id) => (
                 <span key={id}>

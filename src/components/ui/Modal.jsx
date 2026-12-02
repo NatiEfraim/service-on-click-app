@@ -9,10 +9,7 @@ import { SmoothSize } from './SmoothSize';
 import { useExitGhost } from './useExitGhost';
 import { useIsClient } from './useIsClient';
 
-
-
 const FADE_OUT = [{ opacity: 1 }, { opacity: 0 }];
-/** The dialog shrinks back a little as it fades (its transform also keeps it centred). */
 const DIALOG_OUT = [{ opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%, -50%) scale(0.97)' }];
 
 function ModalInner({ title, onClose, children, footer, wide, busy, initialFocus }) {
@@ -22,7 +19,6 @@ function ModalInner({ title, onClose, children, footer, wide, busy, initialFocus
   useOverlay(ref, { onEscape: busy ? undefined : onClose, initialFocus });
   const [exitParts] = useState(() => [{ ref: scrimRef, frames: FADE_OUT }, { ref, frames: DIALOG_OUT }]);
   useExitGhost(exitParts, { duration: DIALOG_EXIT_MS });
-  // a dialog opened over another one stacks above it: its dimming covers (and blurs) the dialog underneath
   const [depth] = useState(() => document.querySelectorAll('.modal').length);
   const layer = depth ? { zIndex: 70 + depth * 2 } : undefined;
   const dialogLayer = depth ? { zIndex: 71 + depth * 2 } : undefined;
@@ -44,7 +40,6 @@ function ModalInner({ title, onClose, children, footer, wide, busy, initialFocus
   );
 }
 
-/** Centred dialog above the drawer. Render it only while open. */
 export function Modal(props) {
   const isClient = useIsClient();
   if (!isClient) return null;

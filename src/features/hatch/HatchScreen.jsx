@@ -9,11 +9,6 @@ import { useSession } from '@/providers/SessionProvider';
 import { exportLines, importLines, importSucceeded } from './results';
 import { HatchCard } from './HatchCard';
 
-/**
- * Super admin: runs the digital hatch's daily exports (r2b) and imports (b2r) now instead of waiting for the scheduler
- * (the frontend guide of 2026-11-17). Each card chooses its channel - through the FTP or straight to the bucket - and
- * runs the same services as the scheduled commands, so a manual run never sends or fetches anything twice.
- */
 export function HatchScreen() {
   const { catalog } = useSession();
   const [bookingTypeId, setBookingTypeId] = useState('');
@@ -24,7 +19,6 @@ export function HatchScreen() {
     <div>
       <PageHead title="צוהר דיגיטלי" hideTitle />
 
-      {/* sending on one side, importing on the other, each a column of compact cards, so the page fits the window */}
       <div className="hatch-cols">
       <section>
       <h2 className="hatch-section">שליחה לאפליקציה</h2>
@@ -65,7 +59,6 @@ export function HatchScreen() {
       <section>
       <h2 className="hatch-section">קבלה מהאפליקציה</h2>
       <div className="hatch-stack">
-        {/* the order matters: bookings, then their attachments, then the action log (a log waits for its bookings) */}
         <HatchCard
           title="1. קובץ הזמנות"
           hint="ההזמנות שהמשתמשים שלחו באפליקציה"

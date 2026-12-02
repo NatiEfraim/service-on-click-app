@@ -34,7 +34,6 @@ describe('deflateRaw', () => {
     expect(deflated.length).toBeLessThan(input.length);
     const { inflateRawSync } = await import('node:zlib');
     expect(new Uint8Array(inflateRawSync(deflated))).toEqual(input);
-    // sanity check of the helper itself against zlib's own output
     expect(new Uint8Array(inflateRawSync(deflateRawSync(input)))).toEqual(input);
   });
 });

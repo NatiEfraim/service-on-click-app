@@ -68,7 +68,6 @@ describe('the workbook', () => {
 
   it('cleans up the sheet name', async () => {
     const { part } = await open({ ...sheet, name: "דוח: [קריאות]/2026 * ? \\ 'מיוחד' ארוך מאוד מאוד מאוד מאוד" });
-    // what Excel sees is the text after the XML entities are read back
     const name = /<sheet name="([^"]*)"/.exec(part('xl/workbook.xml'))[1].replace(/&apos;/g, "'");
     expect(name.length).toBeLessThanOrEqual(31);
     expect(name).not.toMatch(/[[\]:*?/\\]/);
@@ -100,7 +99,7 @@ describe('the worksheet', () => {
     expect(widths).toHaveLength(5);
     expect(widths[4]).toBe(20);
     expect(widths.every((w) => w >= 10 && w <= 50)).toBe(true);
-    expect(widths[1]).toBeGreaterThan(widths[0] - 1); // the long text column is not narrower than the number column
+    expect(widths[1]).toBeGreaterThan(widths[0] - 1);
   });
 
   it('writes the header in the header style and the data as typed cells', async () => {
@@ -189,7 +188,6 @@ describe('text helpers', () => {
     expect(safeSheetName('x'.repeat(40))).toHaveLength(31);
     expect(safeSheetName('   ')).toBe('Sheet1');
     expect(safeSheetName('[]:*?/\\', 'דוח')).toBe('דוח');
-    // 30 letters then an emoji (a surrogate pair) must not be cut in half
     expect(safeSheetName('x'.repeat(30) + '😀')).toBe('x'.repeat(30));
   });
 

@@ -11,16 +11,10 @@ import { buildOptionTree } from './options';
 import { OptionRows } from './OptionRows';
 import { handleWriteError, useReloadSettings } from './useSettings';
 
-/**
- * One choice field's options, at any depth. With `canEdit`: add a choice, add a sub-choice under a list-type one, rename
- * and remove (OptionDialog; a removed choice that requests already used is archived, not deleted). Used by the options
- * tab and by the field's own dialog in the form editor, so the choices are edited the same way in both.
- */
 export function FieldOptionsEditor({ unitId, bookingTypeId, settings, field, canEdit = false }) {
   const toast = useToast();
   const confirm = useConfirm();
   const reload = useReloadSettings(unitId, bookingTypeId);
-  // the option the dialog adds / edits: { option?, parent? }
   const [target, setTarget] = useState(null);
   const tree = useMemo(() => buildOptionTree(settings.options ?? [], field.id), [settings.options, field.id]);
 
@@ -46,12 +40,10 @@ export function FieldOptionsEditor({ unitId, bookingTypeId, settings, field, can
     if (ok) removal.mutate(node.option);
   }
 
-  // the options already at the level the dialog writes to
   const siblingOptions = ({ option, parent }) => {
     const parentId = parent?.id ?? option?.parent_id ?? null;
     return (settings.options ?? []).filter((other) => other.form_field_id === field.id && other.parent_id === parentId && other.id !== option?.id);
   };
-  // their names (one name once at a level); a level whose options all carry a code wants one on a new option too
   const siblingsFor = (target) => siblingOptions(target).map((other) => other.name);
   const requireCodeFor = (target) => {
     const others = siblingOptions(target);
@@ -67,7 +59,6 @@ export function FieldOptionsEditor({ unitId, bookingTypeId, settings, field, can
           </Button>
         </div>
       ) : null}
-      {/* only the list scrolls (in the field dialog); the add button above it stays put */}
       <div className="st-field-options-list">
       {tree.length ? (
         <OptionRows

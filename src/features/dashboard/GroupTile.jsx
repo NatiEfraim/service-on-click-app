@@ -7,19 +7,10 @@ import { usePresence } from '@/components/ui/usePresence';
 import { domainColor } from '@/lib/labels';
 import { DomainLine, TileBody } from './TileBody';
 
-/** How long the panel takes to fade out (dashboard.css: .dpop[data-closing]); also the grace to move into it. */
 const POP_EXIT_MS = 150;
 const CLOSE_DELAY_MS = 140;
-/** The panel's widest; it is narrowed to the window. */
 const POP_MAX_WIDTH = 720;
 
-/**
- * A group tile whose domains fall into sub-groups (תקשוב: הרשאות, התקנות, תקלות, ניהול משתמשים): too many to show inside
- * the tile, so hovering or activating it opens a panel under it - wide enough to read - with a column per sub-group
- * and each domain as a clear line (its picture, full name and open count), each linking to its own dashboard. The panel
- * stays inside the window, stays open while the pointer moves from the tile into it, fades in and out, and closes with
- * Escape.
- */
 export function GroupTile({ tile, subs, index }) {
   const anchor = useRef(null);
   const [open, setOpen] = useState(false);
@@ -29,7 +20,6 @@ export function GroupTile({ tile, subs, index }) {
 
   const show = () => {
     window.clearTimeout(closeTimer.current);
-    // measured once, when it opens: moving into the panel (or the tile settling) must never move it
     if (open) return;
     const rect = anchor.current?.getBoundingClientRect();
     if (rect) {

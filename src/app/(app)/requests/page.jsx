@@ -1,4 +1,3 @@
-
 import { RequestsScreen } from '@/features/requests/RequestsScreen';
 
 export const metadata = { title: 'קריאות' };

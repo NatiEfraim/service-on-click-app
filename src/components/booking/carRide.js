@@ -1,14 +1,6 @@
 import { EASE_BACK, EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { sceneAnimator, scenePart, sceneParts } from './sceneKit';
 
-/**
- * רכב שיתופי (1): three passengers get into the car. On a pressable category hover seats the first one (enterCar) and
- * leaving lets them out again (leaveCar); picking the category seats the other two, the car dips under each and its
- * lights flash, and all three stay in until the category is let go (clearCar). Anywhere else (a row, a tile) hover
- * seats all three and leaving clears them.
- */
-
-/** Marks the ride's own animations, so cancelling them leaves every other one alone. */
 const KEY = 'car-ride';
 const { run } = sceneAnimator(KEY);
 const part = scenePart;
@@ -16,12 +8,8 @@ const parts = sceneParts;
 const OUT = { opacity: 0, transform: 'translateY(5px) scale(.85)' };
 const IN = { opacity: 1, transform: 'none' };
 
-
-/** Whether a picture is the car the passengers get into. */
 export const isCarRide = (artwork) => Boolean(artwork && part(artwork, 'ride-car'));
 
-
-/** Cancels this element's ride animations, after reading where it stands now (so the next move carries on from there). */
 function settle(element) {
   const { opacity, transform } = getComputedStyle(element);
   for (const animation of element.getAnimations()) if (animation.id === KEY) animation.cancel();
@@ -30,7 +18,6 @@ function settle(element) {
 
 const seated = (person) => person.dataset.seated === 'true';
 
-/** One passenger gets in (from wherever they are now) and stays, the car dipping a little as they sit. */
 function seat(artwork, person, delay, dip) {
   if (seated(person)) return;
   person.dataset.seated = 'true';
@@ -47,7 +34,6 @@ function seat(artwork, person, delay, dip) {
   });
 }
 
-/** One passenger gets out (from wherever they are now). */
 function unseat(person) {
   if (!seated(person) && person.getAnimations().every((animation) => animation.id !== KEY)) return;
   person.dataset.seated = '';
@@ -55,7 +41,6 @@ function unseat(person) {
   run(person, [from, OUT], { duration: prefersReducedMotion() ? 1 : 240, easing: EASE_OUT, fill: 'forwards' });
 }
 
-/** The headlights flash twice: the ride is ready. */
 function flashLights(artwork, delay) {
   if (prefersReducedMotion()) return;
   for (const light of parts(artwork, 'ride-light')) {
@@ -63,19 +48,16 @@ function flashLights(artwork, delay) {
   }
 }
 
-/** Hover on a pressable category: the first passenger gets in. */
 export function enterCar(artwork) {
   if (!isCarRide(artwork)) return;
   seat(artwork, parts(artwork, 'ride-person')[0], 0, 1);
 }
 
-/** Leaving a category that is not picked: whoever got in on hover gets out. */
 export function leaveCar(artwork) {
   if (!isCarRide(artwork)) return;
   parts(artwork, 'ride-person').forEach(unseat);
 }
 
-/** Picking the category: the other passengers get in one after another, the lights flash, and all of them stay. */
 export function pickCar(artwork) {
   if (!isCarRide(artwork)) return;
   const people = parts(artwork, 'ride-person');
@@ -88,12 +70,10 @@ export function pickCar(artwork) {
   flashLights(artwork, delay + 250);
 }
 
-/** Letting the category go (another one picked): everyone gets out. */
 export function clearCar(artwork) {
   leaveCar(artwork);
 }
 
-/** A category that is already picked when it appears: everyone is in at once, no motion. */
 export function mountCar(artwork) {
   if (!isCarRide(artwork)) return;
   for (const person of parts(artwork, 'ride-person')) {
@@ -103,7 +83,6 @@ export function mountCar(artwork) {
   }
 }
 
-/** A row or tile (not a pressable category): hover seats all three, leaving clears them. */
 export function fillCar(artwork) {
   pickCar(artwork);
 }

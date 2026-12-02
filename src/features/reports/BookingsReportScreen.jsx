@@ -22,11 +22,9 @@ import { ListEnd } from '@/components/ui/ListEnd';
 import { useBookingPages } from '@/features/bookings/useBookingPages';
 
 const PER_PAGE = 25;
-/** The table never gets shorter than this when the window is small. */
 const MIN_TABLE_HEIGHT = 320;
 const EMPTY = { booking_type_id: '', status_id: '', from_created_at: '', to_created_at: '' };
 
-/** What an export failure means, in the words the guide asks for. */
 function exportMessage(error) {
   if (!(error instanceof ApiError)) return 'ההורדה נכשלה. נסו שוב.';
   if (error.status === 503) return 'שמירת הדוח בגיבוי באחסון הקבצים נכשלה, ולכן הקובץ לא נשלח. נסו שוב בעוד כמה דקות.';
@@ -35,23 +33,16 @@ function exportMessage(error) {
   return error.message || 'ההורדה נכשלה. נסו שוב.';
 }
 
-
-/** Bookings report: filter, preview page by page, and export every matching row to Excel (the same filters). */
 export function BookingsReportScreen() {
   const { catalog } = useSession();
   const drawer = useBookingDrawer();
-  // the row whose booking is open in the side panel pops out and joins the panel (as in the history and "קריאות")
-  // the open booking's row, by its key (the uuid)
   const preview = useRowPreview(drawer.key);
   const [filters, setFilters] = useState(EMPTY);
   const update = (patch) => setFilters((current) => ({ ...current, ...patch }));
 
-  // only the filters that are set go to the server; pages load as the table scrolls
   const sent = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''));
-  // the drawer steps through these rows (‹ › and ↑ ↓), in this order
   const { query, rows, meta } = useBookingPages(['reports', 'bookings', sent], (page, signal) => bookingsReportApi.list({ ...sent, page, per_page: PER_PAGE }, signal));
 
-  // the card ends at the window's bottom and only the table scrolls inside it
   const card = useRef(null);
   const scroller = useRef(null);
   const sentinel = useRef(null);
@@ -88,7 +79,6 @@ export function BookingsReportScreen() {
           {filtered ? (
             <ClearFilters onClick={() => update(EMPTY)} />
           ) : null}
-          {/* the export sits with the filters it applies: the count of what will be exported, then the button */}
           <span className="report-export">
             {meta ? <span className="hint">{meta.total} קריאות</span> : null}
             <Button size="sm" variant="primary" icon="download" loading={exporting.isPending} disabled={!meta || meta.total === 0} onClick={() => exporting.mutate()}>

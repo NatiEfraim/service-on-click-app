@@ -16,7 +16,6 @@ describe('the topics', () => {
 describe('topic handler and status names', () => {
   it('names the one handler of the infosec types without a route, and none for other domains', () => {
     expect(topicHandlerName(15)).toBe('קצין ביטחון מידע');
-    // the service desk's types run on a route of their own: a representative and a commander, no single handler
     expect(topicHandlerName(22)).toBeNull();
     expect(topicHandlerRole(22)).toBeNull();
     expect(topicHandlerName(1)).toBeNull();
@@ -55,7 +54,6 @@ describe('the service desk (20-25): a תקשוב type with a route of its own', 
     expect(topicStatusLabel(7, 21)).toBe('נסגרה ללא ביצוע');
     expect(topicStatusLabel(6, 21)).toBe('בוטלה ע"י המבקש');
     expect(topicStatusLabel(151, 20)).toBeNull();
-    // statuses the desk does not use keep the server's name
     expect(topicStatusLabel(15, 20)).toBeNull();
   });
   it('renames only the statuses of a desk booking: its stage, its actions and its history\'s own steps stay the server\'s', () => {

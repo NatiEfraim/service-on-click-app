@@ -2,10 +2,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { EASE_IN, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 
-/**
- * Text that cross-fades when it changes, its box easing to the new width. With `reserve` (every text it can show), the box
- * keeps the widest one's width and the text sits centred in it, so nothing beside it moves when the text changes.
- */
 export function AnimatedText({ children, reserve }) {
   const box = useRef(null), label = useRef(null), widest = useRef(null), previous = useRef(null);
   useLayoutEffect(() => {

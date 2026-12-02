@@ -1,4 +1,3 @@
-/** A white card section with an optional head row (title, hint, tools). */
 export function Card({ title, hint, tools, spaced, className = '', children, ...rest }) {
   return (
     <section className={['card', spaced ? 'mt' : '', className].filter(Boolean).join(' ')} {...rest}>
@@ -14,7 +13,6 @@ export function Card({ title, hint, tools, spaced, className = '', children, ...
   );
 }
 
-/** Padded content area of a card. */
 export function CardBody({ className = '', ...rest }) {
   return <div className={['card-body', className].filter(Boolean).join(' ')} {...rest} />;
 }

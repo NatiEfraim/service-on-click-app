@@ -1,11 +1,7 @@
-
-
-
-
 const METHOD_STORED = 0;
 const METHOD_DEFLATE = 8;
 const UTF8_FLAG = 0x0800;
-const VERSION = 20; // 2.0: deflate, folders
+const VERSION = 20;
 
 let crcTable = null;
 
@@ -28,7 +24,6 @@ export function crc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** MS-DOS date / time words (2 s resolution, 1980..2107). */
 export function dosDateTime(date) {
   const year = Math.min(2107, Math.max(1980, date.getFullYear()));
   return {
@@ -37,7 +32,6 @@ export function dosDateTime(date) {
   };
 }
 
-/** Raw deflate, or `null` when the runtime lacks `CompressionStream` / `deflate-raw`. */
 export async function deflateRaw(bytes) {
   if (typeof CompressionStream === 'undefined') return null;
   try {
@@ -48,11 +42,8 @@ export async function deflateRaw(bytes) {
   }
 }
 
-
-
 const encoder = new TextEncoder();
 
-/** Entries keep their order (put `[Content_Types].xml` first for OOXML). */
 export async function createZip(entries, options = {}) {
   if (entries.length > 0xffff) throw new Error('zip: too many files');
   const stamp = dosDateTime(options.date ?? new Date());
@@ -85,17 +76,17 @@ export async function createZip(entries, options = {}) {
   let at = 0;
 
   for (const p of packed) {
-    view.setUint32(at, 0x04034b50, true); // local file header
+    view.setUint32(at, 0x04034b50, true);
     view.setUint16(at + 4, VERSION, true);
     view.setUint16(at + 6, UTF8_FLAG, true);
     view.setUint16(at + 8, p.method, true);
     view.setUint16(at + 10, stamp.time, true);
     view.setUint16(at + 12, stamp.date, true);
     view.setUint32(at + 14, p.crc, true);
-    view.setUint32(at + 18, p.body.length, true); // compressed size
-    view.setUint32(at + 22, p.size, true); // uncompressed size
+    view.setUint32(at + 18, p.body.length, true);
+    view.setUint32(at + 22, p.size, true);
     view.setUint16(at + 26, p.nameBytes.length, true);
-    view.setUint16(at + 28, 0, true); // no extra field
+    view.setUint16(at + 28, 0, true);
     out.set(p.nameBytes, at + 30);
     out.set(p.body, at + 30 + p.nameBytes.length);
     at += 30 + p.nameBytes.length + p.body.length;
@@ -103,9 +94,9 @@ export async function createZip(entries, options = {}) {
 
   const centralStart = at;
   for (const p of packed) {
-    view.setUint32(at, 0x02014b50, true); // central directory header
-    view.setUint16(at + 4, VERSION, true); // made by
-    view.setUint16(at + 6, VERSION, true); // needed to extract
+    view.setUint32(at, 0x02014b50, true);
+    view.setUint16(at + 4, VERSION, true);
+    view.setUint16(at + 6, VERSION, true);
     view.setUint16(at + 8, UTF8_FLAG, true);
     view.setUint16(at + 10, p.method, true);
     view.setUint16(at + 12, stamp.time, true);
@@ -114,23 +105,23 @@ export async function createZip(entries, options = {}) {
     view.setUint32(at + 20, p.body.length, true);
     view.setUint32(at + 24, p.size, true);
     view.setUint16(at + 28, p.nameBytes.length, true);
-    view.setUint16(at + 30, 0, true); // extra field length
-    view.setUint16(at + 32, 0, true); // comment length
-    view.setUint16(at + 34, 0, true); // disk number
-    view.setUint16(at + 36, 0, true); // internal attributes
-    view.setUint32(at + 38, 0, true); // external attributes
-    view.setUint32(at + 42, p.offset, true); // where its local header starts
+    view.setUint16(at + 30, 0, true);
+    view.setUint16(at + 32, 0, true);
+    view.setUint16(at + 34, 0, true);
+    view.setUint16(at + 36, 0, true);
+    view.setUint32(at + 38, 0, true);
+    view.setUint32(at + 42, p.offset, true);
     out.set(p.nameBytes, at + 46);
     at += 46 + p.nameBytes.length;
   }
 
-  view.setUint32(at, 0x06054b50, true); // end of central directory
+  view.setUint32(at, 0x06054b50, true);
   view.setUint16(at + 4, 0, true);
   view.setUint16(at + 6, 0, true);
   view.setUint16(at + 8, packed.length, true);
   view.setUint16(at + 10, packed.length, true);
   view.setUint32(at + 12, at - centralStart, true);
   view.setUint32(at + 16, centralStart, true);
-  view.setUint16(at + 20, 0, true); // no archive comment
+  view.setUint16(at + 20, 0, true);
   return out;
 }

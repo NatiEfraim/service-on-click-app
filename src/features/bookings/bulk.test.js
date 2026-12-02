@@ -10,7 +10,6 @@ describe('bulkActions', () => {
   const targets = (moves, status) => moves.find((move) => move.status_id === status).targets.map((one) => one.serial_number);
 
   it('offers every move any picked booking offers, each with the bookings that offer it', () => {
-    // a control officer's booking (17 / 18 / 19) and a domain commander's (3 / 4 / 19)
     const officer = booking(1, [action(17, { label: 'אישור והעברה לגורם המטפל' }), action(18, { label: 'דחייה' }), action(19, { label: 'העבר לממתין לגורם חיצוני' })]);
     const commander = booking(2, [action(3, { label: 'אישור סופי' }), action(4, { label: 'דחייה סופית' }), action(19, { label: 'העבר לממתין לגורם חיצוני' })]);
     const moves = bulkActions([officer, commander]);

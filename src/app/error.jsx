@@ -2,7 +2,6 @@
 
 import { Button } from '@/components/ui/Button';
 
-/** Fallback for unexpected render errors. */
 export default function GlobalError({ reset }) {
   return (
     <div className="login-wrap">

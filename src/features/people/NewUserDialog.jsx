@@ -20,7 +20,6 @@ import { invalidatePeople } from './queries';
 import { lookupState } from './vaticanLookup';
 import { userDetails } from './userDetails';
 
-/** Adds a person. Only the super admin picks the unit; the server forces everyone else's own unit. */
 export function NewUserDialog({ onClose, onCreated }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -74,9 +73,7 @@ export function NewUserDialog({ onClose, onCreated }) {
         if (field && messages[0] && !fromServer[field]) fromServer[field] = messages[0];
       }
       setErrors(fromServer);
-      // a department the chosen unit does not own is dropped, so the next attempt starts from a valid choice
       if (fromServer.departmentId) setDepartmentId('');
-      // messages tied to no field are shown once for the form
       setFormError(Object.keys(fromServer).length ? '' : apiError.message);
     },
   });
@@ -195,7 +192,6 @@ export function NewUserDialog({ onClose, onCreated }) {
           ) : null}
           {SHOW_DEPARTMENTS ? (
           <div>
-            {/* nothing is required here: a new person is created as a plain user, and no plain user needs a department */}
             <Field label="מחלקה (רשות)">
               <Select
                 className="input"

@@ -5,7 +5,6 @@ import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 import { ENTITY_LABEL } from './labels';
 import { useTargetPerson } from './useTargetPerson';
 
-/** What a row acted on, by name: a booking by number, a person by full name, else the entity. */
 export function AuditTarget({ row, onPeek }) {
   const person = useTargetPerson(row);
   const drawer = useBookingDrawer();
@@ -13,7 +12,6 @@ export function AuditTarget({ row, onPeek }) {
     return (
       <span className="audit-booking">
         קריאה {row.booking_serial}
-        {/* the same booking panel the other screens open, from the side */}
         <button
           type="button"
           className="audit-peek-btn"

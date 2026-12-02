@@ -1,4 +1,3 @@
-/** Only populated directory fields are locked; missing fields use the draft. */
 export function userDetails(person, draft) {
   const result = {};
   for (const [field, key] of [['firstName', 'first_name'], ['surname', 'surname'], ['phone', 'phone']]) {

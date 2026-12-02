@@ -12,12 +12,10 @@ import { fmtLongHours } from '@/lib/format';
 import { DEFAULT_TARGET_HOURS } from '@/lib/targets';
 import { useSession } from '@/providers/SessionProvider';
 
-/** Handling target (opening to closing), edited with the dashboard's dialog. */
 export function TargetTab({ bookingTypeId }) {
   const { me, can } = useSession();
   const [editing, setEditing] = useState(false);
 
-  // targets are listed for admins only; others are pointed to the dashboard
   const canSee = can('targets.manage');
   const canEdit = canSee && (me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`));
   const query = useQuery({ queryKey: keys.targets, queryFn: ({ signal }) => insightsApi.targets(signal), enabled: canSee, staleTime: 60_000 });

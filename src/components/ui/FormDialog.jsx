@@ -5,11 +5,6 @@ import { useConfirm } from '@/providers/UiProvider';
 import { Button } from './Button';
 import { Modal } from './Modal';
 
-/**
- * A dialog with the console's usual footer: the action button (spinner while `busy`) and "ביטול".
- * Closing (ביטול, Escape, a click outside) is blocked while `busy`; with `dirty`, it first asks before dropping the changes.
- * The action is `onSubmit`, or with `formId` the button submits that <form> (so Enter in a field submits too).
- */
 export function FormDialog({
   title,
   onClose,

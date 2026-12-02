@@ -8,12 +8,6 @@ import { invalidateWork } from '@/lib/api/keys';
 import { ROW_LEAVE_MS } from '@/lib/motion';
 import { ActionDialog } from './ActionDialog';
 
-/**
- * Starts a decision from a list: `start(booking, action)` opens the dialog; render `dialog` on the screen.
- * With `animateOut`, a decided row is first stamped and slid out (`outcomes` feeds each `Ticket`), then the list reloads.
- * `decideMany(serials, outcome)` does the same for several rows at once (a bulk decision) and resolves once the list
- * has reloaded.
- */
 export function useStatusAction({ animateOut = false, onDone } = {}) {
   const client = useQueryClient();
   const [pending, setPending] = useState(null);

@@ -6,7 +6,6 @@ import { syncApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { BookingLink } from './BookingLink';
 
-/** The bookings one file carried (loaded when the row opens). */
 export function FileRecords({ file }) {
   const query = useQuery({ queryKey: keys.syncFile(file.id), queryFn: ({ signal }) => syncApi.file(file.id, signal), staleTime: 60_000 });
   return (

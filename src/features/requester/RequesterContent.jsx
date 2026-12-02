@@ -25,22 +25,9 @@ const COUNTERS = [
   { id: 'done', label: 'הושלמו', icon: 'check' },
 ];
 
-
-/**
- * Where the requester screen is (home / "הקריאות שלי" / a form), from the URL (`?rq=`, `?type=<booking type id>`),
- * and how to move: `go` pushes a history entry, so Back works. Shared by the content and the regular user's top bar.
- */
-/**
- * A topic's card (ביטחון מידע, תקשוב): its head folds it, its body lists the request types by group. The card ends at
- * the bottom of the window and only its body scrolls (useFitToWindow, scroll bar on the right), so a long topic never
- * makes the page itself scroll.
- */
 function TopicCard({ topic, open, onToggle, onOpenType }) {
   const card = useRef(null);
-  // capped at the window's bottom open or closed: lifting the cap at once on closing let the still-open body stretch
-  // the card (and the page, and the footer) for a moment before it folded
   useFitToWindow(card, 240);
-  // the sub-groups of more than one type fold like the categories of "הקריאות שלי" (CategoryGroup); all closed at first
   const [openGroups, toggleGroup] = useToggleSet();
   const typeButton = (type) => (
     <button key={type.id} type="button" className="rq-type" onClick={() => onOpenType(type.id)}>
@@ -56,7 +43,6 @@ function TopicCard({ topic, open, onToggle, onOpenType }) {
   return (
     <section ref={card} className={`card rq-topic fit-card${open ? '' : ' closed'}`} aria-label={topic.name}>
       <button type="button" className="rq-topic-head" aria-expanded={open} onClick={onToggle}>
-        {/* the topic's picture shows whether it is open (the chart drawn, the lock opened) and stays that way */}
         <span className="pic"><TypePicture src={topic.img} playOn="state" /></span>
         <span className="txt">
           <b>{topic.name}</b>
@@ -64,12 +50,10 @@ function TopicCard({ topic, open, onToggle, onOpenType }) {
         </span>
         <Icon name="down" className="chev" />
       </button>
-      {/* stays mounted so it folds open and closed smoothly, fading as it goes (grid rows 0fr ↔ 1fr); inert while closed */}
       <Reveal open={open} className="rq-topic-reveal" innerClassName="fit-fill scroll-y rq-topic-scroll">
         <div className="rq-topic-body">
           {topic.groups.map((group) =>
             group.types.length > 1 ? (
-              // a group of more than one request type folds open and closed in its own box
               <CategoryGroup
                 key={group.id}
                 section={{ id: `g${group.id}`, label: group.name }}
@@ -81,7 +65,6 @@ function TopicCard({ topic, open, onToggle, onOpenType }) {
                 <div className="rq-types">{group.types.map(typeButton)}</div>
               </CategoryGroup>
             ) : (
-              // a single type stays plain, under its group's name
               <div key={group.id} className="rq-group">
                 <h3>{group.name}</h3>
                 <div className="rq-types">{group.types.map(typeButton)}</div>
@@ -111,16 +94,10 @@ function clearSentParam(serial) {
   window.history.replaceState(null, '', url);
 }
 
-/**
- * The requester screen itself, without a frame: open a request by topic, the counters, and "הקריאות שלי". The regular
- * user sees it inside its own top bar (RequesterHome); every management role sees it as its home, inside the app's frame.
- * Topics and types come from GET /requester/catalog, the counters from GET /requester/counters.
- */
 export function RequesterContent({ name, extraCategories = null }) {
   const { search, setParams, typeId, view, go, openType } = useRequesterView();
   const catalog = useCatalog();
   const counters = useCounters();
-  // the user's requests (shared with the "הקריאות שלי" panel's cache): which of them changed since the last visit
   const mine = useMyRequests();
   const seen = useSeen();
   useEffect(() => {
@@ -128,7 +105,6 @@ export function RequesterContent({ name, extraCategories = null }) {
   }, [mine.data]);
   const changedIn = (counterId) =>
     (mine.data ?? []).filter((row) => isChanged(seen, row) && (counterId === 'open' ? ['action', 'handling'].includes(counterOf(row)) : counterOf(row) === counterId)).length;
-  // topic cards the user folded (the chevron in each card's head)
   const [closed, setClosed] = useState([]);
 
   const topics = catalog.data?.topics ?? [];
@@ -164,7 +140,6 @@ export function RequesterContent({ name, extraCategories = null }) {
         </div>
         <div className="rq-counters">
           {COUNTERS.map((counter) => (
-            // a counter opens "הקריאות שלי" filtered to its requests (?bucket=)
             <button
               key={counter.id}
               type="button"
@@ -176,7 +151,6 @@ export function RequesterContent({ name, extraCategories = null }) {
               <span className="rq-counter-txt">
                 <b>{counts ? counts[counter.id] ?? 0 : '–'}</b>
                 <span className="lbl">{counter.label}</span>
-                {/* its line is always there (empty until the requests load), so the card never grows when it appears */}
                 <span className={`rq-changed-count${changedIn(counter.id) ? '' : ' is-empty'}`} aria-hidden={changedIn(counter.id) ? undefined : true}>
                   {changedIn(counter.id) ? `${changedIn(counter.id)} עודכנו מאז הביקור האחרון` : ' '}
                 </span>
@@ -189,7 +163,6 @@ export function RequesterContent({ name, extraCategories = null }) {
             {catalog.isPending ? (
               <div className="card"><Loading rows={6} /></div>
             ) : catalog.isError && catalog.error?.denied ? (
-              // the server does not (yet) let this role open requests: a calm note, not an error
               <section className="card"><EmptyState title="פתיחת קריאות עדיין אינה זמינה לתפקיד שלך">אפשר לעקוב כאן אחר הקריאות שלך. האפשרות לפתוח קריאות תתווסף בקרוב.</EmptyState></section>
             ) : catalog.isError ? (
               <ErrorNotice error={catalog.error} title="לא ניתן להציג את סוגי הקריאות." onRetry={() => void catalog.refetch()} />

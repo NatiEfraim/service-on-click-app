@@ -1,5 +1,3 @@
-/** Hebrew names for the audit log's actions, filter groups and results (the API stores English keys). */
-
 export const ACTION_LABEL = {
   'booking.status_change': 'שינוי סטטוס קריאה',
   'booking.values.update': 'תיקון ערכי קריאה',
@@ -35,7 +33,6 @@ export const ACTION_LABEL = {
 
 export const actionLabel = (action) => ACTION_LABEL[action] ?? action;
 
-/** The action filter: a prefix the API matches with "starts with". */
 export const ACTION_GROUPS = [
   { value: 'booking.', label: 'קריאות' },
   { value: 'user.', label: 'משתמשים והרשאות' },
@@ -52,7 +49,6 @@ export const RESULT = {
   failed: { label: 'נכשל', tone: 'bad' },
 };
 
-/** Field names inside before / after, for the details row. */
 const FIELD_LABEL = {
   status_id: 'סטטוס',
   parked_status_id: 'סטטוס מושהה',
@@ -71,7 +67,6 @@ const FIELD_LABEL = {
 };
 export const fieldLabel = (key) => FIELD_LABEL[key] ?? key;
 
-/** The fields that differ between before and after (or all of whichever exists), as { key, before, after }. */
 export function changedFields(before, after) {
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
   return keys
@@ -79,19 +74,12 @@ export function changedFields(before, after) {
     .filter((row) => JSON.stringify(row.before) !== JSON.stringify(row.after));
 }
 
-/** Records this close together, by the same person on the same person with the same reason, came from one save. */
 const ONE_SAVE_MS = 15_000;
 
-/**
- * One save in the permissions dialog sends the domain roles and the camp-commander roles as two requests, so the log
- * holds two records. Rows come newest first; neighbours from one save become one row, from the oldest "before" to the
- * newest "after".
- */
 export function mergeOneSave(rows) {
   const merged = [];
   for (const row of rows) {
     const newer = merged[merged.length - 1];
-    // one save is at most two requests, so a row already merged takes no third: separate saves seconds apart never chain
     const sameSave =
       newer &&
       !newer.mergedSave &&
@@ -103,8 +91,6 @@ export function mergeOneSave(rows) {
       (newer.reason ?? '') === (row.reason ?? '') &&
       Math.abs(new Date(newer.occurred_at).getTime() - new Date(row.occurred_at).getTime()) <= ONE_SAVE_MS;
     if (sameSave) {
-      // this row is older: its "before" is where the save started; the newer row's "after" is where it ended
-      // (both records hold the full permission list, so the newer "after" is the whole end state); the time stays the newer one
       merged[merged.length - 1] = { ...newer, mergedSave: true, before: { ...newer.before, ...row.before }, after: { ...row.after, ...newer.after } };
     } else {
       merged.push(row);
@@ -113,7 +99,6 @@ export function mergeOneSave(rows) {
   return merged;
 }
 
-/** What a row acted on, when it is not a booking or a person. */
 export const ENTITY_LABEL = {
   audit_log: 'היסטוריית השינויים',
   booking: 'קריאה',
@@ -130,7 +115,6 @@ export const ENTITY_LABEL = {
   user: 'משתמש',
 };
 
-/** A list field (permissions, roles) as what was removed and what was added; null for any other field. */
 export function listChange(change) {
   if (!Array.isArray(change.before) && !Array.isArray(change.after)) return null;
   const before = change.before ?? [];

@@ -1,13 +1,6 @@
-/**
- * Helpers for the export tests only (nothing in the app imports this file): read a ZIP back with Node's own zlib, and check that a
- * piece of XML is well formed - so a test can prove what the writers produced instead of trusting their string building.
- */
 import { inflateRawSync } from 'node:zlib';
 import { crc32 } from './zip';
 
-
-
-/** Reads the central directory, then every entry; throws when the archive is damaged (wrong CRC, bad signature, sizes that do not add up). */
 export function unzip(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = bytes.length - 22;
@@ -55,10 +48,6 @@ export function text(entry) {
   return new TextDecoder().decode(entry.data);
 }
 
-/**
- * Not a full XML parser - enough to catch what string building gets wrong: unclosed or mis-nested tags, a bare `&` or `<` in text,
- * an unquoted attribute, and characters XML 1.0 forbids. Returns the names of the elements in document order.
- */
 export function assertWellFormedXml(xml) {
   // eslint-disable-next-line no-control-regex
   const forbidden = /[\u{0}-\u{8}\u{b}\u{c}\u{e}-\u{1f}\u{fffe}\u{ffff}]/u;

@@ -4,15 +4,8 @@ import { DomainBadge } from '@/components/booking/DomainBadge';
 import { Icon } from '@/components/ui/Icon';
 import { domainColor } from '@/lib/labels';
 
-/** What a row says about itself while the run goes on and after it. */
 const STATE_LABEL = { waiting: 'ממתינה', sending: 'נשלחת…', ok: 'עודכנה', fail: 'לא עודכנה' };
 
-/**
- * The side list of a bulk decision: the picked bookings, one row each (picture, requester, serial, type). A click picks
- * the row whose own comment the dialog shows beside the list (`selected`, `onSelect(serial)`); a row with a comment of
- * its own (`comments`, serial -> text) says so, and one whose own comment is invalid (`problems`) is marked. During and
- * after the run (`states`, serial -> { state: waiting | sending | ok | fail }) each row shows where it is.
- */
 export function BulkTargetList({ bookings, selected, onSelect, comments = {}, problems = {}, states }) {
   return (
     <div className="bulk-side">

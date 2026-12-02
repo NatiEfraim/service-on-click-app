@@ -3,7 +3,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 
-/** Measure the selected label so intrinsic width changes can animate in pixels. */
 export function SmoothSelect({ className = '', children, fadeOnChange = false, ...props }) {
   const ref = useRef(null);
   const previousValue = useRef(props.value);

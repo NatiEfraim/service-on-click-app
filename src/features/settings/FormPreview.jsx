@@ -5,7 +5,6 @@ import { OPTION_FIELD_TYPES } from '@/lib/labels';
 import { SECTION_LABELS } from '@/lib/routeTypes';
 import { PREVIEW_MAX_CHIPS } from './constants';
 
-
 function Control({ node, options }) {
   const type = node.field.field_type_id;
   const own = options.filter((option) => option.form_field_id === node.field.id && option.parent_id === null);
@@ -75,11 +74,6 @@ function PreviewField({ node, options, span }) {
   );
 }
 
-/**
- * Preview of the form as the requester sees it; nested fields are indented under their parent. A form designed on a
- * 4-column grid (a route form, lib/routeTypes: a field wider than a quarter of the row, or a section the handlers
- * fill) is drawn on that grid, its two sections under their names.
- */
 export function FormPreview({ roots, options, sections = [] }) {
   const routeForm = roots.some((node) => node.field.section === 'handler' || Number(node.field.col_span) > 1);
   const label = (id) => sections.find((section) => section.id === id)?.label ?? SECTION_LABELS[id] ?? id;

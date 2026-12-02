@@ -27,7 +27,6 @@ import {
 } from './permissions';
 
 describe('the requester flag (is_user: may open requests of the domain)', () => {
-  // a car domain row: the two roles it has and the requester flag, all editable
   const free = (value) => ({ value, lock: null });
   const matrix = {
     roles: ['approver', 'vice_approver'],
@@ -141,10 +140,8 @@ describe('callerFrom / lockReason', () => {
     for (const role of ['infosec_officer', 'ict_handler', 'admin_ict', 'department_security_officer', 'interview_coordinator']) {
       expect(lockReason(admin, 'other', 1, role)).toBe(LOCK_SUPER_ADMIN_ONLY);
     }
-    // the camp roles stay the admin's to grant in their own domains
     expect(lockReason(admin, 'other', 1, 'approver')).toBeNull();
     expect(lockReason(admin, 'other', 1, 'vice_approver')).toBeNull();
-    // and the super admin grants every role
     expect(lockReason(callerFrom(SUPER_ME), 'other', 1, 'infosec_officer')).toBeNull();
   });
 
@@ -172,7 +169,6 @@ const approverAnswer = (rows) => ({
   })),
 });
 
-// each type answers one commander flag: the camp commander's (`admin`) on a camp type, the service desk's (`ict`) on a תקשוב type; the other is null
 const adminAnswer = (rows) => ({
   role_options: { admin: 2, admin_ict: 152 },
   user: { full_name: 'x', personal_number: '1' },
@@ -310,7 +306,6 @@ describe('edits and requests', () => {
       caller: ADMIN_CALLER,
       targetUuid: 'p',
     });
-    // domain 8 is not administered by ADMIN_CALLER: locked, so an edit does nothing
     expect(approverAssignments(withControl, { [cellKey('transportation_control_officer', 8)]: true })).toEqual([]);
 
     const open = buildMatrix({
@@ -373,7 +368,6 @@ describe('ביטחון מידע / תקשוב roles (roles & permissions guide)',
       { booking_type_id: 5, is_approver: false },
       { booking_type_id: 8, is_approver: false, is_vice_approver: false, is_transportation_control_officer: false },
       { booking_type_id: 14, is_infosec_officer: false },
-      // the service desk's representative is the type's vice approver; every user may open its requests (is_user)
       { booking_type_id: 20, is_vice_approver: false, is_user: true },
     ],
   };
@@ -392,7 +386,6 @@ describe('ביטחון מידע / תקשוב roles (roles & permissions guide)',
   });
 
   it('sends only the flags a changed row has - no approver flag on 14-25', () => {
-    // the super admin (a camp commander may assign only in the domains they manage, so 14 / 20 would be locked for one)
     const open = buildMatrix({ approver: guideAnswer, permissionNames: [], caller: SUPER_CALLER, targetUuid: 'p', controlOfficerTypes: [8] });
     expect(approverAssignments(open, { [cellKey('infosec_officer', 14)]: true, [cellKey('vice_approver', 20)]: true })).toEqual([
       { booking_type_id: 14, is_infosec_officer: true },
@@ -443,7 +436,6 @@ describe('the service desk\'s commander (admin_ict, the second commander flag)',
 
   it('is a column of its own for the super admin, read from is_admin_ict where a type answers it', () => {
     const matrix = buildMatrix({ approver: deskAnswer, admin, permissionNames: [], caller: SUPER_CALLER, targetUuid: 'p' });
-    // the two commanders first, then every role the server offers
     expect(matrix.roles).toEqual(['admin', 'admin_ict', 'approver', 'vice_approver', 'infosec_officer']);
     expect(matrix.rows.find((row) => row.bookingTypeId === 1).cells.admin.value).toBe(true);
     expect(matrix.rows.find((row) => row.bookingTypeId === 1).cells.admin_ict).toBeUndefined();
@@ -468,7 +460,6 @@ describe('the service desk\'s commander (admin_ict, the second commander flag)',
     expect(lockReason(commander, 'p', 1)).toBe(LOCK_DOMAIN);
     expect(lockReason(commander, 'desk', 20)).toBe(LOCK_SELF);
     const matrix = buildMatrix({ approver: { ...deskAnswer, permissions: [{ booking_type_id: 20, is_vice_approver: false, is_user: true }] }, admin: null, permissionNames: [], caller: commander, targetUuid: 'p' });
-    // no commander column without the super admin's answer; the desk's row offers the representative role and the requester flag alone
     expect(matrix.roles).toEqual(['approver', 'vice_approver', 'infosec_officer']);
     expect(Object.keys(matrix.rows[0].cells).sort()).toEqual(['user', 'vice_approver']);
     expect(approverAssignments(matrix, { [cellKey('vice_approver', 20)]: true })).toEqual([{ booking_type_id: 20, is_vice_approver: true }]);
@@ -502,7 +493,6 @@ describe('the clearance grant\'s roles (lib/routeTypes)', () => {
 
   it('reads the three flags of the type-14 row and sends all three back on a change', () => {
     const matrix = buildMatrix({ approver: answer, permissionNames: [], caller: SUPER_CALLER, targetUuid: 'p' });
-    // every role the server offers is a column, in reading order; the row itself has only the route's three
     expect(matrix.roles).toEqual(['approver', 'vice_approver', 'infosec_officer', 'interview_coordinator', 'department_security_officer']);
     expect(Object.keys(matrix.rows[0].cells).sort()).toEqual(['department_security_officer', 'infosec_officer', 'interview_coordinator']);
     expect(approverAssignments(matrix, { [cellKey('interview_coordinator', 14)]: true, [cellKey('department_security_officer', 14)]: false })).toEqual([
@@ -557,7 +547,6 @@ describe('the departments a רמ"ד תו"ב must have (department_required_flags
   it('is needed while the person holds the role, whether it is their current value or the pending edit', () => {
     const held = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: true, approver: false })] };
     expect(needsDepartment(held, {}, required)).toBe(true);
-    // turning it off in the same save: no department is needed any more
     expect(needsDepartment(held, { [cellKey('transportation_control_officer', 8)]: false }, required)).toBe(false);
 
     const free = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: false, approver: true })] };

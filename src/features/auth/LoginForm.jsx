@@ -13,8 +13,6 @@ import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
 import { safeNext } from '@/lib/safe-next';
 import { useAdfsLogin } from './useAdfsLogin';
 
-
-/** Dev login by personal number (the API sets the HttpOnly cookie); production uses ADFS via iframe postMessage. */
 export function LoginForm() {
   const redirected = useSearchParams().get('expired') === '1';
   const [personalNumber, setPersonalNumber] = useState('');
@@ -36,7 +34,6 @@ export function LoginForm() {
     setError('');
     try {
       await authApi.login(value);
-      // Hard navigation clears caches so nothing of a previous user shows.
       window.location.assign(safeNext(new URLSearchParams(window.location.search).get('next'), window.location.origin));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'ההתחברות נכשלה.');

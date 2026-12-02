@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef } from 'react';
 
-/** Overlays stack; only the top-most handles Escape and traps Tab. */
 const stack = [];
 
 const FOCUSABLE = [
@@ -13,8 +12,6 @@ const FOCUSABLE = [
   'textarea:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
-
-
 
 export function useOverlay(containerRef, { onEscape, initialFocus } = {}) {
   const id = useId();
@@ -30,7 +27,6 @@ export function useOverlay(containerRef, { onEscape, initialFocus } = {}) {
     const previouslyFocused = document.activeElement;
     stack.push(id);
 
-    // Wait a frame so the content is mounted before focusing.
     const frame = requestAnimationFrame(() => {
       const target = initialFocus?.current ?? container.querySelector('textarea, input:not([type=checkbox]):not([type=radio]), select') ?? container.querySelector(FOCUSABLE) ?? container;
       if (target === container && !container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
@@ -74,7 +70,6 @@ export function useOverlay(containerRef, { onEscape, initialFocus } = {}) {
       document.removeEventListener('keydown', onKeyDown, true);
       const index = stack.lastIndexOf(id);
       if (index >= 0) stack.splice(index, 1);
-      // Restore focus to the opener.
       if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus({ preventScroll: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mounts once per open

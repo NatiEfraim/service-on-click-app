@@ -12,24 +12,13 @@ import { useSession } from '@/providers/SessionProvider';
 import { BULK_MAX, bulkActions, canBulkSelect, pickAll, togglePick } from './bulk';
 import { BulkActionDialog } from './BulkActionDialog';
 
-/** How long the bar's buttons take to fold away when the pick is cleared. */
 const ACTIONS_EXIT_MS = 200;
 
-/**
- * Picking several bookings in a list and deciding them together (up to BULK_MAX). `rows` is the list as loaded now; the
- * selection is kept by serial and read back from `rows`, so a reload brings fresh versions. A new `resetKey` (the list's
- * filters) drops the selection. Render `bar` above the list and `dialog` anywhere; give each Ticket `select(row)`.
- * The bar offers every move any picked booking offers (bulkActions), and a move goes only to the bookings that offer it.
- * `decideMany(serials, outcome)` (useStatusAction's) stamps the moved rows green ✓ / red ✗ and slides them out, as a
- * single decision does, then reloads the list.
- */
 export function useBulkActions(rows, resetKey, { decideMany } = {}) {
   const { statusLabel } = useSession();
   const [picked, setPicked] = useState(() => new Set());
-  // the move being run: its target status, and the move as it was when picked (its targets are read live)
   const [running, setRunning] = useState(null);
 
-  // new filters: a new list, nothing picked (adjusted during render)
   const [seenKey, setSeenKey] = useState(resetKey);
   if (seenKey !== resetKey) {
     setSeenKey(resetKey);
@@ -41,11 +30,9 @@ export function useBulkActions(rows, resetKey, { decideMany } = {}) {
   const full = selected.length >= BULK_MAX;
   const actions = bulkActions(selected, statusLabel);
 
-  // the serials that can be picked now: a booking that left the list never holds one of the BULK_MAX places
   const available = new Set(selectable.map((row) => row.serial_number));
   const toggle = (serial) => setPicked((current) => togglePick(current, serial, available));
 
-  // "all": the first BULK_MAX bookings that can be picked; once they all are, it clears
   const selectableSerials = selectable.map((row) => row.serial_number);
   const allPicked = selectableSerials.length > 0 && selectableSerials.slice(0, BULK_MAX).every((serial) => picked.has(serial));
   const toggleAll = () => setPicked((current) => pickAll(current, selectableSerials));
@@ -72,7 +59,6 @@ export function useBulkActions(rows, resetKey, { decideMany } = {}) {
     />
   ) : null;
 
-  // the bookings the running move goes to, as the list has them now (they leave the pick as they move)
   const liveTargets = running ? actions.find((action) => action.status_id === running.status_id)?.targets ?? [] : [];
   const dialog = running ? (
     <BulkActionDialog
@@ -94,15 +80,8 @@ export function useBulkActions(rows, resetKey, { decideMany } = {}) {
   return { bar, dialog, select };
 }
 
-/**
- * The line above the list: pick all, how many are picked, the moves they offer (each with how many of the picked
- * bookings it applies to, when not all), and clearing the pick. The moves rise in one after another as the first booking
- * is picked, and fade away together when the pick is cleared; the bar's height glides (SmoothSize), so the list under it
- * moves smoothly instead of jumping, and its label cross-fades.
- */
 function BulkBar({ count, allPicked, onToggleAll, actions, onAction, onClear }) {
   const presence = usePresence(count > 0, ACTIONS_EXIT_MS);
-  // while folding away the pick is already empty: the last moves stay on screen until they are gone
   const shown = useRef({ actions, count });
   if (count > 0) shown.current = { actions, count };
   const { actions: visible, count: visibleCount } = shown.current;
@@ -110,7 +89,6 @@ function BulkBar({ count, allPicked, onToggleAll, actions, onAction, onClear }) 
   return (
     <SmoothSize className="bulk-bar-wrap">
     <div className={`bulk-bar-row${count ? ' active' : ''}`}>
-      {/* some picked: the box shows a dash */}
       <Checkbox className="bulk-all" checked={allPicked} indeterminate={count > 0 && !allPicked} onChange={onToggleAll}>
         <AnimatedText>{count ? `${count} נבחרו` : 'בחירת קריאות לפעולה משותפת'}</AnimatedText>
         {count >= BULK_MAX ? <span className="small muted"> (המקסימום בפעולה אחת)</span> : null}
@@ -135,7 +113,6 @@ function BulkBar({ count, allPicked, onToggleAll, actions, onAction, onClear }) 
   );
 }
 
-/** One move of the bar: it rises in when it first appears (after the ones before it), and says how many it applies to. */
 function BulkActionButton({ action, index, picked, onClick }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
@@ -147,7 +124,6 @@ function BulkActionButton({ action, index, picked, onClick }) {
       { duration: 220, delay: reduced ? 0 : Math.min(index, 6) * 40, easing: EASE_OUT, fill: 'backwards' },
     );
     return () => enter.cancel();
-    // only when the button first appears, not each time the pick changes
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const partial = action.targets.length < picked;

@@ -2,7 +2,6 @@
 
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 
-/** A link-looking booking number that opens the booking's side panel - by its uuid when known (else its number). */
 export function BookingLink({ serial, uuid }) {
   const drawer = useBookingDrawer();
   if (!serial) return '—';

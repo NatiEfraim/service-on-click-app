@@ -3,10 +3,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { EASE_IN, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 
-/**
- * One character of a RollingDigits: when it changes, the old one rolls out and fades while the new one rolls in from the
- * other side (`direction` 1: the number went up, so the new digit comes from below; -1: from above).
- */
 function RollingChar({ char, direction }) {
   const slot = useRef(null);
   const current = useRef(null);
@@ -41,11 +37,6 @@ function RollingChar({ char, direction }) {
   );
 }
 
-/**
- * A number or a time ("16:40") whose digits roll like a clock's when they change: only the digits that changed move,
- * up when the value grew and down when it shrank, fading as they go. A separator (":") stays still. With reduced motion
- * the digits just change. Styles: components.css (.rd-*).
- */
 export function RollingDigits({ value, className = '', ...rest }) {
   const text = String(value);
   const previous = useRef(text);

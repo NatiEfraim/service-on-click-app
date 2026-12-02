@@ -1,5 +1,3 @@
-
-
 import '@fontsource-variable/assistant/index.css';
 import '@/styles/tokens.css';
 import '@/styles/layout.css';
@@ -33,7 +31,6 @@ export default function RootLayout({ children }) {
       <body>
         <QueryProvider>
           <UiProvider>
-            {/* every page (the login too) fills the window above the footer, which closes the page */}
             <div className="app-body">{children}</div>
             <Footer />
           </UiProvider>

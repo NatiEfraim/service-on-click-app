@@ -6,10 +6,8 @@ import { keys } from '@/lib/api/keys';
 import { useSession } from '@/providers/SessionProvider';
 import { parsePermissionName, roleLabel } from '@/features/people/permissions';
 
-/** One value of before / after, readable: status ids by name, booleans as yes / no. */
 export function useShowValue() {
   const { statusLabel, typeName } = useSession();
-  // "admin_8" → "מפקד מחנה - הובלות"
   const permission = (name) => {
     const parsed = parsePermissionName(String(name));
     return parsed ? `${roleLabel(parsed.role)} - ${typeName(parsed.bookingTypeId)}` : roleLabel(String(name));
@@ -23,8 +21,6 @@ export function useShowValue() {
   };
 }
 
-/** Super admin: who changed what and when, newest first; a row opens its before / after. */
-/** One filtered audit list, page by page (`enabled` off: an idle query that returns nothing). */
 export function useAuditPages(params, enabled) {
   return useInfiniteQuery({
     queryKey: keys.audit(params),

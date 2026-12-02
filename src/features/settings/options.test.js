@@ -51,7 +51,6 @@ describe('choiceFields / fieldPath', () => {
     expect(choiceFields(fields).map((f) => f.id)).toEqual([1, 3]);
   });
 
-  // a checkbox (the declaration) holds options but is not a list to choose from: the server refuses every write to one
   it('leaves out a checkbox, so no editor is offered for a field the server refuses', () => {
     expect(choiceFields([field(9, 14)])).toEqual([]);
   });

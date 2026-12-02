@@ -4,14 +4,6 @@ import { Fragment, useMemo, useState } from 'react';
 import { Icon } from './Icon';
 import { nextSort, sortRows } from './table-sort';
 
-/**
- * The console's table: `.tbl-wrap` + `table.t`, header row from `columns`, an empty state, and sortable headers.
- *
- * columns: [{ id, header, cell: (row) => node, className?, sortValue?: (row) => value, sortable?: boolean }]
- *   - `sortValue` sorts in the browser (only for lists that are loaded whole);
- *   - with `sort` + `onSortChange` the screen sorts (e.g. asks the server) and a column opts in with `sortable`.
- * rowProps(row): props for the <tr> (className, onClick...). after(row): rendered right after the row (an ExpandRow).
- */
 export function DataTable({ columns, rows, rowKey, rowProps, after, empty = null, label, className = '', sort: controlledSort, onSortChange }) {
   const controlled = typeof onSortChange === 'function';
   const [ownSort, setOwnSort] = useState(null);

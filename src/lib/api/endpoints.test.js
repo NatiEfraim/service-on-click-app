@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { http } from './client';
 import { authApi } from './endpoints';
 
-/** Records the request the call would send instead of sending it. */
 async function sentBy(call) {
   let sent = null;
   const adapter = http.defaults.adapter;

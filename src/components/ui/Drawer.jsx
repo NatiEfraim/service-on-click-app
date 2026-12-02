@@ -9,7 +9,6 @@ import { useExitGhost } from './useExitGhost';
 import { useIsClient } from './useIsClient';
 
 const FADE_OUT = [{ opacity: 1 }, { opacity: 0 }];
-/** Back out the way it came in: to the left edge it sits on. */
 const SLIDE_OUT = [{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }];
 
 function DrawerInner({ title, label, onClose, tools, scrollKey, children }) {
@@ -17,7 +16,6 @@ function DrawerInner({ title, label, onClose, tools, scrollKey, children }) {
   const scrimRef = useRef(null);
   const closeRef = useRef(null);
   const scrollRef = useRef(null);
-  // a new item in the same panel (e.g. the next booking) starts from the top
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [scrollKey]);
@@ -43,7 +41,6 @@ function DrawerInner({ title, label, onClose, tools, scrollKey, children }) {
   );
 }
 
-/** Side panel the booking opens in; slides in from the right edge and back out to it. */
 export function Drawer(props) {
   const isClient = useIsClient();
   if (!isClient) return null;

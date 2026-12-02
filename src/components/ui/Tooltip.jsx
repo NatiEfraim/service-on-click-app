@@ -4,20 +4,16 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsClient } from './useIsClient';
 
-/** Hover / focus this long before a hint shows; moving on to the next hinted control within GRACE_MS shows it at once. */
 const SHOW_DELAY_MS = 300;
 const GRACE_MS = 400;
-/** Space kept between the hint and its target, and from the window's edges. */
 const GAP = 8;
 const EDGE = 8;
 
-/** The nearest element that carries a hint (`data-tip`), unless it is disabled-looking but still wants its hint. */
 function hintedFrom(target) {
   const el = target?.closest?.('[data-tip]');
   return el && el.getAttribute('data-tip') ? el : null;
 }
 
-/** Place above the pointer on hover or above the control on keyboard focus. */
 function place(anchor, tip, point) {
   const a = anchor.getBoundingClientRect();
   const t = tip.getBoundingClientRect();
@@ -27,19 +23,14 @@ function place(anchor, tip, point) {
   const top = above ? targetTop - GAP - t.height : targetBottom + GAP;
   const centre = point?.x ?? (a.left + a.width / 2);
   const left = Math.min(Math.max(centre - t.width / 2, EDGE), window.innerWidth - EDGE - t.width);
-  // the arrow keeps pointing at the target even when the hint is pushed in from an edge
   const arrow = Math.min(Math.max(centre - left, 10), t.width - 10);
   return { top, left, above, arrow };
 }
 
-/**
- * One hint for the whole console: any element with `data-tip="..."` shows it on hover (after a short pause) and on
- * keyboard focus, in the console's own style. Mounted once (UiProvider). Use it instead of `title=`.
- */
 export function TooltipHost() {
   const isClient = useIsClient();
   const id = useId();
-  const [hint, setHint] = useState(null); // { anchor, text, keyboard }
+  const [hint, setHint] = useState(null);
   const [spot, setSpot] = useState(null);
   const tipRef = useRef(null);
   const pointer = useRef(null);
@@ -78,7 +69,6 @@ export function TooltipHost() {
     };
     const onFocus = (event) => {
       const anchor = hintedFrom(event.target);
-      // only keyboard focus: a click also focuses, and the hover already showed the hint
       if (anchor && anchor.matches(':focus-visible')) show(anchor, true);
     };
     const onKey = (event) => {
@@ -108,7 +98,6 @@ export function TooltipHost() {
     };
   }, []);
 
-  // measured once it is in the page (its size depends on the text), then placed
   useEffect(() => {
     if (!hint || !tipRef.current) {
       setSpot(null);
@@ -123,7 +112,6 @@ export function TooltipHost() {
     };
     reposition();
     if (!hint.keyboard) document.addEventListener('pointermove', reposition);
-    // screen readers hear the hint with the control while it shows
     const anchor = hint.anchor;
     const before = anchor.getAttribute('aria-describedby');
     if (!anchor.hasAttribute('aria-label') || anchor.getAttribute('aria-label') !== hint.text) {

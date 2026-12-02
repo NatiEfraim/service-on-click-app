@@ -7,7 +7,6 @@ import { keys } from '@/lib/api/keys';
 import { useSession } from '@/providers/SessionProvider';
 import { attachCommanderGrants, loadAllPages, mergeRoleHolders, PAGE_SIZE, personFromUser } from './people';
 
-/** All role holders merged into one list; few enough to load whole and search in memory. */
 export function useRoleHolders(enabled) {
   const { me } = useSession();
   const withAdmins = me.is_super_admin;
@@ -20,7 +19,6 @@ export function useRoleHolders(enabled) {
         loadAllPages((page) => peopleApi.approvers('', signal, page)),
         withAdmins ? loadAllPages((page) => peopleApi.admins('', signal, page)) : Promise.resolve([]),
       ]);
-      // the commanders' list does not say which command each holds (a camp's, the service desk's): their records do
       return attachCommanderGrants(mergeRoleHolders(approvers, admins), (row) => findPerson({ uuid: row.uuid, personalNumber: row.personalNumber, personalId: row.personalId }, signal));
     },
   });
@@ -28,10 +26,6 @@ export function useRoleHolders(enabled) {
 
 const toRows = (users) => users.map(personFromUser);
 
-/**
- * `GET /users` (optionally narrowed by prefix) for infinite scrolling, 20 at a time.
- * No total from the server: a full page means more may exist, a short one is the end.
- */
 export function usePeopleInfinite(identifier, enabled) {
   return useInfiniteQuery({
     queryKey: keys.users(identifier, 'infinite'),
@@ -44,13 +38,8 @@ export function usePeopleInfinite(identifier, enabled) {
   });
 }
 
-
-
-/** Full record of one person. No "user by id" endpoint, so it searches by number and picks the match by `uuid`. */
 export async function findPerson(target, signal) {
   const identifier = target.personalNumber ?? target.personalId;
-  // numbers match by prefix, so longer numbers may also match; a person with neither (only an ID number the list row does
-  // not carry) is looked for through the whole list, page by page, by their uuid
   const pages = identifier ? 3 : MAX_SCAN_PAGES;
   for (let page = 1; page <= pages; page++) {
     const rows = (await peopleApi.users(identifier ?? '', page, signal)) ?? [];
@@ -61,10 +50,8 @@ export async function findPerson(target, signal) {
   return null;
 }
 
-/** How far the uuid scan goes for a person with no number to search by (the list is already the caller's unit). */
 const MAX_SCAN_PAGES = 25;
 
-/** Read fresh on every dialog open; nothing is cached after close (`gcTime: 0`). */
 export function usePerson(target) {
   return useQuery({
     queryKey: keys.person(target.uuid),
@@ -74,7 +61,6 @@ export function usePerson(target) {
   });
 }
 
-/** Refetch the people lists and the requests screen's handlers filter; dialogs re-read the record on open. */
 export function invalidatePeople(client) {
   return Promise.all([
     client.invalidateQueries({ queryKey: keys.usersAll, predicate: (query) => query.queryKey[1] !== 'person' }),

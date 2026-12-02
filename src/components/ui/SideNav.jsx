@@ -2,10 +2,6 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 
-/**
- * A list to pick one item from, with one highlight that slides to the chosen item (the first placement does not animate).
- * `items`: [{ id, label, meta? }]; `meta` shows small on the far side (a count). `className` sizes and places the list.
- */
 export function SideNav({ items, currentId, onSelect, label, className = '' }) {
   const navRef = useRef(null);
   const [indicator, setIndicator] = useState(null);
@@ -15,7 +11,6 @@ export function SideNav({ items, currentId, onSelect, label, className = '' }) {
     if (!button) return;
     const top = button.offsetTop;
     const height = button.offsetHeight;
-    // unchanged position keeps the same state, so a new `items` array each render cannot loop
     setIndicator((prev) => (prev && prev.top === top && prev.height === height ? prev : { top, height, instant: !prev }));
   }, [currentId, items]);
 

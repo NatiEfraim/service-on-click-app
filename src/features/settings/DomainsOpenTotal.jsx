@@ -5,10 +5,6 @@ import Link from 'next/link';
 import { useSession } from '@/providers/SessionProvider';
 import { settingsQueryOptions } from './useSettings';
 
-/**
- * "47 קריאות פתוחות" at the top of the domains page: the open bookings of every domain shown, as a link to them.
- * It reads the same cached settings the cards load (same query keys), so it costs no extra requests.
- */
 export function DomainsOpenTotal({ unitId, typeIds }) {
   const { me } = useSession();
   const results = useQueries({ queries: typeIds.map((id) => settingsQueryOptions(unitId, id)) });

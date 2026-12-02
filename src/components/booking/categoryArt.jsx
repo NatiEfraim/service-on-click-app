@@ -2,22 +2,12 @@
 
 import { SharedCarArtwork } from './SharedCarArtwork';
 
-/**
- * The drawings of the category / domain pictures that animate (CategoryArtwork plays them): each picture redrawn with
- * the parts that move isolated in groups, named by `data-scene-part` or by a class the sequences look for.
- */
-
-/**
- * הובלות: the boxes that stack into a pyramid beside the truck (x, y, colour - bottom row of 3, middle 2, top 1). Small
- * and close to the truck, at the foot of the short ramp, so the stack stays inside the picture's frame.
- */
 const PYRAMID_BOXES = [
   [-9.4, 32, '#D9A46A'], [-6.2, 32, '#E3B27A'], [-3, 32, '#C98F55'],
   [-7.8, 28.8, '#E0B887'], [-4.6, 28.8, '#D29A5E'],
   [-6.2, 25.6, '#E2763F'],
 ];
 
-/** Existing category illustrations with the parts that move isolated in SVG groups. */
 export const ARTWORK = {
   '/icons/domains/1.svg': { viewBox: '0 0 42 42', art: <SharedCarArtwork /> },
   '/icons/domains/2.svg': {
@@ -27,7 +17,6 @@ export const ARTWORK = {
         <path d="M4 20 L24 7 L44 20 V42 H4Z" fill="#E1EAF2" stroke="#26232B" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M2.5 20.5 L24 6 L45.5 20.5" stroke="#48657B" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
         <rect x="11" y="23" width="26" height="19" fill="#4A5563" stroke="#26232B" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-        {/* a D-Max style pickup: bed at the back, cab, hood; it parks wholly inside the door frame */}
         <g data-scene-part="pickup" style={{ transformBox: 'view-box', transformOrigin: '0 0' }}>
           <g transform="translate(12.2 24.6)">
             <path d="M1 8 H10.5 V5 Q10.5 4 11.5 4 H16.5 L19.5 8.3 H22 Q23.5 8.6 23.5 10.4 V13.6 H1 Z" fill="#8E9AA6" stroke="#26232B" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -45,7 +34,6 @@ export const ARTWORK = {
       </g>
     ),
   },
-  // ציוד גברים: the ♂ of the original picture; small ties float up from its ring (as the hearts of ציוד נשים)
   '/icons/domains/3.svg': {
     viewBox: '0 0 24 24',
     art: (
@@ -60,7 +48,6 @@ export const ARTWORK = {
       </g>
     ),
   },
-  // ציוד נשים: the ♀ of the original picture; small hearts float up from its ring
   '/icons/domains/4.svg': {
     viewBox: '0 0 24 24',
     art: (
@@ -91,7 +78,6 @@ export const ARTWORK = {
       </g>
     ),
   },
-  // הובלות: the back door drops into a ramp and the boxes stack into a pyramid beside the truck (truckUnload.js)
   '/icons/domains/8.svg': {
     viewBox: '0 0 42 42',
     art: (
@@ -120,7 +106,6 @@ export const ARTWORK = {
       </g>
     ),
   },
-  // מזון מחוץ ליחידה: the sandwich builds itself layer by layer (bread, cheese, lettuce, tomato, the top slice), then squashes
   '/icons/domains/10.svg': {
     viewBox: '0 0 48 48',
     art: (
@@ -150,7 +135,6 @@ export const ARTWORK = {
       </g>
     ),
   },
-  // מזון בתוך היחידה: the pot's lid flips open, the vegetables are tossed in one by one, water splashes up
   '/icons/domains/11.svg': {
     viewBox: '0 0 48 48',
     art: (
@@ -170,7 +154,6 @@ export const ARTWORK = {
         </g>
         <path d="M10 23 Q24 29 38 23 L36 35 Q35 40 29 40 H19 Q13 40 12 35 Z" fill="#A9B7C8" />
         <path d="M16 28 L17 34 Q18 37 21 37" fill="none" stroke="#E3EDF4" strokeWidth="2" />
-        {/* the splash: four drops jump out of the water once the vegetables land */}
         {[[-6, -6], [-3, -9], [3, -9], [6, -6]].map(([x, y], i) => (
           <circle key={i} data-scene-part={`pot-drop-${i}`} data-x={x} data-y={y} className="category-art-scene-effect" cx="24" cy="21" r="1.2" fill="#8FC7E8" stroke="none" />
         ))}
@@ -186,7 +169,6 @@ export const ARTWORK = {
     viewBox: '0 0 48 48',
     art: (
       <g stroke="#23343A" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-        {/* the wall jolts back when the bit bites; the hole opens as the drill pulls out */}
         <g data-scene-part="wall" style={{ transformBox: 'view-box', transformOrigin: '39.5px 40px' }}>
           <rect x="34" y="9" width="11" height="31" rx="1.8" fill="#F4DCCB" />
           <g stroke="none">
@@ -199,7 +181,6 @@ export const ARTWORK = {
           </g>
           <ellipse data-scene-part="drill-hole" className="category-art-scene-effect" cx="34.6" cy="21.5" rx="1" ry="1.8" fill="#3D2B22" stroke="none" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
         </g>
-        {/* dust: six specks burst from the hole and settle */}
         <g fill="#C9956F" stroke="none">
           {[[-4, -6, 1.4], [-7, -1, 1.1], [-5.5, 4.5, 1.2], [-9.5, -4.5, 0.8], [-10, 3, 0.9], [-3, 7, 0.7]].map(([dx, dy, r], i) => (
             <circle key={i} data-scene-part={`drill-dust-${i}`} data-dx={dx} data-dy={dy} className="category-art-scene-effect" cx="34" cy="21.5" r={r} style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
@@ -207,7 +188,6 @@ export const ARTWORK = {
         </g>
         <g data-scene-part="drill" style={{ transformBox: 'view-box', transformOrigin: '15px 26px' }}>
           <rect x="27" y="20.1" width="6.8" height="2.8" rx=".6" fill="#9AA6AD" strokeWidth="1" />
-          {/* the bit's spiral: dashes that run along it read as spinning */}
           <path data-scene-part="drill-spin" d="M27.6 21.5 H33.4" stroke="#23343A" strokeWidth="1.8" strokeLinecap="butt" strokeDasharray="0.9 1.5" opacity=".55" />
           <path d="M8 27 H17.5 L15.5 37.2 H9.2 Z" fill="#A9DCE1" />
           <rect x="5.6" y="36.8" width="13.8" height="4.4" rx="1.4" fill="#3F8F99" />
@@ -253,7 +233,6 @@ export const ARTWORK = {
   '/icons/requester/security-incident.svg': {
     viewBox: '0 0 32 32',
     art: (
-      // an eye (monitoring) that turns like a coin into a flashing alarm light
       <g fill="none">
         <g data-scene-part="incident-coin" style={{ transformBox: 'view-box', transformOrigin: '16px 16px' }}>
           <g data-scene-part="incident-eye">
@@ -331,7 +310,6 @@ export const ARTWORK = {
   '/icons/requester/infosec.svg': {
     viewBox: '0 0 32 32',
     art: (
-      // the safe of the category headers (ServiceIcon's SafeIcon): its door opens on a gold glow and a gold shield springs out
       <g fill="none">
         <rect x="4" y="5.5" width="24" height="21" rx="3" fill="#8FB3E8" stroke="#26232B" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         <rect x="7" y="8.5" width="18" height="15" rx="1.5" fill="#2C3E66" stroke="#26232B" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />

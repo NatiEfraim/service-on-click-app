@@ -1,6 +1,5 @@
 import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
 
-/** Only a completed 404 for the current number permits manual entry. */
 export function lookupState(number, settledNumber, query) {
   const valid = PERSONAL_NUMBER_PATTERN.test(number);
   const current = valid && number === settledNumber && !query.isFetching;

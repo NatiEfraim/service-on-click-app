@@ -12,7 +12,6 @@ export function validateVaticanPerson(data, personalNumber) {
 
   const result = { ...data, full_name: data.full_name?.trim() || null };
 
-  // API returns full_name; split into first_name / surname when not returned separately
   if (result.full_name && !result.first_name && !result.surname) {
     const space = result.full_name.indexOf(' ');
     if (space > 0) {

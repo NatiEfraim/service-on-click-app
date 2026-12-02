@@ -1,30 +1,19 @@
-
-
 import { parseServerDate } from '@/lib/format';
-
-
-
-
-
-
 
 const pad = (n) => String(n).padStart(2, '0');
 
-/** `29.10.2026` - the local calendar day of an instant the server sent. */
 export function dayText(value) {
   if (!value) return '';
   const date = parseServerDate(value);
   return Number.isNaN(date.getTime()) ? '' : `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
 }
 
-/** The instant as a date with no time (local midnight): what an Excel date cell should hold. */
 export function dayValue(value) {
   if (!value) return null;
   const date = parseServerDate(value);
   return Number.isNaN(date.getTime()) ? null : new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-/** Whole hours below two days, days from there - the wording of the dashboard. Empty when there is no value. */
 export function durationText(hours) {
   if (hours === null || hours === undefined) return '';
   return hours >= 48 ? `${Math.round((hours / 24) * 10) / 10} ימים` : `${Math.round(hours * 10) / 10} שעות`;
@@ -32,7 +21,6 @@ export function durationText(hours) {
 
 const hoursValue = (hours) => (hours === null || hours === undefined ? null : Math.round(hours * 10) / 10);
 
-/** A closed booking is not "over target" any more: the column is empty for it. */
 const overdueText = (row) => (row.stage === 'closed' ? '' : row.overdue ? 'כן' : 'לא');
 
 export const COLUMNS = [
@@ -75,7 +63,6 @@ export const COLUMN_KEYS = COLUMNS.map((c) => c.key);
 
 export const columnOf = (key) => COLUMNS.find((c) => c.key === key);
 
-/** Ready-made column sets; "חריגות" also asks for the bookings that are over target. */
 export const PRESETS = [
   { id: 'basic', label: 'בסיסי', cols: ['serial', 'type', 'status', 'opened'] },
   { id: 'overdue', label: 'חריגות', cols: ['serial', 'type', 'stage', 'age', 'target', 'overdue'], filters: { overdue: 'yes' } },
@@ -84,9 +71,6 @@ export const PRESETS = [
 
 const collator = new Intl.Collator('he', { numeric: true, sensitivity: 'base' });
 
-
-
-/** Sorted copy: numbers by value, text by Hebrew collation; empty values last. */
 export function sortRows(rows, sort) {
   const accessor = columnOf(sort.key).sort;
   const factor = sort.dir === 'asc' ? 1 : -1;
@@ -109,7 +93,6 @@ export function pageCount(total, size = PAGE_SIZE) {
   return Math.max(1, Math.ceil(total / size));
 }
 
-/** The rows of one page (1-based); a page past the end is the last one. */
 export function pageSlice(rows, page, size = PAGE_SIZE) {
   const p = Math.min(Math.max(1, page), pageCount(rows.length, size));
   return rows.slice((p - 1) * size, p * size);

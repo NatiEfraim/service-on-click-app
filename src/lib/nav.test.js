@@ -42,7 +42,6 @@ describe('buildNav', () => {
 
   it('gives an admin the list and users management, but not the service domains, history or sync', () => {
     const me = makeMe({ is_admin: true, caps: ['users.manage', 'dashboard.view', 'reports.view', 'targets.manage'] });
-    // one management screen is a link of its own
     expect(labels(me)).toEqual(['start', 'home', 'requests', 'reports', 'users']);
   });
 
@@ -81,7 +80,6 @@ describe('homeKind', () => {
     expect(homeKind(makeMe({ is_admin: true, caps: ['dashboard.view'], dashboard_booking_types: [1, 2] }))).toBe('tiles');
     expect(homeKind(makeMe({ is_super_admin: true, caps: ['dashboard.view'], dashboard_booking_types: [1, 2] }))).toBe('tiles');
     expect(homeKind(makeMe({ caps: ['dashboard.view'], permissions: ['approver_1'] }))).toBe('dashboard');
-    // a domain commander of several domains picks one on the tiles (built from GET overview)
     expect(homeKind(makeMe({ caps: ['dashboard.view'], permissions: ['approver_1', 'approver_2'], dashboard_booking_types: [1, 2] }))).toBe('tiles');
     expect(homeKind(makeMe({ is_admin: true, caps: ['dashboard.view'], dashboard_booking_types: [3] }))).toBe('dashboard');
     expect(homeKind(makeMe({ permissions: ['vice_approver_1'] }))).toBe('requests');

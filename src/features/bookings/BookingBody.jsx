@@ -52,7 +52,6 @@ function FadingTag({ value, children }) {
   );
 }
 
-/** The person (or process) behind a timeline row: the scheduler's rows carry no actor. */
 function actorOf(entry) {
   return entry.actor_name || entry.actor_id || (entry.source === 'system' ? 'המערכת' : '');
 }
@@ -63,10 +62,8 @@ export function Body({ booking }) {
   const status = useStatusAction();
   const [resolving, setResolving] = useState(null);
 
-  // a type with a route of its own (lib/routeTypes): a progress bar, a handler, a section the handlers fill
   const routeType = hasOwnRoute(booking.booking_type_id) || (Array.isArray(booking.progress) && booking.progress.length > 0);
   const handlerFields = Array.isArray(booking.handler_fields) ? booking.handler_fields : [];
-  // the handler section is drawn on its own (HandlerFieldsPanel): the details keep the requester's values
   const requesterValues = handlerFields.length ? (booking.booking_values ?? []).filter((node) => node.section !== 'handler') : booking.booking_values;
   const lines = describeValues(requesterValues);
   const valueAttachments = uploadAttachments(booking.booking_values);
@@ -74,7 +71,6 @@ export function Body({ booking }) {
   const conflict = booking.sync.open_conflict;
   const owner = booking.owner_name || booking.booking_owner?.full_name || null;
   const history = booking.history;
-  // ביטחון מידע / תקשוב have no handling target (and no mobile side): only how long the booking is open
   const webOnly = isTopicType(booking.booking_type_id);
   const actions = orderedActions(booking).toSorted((a, b) => {
     if (routeType) return 0;
@@ -110,7 +106,6 @@ export function Body({ booking }) {
             {webOnly
               ? ` · פתוחה ${fmtHours(booking.total_age_hours)}`
               : ` · פתוחה ${fmtHours(booking.total_age_hours)} מתוך יעד ${fmtHours(targetHoursOr(booking.target_hours))}${booking.target_hours == null ? ' (ברירת מחדל)' : ''}`}
-            {/* the moment the scheduler waits for (the interview): the request moves on by itself once it passes */}
             {booking.stage_due_at && booking.stage !== 'closed' ? ` · מועד התחקיר: ${fmtDateTime(booking.stage_due_at)}` : ''}
           </span>
         </header>
@@ -123,7 +118,6 @@ export function Body({ booking }) {
           {actions.length > 0 ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--line-2)' }}>
               {actions.map((action) => (
-                // a move the request is not ready for (no handler yet, or a sync conflict to settle) is shown disabled, its reason as the hint
                 <Button
                   key={action.status_id}
                   variant={actionVariant(action)}
@@ -181,7 +175,6 @@ export function Body({ booking }) {
           </div>
         </section>
 
-        {/* comments with the status history under them: they fill the column beside the (taller) details */}
         <div className="drawer-stack">
         <CommentsPanel
           comments={booking.comments.map((comment) => ({
@@ -224,7 +217,6 @@ export function Body({ booking }) {
         </div>
       </div>
 
-      {/* the section the handlers fill (route types): inputs for whoever may write it now, read-only for everyone else */}
       {handlerFields.length ? (
         <HandlerFieldsPanel
           key={booking.version}

@@ -1,13 +1,5 @@
-/** Search text to `GET /users/{identifier}`: 1-9 digits are a number prefix (longer is a 422), else a name prefix. */
-
-/** `UserService::MAX_LEN`: the longest digit string the server accepts. */
 export const MAX_SEARCH_DIGITS = 9;
 
-
-
-
-
-/** Characters that would break the `/users/{identifier}` path segment. */
 const PATH_CHARS = /[/\\?#%]/g;
 
 export function parseSearch(raw) {
@@ -23,11 +15,8 @@ export function parseSearch(raw) {
   return { kind: 'name', identifier };
 }
 
-
-
 const squash = (value) => (value ?? '').replace(/\s+/g, '').toLowerCase();
 
-/** The server's rule applied to a fully loaded list: number or name prefix. */
 export function matchesSearch(person, search) {
   switch (search.kind) {
     case 'all':

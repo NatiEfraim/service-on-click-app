@@ -5,12 +5,6 @@ import { ApiError } from '@/lib/api/client';
 import { authApi } from '@/lib/api/endpoints';
 import { ADFS_URL } from '@/lib/config';
 
-/**
- * ADFS sign-in: a hidden iframe of `${ADFS_URL}/api/token` posts the user's token to this window; it is sent to the
- * API's /login, which sets the session cookie, and then `onSignedIn` runs. Messages from any other origin are ignored.
- * The iframe is added only after the listener is on: a frame in the page's HTML can answer before React has hydrated,
- * and that one message would be lost. Returns the state for the page ('off' when ADFS is not configured).
- */
 export function useAdfsLogin(onSignedIn) {
   const [state, setState] = useState(ADFS_URL ? 'waiting' : 'off');
   const [error, setError] = useState('');

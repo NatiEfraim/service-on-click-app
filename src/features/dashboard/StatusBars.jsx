@@ -6,7 +6,6 @@ import { useSession } from '@/providers/SessionProvider';
 
 const TONE_COLOR = { ok: 'var(--ok)', bad: 'var(--bad)', hold: 'var(--hold)', acc: 'var(--accent)', warn: 'var(--warn)', info: 'var(--info)', '': 'var(--mute)' };
 
-/** A bar per status with open bookings, most first, coloured like the status chip; a bar opens those bookings. */
 export function StatusBars({ counts, onStatus }) {
   const { catalog } = useSession();
   const rows = Object.entries(counts)

@@ -1,19 +1,11 @@
 import { createZip } from './zip';
 
-
-
-
-
-
-
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-/** Excel's own limits. */
 export const MAX_ROWS = 1_048_576;
 export const MAX_COLUMNS = 16_384;
 const MAX_CELL_TEXT = 32_767;
 
-/** Drops characters illegal in XML 1.0 (control chars, lone surrogates, U+FFFE / U+FFFF) that corrupt the file. */
 export function stripIllegalXmlChars(text) {
   let out = '';
   for (let i = 0; i < text.length; i++) {
@@ -36,7 +28,6 @@ export function escapeXml(text) {
   return stripIllegalXmlChars(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 }
 
-/** Excel tab name: max 31 characters, none of `[ ] : * ? / \`, no edge apostrophes. */
 export function safeSheetName(name, fallback = 'Sheet1') {
   let clean = stripIllegalXmlChars(name)
     .replace(/[[\]:*?/\\]/g, ' ')
@@ -44,7 +35,6 @@ export function safeSheetName(name, fallback = 'Sheet1') {
     .trim();
   if (clean.length > 31) {
     clean = clean.slice(0, 31);
-    // never cut a surrogate pair in half
     const last = clean.charCodeAt(30);
     if (last >= 0xd800 && last <= 0xdbff) clean = clean.slice(0, 30);
   }
@@ -63,7 +53,6 @@ export function columnName(index) {
   return name;
 }
 
-/** Days since 1899-12-30; Excel has no time zones, so the local wall-clock reading is used. */
 export function excelSerial(date) {
   const wall = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds());
   return wall / 86_400_000 + 25_569;
@@ -100,9 +89,8 @@ function shownLength(value) {
   return Math.max(...value.split('\n').map((line) => line.length), 0);
 }
 
-/** Width from the header and a sample of rows, clamped to 10..50. */
 export function fitWidth(header, values, sample = 300) {
-  let longest = header.length + 3; // room for the filter button
+  let longest = header.length + 3;
   for (let i = 0; i < Math.min(values.length, sample); i++) longest = Math.max(longest, shownLength(values[i]));
   return Math.min(50, Math.max(10, Math.round(longest * 1.15 + 2)));
 }
@@ -155,7 +143,6 @@ export function workbookXml(sheetName, filterRange) {
   );
 }
 
-/** Styles: 0 plain, 1 header (bold white on grape), 2 date, 3 date and time. */
 export function stylesXml() {
   return (
     `${XML_HEAD}<styleSheet xmlns="${NS_MAIN}">` +

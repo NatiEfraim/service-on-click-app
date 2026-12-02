@@ -1,4 +1,3 @@
-
 import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
 
 export const FULL_NAME_MAX = 30;
@@ -7,11 +6,6 @@ export const PHONE_LENGTH = 10;
 
 const NAME_CHARS = /^[א-ת'\-\s]+$/u;
 const PHONE = /^05\d{8}$/;
-
-
-
-
-
 
 export function validateNewUser(input) {
   const errors = {};
@@ -28,12 +22,10 @@ export function validateNewUser(input) {
   return errors;
 }
 
-/** Keeps digits only, at most `max`. */
 export function digitsOnly(value, max) {
   return value.replace(/\D/g, '').slice(0, max);
 }
 
-/** `unitId` only for the super admin: the server puts everybody else's new users in their own unit. */
 export function toNewUserBody(input, choice) {
   const phone = input.phone.trim();
   return {
@@ -45,7 +37,6 @@ export function toNewUserBody(input, choice) {
   };
 }
 
-/** Which form field a server validation error (`errors` of a 422) belongs to. */
 export function fieldOfServerError(key) {
   switch (key) {
     case 'full_name':
@@ -54,7 +45,6 @@ export function fieldOfServerError(key) {
       return 'personalNumber';
     case 'phone':
       return 'phone';
-    // the department must be an active one of the chosen unit (422 המחלקה אינה שייכת ליחידה שנבחרה)
     case 'department_id':
       return 'departmentId';
     default:

@@ -3,7 +3,6 @@ import { peopleApi } from '@/lib/api/endpoints';
 import { PAGE_SIZE } from './people';
 import { findPerson } from './queries';
 
-/** A page of the users list: `count` rows, the person with `uuid` in it when given. */
 const page = (count, uuid = null) => Array.from({ length: count }, (_, i) => ({ uuid: i === 0 && uuid ? uuid : `other-${Math.random()}` }));
 
 describe('findPerson (the permissions dialog finds the person it opened for)', () => {

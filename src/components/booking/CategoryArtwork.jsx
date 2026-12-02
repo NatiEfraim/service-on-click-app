@@ -9,35 +9,17 @@ import { clearTruck, closeTruckDoor, isTruckUnloaded, isUnloadingTruck, openTruc
 import { ARTWORK } from './categoryArt';
 import { setIncidentAlarm, startIncidentGlance, stopIncidentGlance } from './incidentEye';
 
-/**
- * Pictures that play in steps on a pressable category: hover opens them (`enter`, undone by `leave`), picking the
- * category plays the rest (`pick`), letting it go clears what stayed (`unpick`); `mount` shows a category that is
- * already picked when it appears.
- */
 const PRESSABLE_SCENES = [
   { is: isCarRide, enter: enterCar, leave: leaveCar, pick: pickCar, unpick: clearCar, mount: mountCar },
-  // הובלות: the back door opens; picked, the boxes come out and stay stacked beside the truck
   { is: isUnloadingTruck, enter: openTruckDoor, leave: closeTruckDoor, pick: (svg) => unloadTruck(svg, { stay: true }), unpick: clearTruck, mount: (svg) => unloadTruck(svg, { stay: true }) },
-  // מזון בתוך היחידה: the lid lifts; picked, the vegetables are tossed in and the lid closes
   { is: isPot, enter: openPotLid, leave: closePotLid, pick: cookPot },
-  // מזון מחוץ ליחידה: the slices part; picked, the fillings drop in and the sandwich closes
   { is: isSandwich, enter: openSandwich, leave: closeSandwich, pick: makeSandwich },
 ];
 
-/** Whether an image path has an animated version here. */
 export const hasCategoryArtwork = (src) => Boolean(ARTWORK[src]);
 
-/** The control a picture sits in; hovering it (a real pointer) plays the picture's sequence. */
 const HOST = 'a[href], button, .ticket, .dgroup, .dtile, [role="button"], [role="option"]';
 
-/**
- * The animated version of a category / type illustration (by its image path), else `fallback`. Hovering the button,
- * link or row it sits in plays its short sequence once.
- */
-/**
- * `playOn`: "hover" plays the sequence when a mouse enters its control; "click" gives only a small taste of it on hover
- * and plays it in full when the control is pressed; "state" shows its control's open state instead (aria-expanded).
- */
 export function CategoryArtwork({ src, size, fallback = null, className = '', playOn = 'hover' }) {
   const ref = useRef(null);
   const artwork = ARTWORK[src];
@@ -47,17 +29,14 @@ export function CategoryArtwork({ src, size, fallback = null, className = '', pl
     const host = svg?.closest(HOST);
     if (!host || playOn === 'state') return undefined;
     const mouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    // the security incident in a pressable category: a glance around on hover; the selected category's eye becomes the alarm
     if (playOn === 'click' && svg.querySelector('[data-scene-part="incident-coin"]')) {
       const pressed = () => host.getAttribute('aria-pressed') === 'true';
       setIncidentAlarm(svg, pressed(), false);
       const watch = new MutationObserver(() => {
-        // picked: the eye stops looking around as it turns into the alarm
         if (pressed()) stopIncidentGlance(svg, false);
         setIncidentAlarm(svg, pressed(), true);
       });
       watch.observe(host, { attributes: true, attributeFilter: ['aria-pressed'] });
-      // the eye looks around while the mouse is anywhere on the category (its icon or its name); leaving brings the pupil back
       const icon = host;
       const onEnter = (event) => {
         if (event.pointerType === 'mouse' && !pressed()) startIncidentGlance(svg);
@@ -74,11 +53,6 @@ export function CategoryArtwork({ src, size, fallback = null, className = '', pl
         stopIncidentGlance(svg, false);
       };
     }
-    // a scene in steps on a pressable category (the truck, the pot, the sandwich): hover plays its opening and leaving
-    // undoes it; picking the category plays the rest, and letting it go clears what stayed (PRESSABLE_SCENES). Anywhere
-    // else (the overview tiles, the domains, the rows) hover plays the whole sequence at once (playArtwork)
-    // the truck outside the pressable categories (the overview tiles, the rows): hover unloads it and keeps the stack
-    // while the mouse is there; leaving clears it
     if (playOn !== 'click' && isUnloadingTruck(svg)) {
       const onTruckEnter = (event) => {
         if (event.pointerType === 'mouse') unloadTruck(svg, { stay: true });
@@ -152,18 +126,12 @@ export function CategoryArtwork({ src, size, fallback = null, className = '', pl
   );
 }
 
-/** Play the illustration at the point of selection without holding up the category filter. */
 export function playCategoryArtwork(button) {
   const artwork = button.querySelector('.category-artwork, .ti');
   if (artwork) playArtwork(artwork);
 }
 
-/**
- * A small taste of the sequence (hover, when the full one waits for a click): the parts that have a preview pose
- * (--art-preview) lean into it and back; a scene without one gives its main part a tiny lift.
- */
 function previewArtwork(artwork) {
-  // the disk-on-key's cap follows hover / selection in CSS (components.css, .art-click)
   if (prefersReducedMotion() || artwork.querySelector('[data-scene-part="usb-cap"]') || isTruckUnloaded(artwork)) return;
   const lean = (element, to) => {
     for (const animation of element.getAnimations()) if (animation.id === 'category-preview') animation.cancel();
@@ -177,13 +145,11 @@ function previewArtwork(artwork) {
     for (const [part, pose] of posed) lean(part, pose);
     return;
   }
-  // the security incident: the eye starts to turn, as if about to become the alarm, and turns back
   const coin = artwork.querySelector('[data-scene-part="incident-coin"]');
   if (coin) {
     lean(coin, 'scaleX(.55)');
     return;
   }
-  // the garage: its door lifts a little (the pickup behind it stays hidden)
   const door = artwork.querySelector('[data-scene-part="garage-door"]');
   if (door) {
     lean(door, 'scaleY(.82)');
@@ -193,7 +159,6 @@ function previewArtwork(artwork) {
   lean(main ?? artwork, 'translateY(-1.5px)');
 }
 
-/** Play one illustration's sequence (an inline .category-artwork or .ti svg). */
 function playArtwork(artwork) {
 
   for (const part of artwork.querySelectorAll('.category-art-part, .category-art-light, .category-art-food-top, .category-art-ingredient, [data-scene-part]')) {
@@ -214,10 +179,8 @@ function playArtwork(artwork) {
 
   if (reduced) return;
   const part = (name) => artwork.querySelector(`[data-scene-part="${name}"]`);
-  // the USB cap follows hover / selection in CSS (components.css), not a one-shot sequence
   if (part('usb-cap')) return;
 
-  // ציוד נשים / ציוד גברים: three small hearts (or ties) float up from the ring, one after another, and fade
   const floater = part('heart-0') ? 'heart' : part('tie-0') ? 'tie' : null;
   if (floater) {
     for (const i of [0, 1, 2]) {
@@ -235,7 +198,6 @@ function playArtwork(artwork) {
 
   const door = part('safe-door');
   if (door) {
-    // the dial turns, the door swings open on a gold glow, a gold shield springs out; then the safe closes again
     const SAFE = 1500;
     animate(part('safe-dial'), [{ transform: 'none' }, { transform: 'rotate(-180deg)', offset: 0.3 }, { transform: 'rotate(-180deg)', offset: 0.8 }, { transform: 'none' }], { duration: SAFE, easing: EASE_IN_OUT });
     animate(door, [{ transform: 'none' }, { transform: 'none', offset: 0.2 }, { transform: 'scaleX(.16)', offset: 0.42 }, { transform: 'scaleX(.16)', offset: 0.8 }, { transform: 'none' }], { duration: SAFE, easing: EASE_IN_OUT });
@@ -255,7 +217,6 @@ function playArtwork(artwork) {
 
   const coin = part('incident-coin');
   if (coin) {
-    // the eye turns like a coin into the alarm light, which flashes; then it turns back
     const TURN = 1500;
     animate(coin, [
       { transform: 'scaleX(1)', easing: 'ease-in' },
@@ -289,7 +250,6 @@ function playArtwork(artwork) {
   }
 
   if (part('switch-knob-0')) {
-    // the permission switches turn on one after another
     for (const i of [0, 1, 2]) {
       const timing = { duration: 1300 - i * 180, delay: i * 180 };
       animate(part(`switch-knob-${i}`), [
@@ -304,7 +264,6 @@ function playArtwork(artwork) {
   }
 
   if (part('net-packet-0')) {
-    // data runs down the cable from the folder to each station, which lights up
     for (const i of [0, 1, 2]) {
       const packet = part(`net-packet-${i}`);
       const dx = Number(packet.dataset.dx);
@@ -332,7 +291,6 @@ function playArtwork(artwork) {
 
   const pickup = part('pickup');
   if (pickup) {
-    // the door rolls up, the pickup drives in from the right, the door comes down behind it (it rests hidden inside)
     animate(part('garage-door'), [
       { transform: 'none', easing: EASE_IN_OUT },
       { transform: 'scaleY(.06)', offset: 0.25 },
@@ -362,7 +320,6 @@ function playArtwork(artwork) {
     return;
   }
 
-  // הובלות: the unloading (truckUnload.js); a picked category keeps its stack, so hovering it does not play it again
   if (isUnloadingTruck(artwork)) {
     if (!isTruckUnloaded(artwork)) unloadTruck(artwork);
     return;
@@ -370,7 +327,6 @@ function playArtwork(artwork) {
 
   const wall = part('wall');
   if (wall) {
-    // wind up, thrust in with a little overshoot, chatter against the wall, pull out; the hole stays a moment, the dust settles
     const DRILL = 1150;
     animate(part('drill'), [
       { transform: 'none', easing: 'cubic-bezier(.4, 0, .2, 1)' },
@@ -418,13 +374,11 @@ function playArtwork(artwork) {
     return;
   }
 
-  // מזון מחוץ ליחידה: the whole making at once - it opens, the fillings drop in, it closes (sandwichMake.js)
   if (isSandwich(artwork)) {
     makeSandwich(artwork);
     return;
   }
 
-  // מזון בתוך היחידה: the whole cooking at once (potCook.js)
   if (isPot(artwork)) {
     cookPot(artwork);
     return;

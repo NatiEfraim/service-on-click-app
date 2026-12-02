@@ -12,8 +12,6 @@ import { keys } from '@/lib/api/keys';
 import { APP_NAME, DEV_LOGIN, LOGIN_URL } from '@/lib/config';
 import { canAct as userCanAct, can as userCan } from '@/lib/nav';
 
-
-
 const SessionContext = createContext(null);
 
 export function useSession() {
@@ -24,10 +22,6 @@ export function useSession() {
 
 let redirecting = false;
 
-/**
- * Hard navigation to wherever signing in happens: resets every in-memory cache and keeps the page the user was on.
- * Idempotent - several requests can answer 401 at once, and only the first one starts the navigation.
- */
 export function redirectToLogin() {
   if (typeof window === 'undefined' || window.location.pathname.startsWith('/login') || redirecting) return;
   redirecting = true;
@@ -36,7 +30,6 @@ export function redirectToLogin() {
     return;
   }
   const next = window.location.pathname + window.location.search;
-  // `expired` lets the login page explain why the user is there (the API keeps one session per user: signing in elsewhere ends this one)
   const params = new URLSearchParams({ expired: '1' });
   if (next && next !== '/') params.set('next', next);
   window.location.assign(`/login?${params.toString()}`);
@@ -52,10 +45,8 @@ export function SessionProvider({ children }) {
   const meQuery = useQuery({ queryKey: keys.me, queryFn: ({ signal }) => startupApi.me(signal), staleTime: Infinity, retry: false });
   const catalogQuery = useQuery({ queryKey: keys.catalog, queryFn: ({ signal }) => startupApi.catalog(signal), staleTime: Infinity, retry: false, enabled: meQuery.isSuccess });
 
-  // A 401 anywhere means the session is over: forget everything and go to the login page.
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      // redirect first: clearing the cache makes the mounted queries fetch again, and each of those would answer 401 too
       redirectToLogin();
       client.cancelQueries();
     });
@@ -73,10 +64,8 @@ export function SessionProvider({ children }) {
     try {
       await authApi.logout();
     } catch {
-      // the cookie may already be gone; either way the user leaves
     }
     client.clear();
-    // a full page load on purpose: nothing of this user may survive in memory
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign('/login');
   }, [client]);
@@ -89,7 +78,6 @@ export function SessionProvider({ children }) {
       can: (capability) => userCan(me, capability),
       canAct: userCanAct(me),
       typeName: (id) => catalog.booking_types.find((type) => type.id === id)?.display_name ?? `תחום ${id}`,
-      // internal unit names are shown inside; the mobile app only knows the letter
       unitName: (id) => (id == null ? 'ללא שיוך ליחידה' : (catalog.units.find((unit) => unit.id === id)?.name ?? `יחידה ${id}`)),
       departmentName: (id) => (id == null ? null : (catalog.departments?.find((department) => department.id === id)?.name ?? null)),
       statusLabel: (id) => catalog.statuses.find((status) => status.id === id)?.display_name ?? `סטטוס ${id}`,
@@ -136,7 +124,6 @@ export function SessionProvider({ children }) {
         </div>
       </FullPage>
     );
-    // no management role: a plain user sees the bookings they opened; the card stays for anyone the API does not know
     return denied ? <RequesterHome onSignOut={signOut} fallback={card} /> : card;
   }
 

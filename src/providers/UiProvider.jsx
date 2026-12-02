@@ -6,21 +6,13 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { TooltipHost } from '@/components/ui/Tooltip';
 
-/** As in Rio: a toast rises from below while fading in, and fades out in place (keyframes in components.css). */
 const RiseFade = cssTransition({ enter: 'toast-rise-in', exit: 'toast-fade-out', collapseDuration: 180 });
 
-/** Toastify's own look (white card, coloured icon, close button, progress bar), same as Rio. */
 const toast = (message, kind = '') => {
   if (kind === 'ok') toastify.success(message);
   else if (kind === 'bad') toastify.error(message);
   else toastify.info(message);
 };
-
-
-
-
-
-
 
 const ToastContext = createContext(() => {});
 const ConfirmContext = createContext(() => Promise.resolve(false));

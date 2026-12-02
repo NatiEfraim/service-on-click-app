@@ -19,11 +19,6 @@ import { useToast } from '@/providers/UiProvider';
 import { handleWriteError } from '@/lib/useSaveMutation';
 import { sortedHandlerFields, splitValueErrors } from './HandlerFieldsPanel';
 
-/**
- * Confirms one decision. Sends the seen `version` (stale = 409) and an `Idempotency-Key` per decision.
- * A route type's move (lib/routeTypes) may need the handler fields it fills (`required_fields`: the interview's place,
- * date and time) - they are asked for here and sent as `values` - and may warn about the fields it clears (`clears_fields`).
- */
 export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -37,8 +32,6 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   const requiredIds = (action.required_fields ?? []).map(Number);
   const clearedIds = (action.clears_fields ?? []).map(Number);
   const needsFields = requiredIds.length > 0;
-  // the handler fields with their stored values come with the booking's detail; a list row has none, so it is read here
-  // (the same cache entry the side panel holds, when it is open)
   const detail = useQuery({
     queryKey: keys.bookingDetail(booking.uuid ?? String(booking.serial_number)),
     queryFn: ({ signal }) => bookingsApi.get(booking.uuid ?? booking.serial_number, signal),
@@ -52,7 +45,6 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   const [typed, setTyped] = useState({});
   const [valueErrors, setValueErrors] = useState({});
   const valueOf = (field) => typed[field.form_field_id] ?? (field.value == null ? '' : String(field.value));
-  // the API refuses an interview moment that already passed
   const [todayIso] = useState(() => new Date().toLocaleDateString('sv-SE'));
 
   const mutation = useMutation({
@@ -60,7 +52,6 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
       const text = comment.trim();
       const body = { status_id: action.status_id, version: booking.version, comment: text || null };
       if (needsFields) body.values = Object.fromEntries(handlerFields.map((field) => [String(field.form_field_id), valueOf(field)]));
-      // Reuse the key on retry (the first try may have arrived); a changed decision needs a new one.
       const fingerprint = JSON.stringify(body);
       if (attempt.current.fingerprint !== fingerprint) attempt.current = { key: newKey(), fingerprint };
       return bookingsApi.changeStatus(booking.uuid ?? booking.serial_number, body, attempt.current.key);
@@ -86,16 +77,13 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
     },
     onError: async (e) => {
       const apiError = e instanceof ApiError ? e : new ApiError(0, 'הפעולה נכשלה.');
-      // A server answer (not a lost connection) ends this attempt.
       if (!apiError.offline && apiError.status < 500) attempt.current = { key: newKey(), fingerprint: '' };
 
-      // booking changed or no longer ours: the message once, reload and close (the console's one write-error handling)
       const shown = await handleWriteError(apiError, toast, async () => {
         await invalidateWork(client);
         onClose();
       });
       if (!shown) return;
-      // a 422 of a handler field lands under that field; any other message under the form
       const { byField, message } = splitValueErrors(shown);
       setValueErrors(byField);
       setError(message);
@@ -150,7 +138,6 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
               const id = `act-${field.form_field_id}`;
               const problem = valueErrors[field.form_field_id];
               return (
-                // a div, not a <label>: a click on the open calendar must not be forwarded to its button
                 <div key={field.form_field_id} className="field" style={{ gridColumn: `span ${Math.min(Math.max(Number(field.col_span) || 1, 1), 4)}` }}>
                   <span>
                     {field.field_display_name}
@@ -185,8 +172,6 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
           placeholder={`אותיות בעברית ורווחים בלבד, עד ${COMMENT_MAX} תווים`}
           {...commentA11y('comment')}
           onChange={(event) => {
-            // only Hebrew letters and spaces get in (the server's rule): digits, English, symbols and line breaks are dropped
-            // as they are typed or pasted, and a short note says why nothing appeared
             const typedText = event.target.value;
             const clean = typedText.replace(/[^א-ת ]/gu, '');
             setComment(clean);

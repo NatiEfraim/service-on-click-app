@@ -18,22 +18,14 @@ import { FieldOptionsEditor } from './FieldOptionsEditor';
 import { Switch } from '@/components/ui/Switch';
 import { handleWriteError, useReloadSettings } from './useSettings';
 
-/** The widths a field may take on a route form's 4-column grid. */
 const COL_SPANS = [
   { value: 1, label: 'רבע שורה (1 מתוך 4)' },
   { value: 2, label: 'חצי שורה (2 מתוך 4)' },
   { value: 4, label: 'שורה שלמה (4 מתוך 4)' },
 ];
 
-/** A field error message drawn animated. */
 const animated = (message) => <AnimatedText>{message}</AnimatedText>;
 
-/**
- * Add or edit a field. An edit sends only the changed values with the shown `version` (stale means 409).
- * On a form with a route of its own (lib/routeTypes) a new field also says how wide it is on the 4-column grid and - where
- * the route has a section the handlers fill (the clearance grant; the service desk's forms have none) - who fills it (the
- * requester on submission, or the handlers during the route); both are fixed once the field exists.
- */
 export function FieldDialog({ unitId, bookingTypeId, settings, field, onClose }) {
   const toast = useToast();
   const reload = useReloadSettings(unitId, bookingTypeId);
@@ -101,7 +93,6 @@ export function FieldDialog({ unitId, bookingTypeId, settings, field, onClose })
     if (problem || optionProblem) return;
 
     if (!isNew && name.trim() === field.field_display_name && typeId === field.field_type_id && required === field.is_required && editable === field.editable) {
-      // nothing of the field itself changed: just close (its choices are saved the moment each is confirmed)
       onClose();
       return;
     }
@@ -208,7 +199,6 @@ export function FieldDialog({ unitId, bookingTypeId, settings, field, onClose })
         </>
       ) : null}
       {!isNew && currentType?.has_options ? (
-        // the field's choices, seen and edited right here (the same editor as the options tab)
         <div className="st-dialog-options">
           <span className="label">אפשרויות הבחירה</span>
           <FieldOptionsEditor unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} field={field} canEdit={Boolean(settings.can_edit_global)} />

@@ -2,12 +2,6 @@
 
 import { useEffect, useRef } from 'react';
 
-/**
- * The console's checkbox: a rounded box that fills with its colour (`--cbx`, the accent by default; e.g. a booking's
- * domain colour) and draws its check mark in, a dash when `indeterminate` (some of a group). A real <input> underneath
- * (hidden, still focusable), so the keyboard, the form and screen readers work as with any checkbox. `children` is the
- * label beside it; without one, give it an `aria-label`. Styles: components.css (.cbx).
- */
 export function Checkbox({ checked, indeterminate = false, onChange, disabled = false, className = '', tip, style, children, ...rest }) {
   const ref = useRef(null);
   useEffect(() => {

@@ -9,7 +9,6 @@ import { STAGE_SHORT, WAIT_LABEL } from '@/lib/labels';
 import { BottlenecksPanel } from './BottlenecksPanel';
 import { SEVERITY } from './constants';
 
-/** Handling times, outcomes and the per-stage bottleneck table; opened from "לניתוח המלא". */
 export function FullAnalysis({ data, ordered, pct, goIds }) {
   return (
     <>

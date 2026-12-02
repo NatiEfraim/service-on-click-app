@@ -8,7 +8,6 @@ import { keys } from '@/lib/api/keys';
 import { fmtHours } from '@/lib/format';
 import { ALL_WINDOW_DAYS, BOTTLENECK_ROWS } from './constants';
 
-/** Load per role holder and handler performance, from `GET /bottlenecks`. */
 export function BottlenecksPanel({ types, days }) {
   const params = { types, days };
   const query = useQuery({ queryKey: keys.bottlenecks(params), queryFn: ({ signal }) => insightsApi.bottlenecks(params, signal), staleTime: 60_000 });

@@ -3,10 +3,6 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
 
-/**
- * Changes some query parameters of the current page and keeps the rest.
- * `replace` (default) does not add a history entry; `push` does.
- */
 export function useSetSearchParams() {
   const router = useRouter();
   const pathname = usePathname();

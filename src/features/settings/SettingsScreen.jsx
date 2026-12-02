@@ -25,7 +25,6 @@ import { TargetTab } from './TargetTab';
 import { useSettingsQuery } from './useSettings';
 import './settings.css';
 
-/** The barber domain (booking_types.id). */
 const BARBER_BOOKING_TYPE_ID = 5;
 
 const toId = (raw) => {
@@ -33,7 +32,6 @@ const toId = (raw) => {
   return Number.isInteger(value) && value > 0 ? value : 0;
 };
 
-/** Settings of one domain in one unit; the tab lives in the URL (`?tab=`). Read-only where the server forbids edits. */
 export function SettingsScreen() {
   const params = useParams();
   const search = useSearchParams();
@@ -47,32 +45,21 @@ export function SettingsScreen() {
   const card = useRef(null);
   useFitToWindow(card, 180, query.isSuccess);
 
-  // Keep the statement tab hidden until it is needed again.
   const showStatement = false;
   const hidden = new Set(showStatement && (me.is_super_admin || me.is_admin) ? [] : ['statement']);
-  // ביטחון מידע / תקשוב forms live on the website only (not in the mobile app), so the system admin edits them here:
-  // the whole form (fields, their order, types and choice lists) and its choice options; the owner of a route type (the
-  // קצין ביטחון מידע, the מפקד תקשוב) reads the form's structure. Every other domain's form is the mobile app's, and stays
-  // read-only until mobile synchronization is available.
   const webForm = isTopicType(bookingTypeId);
   const ownsType = (me.route_owner_booking_types ?? []).map(Number).includes(bookingTypeId);
   const seesForm = webForm && (me.is_super_admin || ownsType);
   if (!seesForm) hidden.add('form');
   if (!webForm) hidden.add('options');
-  // these requests have no handling target (one role handles them; there is no approval route to time)
   if (webForm) hidden.add('target');
-  // as in the mobile app, a domain shows only the settings it has: no blocked dates (equipment, construction),
-  // no choice fields (barber) or no operations settings means no tab for them
   if (query.data) {
     const references = query.data.system_references ?? [];
-    // the server says so (has_blocking_dates); a server without the flag yet: whether a blocked-dates setting exists
     const hasBlockingDates = typeof query.data.has_blocking_dates === 'boolean' ? query.data.has_blocking_dates : references.some(isDatesReference);
     if (!hasBlockingDates) hidden.add('dates');
     if (!references.some((reference) => !isDatesReference(reference))) hidden.add('refs');
     if (!choiceFields(query.data.form_fields ?? []).length) hidden.add('options');
   }
-  // who sees what: the handling target is the camp commander's alone; the operations settings and the blocked dates the
-  // domain commander's and the camp commander's (the super admin sees everything)
   const isCampCommander = me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`);
   const isDomainCommander = isCampCommander || me.permissions.includes(`approver_${bookingTypeId}`);
   if (!isCampCommander) hidden.add('target');
@@ -80,7 +67,6 @@ export function SettingsScreen() {
     hidden.add('refs');
     hidden.add('dates');
   }
-  // the barber's days and appointments (view only), as in the app's barber screens
   if (bookingTypeId !== BARBER_BOOKING_TYPE_ID) hidden.add('barber');
   const tabs = TABS.filter((candidate) => !hidden.has(candidate.id));
   const requested = search.get('tab');

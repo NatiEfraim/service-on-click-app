@@ -7,8 +7,6 @@ import { fmtDate } from '@/lib/format';
 import { STAGE_COLOR, STAGE_SHORT } from '@/lib/labels';
 import { FOLDED_INTO, PIPELINE_STAGES } from './constants';
 
-
-/** Stage pipeline: open bookings per stage, coloured by severity against the handling target. */
 export function Pipeline({ byStage: raw, analysis, onStage, stages = PIPELINE_STAGES }) {
   const byStage = { ...raw };
   for (const [from, to] of Object.entries(FOLDED_INTO)) {
@@ -38,14 +36,11 @@ export function Pipeline({ byStage: raw, analysis, onStage, stages = PIPELINE_ST
   );
 }
 
-/** Opened vs closed per day, as plain SVG (left to right = oldest to newest). */
-/** A round axis maximum (1, 2, 5 x 10^n) so the tick labels are whole, readable numbers. */
 function niceMax(value) {
   const power = 10 ** Math.floor(Math.log10(Math.max(1, value)));
   return ([1, 2, 2.5, 5, 10].map((step) => step * power).find((candidate) => candidate >= value) ?? 10 * power);
 }
 
-/** Opened vs closed per day, drawn at the container's real width so the text stays full size; hover reads out a day. */
 export function TrendChart({ points, height = 260 }) {
   const box = useRef(null);
   const [width, setWidth] = useState(600);
@@ -79,7 +74,6 @@ export function TrendChart({ points, height = 260 }) {
     const fraction = (px - pad.left) / (width - pad.left - pad.right);
     setHover(Math.min(1, Math.max(0, fraction)));
   };
-  // The guide follows the pointer continuously. The tooltip shows the nearest day's counts.
   const hoverIndex = hover === null ? null : hover * (points.length - 1);
   const dayIndex = hoverIndex === null ? null : Math.round(hoverIndex);
   const shown = dayIndex === null ? null : points[dayIndex];
@@ -149,7 +143,6 @@ export function indexStages(stages) {
   return Object.fromEntries(stages.map((stage) => [stage.stage, stage]));
 }
 
-/** The stage where over-target bookings pile up (worst first), or null. */
 export function worstStage(stages) {
   return stages.find((s) => s.severity === 'critical') ?? stages.find((s) => s.severity === 'warning') ?? null;
 }

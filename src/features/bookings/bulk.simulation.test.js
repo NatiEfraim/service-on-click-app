@@ -2,14 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/lib/api/client';
 import { BULK_MAX, bulkActions, canBulkSelect, NOT_OFFERED, pickAll, retryTargets, runBulkMove, togglePick } from './bulk';
 
-/**
- * Randomised simulations of the bulk decisions against a fake server that behaves like the management API's status
- * move: a version check (409), an Idempotency-Key that replays the first result, a per-user rate limit (429, with or
- * without Retry-After), refusals (403 / 422), server errors and lost connections that may come after the move was
- * already applied. Each scenario is seeded, so a failure names a seed that replays it exactly.
- */
-
-/** A small seeded random generator (mulberry32). */
 function seeded(seed) {
   let a = seed >>> 0;
   return () => {
@@ -21,17 +13,16 @@ function seeded(seed) {
   };
 }
 
-/** The moves a booking may offer, as the workflow builds them (Workflow::availableActions). */
 const MOVE_SETS = [
-  [17, 18, 19], // control officer
-  [17, 18, 8, 9, 10, 19], // control officer, transport
-  [15, 16, 19], // vice approver
-  [3, 4, 19], // approver
-  [3, 4, 8, 9, 10, 19], // approver, transport
-  [3, 4], // waiting for the external party / infosec / ICT
-  [11, 12], // barber
-  [5, 7], // after the final approval
-  [101, 104], // a route type (101 asks for fields)
+  [17, 18, 19],
+  [17, 18, 8, 9, 10, 19],
+  [15, 16, 19],
+  [3, 4, 19],
+  [3, 4, 8, 9, 10, 19],
+  [3, 4],
+  [11, 12],
+  [5, 7],
+  [101, 104],
 ];
 const REQUIRED_COMMENT = new Set([4, 7, 12, 16, 18]);
 const LABELS = { 3: 'אישור סופי', 4: 'דחייה סופית', 5: 'סיום קריאה', 7: 'ביטול קריאה', 8: 'העבר לממתין לקבצים מהלקוח', 9: 'העבר לממתין לאישור ספק', 10: 'העבר לממתין למספר ספק', 11: 'אישור על ידי הספר', 12: 'דחייה על ידי הספר', 15: 'אישור והעברה למפקד התחום', 16: 'דחייה', 17: 'אישור והעברה לגורם המטפל', 18: 'דחייה', 19: 'העבר לממתין לגורם חיצוני', 101: 'קביעת תחקיר', 104: 'העברה לאישור' };
@@ -55,10 +46,9 @@ function randomBooking(random, serial) {
   };
 }
 
-/** A fake management API: the status move of each booking, with its version, keys and failures drawn from `random`. */
 function fakeServer(random, bookings, { failRate = 0.35, maxDelay = 3 } = {}) {
   const state = new Map(bookings.map((booking) => [booking.uuid, { version: booking.version, applied: 0, moved: false }]));
-  const replays = new Map(); // key -> { hash, result }
+  const replays = new Map();
   let inFlight = 0;
   let mostInFlight = 0;
   let calls = 0;
@@ -77,18 +67,16 @@ function fakeServer(random, bookings, { failRate = 0.35, maxDelay = 3 } = {}) {
       }
       const roll = random();
       if (roll < failRate * 0.25) throw new ApiError(429, 'בקשות מרובות לשרת', {}, random() < 0.5 ? Math.floor(random() * 3) : null);
-      if (roll < failRate * 0.4) throw new ApiError(0, 'אין תקשורת עם השרת.'); // lost before arriving
+      if (roll < failRate * 0.4) throw new ApiError(0, 'אין תקשורת עם השרת.');
       if (roll < failRate * 0.5) throw new ApiError(403, 'הבקשה לא ניתנת לביצוע.');
       if (roll < failRate * 0.6) throw new ApiError(500, 'אירעה שגיאה בשרת.');
       const booking = state.get(id);
       if (booking.moved || body.version !== booking.version) throw new ApiError(409, 'הנתונים השתנו בינתיים.');
-      // applied
       booking.version += 1;
       booking.moved = true;
       booking.applied += 1;
       const result = { message: 'הקריאה עודכנה.' };
       replays.set(key, { hash, result });
-      // the answer may still be lost on its way back (applied, but the client sees a failure)
       if (roll < failRate * 0.7) throw new ApiError(0, 'אין תקשורת עם השרת.');
       if (roll < failRate * 0.75) throw new ApiError(502, 'אירעה שגיאה בשרת.');
       return result;
@@ -106,7 +94,6 @@ function fakeServer(random, bookings, { failRate = 0.35, maxDelay = 3 } = {}) {
     get calls() {
       return calls;
     },
-    /** The list after a reload: each booking with its version now, and no moves once it moved. */
     reload: (bookings) =>
       bookings.map((booking) => {
         const now = state.get(booking.uuid);
@@ -126,7 +113,6 @@ describe('simulation: one bulk run and its retries against a flaky server', () =
       const count = 1 + Math.floor(random() * BULK_MAX);
       const bookings = Array.from({ length: count }, (_, i) => randomBooking(random, 1000 + i));
       const server = fakeServer(random, bookings, { failRate: random() * 0.8 });
-      // the user picks a move every target offers (here: the first booking's first bulk move, on those that offer it)
       const moves = bulkActions(bookings.filter(canBulkSelect));
       if (!moves.length) continue;
       const action = moves[Math.floor(random() * moves.length)];
@@ -137,24 +123,19 @@ describe('simulation: one bulk run and its retries against a flaky server', () =
       let failures = [];
       for (let round = 0; round < 6 && targets.length; round += 1) {
         const outcome = await runBulkMove({ targets, action, comment: 'הערה', attempts, send: server.send, newKey, sleep: instant });
-        // every target is either moved or failed, exactly once
         const seen = [...outcome.moved, ...outcome.failures.map((failure) => failure.booking.serial_number)];
         expect(seen.sort(), `seed ${seed} round ${round}`).toEqual(targets.map((booking) => booking.serial_number).sort());
         for (const serial of outcome.moved) moved.add(serial);
         failures = outcome.failures;
-        // the list reloads; a retry goes to the failed ones as the list has them now
         const live = server.reload(action.targets).filter((booking) => booking.actions.some((one) => one.status_id === action.status_id));
         targets = retryTargets(failures, live);
       }
 
       for (const booking of action.targets) {
         const now = server.state.get(booking.uuid);
-        // the Idempotency-Key and the version check together: a move lands at most once
         expect(now.applied, `seed ${seed}: booking ${booking.serial_number} applied twice`).toBeLessThanOrEqual(1);
-        // what the user was told moved really moved
         if (moved.has(booking.serial_number)) expect(now.moved, `seed ${seed}`).toBe(true);
       }
-      // never more than 3 requests at once
       expect(server.mostInFlight, `seed ${seed}`).toBeLessThanOrEqual(3);
     }
   });
@@ -178,7 +159,6 @@ describe('simulation: one bulk run and its retries against a flaky server', () =
     const action = { status_id: 3 };
     const one = await runBulkMove({ targets: [booking], action, comment: '', attempts, send, newKey, sleep: instant });
     expect(one.failures).toHaveLength(1);
-    // the list did not change (the client never heard back), so the retry sends the same body with the same key
     const two = await runBulkMove({ targets: retryTargets(one.failures, [booking]), action, comment: '', attempts, send, newKey, sleep: instant });
     expect(two.moved).toEqual([1]);
     expect(applied).toBe(1);
@@ -209,7 +189,6 @@ describe('simulation: one bulk run and its retries against a flaky server', () =
     };
     const booking = { serial_number: 1, uuid: 'u1', version: 1, actions: [{ status_id: 3 }] };
     const one = await runBulkMove({ targets: [booking], action: { status_id: 3 }, comment: '', attempts: new Map(), send, newKey, sleep: instant });
-    // after the reload the booking is no longer among the move's bookings
     const two = await runBulkMove({ targets: retryTargets(one.failures, []), action: { status_id: 3 }, comment: '', attempts: new Map(), send, newKey, sleep: instant });
     expect(calls).toBe(1);
     expect(two.failures[0].message).toBe(NOT_OFFERED);
@@ -244,9 +223,7 @@ describe('simulation: the bar offers exactly what can be sent', () => {
       const bookings = Array.from({ length: 1 + Math.floor(random() * BULK_MAX) }, (_, i) => randomBooking(random, i)).filter(canBulkSelect);
       const moves = bulkActions(bookings, (id) => `סטטוס ${id}`);
       const ids = moves.map((move) => move.status_id);
-      // one button per target status
       expect(new Set(ids).size, `seed ${seed}`).toBe(ids.length);
-      // two buttons never read the same
       const labels = moves.map((move) => move.label);
       expect(new Set(labels).size, `seed ${seed}: ${labels}`).toBe(labels.length);
       for (const move of moves) {
@@ -258,10 +235,8 @@ describe('simulation: the bar offers exactly what can be sent', () => {
           expect(own.required_fields, `seed ${seed}`).toEqual([]);
           expect(booking.has_conflict, `seed ${seed}`).toBe(false);
         }
-        // a required comment on any target makes the bulk comment required
         expect(move.comment_required, `seed ${seed}`).toBe(move.targets.some((booking) => booking.actions.find((one) => one.status_id === move.status_id).comment_required));
       }
-      // nothing that could be sent is missing
       for (const booking of bookings) {
         for (const own of booking.actions) {
           if (own.enabled !== false && !own.required_fields.length) {
@@ -286,10 +261,9 @@ describe('simulation: picking', () => {
       if (roll < 0.7) picked = togglePick(picked, list[Math.floor(random() * list.length)], available);
       else if (roll < 0.8) picked = pickAll(picked, list);
       else if (roll < 0.9) {
-        // a reload: some bookings leave (decided elsewhere), new ones arrive
         list = list.filter(() => random() > 0.15);
         while (list.length < 30) list.push((nextSerial += 1));
-      } else picked = togglePick(picked, 99999, available); // a booking not in the list
+      } else picked = togglePick(picked, 99999, available);
       const now = new Set(list);
       const counted = [...picked].filter((serial) => now.has(serial));
       expect(counted.length, `step ${step}`).toBeLessThanOrEqual(BULK_MAX);
@@ -299,9 +273,8 @@ describe('simulation: picking', () => {
 
   it('a booking that left the list frees its place for a new pick', () => {
     const all = Array.from({ length: 30 }, (_, i) => i);
-    let picked = pickAll(new Set(), all); // 0..24
+    let picked = pickAll(new Set(), all);
     expect(picked.size).toBe(BULK_MAX);
-    // 0 is decided elsewhere and leaves the list; 25 can now be picked
     const available = new Set(all.filter((serial) => serial !== 0));
     picked = togglePick(picked, 25, available);
     expect(picked.has(25)).toBe(true);

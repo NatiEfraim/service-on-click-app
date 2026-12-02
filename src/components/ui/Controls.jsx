@@ -3,12 +3,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Button } from './Button';
 
-/** The tab underline stops this far short of each side of the tab. */
 const TAB_LINE_INSET = 6;
 
-
-
-/** Segmented control: a row of toggle buttons, exactly one pressed. */
 export function Seg({ options, value, onChange, label }) {
   return (
     <div className="seg" role="group" aria-label={label}>
@@ -22,7 +18,6 @@ export function Seg({ options, value, onChange, label }) {
   );
 }
 
-/** WAI-ARIA tabs; arrow keys are mirrored in RTL (left = next). */
 export function Tabs({ tabs, value, onChange, label }) {
   const refs = useRef(new Map());
 
@@ -40,7 +35,6 @@ export function Tabs({ tabs, value, onChange, label }) {
     refs.current.get(tabs[next].id)?.focus();
   };
 
-  // the underline is one element that glides to the selected tab
   const listRef = useRef(null);
   const lineRef = useRef(null);
   const tabIds = tabs.map((tab) => tab.id).join('|');
@@ -59,7 +53,6 @@ export function Tabs({ tabs, value, onChange, label }) {
       line.style.transform = `translate(${selected.offsetLeft + TAB_LINE_INSET}px, ${selected.offsetTop + selected.offsetHeight - line.offsetHeight + 1}px)`;
     };
     place();
-    // the first placement is instant; moves after that glide
     requestAnimationFrame(() => line.classList.add('ready'));
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
@@ -88,7 +81,6 @@ export function Tabs({ tabs, value, onChange, label }) {
   );
 }
 
-/** Previous / next with a page counter; `total` is optional. */
 export function Pager({ page, lastPage, total, noun = 'קריאות', onPage, prevLabel = 'הקודם', nextLabel = 'הבא', hasNext }) {
   const canNext = hasNext ?? (lastPage !== undefined && page < lastPage);
   return (

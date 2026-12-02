@@ -18,11 +18,6 @@ import {
 } from './rules';
 import { useAfterOrgChange } from './useAfterOrgChange';
 
-/**
- * Add a department to a unit, or edit one. A department made here is internal (the mobile app knows only the six
- * shared ones). On a shared department the Hebrew name is fixed - the server refuses changing it - but the
- * future-export fields (name_en, code_name, code_num) are new metadata the app never sees, so they stay editable.
- */
 export function DepartmentDialog({ unit, department, onClose }) {
   const afterChange = useAfterOrgChange();
   const formId = useId();
@@ -31,9 +26,8 @@ export function DepartmentDialog({ unit, department, onClose }) {
   const [name, setName] = useState(department?.name ?? '');
   const [nameEn, setNameEn] = useState(department?.name_en ?? '');
   const [codeName, setCodeName] = useState(department?.code_name ?? '');
-  // the server answers with the id-default when none is set; an explicit value is shown, the default stays a placeholder
   const [codeNum, setCodeNum] = useState(department && department.code_num !== department.id ? String(department.code_num) : '');
-  const [start] = useState({ name, nameEn, codeName, codeNum }); // the values the dialog opened with
+  const [start] = useState({ name, nameEn, codeName, codeNum });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
@@ -59,7 +53,6 @@ export function DepartmentDialog({ unit, department, onClose }) {
     }
     setErrors(found);
     if (Object.keys(found).length) return;
-    // an empty export field clears the override; a shared department's Hebrew name is never sent (the server refuses a change)
     const body = { name_en: nameEn.trim(), code_name: codeName.trim(), code_num: codeNum.trim() };
     mutation.mutate(shared ? body : { ...body, name: name.trim() });
   }

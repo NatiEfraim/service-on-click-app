@@ -16,17 +16,11 @@ import { FIELD_TYPE_NUMBER, FIELD_TYPE_TEXT, INPUT_TYPES } from './constants';
 import { optionCodeError, optionNameError } from './fieldRules';
 import { useReloadSettings } from './useSettings';
 
-/**
- * Add or edit an option: name, kind and field type; a new list-type option can bring closed-text sub-options.
- * An option may carry a stable `code` (letters, digits, `_`, `-`; e.g. a clearance level `secret`) for the screens'
- * logic; on a field whose options all have one (`requireCode`) a new option must have one too.
- */
 export function OptionDialog({ unitId, bookingTypeId, settings, field, target, siblings, requireCode = false, onClose }) {
   const reload = useReloadSettings(unitId, bookingTypeId);
   const ids = useId();
   const { option, parent } = target;
 
-  // the settings list may not carry the type yet; the siblings endpoint does
   const known = option?.field_type_id ?? null;
   const lookup = useQuery({
     queryKey: ['option-type', option?.id],
@@ -47,13 +41,11 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
   const [error, setError] = useState('');
   const savedCode = option?.code ?? '';
 
-  // once the looked-up type arrives, take it (adjusted during render)
   const [seenType, setSeenType] = useState(loadedType);
   if (loadedType !== seenType) {
     setSeenType(loadedType);
     if (typeId === null && loadedType !== null) {
       setTypeId(loadedType);
-      // a number is only ever a typed value
       if (loadedType === FIELD_TYPE_NUMBER) setKind('input');
     }
   }
@@ -73,7 +65,6 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
         has_category: isList || Boolean(option?.has_category),
         field_type_id: chosen,
         is_input: kind === 'input',
-        // sent = set (or cleared with ""), absent = kept as it is
         ...(codeChanged || (!option && code.trim()) ? { code: code.trim() } : {}),
       });
       const savedId = saved.data?.option_id;

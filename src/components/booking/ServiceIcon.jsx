@@ -1,14 +1,7 @@
 'use client';
 
-/**
- * The pictures of the permissions window's three main categories, drawn inline so their parts can move. All three in one
- * style: a container that opens and something that springs out of it - a toolbox (תחומי שירות), a safe (ביטחון מידע), a
- * network (תקשוב). Hover (a real pointer) gives a taste; opening the category plays the whole sequence;
- * closing reverses it. In the style of the site's other pictures: soft fills with a dark outline. Motion: people.css (.svc-*).
- */
 const STROKE = { stroke: '#26232B', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
-/** A gear: teeth around a disc with a hub. */
 function Gear({ r, teethCount, toothW, toothH, fill, hub, className }) {
   return (
     <g className={className}>
@@ -23,7 +16,6 @@ function Gear({ r, teethCount, toothW, toothH, fill, hub, className }) {
   );
 }
 
-/** תחומי שירות - a toolbox: the lid swings open and a gear springs out of the box, turning. */
 function ToolboxIcon() {
   return (
     <svg className="svc svc-box" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
@@ -38,7 +30,6 @@ function ToolboxIcon() {
   );
 }
 
-/** ביטחון מידע - a safe: hover opens the door a crack (a gold glow inside); opening swings it wide and a gold shield springs out. */
 function SafeIcon() {
   return (
     <svg className="svc svc-safe" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
@@ -56,7 +47,6 @@ function SafeIcon() {
   );
 }
 
-/** תקשוב - a network: hover starts drawing its links; opening jumps the nodes out from the hub to its edges as the links draw. */
 function NetworkIcon() {
   const node = (cls, cx, cy, fill) => <circle className={`svc-i5-node ${cls}`} cx={cx} cy={cy} r="3.2" fill={fill} {...STROKE} />;
   return (
@@ -75,5 +65,4 @@ function NetworkIcon() {
   );
 }
 
-/** The picture of each main category (by its id in PermissionsCards). */
 export const CATEGORY_ICONS = { service: ToolboxIcon, infosec: SafeIcon, ict: NetworkIcon };

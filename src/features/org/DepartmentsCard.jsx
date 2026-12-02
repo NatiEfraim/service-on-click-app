@@ -16,17 +16,11 @@ import { DEPARTMENTS_HINT, HAS_USERS_LOCKED, SHARED_BADGE, SHARED_LOCKED, SHARED
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
-/**
- * One unit's departments (super admin). A department made here is internal (the mobile app knows only the six shared
- * ones), and is never deleted - its id may still be pointed at by a person or a booking - only switched off
- * (archived). The six shared with the mobile app keep their Hebrew name and state; their future-export fields are
- * editable like everyone's. Whether a department is one of those is `is_shared` on the row, never a list of ids here.
- */
 export function DepartmentsCard({ unit }) {
   const toast = useToast();
   const afterChange = useAfterOrgChange();
   const [dialog, setDialog] = useState(null);
-  const [typesFor, setTypesFor] = useState(null); // the department whose booking types are being edited
+  const [typesFor, setTypesFor] = useState(null);
   const [actionError, setActionError] = useState('');
 
   const change = useMutation({
@@ -38,7 +32,6 @@ export function DepartmentsCard({ unit }) {
     },
     onError: async (e) => {
       const apiError = e instanceof ApiError ? e : new ApiError(0, 'הפעולה נכשלה.');
-      // 409 (people still assigned) also means the head counts may be stale; the server's own message says how many
       setActionError(apiError.message);
       if (apiError.stale) await afterChange();
     },
@@ -70,8 +63,6 @@ export function DepartmentsCard({ unit }) {
       header: <span className="sr">פעולות</span>,
       className: 'org-act',
       cell: (department) => {
-        // a shared department's Hebrew name and state belong to the mobile app (the dialog locks the name); one with
-        // people in it is switched off only after they move (the server refuses it with the count, 409)
         const hasUsers = department.is_active && department.users > 0;
         const stateTip = department.is_shared ? SHARED_LOCKED : hasUsers ? HAS_USERS_LOCKED : undefined;
         return (

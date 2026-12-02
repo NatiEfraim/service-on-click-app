@@ -15,7 +15,6 @@ const catalog = {
       owner_role: { id: 101, name: 'infosec_officer', label: 'קצין ביטחון מידע' },
       roles: [{ id: 101, name: 'infosec_officer', label: 'קצין ביטחון מידע' }, { id: 104, name: 'interview_coordinator', label: 'מתאם תחקיר' }],
     },
-    // the service desk's route as the API serves it: the shared statuses with their mobile names, the roles with the API's own names
     20: {
       key: 'ict_service_desk',
       initial_status_id: 1,
@@ -114,7 +113,6 @@ describe('the service desk (תקשוב, 20-25): sent, in handling, closed', () =
 
   it('names its people the desk\'s way: the representative, the commander, every user as the requester', () => {
     expect(routeRoles(20).map((role) => [role.name, role.label])).toEqual([['user', 'משתמש'], ['admin_ict', 'מפקד תקשוב'], ['vice_approver', 'נציג מוקד']]);
-    // the catalog's roles carry the API's names (and a stray space): the desk's words win, trimmed
     expect(routeRoles(20, catalog).map((role) => role.label)).toEqual(['משתמש', 'מפקד תקשוב', 'נציג מוקד']);
     expect(routeRoleLabel('vice_approver', 20)).toBe('נציג מוקד');
     expect(routeRoleLabel('vice_approver', 20, catalog)).toBe('נציג מוקד');

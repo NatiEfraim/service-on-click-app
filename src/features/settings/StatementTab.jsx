@@ -12,9 +12,6 @@ import { statementError, statementFromServer } from './statement';
 import { Switch } from '@/components/ui/Switch';
 import { useReloadSettings } from './useSettings';
 
-
-
-/** Statement the requester must agree to: text, timing and on/off. */
 export function StatementTab({ unitId, bookingTypeId, settings }) {
   const reload = useReloadSettings(unitId, bookingTypeId);
   const ids = useId();
@@ -29,7 +26,6 @@ export function StatementTab({ unitId, bookingTypeId, settings }) {
   const { a11y, error: statementFieldError } = fieldErrors(ids, { statement: problem });
   const [error, setError] = useState('');
 
-  // sync with the server value, adjusted during render
   const serverKey = JSON.stringify([serverText, server?.is_active ?? false, server?.show_time ?? 1]);
   const [seenKey, setSeenKey] = useState(serverKey);
   if (serverKey !== seenKey) {

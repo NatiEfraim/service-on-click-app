@@ -10,21 +10,16 @@ import { grantsFromPermissionNames, roleLabel } from '@/features/people/permissi
 import { useOutsideClose } from '@/components/ui/useOutsideClose';
 import { useWindowMeasure } from '@/components/ui/useWindowMeasure';
 
-/** An icon per role in the permissions peek. */
 const ROLE_ICON = { admin: 'shield', admin_ict: 'shield', commander: 'shield', approver: 'check', vice_approver: 'users', transportation_control_officer: 'car', out_unit_food_control_officer: 'check', in_unit_food_control_officer: 'check', infosec_officer: 'shield', ict_handler: 'layers', interview_coordinator: 'calendar', department_security_officer: 'user' };
 
-/** An eye beside the changed person: a quick look at the permissions they hold now, grouped by role. */
 export function PermissionsPeek({ person }) {
   const { typeName } = useSession();
   const [open, setOpen] = useState(false);
   const presence = usePresence(open);
   const ref = useRef(null);
   const popRef = useRef(null);
-  // the card renders in <body> (the table's scroll box would clip it) and is placed by the eye: below it, or above it
-  // when the window has no room below, and kept inside the window sideways
   const [place, setPlace] = useState(null);
 
-  // measured again (before paint) every time it opens
   useWindowMeasure(presence.mounted, () => {
     const button = ref.current?.getBoundingClientRect();
     const pop = popRef.current;
@@ -33,7 +28,6 @@ export function PermissionsPeek({ person }) {
     const gap = 8;
     const below = window.innerHeight - button.bottom - gap;
     const top = below >= height || below >= button.top - gap ? Math.min(button.bottom + gap, window.innerHeight - height - gap) : Math.max(gap, button.top - gap - height);
-    // rtl: the card's right edge on the eye's right edge, inside the window
     const right = Math.min(Math.max(gap, window.innerWidth - button.right), window.innerWidth - width - gap);
     setPlace({ top: Math.max(gap, top), right: Math.max(gap, right) });
   }, [person.loading]);
@@ -54,7 +48,6 @@ export function PermissionsPeek({ person }) {
           role="dialog"
           aria-label="הרשאות נוכחיות"
           data-closing={presence.closing || undefined}
-          // hidden for the first frame, until it is measured and placed
           style={place ? { position: 'fixed', top: place.top, right: place.right, left: 'auto' } : { position: 'fixed', top: 0, right: 0, left: 'auto', visibility: 'hidden' }}
         >
           <b>ההרשאות של {person.name ?? 'המשתמש'} כעת</b>

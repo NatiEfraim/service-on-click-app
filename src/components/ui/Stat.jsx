@@ -1,6 +1,5 @@
 import { Icon } from './Icon';
 
-/** A stat's content: its icon (when given), label, number and note - the same in a whole card and in each half of a split one. */
 function StatBody({ icon, label, value, foot }) {
   return (
     <>
@@ -16,9 +15,7 @@ function StatBody({ icon, label, value, foot }) {
   );
 }
 
-/** One half of a split stat: its own icon, label, number and note, a button when it leads somewhere. */
 function StatHalf({ icon, color, label, value, foot, onClick, className = '' }) {
-  // its own colour for the icon, when given (the side half differs from the card's)
   const style = color ? { '--sc': color } : undefined;
   const body = <StatBody icon={icon} label={label} value={value} foot={foot} />;
   return onClick ? (
@@ -30,11 +27,6 @@ function StatHalf({ icon, color, label, value, foot, onClick, className = '' }) 
   );
 }
 
-/**
- * One headline number in a `.card.stats` row; `index` places it in the row's stagger (`.stagger`).
- * With `side` ({ icon, label, value, foot, onClick }) the card splits in two, a thin line between: the main number
- * first, the side number after it (on the left in RTL); `bad` colours the main number only.
- */
 export function Stat({ icon, color, label, value, foot, bad, onClick, index = 0, side = null }) {
   if (side) {
     return (
@@ -59,7 +51,6 @@ export function Stat({ icon, color, label, value, foot, bad, onClick, index = 0,
   );
 }
 
-/** A small number box inside a card (a row of them in `.stat-tiles`); `tone` 'warn' or 'bad' colours the number. */
 export function StatTile({ label, value, sub, tone = '' }) {
   return (
     <div className={`stat-tile${tone ? ` ${tone}` : ''}`}>

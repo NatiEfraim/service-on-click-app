@@ -1,9 +1,5 @@
 import { jsPDF } from 'jspdf';
 
-
-
-
-
 export const FONT_URLS = { regular: '/fonts/Assistant-Regular.ttf', bold: '/fonts/Assistant-Bold.ttf' };
 
 const FAMILY = 'Assistant';
@@ -15,11 +11,9 @@ const GRAPE = [61, 49, 74];
 const BAND = [246, 245, 240];
 const RULE = [226, 224, 211];
 
-/** jsPDF bidi options: logical RTL input, visual output, mirrored brackets. */
 export const BIDI = { isInputVisual: false, isOutputVisual: true, isInputRtl: true, isOutputRtl: false, isSymmetricSwapping: true };
 
 const HEBREW = /[\u{0590}-\u{05ff}]/u;
-/** Direction marks and zero-width characters; the font has no glyph for them. */
 const INVISIBLE = /[\u{200e}\u{200f}\u{61c}\u{202a}-\u{202e}\u{2066}-\u{2069}\u{200b}-\u{200d}\u{feff}]/gu;
 
 export function hasHebrew(text) {
@@ -30,7 +24,6 @@ export function cleanText(value) {
   return String(value ?? '').replace(INVISIBLE, '');
 }
 
-/** Smaller type when there are many columns; the row height follows. */
 export function fontSizeFor(columnCount) {
   if (columnCount <= 5) return 9.5;
   if (columnCount <= 8) return 9;
@@ -52,7 +45,6 @@ async function fetchBase64(url) {
 
 let fontsPromise = null;
 
-/** Fetches the fonts once per page load; a failure is not cached. */
 export function loadFonts() {
   if (!fontsPromise) {
     const pending = Promise.all([fetchBase64(FONT_URLS.regular), fetchBase64(FONT_URLS.bold)]).then(([regular, bold]) => ({ regular, bold }));
@@ -64,15 +56,11 @@ export function loadFonts() {
   return fontsPromise;
 }
 
-
-
-/** Draws one line; only Hebrew text goes through the bidi engine. */
 function put(doc, value, x, y, align) {
   const text = cleanText(value);
   doc.text(text, x, y, hasHebrew(text) ? { align, ...BIDI } : { align });
 }
 
-/** Longest prefix that fits `width` with a trailing ellipsis. */
 export function fit(doc, value, width) {
   const text = cleanText(value);
   if (doc.getTextWidth(text) <= width) return text;
@@ -88,9 +76,6 @@ export function fit(doc, value, width) {
 
 const nextTick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-
-
-/** Lays the report out on pages and returns the open document (so a test can look at it); `buildPdf` is the one to call. */
 export async function buildPdfDocument(report, fonts, emptyText = 'אין נתונים להצגה') {
   const { columns, rows } = report;
   const doc = new jsPDF({ orientation: columns.length > 5 ? 'landscape' : 'portrait', unit: 'pt', format: 'a4', compress: true });
@@ -107,7 +92,6 @@ export async function buildPdfDocument(report, fonts, emptyText = 'אין נתו
   const rowH = Math.round(fs * 2);
   const pad = columns.length > 9 ? 3.5 : 5;
 
-  // column widths: as wide as the longest of (a sample of) the texts, then scaled to fill the page
   const cells = rows.map((row) => columns.map((_, i) => cleanText(row[i])));
   doc.setFontSize(fs);
   doc.setFont(FAMILY, 'bold');
@@ -138,7 +122,6 @@ export async function buildPdfDocument(report, fonts, emptyText = 'אין נתו
     return y + rowH + 2;
   };
 
-  // title block
   doc.setFont(FAMILY, 'bold');
   doc.setFontSize(16);
   doc.setTextColor(...INK);
@@ -175,7 +158,6 @@ export async function buildPdfDocument(report, fonts, emptyText = 'אין נתו
     doc.setDrawColor(...RULE);
     doc.line(MARGIN, y + rowH, pageW - MARGIN, y + rowH);
     y += rowH;
-    // a long report must not freeze the page (the spinner on the button keeps turning)
     if (r % 250 === 249) await nextTick();
   }
 
@@ -190,7 +172,6 @@ export async function buildPdfDocument(report, fonts, emptyText = 'אין נתו
   return doc;
 }
 
-/** The PDF, ready to download. Fetches the fonts the first time (they are cached after that). */
 export async function buildPdf(report, options = {}) {
   const fonts = options.fonts ?? (await loadFonts());
   const doc = await buildPdfDocument(report, fonts, options.emptyText);

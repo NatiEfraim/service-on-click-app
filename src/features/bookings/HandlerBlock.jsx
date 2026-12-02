@@ -18,7 +18,6 @@ import { routeOf, routeRoleLabel } from '@/lib/routeTypes';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useSession } from '@/providers/SessionProvider';
 
-/** Picks the handler among the unit's candidates (GET …/handler-candidates: the route's handlers and its owner, by name, each with their roles as the route names them). */
 function AssignHandlerDialog({ booking, catalog, busy, error, onAssign, onClose }) {
   const candidates = useQuery({
     queryKey: keys.handlerCandidates(booking.uuid),
@@ -80,30 +79,20 @@ function AssignHandlerDialog({ booking, catalog, busy, error, onAssign, onClose 
   );
 }
 
-/**
- * The assigned handler (מטפל) of a route-type request (lib/routeTypes) and the ways to change it: "הקצה מטפל" /
- * "שינוי מטפל" (`can_assign_handler`: the route's owner, a dialog with the unit's candidates), "קח לטיפולי" (`can_take`:
- * a coordinator, while nobody is assigned) and "ביטול הקצאה" (an assigner, while the request is at its first step).
- * Every write sends the seen version; 409 / 403 reload the booking (the console's one write-error handling).
- */
 export function HandlerBlock({ booking }) {
   const client = useQueryClient();
   const { me, catalog } = useSession();
   const [assigning, setAssigning] = useState(false);
-  // the block's own error (a take / clear that failed) and the dialog's (an assignment from it that failed), kept apart:
-  // opening the dialog leaves the block as it is, so nothing behind the dialog folds or jumps
   const [error, setError] = useState('');
   const [dialogError, setDialogError] = useState('');
   const route = routeOf(booking.booking_type_id, catalog);
   const { handler } = booking;
-  // the assignment may be cleared only while the request waits at the start of its route
   const canClear = Boolean(booking.can_assign_handler && handler && Number(booking.status_id) === Number(route?.initial_status_id ?? 101));
 
   const mutation = useSaveMutation({
     mutationFn: (handlerUuid) => bookingsApi.setHandler(booking.uuid ?? booking.serial_number, { handler_uuid: handlerUuid, version: booking.version }),
     success: (result) => result?.message || (result?.data?.handler ? 'המטפל הוקצה' : 'הקצאת המטפל בוטלה'),
     reload: () => invalidateWork(client),
-    // the last error stays until a save goes through: a retry that fails the same way leaves it in place (no flicker)
     onSaved: () => {
       setError('');
       setDialogError('');
@@ -114,7 +103,6 @@ export function HandlerBlock({ booking }) {
       setDialogError('');
       setAssigning(false);
     },
-    // a 422 (not a candidate any more) shows in the dialog when it is open, as a toast otherwise
     onFailed: (shown) => (assigning ? setDialogError : setError)(shown.message),
   });
   const assign = (uuid) => mutation.mutate(uuid);
@@ -124,13 +112,11 @@ export function HandlerBlock({ booking }) {
       <div className="handler-block">
         <Icon name="user" />
         <span>
-          {/* a new handler (or none) crossfades with the old one */}
           <b>מטפל:</b> <AnimatedText>{handler ? handler.full_name : <span className="muted">טרם הוקצה</span>}</AnimatedText>
         </span>
         <Fade show={Boolean(handler?.assigned_at)} as="span" className="small muted">
           הוקצה <AnimatedText>{handler?.assigned_at ? fmtDateTime(handler.assigned_at) : ''}</AnimatedText>
         </Fade>
-        {/* each button fades in when the new state offers it and out when it no longer does (taking, assigning, clearing) */}
         <span className="handler-actions">
           <Fade show={booking.can_take} as="span">
             <Button size="sm" variant="primary" icon="user" loading={mutation.isPending && mutation.variables === me.user.uuid} onClick={() => assign(me.user.uuid)}>

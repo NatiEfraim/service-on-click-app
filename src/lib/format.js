@@ -5,7 +5,6 @@ const dateOnly = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-di
 const dateLong = new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
 const timeOnly = new Intl.DateTimeFormat('he-IL', { hour: '2-digit', minute: '2-digit' });
 
-/** The audit log sends zone-less UTC ("2026-11-01 14:16:15.038910"); a bare `Y-m-d` is a local calendar day. */
 export function parseServerDate(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T00:00:00`);
   const naive = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d+))?$/.exec(value);
@@ -29,7 +28,6 @@ export function fmtDate(value) {
   return date ? dateOnly.format(date) : DASH;
 }
 
-/** Day heading of the history feed. */
 export function fmtDayHeading(value) {
   const date = toDate(value);
   return date ? dateLong.format(date) : DASH;
@@ -40,7 +38,6 @@ export function fmtTime(value) {
   return date ? timeOnly.format(date) : DASH;
 }
 
-/** Minutes below an hour, hours below two days, days above. */
 export function fmtHours(hours) {
   if (hours === null || hours === undefined) return DASH;
   if (hours < 1) return `${Math.round(hours * 60)} דק'`;
@@ -48,7 +45,6 @@ export function fmtHours(hours) {
   return `${Math.round((hours / 24) * 10) / 10} ימים`;
 }
 
-/** Whole hours under two days, days above. */
 export function fmtLongHours(hours) {
   if (hours === null || hours === undefined) return DASH;
   return hours >= 48 ? `${Math.round((hours / 24) * 10) / 10} ימים` : `${Math.round(hours)} שעות`;
@@ -64,7 +60,6 @@ export function fmtAgo(value, now = Date.now()) {
   return `לפני ${Math.round(minutes / 1440)} ימים`;
 }
 
-/** Avatar letters: first letter of the first two words. */
 export function initials(name) {
   const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
   return words
@@ -73,13 +68,11 @@ export function initials(name) {
     .join('');
 }
 
-/** `Y-m-d` of a local date. */
 export function toDayString(date) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** Server `d/m/Y` -> `Y-m-d`; other input is returned unchanged. */
 export function dmyToIso(value) {
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
   if (!match) return value;

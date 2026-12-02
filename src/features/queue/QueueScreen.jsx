@@ -24,14 +24,12 @@ import { ListEnd } from '@/components/ui/ListEnd';
 import { useBookingPages } from '@/features/bookings/useBookingPages';
 import { useBulkActions } from '@/features/bookings/useBulkActions';
 
-/** Bookings waiting for this user (`mine=1`), longest-waiting first; searched and filtered by stage on the server, 25 at a time. */
 export function QueueScreen() {
   const { me, canAct, typeName } = useSession();
   const [stage, setStage] = useState('');
   const [text, setText] = useState('');
   const q = useDebounced(text.trim(), SEARCH_DELAY_MS);
   const action = useStatusAction({ animateOut: true });
-  // one domain picked from the top bar's domain icons (handlers only): ?types=<id>
   const search = useSearchParams();
   const pickedType = Number(search.get('types')) || null;
   const types = pickedType && me.managed_booking_types.includes(pickedType) ? String(pickedType) : '';
@@ -40,31 +38,25 @@ export function QueueScreen() {
   const [to, setTo] = useState('');
 
   const params = { mine: true, open_only: true, per_page: PAGE_SIZE, sort: 'stage_age_hours', dir: 'desc', q, stage, types, from, to };
-  // pages load as the list scrolls; the drawer steps through these rows in this order
   const { query, rows, total } = useBookingPages([...keys.bookingList(params), 'infinite'], (page, signal) => bookingsApi.list({ ...params, page }, signal));
-  // several bookings decided together (up to 25); new filters drop the pick
   const bulk = useBulkActions(rows, JSON.stringify(params), { decideMany: action.decideMany });
   const filtered = Boolean(q || stage || types || from || to);
   const baseTitle = me.is_handler_only ? 'הקריאות שלי לטיפול' : 'ממתין לטיפולי';
   const title = types ? `${baseTitle}: ${typeName(Number(types))}` : baseTitle;
 
-  // the unfiltered count, remembered while a filter is on
   const [summary, setSummary] = useState('');
   const current = query.isSuccess && !filtered && !query.isPlaceholderData ? (total ? `${total} קריאות נמצאות עכשיו בשלב שלך.` : 'אין כרגע קריאות שממתינות לטיפול שלך.') : '';
   if (current && current !== summary) setSummary(current);
 
-  // stage buttons: the handler stage always, plus every stage seen so far, kept while a filter narrows the list
   const [seenStages, setSeenStages] = useState([]);
   const fresh = rows.map((row) => row.stage).filter((id) => !seenStages.includes(id));
   if (fresh.length) setSeenStages([...seenStages, ...new Set(fresh)]);
   const stages = [...STAGE_FILTER_ORDER, ...ROUTE_STAGE_ORDER].filter((id) => id === 'vice_approver' || seenStages.includes(id) || id === stage);
 
-  // the next 25 load as the bottom of the list scrolls into view
   const scroller = useRef(null);
   const sentinel = useRef(null);
   const hasRows = rows.length > 0;
 
-  // the list ends at the bottom of the window, so only the list scrolls and the page never does
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -87,7 +79,6 @@ export function QueueScreen() {
         title={title}
         center={me.is_handler_only ? <DomainFilter picked={types ? Number(types) : null} /> : null}
         sub={
-          // the line keeps its place and only fades, so switching a filter never moves the page
           <span className={`fade-swap${summary && !filtered ? '' : ' hidden'}`} aria-hidden={filtered || undefined}>
             {summary || ' '}
           </span>
@@ -99,7 +90,6 @@ export function QueueScreen() {
           {stages.length > 1 || stage ? (
             <Seg label="שלב" value={stage} onChange={setStage} options={[{ value: '', label: 'הכל' }, ...stages.map((id) => ({ value: id, label: STAGE_SHORT[id] }))]} />
           ) : null}
-          {/* by the day the booking was opened: sent to the API as from / to */}
           <DateRangePicker
             label="נפתחה"
             value={{ from, to }}
@@ -133,7 +123,6 @@ export function QueueScreen() {
         ) : (
           <>
             {bulk.bar}
-            {/* the list scrolls inside the card; the toolbar stays in view */}
             <div ref={scroller} className="queue-scroll fade-in">
               <div className="tickets" aria-busy={query.isFetching || undefined}>
                 {rows.map((row) => (

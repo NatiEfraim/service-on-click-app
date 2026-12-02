@@ -1,6 +1,3 @@
-
-
-/** React Query keys, in one place so a write can invalidate exactly what it changed. */
 export const keys = {
   me: ['me'],
   catalog: ['catalog'],
@@ -9,7 +6,6 @@ export const keys = {
   bookingList: (params) => ['bookings', 'list', params],
   bookingDetail: (serial) => ['bookings', 'detail', serial],
   bookingSearch: (q) => ['bookings', 'search', q],
-  /** Who may be assigned a route-type request (refreshed with every booking write). */
   handlerCandidates: (uuid) => ['bookings', 'handler-candidates', uuid],
 
   overview: ['overview'],
@@ -21,7 +17,6 @@ export const keys = {
 
   settings: (unitId, bookingTypeId) => ['settings', unitId, bookingTypeId],
   settingsAll: ['settings'],
-  /** The choice-list editor: a type's selectable fields, and one field's options. */
   selectFields: (unitId, bookingTypeId) => ['selects', 'fields', unitId, bookingTypeId],
   selectOptions: (formFieldId) => ['selects', 'options', formFieldId],
   selectsAll: ['selects'],
@@ -32,14 +27,12 @@ export const keys = {
   approvers: (query) => ['approvers', query],
   handlers: ['handlers'],
   approversAll: ['approvers'],
-  /** Everyone holding a role, all pages, as the users screen shows them. */
   roleHolders: ['approvers', 'role-holders'],
   admins: (query) => ['admins', query],
   permissions: (kind, uuid) => ['permissions', kind, uuid],
   permissionsAll: ['permissions'],
 
   org: ['org'],
-  /** A unit's or a department's booking-type checklist; under `org` so an org invalidation refetches it too. */
   orgBookingTypes: (kind, id) => ['org', 'booking-types', kind, id],
   audit: (params) => ['audit', 'list', params],
   auditAll: ['audit'],
@@ -48,7 +41,6 @@ export const keys = {
   syncFile: (id) => ['sync', 'file', id],
 };
 
-/** Invalidates everything showing booking counts, ages or history; `me` and `catalog` are kept. */
 export function invalidateWork(client) {
   return Promise.all([
     client.invalidateQueries({ queryKey: keys.bookings }),

@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 export const DEFAULT_FILTERS = {
   view: 'open',
   q: '',
@@ -13,7 +6,6 @@ export const DEFAULT_FILTERS = {
   statuses: '',
   units: '',
   handler: '',
-  // route types (lib/routeTypes): the assigned handler - `me`, `none`, or a handler's uuid (the API's assigned_to)
   assigned: '',
   from: '',
   to: '',
@@ -29,7 +21,6 @@ export const SORTS = [
   { value: 'created_at|desc', label: 'נפתחו לאחרונה', sort: 'created_at', dir: 'desc' },
   { value: 'created_at|asc', label: 'נפתחו ראשונות', sort: 'created_at', dir: 'asc' },
   { value: 'serial_number|asc', label: 'מספר קריאה', sort: 'serial_number', dir: 'asc' },
-  // the interview moment of a route type's request (offered only to those who act on such a type)
   { value: 'stage_due_at|asc', label: 'מועד התחקיר', sort: 'stage_due_at', dir: 'asc', routeOnly: true },
 ];
 
@@ -37,7 +28,6 @@ const VIEWS = ['open', 'mine', 'overdue', 'decide', 'all'];
 const SORT_KEYS = SORTS.map((s) => s.sort);
 const TEXT_KEYS = ['q', 'types', 'stage', 'statuses', 'units', 'handler', 'assigned', 'from', 'to', 'ids'];
 
-/** URL -> filters; unknown or malformed values fall back to the default. */
 export function parseFilters(params) {
   const filters = { ...DEFAULT_FILTERS };
 
@@ -56,9 +46,7 @@ export function parseFilters(params) {
   return filters;
 }
 
-/** filters -> URL, omitting defaults to keep links short. */
 export function toSearchParams(filters, keep) {
-  // Keep other query params (e.g. the open drawer).
   const params = new URLSearchParams(keep?.toString() ?? '');
   for (const key of ['view', 'sort', 'dir', 'page', ...TEXT_KEYS]) params.delete(key);
 
@@ -72,7 +60,6 @@ export function toSearchParams(filters, keep) {
   return params;
 }
 
-/** filters -> the API's query. */
 export function toApiParams(filters, perPage = 25) {
   return {
     q: filters.q,
@@ -96,12 +83,10 @@ export function toApiParams(filters, perPage = 25) {
   };
 }
 
-/** Count of active advanced filters (button badge). */
 export function advancedCount(filters) {
   return (['types', 'stage', 'statuses', 'units', 'from', 'to', 'handler', 'assigned']).filter((key) => filters[key]).length;
 }
 
-/** Preserve old queue deep links, including filters, sorting and an open booking. */
 export function legacyQueueTarget(search = {}) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) {

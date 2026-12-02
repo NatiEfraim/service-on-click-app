@@ -18,7 +18,7 @@ describe('safeNext', () => {
   it('refuses every way of leaving the site', () => {
     expect(safeNext('//evil.example/x', ORIGIN)).toBe('/');
     expect(safeNext('/\\evil.example', ORIGIN)).toBe('/');
-    expect(safeNext('/\t/evil.example', ORIGIN)).toBe('/'); // a browser strips the tab and reads "//evil.example"
+    expect(safeNext('/\t/evil.example', ORIGIN)).toBe('/');
     expect(safeNext('/\n/evil.example', ORIGIN)).toBe('/');
     expect(safeNext('https://evil.example', ORIGIN)).toBe('/');
     expect(safeNext('javascript:alert(1)', ORIGIN)).toBe('/');

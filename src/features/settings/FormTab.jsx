@@ -30,11 +30,7 @@ import { applyOrder, buildFieldTree, flattenNode, isCompleteOrder, moveItem } fr
 import { FormPreview } from './FormPreview';
 import { handleWriteError, useReloadSettings } from './useSettings';
 
-
-/** The field is only dragged up and down. */
 const restrictToVertical = ({ transform }) => ({ ...transform, x: 0 });
-
-
 
 function FieldRow({
   node,
@@ -60,7 +56,6 @@ function FieldRow({
           {field.is_required ? <Chip>חובה</Chip> : null}
           {field.editable ? <Chip tone="acc">מאשר יכול לעדכן</Chip> : null}
           {field.is_custom ? <Chip tone="info">נוסף כאן</Chip> : null}
-          {/* a route form (lib/routeTypes): the section the handlers fill, and a field wider than a quarter of the row */}
           {field.section === 'handler' ? <Chip tone="hold">למילוי הגורמים המטפלים</Chip> : null}
           {Number(field.col_span) > 1 ? <Chip>רוחב {field.col_span} מתוך 4</Chip> : null}
         </div>
@@ -127,7 +122,6 @@ function SortableGroup({ node, ordinal, settings, actions, disabled }) {
   );
 }
 
-/** Form structure with preview; editing needs `can_edit_global`, only top-level fields drag. */
 export function FormTab({ unitId, bookingTypeId, settings }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -166,7 +160,6 @@ export function FormTab({ unitId, bookingTypeId, settings }) {
     },
     onSuccess: () => toast('סדר השדות נשמר.', 'ok'),
     onError: async (e, _ids, context) => {
-      // roll back the optimistic order (409: the form changed)
       if (context?.previous) client.setQueryData(queryKey, context.previous);
       const apiError = toApiError(e);
       if (apiError.stale || apiError.denied) await handleWriteError(e, toast, reload);

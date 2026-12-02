@@ -12,7 +12,6 @@ import { statusTone } from '@/lib/labels';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { fmtDay } from './dates';
 
-/** A list from the server, whether it comes as the array itself or wrapped in `data`. */
 const asList = (value) => (Array.isArray(value) ? value : Array.isArray(value?.data) ? value.data : []);
 
 const todayIso = () => new Date().toLocaleDateString('sv-SE');
@@ -31,7 +30,6 @@ const columns = [
   { id: 'serial', header: 'קריאה', sortValue: (row) => row.booking?.serial_number ?? null, cell: (row) => <BookingLink serial={row.booking?.serial_number} /> },
 ];
 
-/** The barber's service days and each day's appointments, as the mobile app shows them. View only: days and appointments are managed in the app. */
 export function BarberDaysTab() {
   const search = useSearchParams();
   const setParams = useSetSearchParams();

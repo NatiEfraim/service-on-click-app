@@ -1,9 +1,7 @@
-/** The API keeps the owning stage while these transportation statuses are pending. */
 export function isHoldStatus(statusId) {
   return [8, 9, 10].includes(Number(statusId));
 }
 
-/** The holds that wait for a third party, the external supplier (9 its approval, 10 its number); 8 waits for the requester. */
 export function isThirdPartyStatus(statusId) {
   return [9, 10].includes(Number(statusId));
 }

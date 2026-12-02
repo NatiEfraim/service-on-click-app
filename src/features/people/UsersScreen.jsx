@@ -22,9 +22,6 @@ import './people.css';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { ListEnd } from '@/components/ui/ListEnd';
 
-
-
-/** Users and permissions: role holders search in memory, all users page and search on the server. */
 export function UsersScreen() {
   const { me } = useSession();
   const [tab, setTab] = useState('holders');
@@ -32,7 +29,6 @@ export function UsersScreen() {
   const [creating, setCreating] = useState(false);
   const [permissionsFor, setPermissionsFor] = useState(null);
 
-  // local filter is instant; the server is queried after typing pauses
   const typed = useMemo(() => parseSearch(text), [text]);
   const settledText = useDebounced(text, 300);
   const settled = useMemo(() => parseSearch(settledText), [settledText]);
@@ -40,19 +36,15 @@ export function UsersScreen() {
   const holders = useRoleHolders(tab === 'holders');
   const everyone = usePeopleInfinite(settled.identifier, tab === 'all' && settled.kind !== 'invalid');
 
-  // a camp commander sees only the מפקדת מחנה role holders (ביטחון מידע / תקשוב are the super admin's)
   const shownHolders = useMemo(() => (holders.data ? (me.is_super_admin ? holders.data : campHoldersOnly(holders.data, managerScope(me))) : null), [holders.data, me]);
   const holderRows = useMemo(() => (shownHolders ?? []).filter((person) => matchesSearch(person, typed)), [shownHolders, typed]);
-  // a camp commander sees, of everyone, the people with no role and those with a camp role (not ביטחון מידע / תקשוב)
   const allRows = useMemo(() => (everyone.data ? (me.is_super_admin ? everyone.data : campUsersOnly(everyone.data, managerScope(me))) : []), [everyone.data, me]);
 
-  // the card ends at the window's bottom (only the table scrolls) and glides to its new height on a tab switch or load
   const card = useRef(null);
   useFitToWindow(card);
   const bodyState = tab === 'holders' ? (holders.isPending ? 'loading' : `holders:${holderRows.length}`) : everyone.isPending ? 'loading' : `all:${allRows.length ? 'rows' : 'empty'}`;
   useSmoothHeight(card, `${tab}|${bodyState}`);
 
-  // all users: the next 20 load as the bottom of the table scrolls into view
   const scroller = useRef(null);
   const sentinel = useRef(null);
   const { hasNextPage, isFetchingNextPage } = everyone;
@@ -82,13 +74,11 @@ export function UsersScreen() {
           <span className="ppl-count" aria-live="polite">
             {count}
           </span>
-          {/* a new user is added from the bar of the list it joins */}
           <Button size="sm" variant="primary" icon="plus" onClick={() => setCreating(true)}>
             משתמש חדש
           </Button>
         </div>
 
-        {/* the body fades in afresh on every tab switch (key) while the card glides to its new height */}
         <FadeIn key={tab} className="fit-fill">
         {tab === 'holders' ? (
           holders.isPending ? (
@@ -128,7 +118,6 @@ export function UsersScreen() {
             <ErrorNotice error={everyone.error} onRetry={() => void everyone.refetch()} />
           </div>
         ) : (
-          // dimmed only while a new search replaces the list, not while the next 20 load at the bottom
           <div className={`fit-fill${everyone.isPlaceholderData ? ' is-stale' : ''}`}>
             {allRows.length ? (
               <div ref={scroller} className="queue-scroll">
@@ -149,7 +138,6 @@ export function UsersScreen() {
         <NewUserDialog
           onClose={() => setCreating(false)}
           onCreated={(user) => {
-            // show the new person: all users, filtered by their number
             setTab('all');
             setText(user.personal_number ?? '');
           }}

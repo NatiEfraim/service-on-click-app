@@ -26,13 +26,11 @@ import { topicBooking, topicHandlerName } from '@/lib/topicTypes';
 import { useWindowMeasure } from '@/components/ui/useWindowMeasure';
 import { FitText } from '@/components/ui/FitText';
 
-/** Measures the selected row against the drawer's resting edge. */
 function useCoveredBox(ref, selected) {
   const [box, setBox] = useState(null);
   useLayoutEffect(() => {
     if (!selected) setBox(null);
   }, [selected]);
-  // followed frame by frame while the drawer slides in (320ms), then on resize / scroll / the row's own size
   useWindowMeasure(Boolean(selected), () => {
     const row = ref.current;
     const drawer = document.querySelector('.drawer[role="dialog"]');
@@ -44,7 +42,6 @@ function useCoveredBox(ref, selected) {
     const next = bounds && previewWidth > 36
       ? { drawer, top: bounds.top, height: bounds.height, width: previewWidth, gap: width - bounds.right }
       : null;
-    // a new object only when something moved, so a still row never re-renders
     setBox((previous) => (next === previous || (
       next && previous && next.drawer === previous.drawer && next.top === previous.top
       && next.height === previous.height && next.width === previous.width && next.gap === previous.gap
@@ -53,15 +50,9 @@ function useCoveredBox(ref, selected) {
   return selected ? box : null;
 }
 
-/**
- * One booking in a list, with the decisions available right now; `entering` marks a row that just arrived in the list.
- * `select` ({ checked, disabled, tip, onChange }, from useBulkActions) adds a box to pick it for a bulk decision.
- */
 export function Ticket({ booking: given, showActions = true, onAction, outcome, entering = false, showSelectedIdentity = true, select }) {
-  // ביטחון מידע / תקשוב named by their one handler, wherever the booking came from (the dashboard's oldest too)
   const booking = topicBooking(given);
   const { catalog, me, unitName, can } = useSession();
-  // an open sync conflict blocks every move; who may settle it gets the way to do so on the row itself
   const canResolve = hasOpenConflict(booking) && can('sync.operate');
   const [resolving, setResolving] = useState(false);
   const drawer = useBookingDrawer();
@@ -69,27 +60,20 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
   useLeave(ref, outcome);
   useArrive(ref, entering);
   const actions = orderedActions(booking);
-  // a type with a route of its own (lib/routeTypes): the row also says who handles it and when the interview is
   const routeType = hasOwnRoute(booking.booking_type_id);
   const owner = booking.owner_name || booking.owner_personal_id || '—';
   const open = () => drawer.open(booking.uuid ?? booking.serial_number);
-  // the booking open in the side panel: its row stands out above the panel's dimming (the same look as the requester's list)
   const selected = drawer.matches(booking) && !outcome;
-  // when the side panel closes, the row keeps its lifted look until the panel and its dimming are gone (DRAWER_EXIT_MS),
-  // and only then settles into the list: dropped at once, the dimming would cover it (dark) and it would shrink under it.
-  // Not when stepping to another booking (the panel stays) nor when the booking leaves after a decision (its own motion)
   const lingering = usePresence(selected, DRAWER_EXIT_MS);
   const lifted = selected || (lingering.closing && !outcome && drawer.key == null);
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
   }, [selected]);
-  // under the panel (a list on the right of the page): a compact copy beside the panel stands in for the row
   const covered = useCoveredBox(ref, selected && showSelectedIdentity);
   const previewRef = useRef(null);
   const drawerElement = covered?.drawer;
   useLayoutEffect(() => {
     const preview = previewRef.current;
-    // the copy lives in the panel: its slide is countered, so the copy expands in place, starting at the original row
     const expansion = revealBesideDrawer(preview, drawerElement, { inset: Number(preview?.dataset.revealInset), insideDrawer: true });
     return () => expansion?.cancel();
   }, [drawerElement]);
@@ -156,7 +140,6 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
       ) : showActions && booking.actions.length > 0 && onAction ? (
         <div className="acts">
           {actions.slice(0, 2).map((action) => (
-            // a move the request is not ready for (no handler yet, or a sync conflict to settle) is shown disabled, its reason as the hint
             <Button
               key={action.status_id}
               size="sm"
@@ -165,7 +148,6 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
               data-tip={actionBlock(booking, action).tip}
               onClick={() => onAction(booking, action)}
             >
-              {/* the whole label, in the button's fixed height: a long one shrinks its text to fit two lines */}
               <FitText>{action.label}</FitText>
             </Button>
           ))}
@@ -174,7 +156,6 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
     </div>
   );
 
-  // Card click is for mouse users; the heading is the real button (role="button" would hide inner buttons).
   return (
     <>
       <div
@@ -190,7 +171,6 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
         }}
       >
         {select ? (
-          // in the booking's domain colour
           <Checkbox
             className="ticket-pick"
             tip={select.tip}
@@ -208,7 +188,6 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
           </span>
         ) : null}
       </div>
-      {/* beside the card, not in it: a click in the dialog must not reach the card's own click (open the side panel) */}
       {resolving ? <RowConflictDialog row={booking} onClose={() => setResolving(false)} /> : null}
       {covered ? createPortal(
         <div

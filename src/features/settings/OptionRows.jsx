@@ -7,7 +7,6 @@ import { OPTION_FIELD_TYPES } from '@/lib/labels';
 import { fieldTypeName } from './fieldRules';
 import { FIELD_TYPE_TEXT } from './constants';
 
-/** Sub-options hang under a list-type option; a typed value or closed text has none (as in the mobile app). */
 function canHoldChildren(option) {
   if (option.is_input) return false;
   if (option.field_type_id != null) return OPTION_FIELD_TYPES.includes(option.field_type_id);
@@ -20,7 +19,6 @@ export function OptionRows({ nodes, depth, canEdit, fieldTypes, onEdit, onAddChi
       {nodes.map((node, index) => {
         const { option } = node;
         const isCategory = node.children.length > 0;
-        // a choice keeps at least one option; a category must be emptied first
         const blocked = isCategory ? 'יש להסיר קודם את תתי האפשרויות' : lastRoot && depth === 0 ? 'שדה בחירה חייב לכלול לפחות אפשרות אחת' : '';
         const typed = option.field_type_id != null && option.field_type_id !== FIELD_TYPE_TEXT;
         return (

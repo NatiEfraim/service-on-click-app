@@ -14,14 +14,12 @@ const catalog = {
 };
 
 describe('workflowColumns', () => {
-  // 15 and 16: the ביטחון מידע types with one handler (the clearance grant, 14, and the service desk have routes of their own - below)
   it.each([[15, 'קצין ביטחון מידע'], [16, 'קצין ביטחון מידע']])('merges both approval buckets for type %i', (type, handler) => {
     const stages = chartStageCounts(type, { vice_approver: 9, approver: 14, realization: 4 });
     expect(stages).toEqual({ topic_handler: 23, realization: 4 });
     expect(workflowColumns(type, catalog, stages, CHART_STAGE_ORDER)).toEqual(['topic_handler', 'realization']);
     expect(chartStageLabel('topic_handler', type)).toBe(handler);
   });
-
 
   it('gives the barber only its own stage', () => {
     expect(workflowColumns(5, catalog, { barber: 23 }, STAGE_ORDER)).toEqual(['barber']);
@@ -64,7 +62,6 @@ describe('the service desk (20-25): its queue and handling as stages', () => {
 
   it('puts its two stages on the pipeline cards: its sent request (1) is no card of the vice approver, and the clearance grant\'s steps are not its own', () => {
     expect(pipelineStagesFor([20], catalog)).toEqual(['service_desk_queue', 'service_desk_handling']);
-    // the commander who sees a camp type and the desk: the approval route's cards for the camp type, the desk's for the desk
     expect(pipelineStagesFor([1, 20], catalog)).toEqual(['vice_approver', 'approver', 'realization', 'service_desk_queue', 'service_desk_handling']);
   });
 });

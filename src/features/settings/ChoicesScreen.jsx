@@ -25,13 +25,10 @@ import { useSession } from '@/providers/SessionProvider';
 import { useSettingsQuery } from './useSettings';
 import './settings.css';
 
-/** A field's Hebrew name may hold up to 255 characters (the server's own rule). */
 const LABEL_MAX = 255;
 
-/** The commanders who may replace the הנחיות PDF: the super admin, מפקד תקשוב and מפקד ביטחון המידע - never a camp admin. */
 const GUIDELINES_COMMANDER = /^(?:admin_ict|infosec_officer)_\d+$/;
 
-/** The permissions that make someone the manager of one booking type: a camp admin, the desk commander, the infosec commander. */
 const ADMINISTERS = ['admin_', 'admin_ict_', 'infosec_officer_'];
 
 const toId = (raw) => {
@@ -39,7 +36,6 @@ const toId = (raw) => {
   return Number.isInteger(value) && value > 0 ? value : 0;
 };
 
-/** The ids `index-selects` served: exactly the fields whose OPTIONS may be edited. A field with sub-fields only groups them. */
 function selectableIds(details, into = new Set()) {
   for (const detail of details ?? []) {
     const children = detail.form_fields ?? [];
@@ -49,7 +45,6 @@ function selectableIds(details, into = new Set()) {
   return into;
 }
 
-/** After any change here: this screen, the card's settings, and the requester's own copy of the form. */
 function useReloadChoices(bookingTypeId) {
   const client = useQueryClient();
   return useCallback(
@@ -63,7 +58,6 @@ function useReloadChoices(bookingTypeId) {
   );
 }
 
-/** One option and its children (a category's sub-choices), each removable on its own. */
 function OptionRows({ options, depth = 0, onRemove, removingId, busy }) {
   return options.map((option) => (
     <li key={option.option_id} style={depth ? { marginInlineStart: depth * 18 } : undefined}>
@@ -89,7 +83,6 @@ function OptionRows({ options, depth = 0, onRemove, removingId, busy }) {
   ));
 }
 
-/** One field's options: the active list, an add input, a remove per row. The requester form follows immediately. */
 function FieldChoices({ isSuper, field, reload }) {
   const confirm = useConfirm();
   const [name, setName] = useState('');
@@ -174,7 +167,6 @@ function FieldChoices({ isSuper, field, reload }) {
   );
 }
 
-/** A field's Hebrew name, as the requesters read it. Works on every field of the type; the mobile contract's answer 403. */
 function FieldLabelDialog({ isSuper, field, reload, onClose }) {
   const [name, setName] = useState(field.label);
   const [formError, setFormError] = useState('');
@@ -212,10 +204,6 @@ function FieldLabelDialog({ isSuper, field, reload, onClose }) {
   );
 }
 
-/**
- * The real הנחיות ביטחון המידע PDF (`help_url` beside the declaration): from the moment it is uploaded, every
- * requester's popup serves it instead of the placeholder. Shown only to the commanders the server lets upload.
- */
 function GuidelinesFile({ isSuper, helpUrl }) {
   const picker = useRef(null);
   const popup = useDocumentPopup();
@@ -266,14 +254,6 @@ function GuidelinesFile({ isSuper, helpUrl }) {
   );
 }
 
-/**
- * The choice-list editor (ניהול בחירות): per booking type, every field of its requester form - rename a field's Hebrew
- * name, and on a real choice list add or remove a choice, which the requester form follows immediately. A SUPER_ADMIN
- * edits any type anywhere; an ADMIN, the ICT desk commander or the infosec commander only the types they administer, in
- * their own unit - the server refuses the rest (403). Options are offered only for the fields `index-selects` serves
- * (never the declaration checkbox, the רמ"ד תו"ב contract fields or org-driven choices), and the הנחיות PDF is
- * uploaded here by the three commanders the server allows.
- */
 export function ChoicesScreen() {
   const params = useParams();
   const { me, catalog, typeName } = useSession();
@@ -283,17 +263,14 @@ export function ChoicesScreen() {
   const isSuper = Boolean(me.is_super_admin);
   const administers = isSuper || ADMINISTERS.some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`));
   const mayUploadGuidelines = isSuper || (me.permissions ?? []).some((permission) => GUIDELINES_COMMANDER.test(permission));
-  // index-selects takes the type's route name: its server name with dashes (in_unit_food_booking → in-unit-food-booking)
   const typeRoute = (catalog.booking_types.find((type) => type.id === bookingTypeId)?.name ?? '').replaceAll('_', '-');
   const reload = useReloadChoices(bookingTypeId);
 
-  // the choice LISTS, as the server offers them for editing
   const selects = useQuery({
     queryKey: keys.selectFields(unitId, bookingTypeId),
     queryFn: ({ signal }) => selectsApi.fields(isSuper, unitId, typeRoute, signal),
     enabled: administers && unitId > 0 && typeRoute !== '',
   });
-  // every field of the type (its names are what the rename edits), from the card's own settings
   const settings = useSettingsQuery(unitId, bookingTypeId, administers && unitId > 0);
 
   const editableIds = useMemo(() => selectableIds(selects.data?.details), [selects.data]);

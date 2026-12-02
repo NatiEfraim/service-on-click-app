@@ -8,11 +8,6 @@ import { bookingsApi } from '@/lib/api/endpoints';
 import { BookingDrawer } from './BookingDrawer';
 import { useBookingDrawer } from './useBookingDrawer';
 
-/**
- * An older link opened by the booking's number (`?booking=419626`): the booking API is called by uuid only, so the number
- * is first looked up through the list's search by number (`ids=`, the search key the API keeps), and the address is
- * replaced with the booking's uuid - the drawer then loads it by uuid. Not found: "הקריאה לא נמצאה".
- */
 function SerialLinkResolver({ serial, onClose, onGo }) {
   const lookup = useQuery({
     queryKey: ['bookings', 'uuid-of', serial],
@@ -32,7 +27,6 @@ function SerialLinkResolver({ serial, onClose, onGo }) {
   );
 }
 
-/** Mounted once in the app frame; shows the drawer when the URL has `?booking=<uuid>` (an older number link is resolved first). */
 export function BookingDrawerHost() {
   const { key, close, go } = useBookingDrawer();
   if (key === null) return null;

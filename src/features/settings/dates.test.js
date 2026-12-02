@@ -18,10 +18,10 @@ describe('isValidDay', () => {
 
 describe('isWeekend', () => {
   it('knows Friday and Saturday (the days the server will not block)', () => {
-    expect(isWeekend('2031-03-14')).toBe(true); // Friday
-    expect(isWeekend('2031-03-15')).toBe(true); // Saturday
-    expect(isWeekend('2031-03-16')).toBe(false); // Sunday
-    expect(isWeekend('2031-03-12')).toBe(false); // Wednesday
+    expect(isWeekend('2031-03-14')).toBe(true);
+    expect(isWeekend('2031-03-15')).toBe(true);
+    expect(isWeekend('2031-03-16')).toBe(false);
+    expect(isWeekend('2031-03-12')).toBe(false);
   });
 });
 

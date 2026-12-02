@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/Chips';
 import { Icon } from '@/components/ui/Icon';
 
-/** One side in the banner's comparison: where, and the status there. */
 function Side({ icon, where, statusId, label, bookingTypeId }) {
   return (
     <span className="conflict-banner-side">
@@ -18,7 +17,6 @@ function Side({ icon, where, statusId, label, bookingTypeId }) {
   );
 }
 
-/** A sync conflict waits on the booking: the site's and the app's status side by side, and (for who may) the way to settle it. */
 export function ConflictBanner({ booking, onResolve }) {
   return (
     <section className="conflict-banner" role="alert">

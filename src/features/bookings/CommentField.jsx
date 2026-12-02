@@ -4,16 +4,9 @@ import { useId } from 'react';
 import { fieldErrors } from '@/components/ui/Feedback';
 import { COMMENT_MAX } from '@/lib/labels';
 
-/** Only Hebrew letters and spaces get into a decision's comment (the server's rule). */
 const NOT_HEBREW = /[^א-ת ]/gu;
 const ONLY_HEBREW = 'ניתן להקליד אותיות בעברית ורווחים בלבד';
 
-/**
- * A decision's comment: digits, English, symbols and line breaks are dropped as they are typed or pasted, and a short
- * note says why nothing appeared. `onChange(text)` gets the cleaned text; `error` is the message under the field (a
- * validation message from the caller, e.g. commentError), shown until the next keystroke replaces it with the note or
- * clears it via `onError`. `label` heads it ("הערה (חובה)").
- */
 export function CommentField({ label, value, onChange, error = '', onError, rows = 3, autoFocus = false }) {
   const id = useId();
   const { a11y, error: errorLine } = fieldErrors(id, { comment: error });

@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { EASE_IN, EASE_OUT, prefersReducedMotion, ROW_ARRIVE_MS, ROW_COLLAPSE_MS, ROW_SLIDE_MS, ROW_STAMP_MS } from '@/lib/motion';
 
-/** The leave sequence: stamp, slide out, collapse (timings in lib/motion). */
 export function useLeave(ref, outcome) {
   useEffect(() => {
     const el = ref.current;
@@ -11,8 +10,6 @@ export function useLeave(ref, outcome) {
     const reduce = prefersReducedMotion();
     let cancelled = false;
     const running = [];
-    // approved leaves to the right, rejected / cancelled to the left
-    // a short push (not the row's full width, which reads long and fast on a wide screen)
     const away = outcome === 'ok' ? '48px' : '-48px';
     const timer = window.setTimeout(async () => {
       const slide = el.animate(
@@ -22,7 +19,6 @@ export function useLeave(ref, outcome) {
       running.push(slide);
       await slide.finished.catch(() => {});
       if (cancelled) return;
-      // the rows below glide up into the freed space
       const style = getComputedStyle(el);
       el.style.overflow = 'hidden';
       running.push(
@@ -41,13 +37,11 @@ export function useLeave(ref, outcome) {
       const left = running.length > 0;
       for (const animation of running) animation.cancel();
       el.style.overflow = '';
-      // still in the list after the reload (e.g. approved but still open): it comes back the way a new row arrives
       if (left && el.isConnected) playArrive(el);
     };
   }, [ref, outcome]);
 }
 
-/** The arrive sequence, the leave one in reverse: the row opens its room (the rows below glide down), then fades in. */
 export function playArrive(el) {
   if (prefersReducedMotion()) {
     const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ROW_ARRIVE_MS, easing: EASE_OUT });
@@ -68,13 +62,11 @@ export function playArrive(el) {
   };
 }
 
-/** Plays the arrive sequence once, when the row mounts as an arrival. */
 export function useArrive(ref, entering) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !entering) return;
     return playArrive(el);
-    // only when the row mounts as an arrival
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

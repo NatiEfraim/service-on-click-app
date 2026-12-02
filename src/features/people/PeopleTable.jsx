@@ -10,12 +10,7 @@ import { grantChip, holdsControlOfficer } from './permissions';
 const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשות הוא רואה';
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
 
-/**
- * The person's department. For a רמ"ד תו"ב it is not an aside - that role is scoped by department on both systems, so
- * it decides which requests the person sees: it gets a chip, and a missing one is called out.
- */
 function PersonDepartment({ department, officer }) {
-  // the id with no name means the server did not load the relation for that call, never that there is no department
   const name = department ? department.name ?? 'מחלקה' : null;
   if (!officer) return <span className="small muted">{name ?? 'ללא מחלקה'}</span>;
   return name ? (
@@ -29,12 +24,9 @@ function PersonDepartment({ department, officer }) {
   );
 }
 
-/** One row per person with roles by domain and a button that opens permissions. */
 export function PeopleTable({ rows, onOpen }) {
   const { typeName } = useSession();
-  // `get-approvers` does not say where a person sits; only the full user list does
   const showAffiliation = rows.some((row) => row.affiliation !== null);
-  // the role holders' list has no unit to put the department under, so it gets a column of its own
   const showDepartment = SHOW_DEPARTMENTS && !showAffiliation && rows.some((row) => row.department !== undefined);
 
   return (
@@ -56,7 +48,6 @@ export function PeopleTable({ rows, onOpen }) {
             const label = row.name ?? `ת״ז ${row.personalId ?? ''}`.trim();
             const officer = holdsControlOfficer(row.grants);
             return (
-              // mouse shortcut; the last-cell button is the keyboard path
               <tr key={row.uuid} className="clk" onClick={() => onOpen(row)}>
                 <td>
                   <div className="ppl-user">

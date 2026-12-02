@@ -1,14 +1,6 @@
-
 import { fmtLongHours } from './format';
 import { ROLE_NAME } from './labels';
 
-
-
-
-
-
-
-/** Target status id -> what the person did. */
 const VERB = {
   3: 'אישר/ה סופית',
   4: 'דחה/תה',
@@ -23,17 +15,14 @@ const VERB = {
   16: 'העביר/ה לביטול סופי',
   17: 'אישר/ה כרמ"ד תו"ב',
   18: 'דחה/תה כרמ"ד תו"ב',
-  // the clearance grant's route (lib/routeTypes); 102 and 105 may be the scheduler's ("המערכת")
   101: 'החזיר/ה להקצאה לתחקיר',
   102: 'קבע/ה תחקיר מול המועמד ב',
   103: 'סימן/ה כתוחקר/ת',
   104: 'העביר/ה לקבלת הכשר',
   105: 'סגר/ה לאחר קבלת הכשר ביטחוני',
-  // the service desk's route: a representative took the request (or the commander reopened it)
   151: 'העביר/ה לטיפול המוקד את',
 };
 
-/** Setting keys (`system_reference` values) in user-facing words. */
 const SETTING_LABEL = {
   contact_phone: 'טלפון',
   start_time: 'משעה',
@@ -53,7 +42,6 @@ const SETTING_LABEL = {
   dates: 'תאריכים חסומים',
 };
 
-/** Action names for refused attempts that have no sentence of their own. */
 const ACTION_NOUN = {
   'booking.status_change': 'לשנות סטטוס של קריאה',
   'booking.values.update': 'לעדכן פרטים בקריאה',
@@ -82,12 +70,8 @@ const ACTION_NOUN = {
   'audit.modify': 'לשנות את היסטוריית השינויים',
 };
 
-/** Actions whose denied sentence is more specific than the generic one. */
 const HAS_OWN_DENIED_SENTENCE = new Set(['booking.status_change', 'booking.values.update', 'booking.create', 'booking.handler_change', 'user.permissions.change', 'audit.modify']);
 
-
-
-/** `before` / `after` may be `[]` (PHP serialises an empty array that way). */
 function asRecord(bag) {
   return bag && typeof bag === 'object' && !Array.isArray(bag) ? (bag) : {};
 }
@@ -116,7 +100,6 @@ const list = (bag, key) => {
 
 const quote = (value) => `"${value}"`;
 
-/** `2026-12-27` -> `27.12.2026` (calendar day, no time zone). */
 function showValue(value) {
   if (value === null || value === undefined || value === '') return '—';
   const raw = String(value);
@@ -124,7 +107,6 @@ function showValue(value) {
   return day ? `${day[3]}.${day[2]}.${day[1]}` : raw;
 }
 
-/** Up to `max` items, then "ועוד N". */
 function joinShort(items, max = 3) {
   if (items.length <= max) return items.join(', ');
   return `${items.slice(0, max).join(', ')} ועוד ${items.length - max}`;
@@ -135,7 +117,6 @@ function statusLabel(names, id) {
   return names.statusName ? names.statusName(id) : `סטטוס ${id}`;
 }
 
-/** The person's name, or the automated process that acted. */
 export function auditActor(row) {
   if (row.actor_name) return row.actor_name;
   if (row.actor_id === 'sync:import') return 'תהליך הקליטה מהאפליקציה';
@@ -146,7 +127,6 @@ export function auditActor(row) {
   return 'המערכת';
 }
 
-/** `user_N` is everyone's base permission and is skipped; the rest are `{role}_{booking type id}`. */
 function permissionChange(before, after, names) {
   const parse = (items) =>
     items
@@ -169,7 +149,6 @@ function permissionChange(before, after, names) {
   return parts.join(' | ');
 }
 
-/** Option changes; the payload holds only changed options (`{ optionId: { name, parent_id } }`). */
 function optionChanges(before, after, removing) {
   const was = asRecord(before);
   const now = asRecord(after);
@@ -193,7 +172,6 @@ function optionChanges(before, after, removing) {
   return out;
 }
 
-/** A changed value, or blocked dates that were added / removed. */
 function settingChanges(before, after) {
   const was = asRecord(before);
   const now = asRecord(after);
@@ -229,7 +207,6 @@ function fieldChanges(before, after) {
   return { rename: oldName && newName !== oldName ? oldName : null, others };
 }
 
-/** One-sentence summary of an audit row; unknown actions fall back to "who: action". */
 export function auditSentence(row, names, context = {}) {
   const who = auditActor(row);
   const serial = row.booking_serial ?? context.serial ?? '';
@@ -239,7 +216,6 @@ export function auditSentence(row, names, context = {}) {
   const { before, after } = row;
   const target = row.entity_id != null ? String(row.entity_id) : '';
 
-  // refused attempt: only the intent is known
   if (denied && ACTION_NOUN[row.action] && !HAS_OWN_DENIED_SENTENCE.has(row.action)) return `${who} ניסה/תה ${ACTION_NOUN[row.action]} ונחסם/ה`;
 
   switch (row.action) {
@@ -257,7 +233,6 @@ export function auditSentence(row, names, context = {}) {
       return `${who} עדכן/ה בקריאה ${serial}${inType}${changes.length ? `: ${changes.join(', ')}` : ''}`;
     }
     case 'booking.create':
-      // a request submitted on the requester portal; the management screens never open bookings (refused and audited)
       if (!denied) return `${who} פתח/ה קריאה חדשה${serial ? ` ${serial}` : ''}${inType}`;
       return `${who} ניסה/תה לפתוח קריאה חדשה - הפעולה נחסמה (קריאות נפתחות באפליקציה בלבד)`;
     case 'booking.handler_change': {
@@ -376,14 +351,12 @@ export function auditSentence(row, names, context = {}) {
   }
 }
 
-/** Icon family: the action prefix, or "denied" / "failed" by result. */
 export function auditCategory(row) {
   if (row.result === 'denied') return 'denied';
   if (row.result === 'failed') return 'failed';
   return row.action.split('.')[0] || 'audit';
 }
 
-/** Filter families, as `action` prefixes the server understands. */
 export const AUDIT_CATEGORIES = [
   { id: '', label: 'הכל' },
   { id: 'booking.', label: 'קריאות' },
@@ -394,7 +367,6 @@ export const AUDIT_CATEGORIES = [
   { id: 'person.', label: 'איתור פרטים' },
 ];
 
-/** Shows a person's comment as written and translates the server's refusal codes; null when empty. */
 export function auditReason(row, names) {
   const reason = row.reason?.trim();
   if (!reason) return null;

@@ -5,12 +5,6 @@ import { loadHelpDocument } from '@/lib/api/openDocument';
 import { Button } from './Button';
 import { Modal } from './Modal';
 
-/**
- * A document the API serves behind the login (the הנחיות ביטחון המידע PDF), shown over the screen instead of in a tab
- * of its own: `show(url)` fetches it with the session and opens it, `close()` revokes the object URL it held. An
- * absolute URL belongs to somebody else's site, so it opens in a new tab and nothing opens here (`url` stays null).
- * `show` rejects with the server's message, which each screen shows where its own errors go.
- */
 export function useDocumentPopup() {
   const [url, setUrl] = useState(null);
 
@@ -29,10 +23,6 @@ export function useDocumentPopup() {
   return { url, show, close };
 }
 
-/**
- * The popup itself, drawn only while `popup` (useDocumentPopup) holds a document. With `onApprove` the footer carries
- * the approving action too - reading the guidelines and confirming them are then one gesture.
- */
 export function DocumentModal({ popup, title = 'מסמך', approveLabel = 'קראתי ואני מאשר/ת', onApprove }) {
   if (!popup.url) return null;
 

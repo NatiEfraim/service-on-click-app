@@ -7,14 +7,9 @@ import { RequesterContent } from './RequesterContent';
 import { accessibleBookingTypeIds } from './requesterData';
 import { useRequesterUser } from './RequesterHome';
 
-/**
- * Every management role's home (`/`): the same requester screen a regular user sees - open a request (managers: ביטחון
- * מידע and תקשוב), the counters and "הקריאות שלי" - inside the app's frame, with the management screens in its menu.
- */
 export function StartScreen() {
   const { user, name } = useRequesterUser();
   const { me, catalog } = useSession();
-  // every type the user has access to is a category of "הקריאות שלי", even with no request of theirs in it yet
   const accessible = new Set(accessibleBookingTypeIds(me, (catalog?.booking_types ?? []).map((type) => type.id)));
   const extraCategories = (catalog?.booking_types ?? [])
     .filter((type) => accessible.has(type.id))

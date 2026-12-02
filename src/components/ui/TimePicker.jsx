@@ -31,7 +31,6 @@ function TimeColumn({ label, values, value, onChange }) {
   </div>;
 }
 
-/** A 24-hour picker using the same portal, colors and enter/exit behavior as the date picker. */
 export function TimePicker({ value, onChange, label = 'שעה', disabled = false, invalid = false, title }) {
   const [open, setOpen] = useState(false);
   const presence = usePresence(open);

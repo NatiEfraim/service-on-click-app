@@ -2,16 +2,6 @@
 
 import { useLayoutEffect } from 'react';
 
-/**
- * Caps a card so it ends at the bottom of the window (above the page's bottom padding): with `.fit-card` / `.fit-fill`,
- * only the list inside scrolls and the page itself never does. Capping the card (whose top never moves) rather than the
- * list lets the list follow any panel opening above it frame by frame.
- * Measured again when the window resizes and whenever the page's layout changes (something above the card loading late
- * - counters, a notice - moves the card's top; a cap measured before that would let the card run past the window and
- * push the footer away). Only the card's top counts, so the card's own growing never changes the cap (no loop).
- * `fill`: the card always takes that whole height, not only up to it - its size then never changes with its content
- * (a list switching to a short or empty one does not make the card jump).
- */
 export function useFitToWindow(ref, minHeight = 240, enabled = true, { fill = false } = {}) {
   useLayoutEffect(() => {
     const el = ref.current;
@@ -19,7 +9,6 @@ export function useFitToWindow(ref, minHeight = 240, enabled = true, { fill = fa
     const page = el.closest('.page');
     const fit = () => {
       const top = el.getBoundingClientRect().top + window.scrollY;
-      // the page's bottom padding and the footer that closes every page
       const footer = document.querySelector('.app-footer')?.offsetHeight ?? 0;
       const below = (page ? parseFloat(getComputedStyle(page).paddingBottom) : 0) + footer;
       const next = `${Math.max(minHeight, window.innerHeight - top - below)}px`;

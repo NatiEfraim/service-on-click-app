@@ -2,13 +2,6 @@
 
 import { useLayoutEffect } from 'react';
 
-/**
- * While `active`, runs `measure` before the browser paints, and again whenever the window resizes or anything scrolls -
- * for something placed by another element's position on screen (a popup by its button, a copy over a row).
- * `followMs`: also measure every frame for that long after starting, to follow an element that is still moving (a row
- * while the side panel slides in). `observe`: a ref whose element's own size changes also re-measure. `deps`: when to
- * start over (as an effect's dependencies).
- */
 export function useWindowMeasure(active, measure, deps, { followMs = 0, observe = null } = {}) {
   useLayoutEffect(() => {
     if (!active) return undefined;

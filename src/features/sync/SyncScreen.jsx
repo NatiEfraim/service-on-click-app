@@ -35,7 +35,6 @@ const STATE = {
 };
 const stateOf = (state) => STATE[state] ?? { label: state, tone: '' };
 
-/** One headline number of the status strip. */
 function PendingDecisionRow({ row, selected }) {
   const source = useRef(null);
   const [position, setPosition] = useState(null);
@@ -50,7 +49,6 @@ function PendingDecisionRow({ row, selected }) {
       setPosition(null);
       return;
     }
-    // the row's own column widths (px), so the tab's text sits exactly over the row's while the tab reaches to the panel
     const columns = Array.from(source.current.cells, (cell) => `${cell.getBoundingClientRect().width}px`);
     setPosition({
       '--decision-columns': columns.join(' '),
@@ -83,7 +81,6 @@ function PendingDecisionRow({ row, selected }) {
   );
 }
 
-/** Super admin: is the channel to the mobile app flowing, and if not, what is stuck and how to free it. */
 export function SyncScreen() {
   const client = useQueryClient();
   const toast = useToast();
@@ -132,12 +129,10 @@ export function SyncScreen() {
     <div>
       <PageHead hideTitle title="סנכרון עם האפליקציה" />
 
-      {/* 1. the status strip */}
       <section className="card sync-strip">
         <div className={`sync-light ${overall}`}>
           <span className="sync-dot" aria-hidden="true" />
           <b>{OVERALL[overall]}</b>
-          {/* the actions sit with the state they act on */}
           <span className="report-export">
             <Link className="btn sm ghost" href="/manage/hatch">צוהר דיגיטלי</Link>
             {canOperate ? (
@@ -155,7 +150,6 @@ export function SyncScreen() {
         </div>
       </section>
 
-      {/* 2. what needs attention */}
       <Card title="דורש טיפול" spaced>
         {problems === 0 ? (
           <div className="card-body sync-clear">
@@ -199,7 +193,6 @@ export function SyncScreen() {
       </Card>
 
       <div className="grid g-7-5 mt sync-grid">
-        {/* 3. the files sent */}
         <Card title="קבצים אחרונים" hint="לחיצה על קובץ מציגה את הקריאות שבו">
           {files.length === 0 ? (
             <div className="card-body"><EmptyState title="עדיין לא נשלחו קבצים." /></div>
@@ -232,7 +225,6 @@ export function SyncScreen() {
           )}
         </Card>
 
-        {/* 4. decisions waiting for the next send */}
         <Card title="ממתינות לשליחה" hint="החלטות שהתקבלו כאן ועוד לא נשלחו לאפליקציה">
           {pending.length === 0 ? (
             <div className="card-body sync-clear"><Icon name="check" /> כל ההחלטות נשלחו.</div>
@@ -255,7 +247,6 @@ export function SyncScreen() {
 
       {resolving ? (
         <ResolveConflictDialog
-          // the dialog speaks about one booking; here it gets the conflict's two statuses
           booking={{ status_label: resolving.conflict.internal_label, sync: { open_conflict: resolving.conflict, ext_status_label: resolving.conflict.external_label } }}
           resolution={resolving.resolution}
           onClose={() => setResolving(null)}
@@ -264,4 +255,3 @@ export function SyncScreen() {
     </div>
   );
 }
-

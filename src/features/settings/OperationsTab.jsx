@@ -18,7 +18,6 @@ function RefRow({ reference, bookingTypeId, unitId, readOnly }) {
   const [error, setError] = useState('');
   const [problems, setProblems] = useState({});
 
-  // sync inputs with the server value, adjusted during render
   const serverKey = JSON.stringify(reference.value);
   const [seenKey, setSeenKey] = useState(serverKey);
   if (serverKey !== seenKey) {
@@ -108,10 +107,6 @@ function RefRow({ reference, bookingTypeId, unitId, readOnly }) {
   );
 }
 
-/**
- * Operating settings. They are global, so only a system admin edits them (`can_edit_global`); everyone else reads them.
- * The server also saves only the user's own unit, so other units stay read-only even for a system admin.
- */
 export function OperationsTab({ unitId, bookingTypeId, settings, ownUnit }) {
   const references = settings.system_references.filter((reference) => !isDatesReference(reference));
   const canEdit = Boolean(settings.can_edit_global) && ownUnit;

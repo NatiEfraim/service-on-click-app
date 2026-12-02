@@ -2,39 +2,19 @@ import { ApiError } from '@/lib/api/client';
 import { actionBlock, hasOpenConflict, orderedActions } from '@/lib/booking-actions';
 import { actionTone } from '@/lib/labels';
 
-/**
- * Deciding several bookings at once, with the API's one-booking move (POST /bookings/{uuid}/status) sent once per
- * booking: there is no bulk endpoint, and none is needed. The cap keeps a whole run (plus the reload after it) far under
- * the server's per-user rate limit (100 requests a minute by default).
- */
 export const BULK_MAX = 25;
-/** How many moves are in flight at once. */
 export const BULK_CONCURRENCY = 3;
-/** A 429 without a Retry-After header waits this long (seconds). */
 const DEFAULT_WAIT_S = 5;
-/** A booking that keeps getting 429 gives up after this many waits (and is listed as failed, to retry). */
 const MAX_WAITS = 6;
 
-/** Whether a booking can be part of a bulk move at all (an open sync conflict blocks every move until it is settled). */
 export const canBulkSelect = (booking) => !hasOpenConflict(booking) && orderedActions(booking).some((action) => isBulkAction(booking, action));
 
-/** A move that fits a bulk run: enabled, and asking for nothing per booking (a route type's interview place / date / time). */
 function isBulkAction(booking, action) {
   return !actionBlock(booking, action).disabled && !(action.required_fields ?? []).length;
 }
 
-/** The order of the bar's buttons: moving forward, holds and the external party, back, then the rejections. */
 const TONE_ORDER = ['primary', 'hold', 'secondary', 'danger'];
 
-/**
- * Every move at least one selected booking offers, by target status, each with the bookings that offer it (`targets`):
- * the workflow gives each booking its own moves by its stage, the user's role and its type (the control officer's 17 / 18,
- * the vice approver's 15 / 16, the final 3 / 4, the transport holds 8-10, the external party 19, the barber's 11 / 12,
- * the closing 5 / 7, a route type's own moves), so a mixed selection offers a mixed set, and a move is sent only to the
- * bookings that offer it. A comment is required when any target requires it; `clearsFields` marks a move that clears
- * handler fields on any target. Two different moves with the same label (the control officer's and the vice
- * approver's "דחייה") get the target status's name after it (`statusLabel`).
- */
 export function bulkActions(bookings, statusLabel = (id) => String(id)) {
   const byStatus = new Map();
   for (const booking of bookings) {
@@ -67,12 +47,6 @@ export function bulkActions(bookings, statusLabel = (id) => String(id)) {
 
 const pause = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
-/**
- * Runs `send(item)` for every item, `concurrency` at a time. A 429 waits what the server asked (Retry-After) and sends
- * that item again; any other failure is that item's result. Never throws: resolves to [{ item, ok, value | error }] in
- * the items' order. `onStart(item)` reports an item as it is sent, `onSettled(result)` as it ends, `onWaiting(seconds |
- * null)` a throttle pause.
- */
 export async function runEach(items, send, { concurrency = BULK_CONCURRENCY, onStart, onSettled, onWaiting, sleep = pause } = {}) {
   const results = new Array(items.length);
   let next = 0;
@@ -106,11 +80,6 @@ export async function runEach(items, send, { concurrency = BULK_CONCURRENCY, onS
   return results;
 }
 
-/**
- * The pick after clicking one booking's box: in or out; a new one only while fewer than BULK_MAX are picked. Serials
- * that are no longer in the list (`available`, the serials that can be picked now) are dropped first, so a booking that
- * left the list never holds a place.
- */
 export function togglePick(picked, serial, available) {
   const next = new Set([...picked].filter((one) => available.has(one)));
   if (next.has(serial)) next.delete(serial);
@@ -118,27 +87,16 @@ export function togglePick(picked, serial, available) {
   return next;
 }
 
-/** The "all" box: the first BULK_MAX bookings that can be picked (`selectableSerials`, in list order), or none once they all are. */
 export function pickAll(picked, selectableSerials) {
   const first = selectableSerials.slice(0, BULK_MAX);
   const all = first.length > 0 && first.every((serial) => picked.has(serial));
   return all ? new Set() : new Set(first);
 }
 
-/** A booking that no longer offers the move: often because it already moved (an answer lost on its way back) or someone else decided it. */
-/** The comment a booking is sent with: its own (`comments`, by serial) when it has one, else the shared one. */
 export const commentFor = (booking, shared, comments = {}) => (Object.hasOwn(comments, booking.serial_number) ? comments[booking.serial_number] : shared);
 
 export const NOT_OFFERED = 'הקריאה כבר לא ממתינה לפעולה הזו - ייתכן שהיא כבר עודכנה. אפשר לבדוק אותה ברשימה.';
 
-/**
- * One bulk run of `action` (its status_id) over `targets`, each sent with `send(id, body, key)`: with `comment`, or the
- * booking's own comment when `comments` (serial -> text) has one
- * (bookingsApi.changeStatus). `attempts` (a Map kept across runs) holds each booking's Idempotency-Key with the body it
- * was sent with: a retry of the same body reuses it (the first try may have arrived), a changed body gets a new one, and
- * a server answer under 500 ends the attempt. A booking that no longer offers the move fails without being sent.
- * Resolves to { moved: [serial], failures: [{ booking, message }] }; never throws.
- */
 export async function runBulkMove({ targets, action, comment, comments = {}, attempts, send, newKey, ...options }) {
   const results = await runEach(
     targets,
@@ -167,10 +125,6 @@ export async function runBulkMove({ targets, action, comment, comments = {}, att
   };
 }
 
-/**
- * The bookings a retry goes to: each failed one as the list has it now (`live`, a fresh version after the reload). One
- * that is no longer among the move's bookings keeps its old copy with no moves, so it fails as "not offered" unsent.
- */
 export function retryTargets(failures, live) {
   const fresh = new Map(live.map((booking) => [booking.serial_number, booking]));
   return failures.map(({ booking }) => fresh.get(booking.serial_number) ?? { ...booking, actions: [] });

@@ -1,6 +1,3 @@
-
-
-/** An on / off switch: a real checkbox (keyboard, label, form behaviour) drawn as a switch. */
 export function Switch({ checked, onChange, children, disabled, hint }) {
   return (
     <div className="st-switch-wrap">

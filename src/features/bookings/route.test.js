@@ -175,7 +175,6 @@ describe('a request with an external party (status 19): the route splits', () =>
   });
 
   it('branches from the control officer when the request was still there', () => {
-    // הובלות has the control officer's step (as the real catalog says)
     const r = bookingRoute({ booking_type_id: 8, stage: 'external_party', status_id: 19 }, { booking_type_statuses: { 8: [1, 14, 17, 18, 15, 16, 3, 4, 5, 19] } }, [entry(1), entry(19)]);
     expect(r.stations[r.here].id).toBe('control_officer');
   });
@@ -278,7 +277,6 @@ describe('the service desk (תקשוב, 20-25)', () => {
     expect(handling.stations.map((station) => station.label)).toEqual(['הוגשה', 'הקריאה נשלחה', 'בטיפול המוקד', 'סיום טיפול']);
     expect(handling).toMatchObject({ here: 2, mode: 'here' });
 
-    // closed without doing (7): the server's bar still says the sent step is current; the route ends there, stopped
     const notDone = progress.map((row) => (row.status_id === 151 ? { ...row, state: 'upcoming', at: null } : row.status_id === 1 ? { ...row, state: 'current' } : row));
     const stopped = bookingRoute({ booking_type_id: 20, status_id: 7, stage: 'closed', status_label: 'נסגרה ללא ביצוע', progress: notDone }, desk);
     expect(ids(stopped.stations)).toEqual(['submitted', 'received', 'closed']);

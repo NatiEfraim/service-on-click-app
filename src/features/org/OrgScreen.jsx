@@ -21,11 +21,6 @@ import { UnitDialog } from './UnitDialog';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
-/**
- * Units and departments (super admin). The unit letter is all the mobile app knows; of the departments, the six shared
- * ones (`is_shared`) are a contract with it and anything added here is internal - see `DepartmentsCard`. Each unit is
- * wired to the booking types its people may open (live), each department to a shown-only subset of its unit's.
- */
 export function OrgScreen() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -34,7 +29,7 @@ export function OrgScreen() {
 
   const [pickedId, setPickedId] = useState(null);
   const [unitDialog, setUnitDialog] = useState(null);
-  const [typesFor, setTypesFor] = useState(null); // the unit whose booking types are being edited
+  const [typesFor, setTypesFor] = useState(null);
   const [actionError, setActionError] = useState('');
 
   const units = org.data ?? [];
@@ -51,7 +46,6 @@ export function OrgScreen() {
     },
     onError: async (e) => {
       const apiError = e instanceof ApiError ? e : new ApiError(0, 'הפעולה נכשלה.');
-      // 409 (people / active departments) also means the counts shown may be stale; the server's message has the live ones
       setActionError(apiError.message);
       if (apiError.stale) await afterChange();
     },
@@ -69,7 +63,6 @@ export function OrgScreen() {
     if (ok) archive.mutate(unit);
   }
 
-  /** Why the archive button is closed for this unit, or null when it may be pressed. */
   function archiveLock(unit) {
     if (unit.id === BASE_UNIT_ID) return UNIT_BASE_LOCKED;
     if (unit.users > 0) return UNIT_HAS_USERS_LOCKED;
@@ -171,7 +164,6 @@ export function OrgScreen() {
             columns={unitColumns}
             rows={units}
             rowKey={(unit) => unit.id}
-            // mouse shortcut; the name inside is the keyboard path
             rowProps={SHOW_DEPARTMENTS ? (unit) => ({ className: 'clk', onClick: () => pick(unit.id) }) : undefined}
           />
         ) : (

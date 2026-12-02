@@ -10,10 +10,8 @@ import { campCommanders, stationsForType } from './stations';
 import { isTopicType } from '@/lib/topicTypes';
 import { useSettingsQuery } from './useSettings';
 
-/** Names shown on a stage's line before "+N". */
 const MAX_NAMES = 2;
 
-/** "a, b +3": the first names, then how many more; the "+3" shows the names it hides (hover or keyboard focus). */
 function ShortNames({ names }) {
   const shown = names.slice(0, MAX_NAMES);
   const rest = names.slice(MAX_NAMES);
@@ -32,21 +30,16 @@ function ShortNames({ names }) {
   );
 }
 
-/** One domain: its approval route with whoever holds each station, and the way into its settings. */
 export function DomainCard({ unitId, bookingTypeId, index }) {
   const { catalog, typeName, me } = useSession();
   const query = useSettingsQuery(unitId, bookingTypeId);
   const name = typeName(bookingTypeId);
-  // the choice-list editor is the type administrator's - the camp admin, the ICT desk commander or the infosec
-  // commander of this very type (the server refuses anyone else regardless)
   const administersChoices = me.is_super_admin
     || ['admin_', 'admin_ict_', 'infosec_officer_'].some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`));
 
   const managers = query.data?.managers ?? [];
   const admins = campCommanders(managers);
-  // while loading, the same stages with no names yet: the placeholder is the card's final height, so nothing shifts
   const stations = stationsForType(bookingTypeId, catalog, managers);
-  // ביטחון מידע / תקשוב types have no camp commander (their own roles handle them), so no "מפקד מחנה" line
   const topicHandler = isTopicType(bookingTypeId);
 
   return (
@@ -56,12 +49,10 @@ export function DomainCard({ unitId, bookingTypeId, index }) {
         <div>
           <h2>{name}</h2>
           {topicHandler ? null : query.data ? (
-            // two names, then "+N" (its tooltip names the rest), so a long list never runs out of the card
             <span className="hint">
               {admins.length ? <>מפקד מחנה: <ShortNames names={admins} /></> : 'לא שובץ מפקד מחנה'}
             </span>
           ) : query.isPending && !topicHandler ? (
-            // the line's room is kept while loading (a shimmer), so the head does not grow when it arrives
             <span className="hint"><span className="skel st-skel-inline" style={{ width: 150 }} /></span>
           ) : null}
         </div>
@@ -98,7 +89,6 @@ export function DomainCard({ unitId, bookingTypeId, index }) {
             </Button>
           </div>
         ) : (
-          // one line a stage: "stage: names" (two names, then "+N"; its tooltip names the rest)
           <ol className="st-lines" aria-label={`שלבי האישור ב${name}`}>
             {stations.map((station) => (
               <li key={station.id} className={station.people.length ? '' : 'none'}>
@@ -113,8 +103,6 @@ export function DomainCard({ unitId, bookingTypeId, index }) {
         )}
       </SmoothSize>
 
-      {/* the card's one link, with no text of its own: stretched over the whole card (CSS), so a click anywhere opens
-          the settings; its name is for keyboard and screen-reader users */}
       <Link className="dcard-go" href={`/manage/settings/${unitId}/${bookingTypeId}`} aria-label={`${me.is_super_admin ? 'הגדרות וטופס' : 'הגדרות'}: ${name}`} />
     </section>
   );

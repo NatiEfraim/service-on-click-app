@@ -11,26 +11,14 @@ import { useWindowMeasure } from './useWindowMeasure';
 import { EASE_IN_OUT, prefersReducedMotion } from '@/lib/motion';
 
 const MONTH = new Intl.DateTimeFormat('he', { month: 'long', year: 'numeric' });
-/** Matches .drp-pop's width in components.css (used to keep the calendar inside the window). */
 const CALENDAR_WIDTH = 296;
-/** Sunday first, as in Israel. */
 const WEEKDAYS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
-/** How long a month turn takes, in ms. */
 const MONTH_TURN_MS = 320;
-/** How long the calendar takes to fade out once closed (a day picked, outside click) - .drp-pop[data-closing] in components.css. */
 const CALENDAR_EXIT_MS = 240;
 
-/**
- * Turning the month, as a carousel: the previous month's days (a lifeless copy of them, kept from the last render) and
- * the new month's move together by a whole calendar's width, side by side - the old one out on one side, the new one in
- * from the other - so the two never sit on top of each other; each fades at the edge it crosses. Right to left: the next
- * month comes in from the left. Nothing moves when the calendar opens, nor with reduced motion. `daysRef`: the box of
- * the days (inside a box that clips, styled .drp-days-wrap).
- */
 function useMonthSlide(daysRef, month) {
   const shown = useRef(null);
   const copy = useRef(null);
-  // the turn playing now (its leaving copy and the two animations), stopped when a newer turn starts
   const playing = useRef(null);
   const key = month.getFullYear() * 12 + month.getMonth();
 
@@ -42,17 +30,14 @@ function useMonthSlide(daysRef, month) {
     playing.current = null;
   };
 
-  // after every render: a turn starts only when the month shown really changed (a hover re-render leaves it playing)
   useLayoutEffect(() => {
     const days = daysRef.current;
     const before = shown.current;
     const old = copy.current;
-    // a copy of the days as they look now, for the next turn
     copy.current = days ? days.cloneNode(true) : null;
     shown.current = days ? key : null;
     if (!days || before === null || before === key || !old || prefersReducedMotion()) return;
     stop();
-    // a whole width (plus a little air): the two months travel side by side and never overlap
     const shift = (key > before ? 1 : -1) * (days.offsetWidth + 16);
     old.classList.add('drp-days-old');
     old.setAttribute('aria-hidden', 'true');
@@ -65,48 +50,36 @@ function useMonthSlide(daysRef, month) {
     exit.onfinish = () => old.remove();
   });
 
-  // the calendar closing mid-turn takes the leaving copy with it
   useEffect(() => stop, []); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** One day: the same calendar, a click picks the day and closes. `value` / `onChange` are a 'YYYY-MM-DD' string ('' = none). */
 export function DatePicker({ value, onChange, label = 'תאריך', placeholder = 'בחירת תאריך', clearable = true, min, max, isDateDisabled }) {
   return <DateRangePicker single value={{ from: value, to: value }} onChange={(range) => onChange(range.from)} label={label} placeholder={placeholder} clearable={clearable} min={min} max={max} isDateDisabled={isDateDisabled} />;
 }
 
-/** Select independent dates in the same calendar, keeping it open between clicks. */
 export function MultiDatePicker({ value, onChange, ...props }) {
   return <DateRangePicker {...props} value={{ from: value[0], to: '' }} selectedDays={value} onChange={onChange} />;
 }
 
-/**
- * A from-to date picker: a button showing the range opens a Hebrew month calendar (pick the start, then the end) with
- * quick ranges. `value` / `onChange` use { from, to } as 'YYYY-MM-DD' strings ('' = open-ended).
- * `single` (use DatePicker) picks one day instead; `min` / `max` ('YYYY-MM-DD') disable the days outside them.
- */
 export function DateRangePicker({ value, onChange, label = 'תאריך', placeholder = 'כל התאריכים', single = false, clearable = true, min, max, isDateDisabled, selectedDays }) {
   const { from, to } = value;
   const multiple = Boolean(selectedDays);
   const [open, setOpen] = useState(false);
   const presence = usePresence(open, CALENDAR_EXIT_MS);
-  // while picking: the first click sets the start, the second the end
   const [draftStart, setDraftStart] = useState(null);
   const [hover, setHover] = useState(null);
   const [month, setMonth] = useState(() => (from ? fromIso(from) : new Date()));
   const ref = useRef(null);
   const popRef = useRef(null);
-  // the calendar renders in <body> (so no clipping container can hide it) and is placed under its button
   const [place, setPlace] = useState(null);
   const daysRef = useRef(null);
   useMonthSlide(daysRef, month);
 
-  // outside = neither the button area nor the calendar (which lives elsewhere in the page)
   useOutsideClose(open, () => setOpen(false), [ref, popRef]);
 
   useWindowMeasure(presence.mounted, () => {
     const box = ref.current?.getBoundingClientRect();
     if (!box) return;
-    // the calendar's right edge on the button's right edge (rtl start), kept inside the window
     const right = Math.max(8, window.innerWidth - box.right);
     setPlace({ top: box.bottom + 8, right: Math.min(right, window.innerWidth - CALENDAR_WIDTH - 8) });
   }, []);
@@ -134,14 +107,12 @@ export function DateRangePicker({ value, onChange, label = 'תאריך', placeho
       setDraftStart(iso);
       return;
     }
-    // picked backwards: swap, so from is always the earlier day
     const [start, end] = iso < draftStart ? [iso, draftStart] : [draftStart, iso];
     onChange({ from: start, to: end });
     setDraftStart(null);
     setOpen(false);
   };
 
-  // the range drawn on the calendar: the saved one, or the one being picked (start + hovered day)
   const rangeFrom = draftStart ? (hover && hover < draftStart ? hover : draftStart) : from;
   const rangeTo = draftStart ? (hover && hover > draftStart ? hover : draftStart) : to;
   const todayIso = toIso(new Date());
@@ -200,7 +171,6 @@ export function DateRangePicker({ value, onChange, label = 'תאריך', placeho
               </span>
             ))}
           </div>
-          {/* the days slide and fade when the month turns (useMonthSlide); the weekday names above stay put */}
           <div className="drp-days-wrap">
             <div ref={daysRef} className="drp-grid drp-days" onMouseLeave={() => setHover(null)}>
               {monthGrid(month).map((date) => {
@@ -225,7 +195,6 @@ export function DateRangePicker({ value, onChange, label = 'תאריך', placeho
             </div>
           </div>
           {multiple ? <p className="drp-hint">לחצו על ימים כדי לסמן או לבטל סימון</p> : single ? null : <p className="drp-hint">{draftStart ? `מ-${show(draftStart)}: בחרו את תאריך הסיום` : 'בחרו תאריך התחלה ואז תאריך סיום'}</p>}
-          {/* clearing lives inside the calendar (no ✕ beside the button): it empties the dates and closes the calendar */}
           {clearable ? (
             <div className="drp-foot">
               <button

@@ -23,11 +23,9 @@ export function TopBar() {
   const nav = buildNav(me);
   const hasQueue = nav.some((entry) => entry.kind === 'link' && entry.counter === 'queue');
 
-  // Queue tab badge; shares its query with the dashboards.
   const overview = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), enabled: hasQueue, staleTime: 60_000 });
   const waiting = overview.data?.awaiting_me.count ?? 0;
 
-  // the active-screen pill is one element that glides to the current item instead of each item painting its own
   const navRef = useRef(null);
   const indicatorRef = useRef(null);
   useLayoutEffect(() => {
@@ -47,7 +45,6 @@ export function TopBar() {
       pill.style.transform = `translateX(${box.left - origin.left}px)`;
     };
     place();
-    // the first placement is instant; moves after that glide
     const frame = requestAnimationFrame(() => pill.classList.add('ready'));
     const sizes = new ResizeObserver(place);
     sizes.observe(navEl);

@@ -1,25 +1,13 @@
 import { EASE_BACK, EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { sceneAnimator, scenePart, transformNow } from './sceneKit';
 
-/**
- * מזון בתוך היחידה (11): the pot. On a pressable category hover only lifts the lid (openPotLid, closed again on leave);
- * picking the category tosses the vegetables in one after another, the water splashes, and the lid closes (cookPot).
- * In a list row hover plays the whole sequence at once.
- */
-
 const OPEN = 'translate(-9px, -12px) rotate(-38deg)';
-/** Marks the pot's own animations, so cancelling them leaves every other one alone. */
 const KEY = 'pot-cook';
 const { run, cancel: cancelPot } = sceneAnimator(KEY);
 const part = scenePart;
 
-
-/** Whether a picture is the pot. */
 export const isPot = (artwork) => Boolean(artwork && part(artwork, 'pot-lid'));
 
-
-
-/** Hover on a pressable category: the lid lifts open and stays open while the mouse is there. */
 export function openPotLid(artwork) {
   if (!isPot(artwork) || prefersReducedMotion()) return;
   const lid = part(artwork, 'pot-lid');
@@ -28,7 +16,6 @@ export function openPotLid(artwork) {
   run(lid, [{ transform: from }, { transform: OPEN }], { duration: 380, easing: EASE_OUT, fill: 'forwards' });
 }
 
-/** The mouse leaves without picking: the lid comes back down from where it is. */
 export function closePotLid(artwork) {
   if (!isPot(artwork)) return;
   const lid = part(artwork, 'pot-lid');
@@ -38,10 +25,6 @@ export function closePotLid(artwork) {
   run(lid, [{ transform: from }, { transform: 'none' }], { duration: 300, easing: EASE_IN_OUT });
 }
 
-/**
- * The cooking: the lid opens (or stays open from hover), the vegetables are tossed in one after another, arcing over
- * the rim, the water splashes up in four drops, and the lid closes with a little overshoot.
- */
 export function cookPot(artwork) {
   if (!isPot(artwork) || prefersReducedMotion()) return;
   const lid = part(artwork, 'pot-lid');

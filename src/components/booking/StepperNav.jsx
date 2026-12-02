@@ -3,7 +3,6 @@
 import { useEffect } from 'react';
 import { Button } from '@/components/ui/Button';
 
-/** Typing in a field, or a dialog open above the drawer: the arrow keys are not ours. */
 function keysBelongElsewhere(event) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return true;
   const target = event.target;
@@ -11,7 +10,6 @@ function keysBelongElsewhere(event) {
   return Boolean(document.querySelector('.modal'));
 }
 
-/** ↑ / ↓ step to the previous / next item while `active` (unless the keys belong to a field or a dialog above). */
 export function useStepKeys(active, onPrevious, onNext) {
   useEffect(() => {
     if (!active) return undefined;
@@ -27,10 +25,6 @@ export function useStepKeys(active, onPrevious, onNext) {
   });
 }
 
-/**
- * "‹ 3 מתוך 47 ›" in a booking drawer's header (management and requester alike): the place in the list and the two
- * steps. `loadingNext`: the next step is waiting for the next page.
- */
 export function StepperNav({ index, count, onPrevious, onNext, canPrevious, canNext, loadingNext = false }) {
   return (
     <nav className="drawer-stepper" aria-label="מעבר בין קריאות">

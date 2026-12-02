@@ -35,14 +35,12 @@ import { ListEnd } from '@/components/ui/ListEnd';
 import { useBookingPages } from '@/features/bookings/useBookingPages';
 import { useBulkActions } from '@/features/bookings/useBulkActions';
 
-/** The assigned handler of a route type's request (the API's assigned_to): everyone's, mine, nobody's. */
 const ASSIGNED_OPTIONS = [
   { value: '', label: 'כל הקריאות' },
   { value: 'me', label: 'שלי' },
   { value: 'none', label: 'ללא מטפל' },
 ];
 
-/** Every booking the user may see; filters live in the URL so links and Back reproduce the list. */
 export function RequestsScreen() {
   const { me, catalog, can, canAct } = useSession();
   const router = useRouter();
@@ -69,7 +67,6 @@ export function RequestsScreen() {
     router.replace(query ? pathname + '?' + query : pathname, { scroll: false });
   }, [filters, search, pathname, router]);
 
-  // The box updates the URL after a pause and follows URL changes (Back, clear); synced during render.
   const [text, setText] = useState(filters.q);
   const [seenQ, setSeenQ] = useState(filters.q);
   if (filters.q !== seenQ) {
@@ -82,29 +79,18 @@ export function RequestsScreen() {
     return () => window.clearTimeout(timer);
   }, [text, filters.q, update]);
 
-  // Pages load as the list scrolls, so the URL's page is ignored.
   const apiParams = useMemo(() => toApiParams({ ...filters, page: 1 }, PAGE_SIZE), [filters]);
   const { query, rows, total } = useBookingPages([...keys.bookingList(apiParams), 'infinite'], (page, signal) => bookingsApi.list({ ...apiParams, page }, signal));
-  // While new filters load, the old rows stay on screen, dimmed (placeholder data). When the new results arrive they fade
-  // in once - the list never blinks out first. A reload for the same filters (after a decision) or a next page replaces
-  // the rows in place: only a change of filters fades.
   const filtersKey = JSON.stringify(apiParams);
-  // several bookings decided together (up to 25); new filters drop the pick
   const bulk = useBulkActions(rows, filtersKey, { decideMany: action.decideMany });
   const settled = !query.isPlaceholderData && query.data !== undefined;
 
-  // The card ends at the bottom of the window and the list takes what the toolbar and filters leave, so only the list
-  // scrolls. Capping the card (whose top never moves) rather than the list lets the list shrink and grow with the
-  // filter panel's fold frame by frame, instead of jumping when it is measured again.
   const card = useRef(null);
   const scroller = useRef(null);
   const sentinel = useRef(null);
   const hasRows = rows.length > 0;
   useFitToWindow(card, MIN_LIST_HEIGHT);
-  // the card glides from the skeleton's height to the list's (or the empty state's) instead of jumping
   useSmoothHeight(card, query.isPending ? 'loading' : hasRows ? 'rows' : 'empty');
-  // the list fades in where the skeleton was, and again whenever the results of new filters arrive (script-started, so
-  // nothing in the cascade can skip it); keyed on the settled filters, so a reload of the same ones never fades
   const shownKey = settled && hasRows ? filtersKey : null;
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -112,7 +98,6 @@ export function RequestsScreen() {
     const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CONTENT_FADE_MS, easing: EASE_OUT });
     return () => fade.cancel();
   }, [shownKey]);
-  // rows added by a next page fade in; the rows already shown stay as they are (new filters fade as a whole, above)
   const shownCount = useRef({ key: null, count: 0 });
   useLayoutEffect(() => {
     const { key, count: before } = shownCount.current;
@@ -123,11 +108,8 @@ export function RequestsScreen() {
     return () => fades.forEach((fade) => fade.cancel());
   }, [rows.length]);
   const { hasNextPage, isFetchingNextPage } = query;
-  // hasRows: the sentinel mounts only with the rows, which can come after the first page (the exit delay)
   useInfiniteScroll({ sentinel, scroller, query, ahead: LOAD_AHEAD_PX, remountKey: hasRows });
 
-  // Handler filter options; only for users who manage users.
-  // the handler filter: every handler by name (GET handlers, unpaged; not the roles screen's paged list)
   const handlers = useQuery({ queryKey: keys.handlers, queryFn: ({ signal }) => bookingsApi.handlers(signal), enabled: can('users.manage'), staleTime: 5 * 60_000 });
 
   const overview = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), enabled: canAct, staleTime: 60_000 });
@@ -143,7 +125,6 @@ export function RequestsScreen() {
 
   const managedTypes = catalog.booking_types.filter((type) => me.managed_booking_types.includes(type.id));
   const filterOptions = workflowFilterOptions(me, catalog, filters.types);
-  // route types (lib/routeTypes): the assigned-handler filter and the interview-moment sort, for those who act on one
   const actsOnRoutes = (me.route_booking_types ?? []).length > 0;
   const showAssigned = actsOnRoutes && (!filters.types || filters.types.split(',').some((id) => hasOwnRoute(id)));
   const sorts = SORTS.filter((option) => !option.routeOnly || actsOnRoutes);
@@ -153,7 +134,6 @@ export function RequestsScreen() {
 
   return (
     <div>
-      {/* no domain strip here (even for a handler): the "סינון" panel already filters by "תחום" */}
       <PageHead title="קריאות" hideTitle />
       <section ref={card} className="card fit-card">
         <div className="toolbar">
@@ -185,8 +165,6 @@ export function RequestsScreen() {
           </div>
         </div>
 
-
-        {/* stays mounted so it can fade and fold both ways; inert while closed */}
         <Reveal open={advancedOpen} className="adv-wrap" innerClassName="adv requests-filters">
           <Field label="תחום">
             <Select autoWidth className="input" value={filters.types} onChange={(event) => update({ types: event.target.value })} all="כל התחומים" options={managedTypes} />
@@ -236,7 +214,6 @@ export function RequestsScreen() {
               <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
             </div>
           ) : hasRows ? (
-            // the next page loads as the bottom of the list scrolls into view
             <>
             {bulk.bar}
             <div ref={scroller} className="queue-scroll">

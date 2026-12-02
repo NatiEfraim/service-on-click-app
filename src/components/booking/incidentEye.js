@@ -1,23 +1,13 @@
 import { EASE_IN_OUT, prefersReducedMotion } from '@/lib/motion';
 
-/**
- * The security incident (an eye) on a pressable category: it glances around while the mouse is on the category, and
- * the picked category's eye turns like a coin into a flashing alarm light (CategoryArtwork wires it to the control).
- */
-
-/** Where the pupil can look (px from the middle): sideways further than up / down, so it stays inside the eye. */
 const GLANCES = [[4, 0], [-4, 0], [0, -2.5], [0, 2.5], [3, -2], [-3, -2], [3, 2], [-3, 2]];
-/** A glance: the move to a spot and the pause there (ms). */
 const GLANCE_MOVE_MS = 420;
 const GLANCE_HOLD_MS = 320;
 
-/** The pupil's glancing per picture, while the mouse is on it: the glance playing and the spot it looked at last. */
 const glancing = new WeakMap();
 
-/** Where the pupil is drawn right now (mid-move too), as a transform string. */
 const pupilNow = (pupil) => getComputedStyle(pupil).transform;
 
-/** The security incident's eye starts looking around: one random spot after another (never the same twice), until it stops. */
 export function startIncidentGlance(svg) {
   if (prefersReducedMotion()) return;
   const pupil = svg.querySelector('[data-scene-part="incident-pupil"]');
@@ -32,7 +22,6 @@ export function startIncidentGlance(svg) {
     state.last = spot;
     const to = `translate(${spot[0]}px, ${spot[1]}px)`;
     const total = GLANCE_MOVE_MS + GLANCE_HOLD_MS;
-    // from wherever it is to the spot, then it rests there a moment (the glance before it is read, then let go)
     const from = pupilNow(pupil);
     state.animation?.cancel();
     state.animation = pupil.animate(
@@ -44,7 +33,6 @@ export function startIncidentGlance(svg) {
   next();
 }
 
-/** The eye stops looking around: the pupil glides back to the middle from where it is (`animated` false: at once). */
 export function stopIncidentGlance(svg, animated = true) {
   const state = glancing.get(svg);
   if (!state) return;
@@ -57,10 +45,6 @@ export function stopIncidentGlance(svg, animated = true) {
   pupil.animate([{ transform: from }, { transform: 'none' }], { duration: GLANCE_MOVE_MS, easing: EASE_IN_OUT });
 }
 
-/**
- * Shows the security incident as the alarm (`alarm` true) or the eye, and keeps it: turned like a coin when `animated`
- * (the eye squeezes to its edge, the other face opens out; the alarm flashes once as it arrives), at once otherwise.
- */
 export function setIncidentAlarm(svg, alarm, animated) {
   const part = (name) => svg.querySelector(`[data-scene-part="${name}"]`);
   const coin = part('incident-coin');

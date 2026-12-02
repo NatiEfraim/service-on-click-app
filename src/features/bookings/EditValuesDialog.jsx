@@ -15,7 +15,6 @@ import { FIELD_TYPE_TIME } from '@/lib/labels';
 import { useToast } from '@/providers/UiProvider';
 import { handleWriteError } from '@/lib/useSaveMutation';
 
-/** Edits a booking's date / time: only `editable_fields`, only changed values, with the seen `version`. */
 export function EditValuesDialog({ booking, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -24,8 +23,8 @@ export function EditValuesDialog({ booking, onClose }) {
     booking.editable_fields.map((field) => [field.form_field_id, editableInitialValue(booking.booking_values, field.form_field_id, field.field_type_id === FIELD_TYPE_TIME ? 'time' : 'date')]),
   );
   const [values, setValues] = useState(initial);
-  const [start] = useState(() => JSON.stringify(initial)); // the values the dialog opened with
-  const [todayIso] = useState(() => new Date().toLocaleDateString('sv-SE')); // 'YYYY-MM-DD' in local time
+  const [start] = useState(() => JSON.stringify(initial));
+  const [todayIso] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
 
@@ -39,7 +38,6 @@ export function EditValuesDialog({ booking, onClose }) {
     },
     onError: async (e) => {
       const apiError = e instanceof ApiError ? e : new ApiError(0, 'העדכון נכשל.');
-      // booking changed or no longer ours: the message once, reload and close (the console's one write-error handling)
       const shown = await handleWriteError(apiError, toast, async () => {
         await invalidateWork(client);
         onClose();
@@ -85,12 +83,10 @@ export function EditValuesDialog({ booking, onClose }) {
             />
           </label>
         ) : (
-          // a div, not a <label>: a click on the open calendar must not be forwarded to its button
           <Field key={field.form_field_id} as="div" label={field.field_display_name}>
             <DatePicker
               label=""
               clearable={false}
-              // the API refuses a date that already passed
               min={todayIso}
               value={values[field.form_field_id] ?? ''}
               onChange={(day) => setValues((current) => ({ ...current, [field.form_field_id]: day }))}

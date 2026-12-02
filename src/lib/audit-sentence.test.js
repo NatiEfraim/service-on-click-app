@@ -11,7 +11,6 @@ const names = {
   statusName: (id) => STATUSES[id] ?? `סטטוס ${id}`,
 };
 
-/** A row as `GET /audit` returns it; the tests say only what differs. */
 function row(partial) {
   return {
     id: 1,
@@ -35,7 +34,6 @@ function row(partial) {
 }
 const sentence = (r) => auditSentence(r, names);
 
-// Rows marked "real" are copied from the live audit log; the others follow the payloads the API code writes (AuditsConfigChanges etc.).
 describe('bookings', () => {
   it('real: a vice approver passes a booking on to the final approval', () => {
     const r = row({ action: 'booking.status_change', actor_id: '99807387', actor_name: 'אופיר גולדברג', entity_type: 'booking', entity_id: '56031', booking_serial: 56031, booking_type_id: 4, before: { status_id: 1, version: 1 }, after: { status_id: 15, version: 2 } });

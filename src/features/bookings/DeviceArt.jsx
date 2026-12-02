@@ -5,13 +5,11 @@ import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 
 const EASE_BACK = 'cubic-bezier(.34, 1.56, .64, 1)';
 
-/** transform-origin of a part: centre of its own box, its bottom, its start edge, or a point of the picture. */
 const CENTER = { transformBox: 'fill-box', transformOrigin: 'center' };
 const BOTTOM = { transformBox: 'fill-box', transformOrigin: '50% 100%' };
 const LEFT = { transformBox: 'fill-box', transformOrigin: '0 50%' };
 const HIDDEN = { opacity: 0 };
 
-/** The computer (the site): code is typed on the screen while the tower's fan spins and its light comes on. */
 function Pc({ clip }) {
   return (
     <>
@@ -48,7 +46,6 @@ function Pc({ clip }) {
   );
 }
 
-/** The phone (the app): a screen builds itself block by block under a passing shine. */
 function Phone({ clip }) {
   return (
     <>
@@ -92,13 +89,11 @@ function Phone({ clip }) {
   );
 }
 
-/** Every move ends on the built picture and holds there (fill: both), so the scene can be reversed back to its start. */
 function playPc(svg, animate) {
   const lines = [...svg.querySelectorAll('[data-part="ln"]')];
   lines.forEach((line, i) =>
     animate(line, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: i * 180, easing: 'steps(6, end)' }),
   );
-  // the cursor runs along each line as it is typed and rests at the end of the last one
   const rows = [[7, 11], [9, 14], [9, 17], [7, 20]];
   const typed = rows.flatMap(([x, y], i) => [
     { opacity: 1, transform: `translate(0, ${y - 11}px)`, offset: (i * 0.12) / 0.46 },
@@ -129,11 +124,6 @@ function playPhone(svg, animate) {
   });
 }
 
-/**
- * The site's computer or the app's phone as a small scene. It plays to its built picture and holds there while the
- * nearest `hoverHost` ancestor is hovered or `active` is set, and plays back to the start when neither is true.
- * Becoming active while already shown does not restart it. Under reduced motion it jumps between the two pictures.
- */
 export function DeviceArt({ kind, size = 44, hoverHost, active = false }) {
   const svgRef = useRef(null);
   const running = useRef([]);
@@ -153,7 +143,6 @@ export function DeviceArt({ kind, size = 44, hoverHost, active = false }) {
       if (prefersReducedMotion()) list.forEach((animation) => animation.finish());
       return;
     }
-    // already built or on its way there: carry on, never restart; only turn back if it was heading home
     if (list[0].playbackRate < 0) list.forEach((animation) => animation.reverse());
   }
 
@@ -190,7 +179,6 @@ export function DeviceArt({ kind, size = 44, hoverHost, active = false }) {
       host.removeEventListener('pointerenter', enter);
       host.removeEventListener('pointerleave', leave);
     };
-    // sync reads only refs and `kind`
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hoverHost, kind]);
 

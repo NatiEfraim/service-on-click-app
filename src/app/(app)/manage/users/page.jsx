@@ -1,4 +1,3 @@
-
 import { Guard } from '@/components/layout/Guard';
 import { UsersScreen } from '@/features/people/UsersScreen';
 

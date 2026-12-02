@@ -9,7 +9,6 @@ import { useIsClient } from '@/components/ui/useIsClient';
 import { downloadBlob } from '@/lib/export/download';
 import { fetchCookieless, needsCookieless, useCookielessFile } from './cookielessFile';
 
-/** One file in the viewer, from its cookie-less copy (cookielessFile): a PDF in a frame, an image as itself. */
 function ViewerMedia({ item }) {
   const { src, failed } = useCookielessFile(item.url);
   if (failed) return <p className="lb-msg">לא ניתן להציג את הקובץ. נסו לסגור ולפתוח שוב.</p>;
@@ -22,7 +21,6 @@ function ViewerMedia({ item }) {
   );
 }
 
-/** A thumbnail's picture from its cookie-less copy; the type's glyph until it is in memory, or when it cannot be fetched. */
 function ThumbImage({ attachment }) {
   const { src } = useCookielessFile(attachment.url);
   if (!src) return <FileGlyph attachment={attachment} />;
@@ -30,9 +28,7 @@ function ThumbImage({ attachment }) {
   return <img src={src} alt="" />;
 }
 
-/** Saves a non-viewable attachment from its cookie-less copy (a plain link would carry the app's cookies to the store). */
 async function downloadAttachment(attachment) {
-  // on another host: open the direct address (one request)
   if (!needsCookieless(attachment.url)) {
     window.open(attachment.url, '_blank', 'noopener');
     return;
@@ -41,7 +37,6 @@ async function downloadAttachment(attachment) {
   try {
     src = await fetchCookieless(attachment.url);
   } catch {
-    // the store does not allow reading it from code (CORS): open the direct address instead
     window.open(attachment.url, '_blank', 'noopener');
     return;
   }
@@ -49,14 +44,8 @@ async function downloadAttachment(attachment) {
   downloadBlob(blob, attachment.label ?? attachment.name ?? 'קובץ');
 }
 
-
-/** A stored identifier rather than a real name: a uuid (or long hex), with or without an extension. */
 const STORED_NAME = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}(\.[a-z0-9]+)?$|^[0-9a-f]{24,}(\.[a-z0-9]+)?$/i;
 
-/**
- * The name to show for an attachment: its own when it is a real name; a readable label ("תמונה 2", "קובץ 3") when the
- * server sent only a stored identifier (web uploads, until the API returns the original name). `number` is 1-based.
- */
 export function attachmentLabel(attachment, number) {
   const name = (attachment.name ?? '').trim();
   if (name && !STORED_NAME.test(name)) return name;
@@ -65,10 +54,6 @@ export function attachmentLabel(attachment, number) {
 
 const isPdf = (attachment) => (attachment.mime ?? '').toLowerCase() === 'application/pdf' || (attachment.name ?? '').toLowerCase().endsWith('.pdf');
 
-/**
- * An attachment's type for its tile: the badge text and its family. The families are what the apps accept (PDF, DOCX,
- * XLSX, PPTX and PNG/JPG/JPEG, plus GIF/WEBP from the website); anything else is "other".
- */
 function fileType(attachment) {
   const name = (attachment.name ?? attachment.url ?? '').split('?')[0].toLowerCase();
   const mime = (attachment.mime ?? '').toLowerCase();
@@ -82,9 +67,7 @@ function fileType(attachment) {
   return { ext: ext ? ext.toUpperCase() : tone === 'img' ? 'IMG' : 'קובץ', tone };
 }
 
-/** Each family's mark on the page (a 30×26 drawing in the page's middle). */
 const FILE_MARKS = {
-  // a page of text with a heading
   pdf: (
     <>
       <rect x="3" y="3" width="15" height="3" rx="1.5" className="fg-ink" />
@@ -93,7 +76,6 @@ const FILE_MARKS = {
       <rect x="3" y="20" width="16" height="2" rx="1" />
     </>
   ),
-  // paragraphs: a title and justified lines
   doc: (
     <>
       <rect x="3" y="3" width="24" height="3" rx="1.5" className="fg-ink" />
@@ -103,7 +85,6 @@ const FILE_MARKS = {
       <rect x="3" y="21" width="13" height="2" rx="1" />
     </>
   ),
-  // a sheet: a header row and a grid
   xls: (
     <>
       <rect x="2" y="2" width="26" height="22" rx="2" className="fg-frame" />
@@ -111,7 +92,6 @@ const FILE_MARKS = {
       <path d="M11 2v22M20 2v22M2 13h26M2 18.5h26" className="fg-grid" />
     </>
   ),
-  // a slide with a small bar chart
   ppt: (
     <>
       <rect x="2" y="3" width="26" height="18" rx="2" className="fg-frame" />
@@ -121,7 +101,6 @@ const FILE_MARKS = {
       <rect x="13" y="22" width="4" height="3" rx="1" />
     </>
   ),
-  // a photo: a sun over hills
   img: (
     <>
       <rect x="2" y="2" width="26" height="22" rx="3" className="fg-frame" />
@@ -129,7 +108,6 @@ const FILE_MARKS = {
       <path d="M2 21l8-8 6 6 4-4 8 8v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" className="fg-ink" />
     </>
   ),
-  // anything else: a few plain lines
   other: (
     <>
       <rect x="3" y="6" width="24" height="2" rx="1" />
@@ -139,10 +117,6 @@ const FILE_MARKS = {
   ),
 };
 
-/**
- * An attachment drawn by its type: a page with a folded corner, the type's mark and a coloured badge (PDF, DOCX,
- * XLSX, PPTX, JPG…). `download` adds a download dot; an image whose picture is not in memory yet shows it too.
- */
 function FileGlyph({ attachment, download = false }) {
   const { ext, tone } = fileType(attachment);
   return (
@@ -162,7 +136,6 @@ function FileGlyph({ attachment, download = false }) {
   );
 }
 
-/** Full-screen viewer for images and PDFs; arrow keys are mirrored in RTL (right = previous). */
 function LightboxInner({ items, start, onClose }) {
   const [index, setIndex] = useState(start);
   const ref = useRef(null);
@@ -190,7 +163,6 @@ function LightboxInner({ items, start, onClose }) {
       <div className="lb-top">
         <span className="lb-title">
           <span className="lb-name">{item.label ?? item.name}</span>
-          {/* the counter apart, isolated: a Latin file name beside it cannot reorder it */}
           {many ? <bdi className="lb-count">{index + 1} מתוך {items.length}</bdi> : null}
         </span>
         <Button size="sm" onClick={onClose} aria-label="סגירה">
@@ -228,9 +200,7 @@ export function Lightbox(props) {
 
 const hasDownload = (attachment) => attachment.available && Boolean(attachment.url?.trim());
 
-/** The booking's files: images and PDFs open in the viewer, other documents download. */
 export function AttachmentsPanel({ attachments: given }) {
-  // readable names, numbered in the panel's order (a stored identifier is not a name to show)
   const attachments = given.map((attachment, index) => ({ ...attachment, label: attachmentLabel(attachment, index + 1) }));
   const viewable = attachments.filter((attachment) => hasDownload(attachment) && attachment.inline);
   const [open, setOpen] = useState(null);

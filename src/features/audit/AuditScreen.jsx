@@ -23,7 +23,6 @@ import { AuditPeople } from './AuditPeople';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { ListEnd } from '@/components/ui/ListEnd';
 
-/** The table never gets shorter than this when the window is small. */
 const MIN_TABLE_HEIGHT = 320;
 
 const EMPTY = { q: '', action: '', type: '', result: '', from: '', to: '' };
@@ -36,14 +35,11 @@ export function AuditScreen() {
   const [open, setOpen] = useState(null);
   const update = (patch) => setFilters((current) => ({ ...current, ...patch }));
 
-  // the search waits a moment so every key press is not a request
   useEffect(() => {
     const timer = window.setTimeout(() => update({ q: searchText.replace(/\D/g, '') }), 350);
     return () => window.clearTimeout(timer);
   }, [searchText]);
 
-  // One search box for a booking number or a person's number. Both can be 7 digits and the API filters them apart, so a
-  // search asks both ways (as a booking, as the person who acted) and shows the two answers as one list, newest first.
   const { q, ...base } = filters;
   const bySerial = useAuditPages(q ? { ...base, serial: q } : base, true);
   const byActor = useAuditPages({ ...base, actor: q }, Boolean(q));
@@ -66,20 +62,14 @@ export function AuditScreen() {
       .filter((row) => (seen.has(row.id) ? false : seen.add(row.id)))
       .sort((a, b) => b.id - a.id),
   );
-  // the row whose eye opened the booking's side panel: it stands out above the panel's dimming, as in "קריאות". The same
-  // booking can be on several rows, so it is the row that was clicked (else the first row of that booking, e.g. a link)
   const drawer = useBookingDrawer();
   const [peekId, setPeekId] = useState(null);
   const isOpenRow = (row) => drawer.matches({ uuid: row.booking_uuid, serial_number: row.booking_serial });
   const peekRowId = drawer.key
     ? (rows.find((row) => row.id === peekId && isOpenRow(row)) ?? rows.find(isOpenRow))?.id ?? null
     : null;
-  // that row pops out and joins the panel; it fades back as the panel leaves, and cross-fades on ‹ › (useRowPreview)
   const preview = useRowPreview(peekRowId);
-  // the side panel steps through the bookings of this list ("‹ 3 מתוך 12 ›", ↑ / ↓): each booking once, in the table's order
-  // at the last loaded one, "next" first loads the table's next page (as in "קריאות")
   usePublishDrawerList([...new Set(rows.map((row) => row.booking_uuid ?? (row.booking_serial ? String(row.booking_serial) : null)).filter(Boolean))], { hasMore: query.hasNextPage, loadMore: query.fetchNextPage });
-  /** One history row's cells: when, who, action, what (a booking with its eye), source, result. */
   const rowCells = (row) => {
     const result = RESULT[row.result] ?? { label: row.result, tone: '' };
     const source = sourceTag(row.source);
@@ -94,12 +84,10 @@ export function AuditScreen() {
   };
   const total = lists.reduce((sum, list) => sum + (list.data?.pages[0]?.meta.total ?? 0), 0);
 
-  // the card ends at the window's bottom and only the table scrolls inside it
   const card = useRef(null);
   const scroller = useRef(null);
   useFitToWindow(card, MIN_TABLE_HEIGHT);
 
-  // the next page loads as the bottom of the table scrolls into view
   const sentinel = useRef(null);
   const { isFetchingNextPage } = query;
   useInfiniteScroll({ sentinel, scroller, query, ahead: 400, remountKey: rows.length });
@@ -126,7 +114,6 @@ export function AuditScreen() {
           {filtered ? (
             <ClearFilters onClick={() => { setFilters(EMPTY); setSearchText(''); }} />
           ) : null}
-          {/* the count and the integrity check close the bar */}
           <span className="report-export">
             {query.isSuccess ? <span className="hint">{total} רשומות</span> : null}
             <VerifyButton />
@@ -178,7 +165,6 @@ export function AuditScreen() {
                                     return lists ? (
                                       <tr key={change.key}>
                                         <td>{fieldLabel(change.key)}</td>
-                                        {/* what was taken away under "before", what was given under "after", one item a line */}
                                         <td>
                                           <span className="audit-items">
                                             {lists.removed.length
