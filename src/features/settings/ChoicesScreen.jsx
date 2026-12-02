@@ -9,8 +9,6 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DocumentModal, useDocumentPopup } from '@/components/ui/DocumentModal';
 import { Denied, EmptyState, ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
-import { Field } from '@/components/ui/Field';
-import { FormDialog } from '@/components/ui/FormDialog';
 import { Icon } from '@/components/ui/Icon';
 import { PageHead } from '@/components/ui/PageHead';
 import { SideNav } from '@/components/ui/SideNav';
@@ -22,12 +20,9 @@ import { fieldPath } from './options';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
 import { useSession } from '@/providers/SessionProvider';
+import { FieldLabelDialog } from './FieldLabelDialog';
 import { useSettingsQuery } from './useSettings';
 import './settings.css';
-
-const LABEL_MAX = 255;
-
-const GUIDELINES_COMMANDER = /^(?:admin_ict|infosec_officer)_\d+$/;
 
 const ADMINISTERS = ['admin_', 'admin_ict_', 'infosec_officer_'];
 
@@ -35,15 +30,6 @@ const toId = (raw) => {
   const value = Number(raw);
   return Number.isInteger(value) && value > 0 ? value : 0;
 };
-
-function selectableIds(details, into = new Set()) {
-  for (const detail of details ?? []) {
-    const children = detail.form_fields ?? [];
-    if (children.length) selectableIds(children, into);
-    else into.add(detail.id);
-  }
-  return into;
-}
 
 function useReloadChoices(bookingTypeId) {
   const client = useQueryClient();
@@ -167,43 +153,6 @@ function FieldChoices({ isSuper, field, reload }) {
   );
 }
 
-function FieldLabelDialog({ isSuper, field, reload, onClose }) {
-  const [name, setName] = useState(field.label);
-  const [formError, setFormError] = useState('');
-  const clean = name.trim();
-
-  const save = useSaveMutation({
-    mutationFn: (displayName) => selectsApi.saveFieldLabel(isSuper, field.id, displayName),
-    success: (result) => result.message || 'שם השדה נשמר.',
-    reload,
-    onSaved: onClose,
-    onFailed: (error) => setFormError(error.message || 'השמירה נכשלה.'),
-    onHandled: onClose,
-  });
-
-  return (
-    <FormDialog
-      title={`שינוי שם השדה "${field.label}"`}
-      dirty={clean !== field.label && clean !== ''}
-      busy={save.isPending}
-      submitDisabled={clean === '' || clean === field.label}
-      onClose={onClose}
-      onSubmit={() => {
-        setFormError('');
-        save.mutate(clean);
-      }}
-    >
-      <Field label="שם השדה">
-        <input className="input" value={name} maxLength={LABEL_MAX} autoFocus onChange={(event) => setName(event.target.value)} />
-      </Field>
-      <p className="small muted" style={{ margin: 0 }}>
-        השם מופיע לפונים בטופס פתיחת הקריאה ובצפייה בקריאה, ומשתנה אצלם מיד עם השמירה.
-      </p>
-      <FormError>{formError}</FormError>
-    </FormDialog>
-  );
-}
-
 function GuidelinesFile({ isSuper, helpUrl }) {
   const picker = useRef(null);
   const popup = useDocumentPopup();
@@ -242,6 +191,7 @@ function GuidelinesFile({ isSuper, helpUrl }) {
         <Button
           size="sm"
           icon="eye"
+          disabled={!helpUrl}
           onClick={() => void popup.show(helpUrl).catch((error) => setNote(error?.message || 'לא ניתן לפתוח את הקובץ כעת.'))}
         >
           צפייה בקובץ הנוכחי
@@ -256,29 +206,29 @@ function GuidelinesFile({ isSuper, helpUrl }) {
 
 export function ChoicesScreen() {
   const params = useParams();
-  const { me, catalog, typeName } = useSession();
+  const { me, typeName } = useSession();
 
   const unitId = toId(params.unitId);
   const bookingTypeId = toId(params.bookingTypeId);
   const isSuper = Boolean(me.is_super_admin);
   const administers = isSuper || ADMINISTERS.some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`));
-  const mayUploadGuidelines = isSuper || (me.permissions ?? []).some((permission) => GUIDELINES_COMMANDER.test(permission));
-  const typeRoute = (catalog.booking_types.find((type) => type.id === bookingTypeId)?.name ?? '').replaceAll('_', '-');
   const reload = useReloadChoices(bookingTypeId);
 
-  const selects = useQuery({
-    queryKey: keys.selectFields(unitId, bookingTypeId),
-    queryFn: ({ signal }) => selectsApi.fields(isSuper, unitId, typeRoute, signal),
-    enabled: administers && unitId > 0 && typeRoute !== '',
-  });
   const settings = useSettingsQuery(unitId, bookingTypeId, administers && unitId > 0);
 
-  const editableIds = useMemo(() => selectableIds(selects.data?.details), [selects.data]);
+  const canEditGuidelines = Boolean(settings.data?.can_edit_guidelines);
   const fields = useMemo(() => {
     const rows = settings.data?.form_fields ?? [];
     return [...rows]
       .sort((a, b) => a.position - b.position || a.id - b.id)
-      .map((row) => ({ id: row.id, label: fieldPath(row, rows), ownLabel: row.field_display_name, helpUrl: row.help_url ?? null }));
+      .map((row) => ({
+        id: row.id,
+        label: fieldPath(row, rows),
+        ownLabel: row.field_display_name,
+        helpUrl: row.help_url ?? null,
+        canRename: Boolean(row.can_rename),
+        canManageOptions: Boolean(row.can_manage_options),
+      }));
   }, [settings.data]);
 
   const [pickedId, setPickedId] = useState(null);
@@ -293,21 +243,18 @@ export function ChoicesScreen() {
     </Link>
   );
 
-  if (!unitId || !bookingTypeId || !typeRoute) return <Denied>הכתובת אינה תקינה.</Denied>;
+  if (!unitId || !bookingTypeId) return <Denied>הכתובת אינה תקינה.</Denied>;
   if (!administers) return <Denied>ניהול הבחירות שמור למנהל סוג הקריאה ביחידתו.</Denied>;
-
-  const loading = settings.isPending || selects.isPending;
-  const failed = settings.isError ? settings : selects.isError ? selects : null;
 
   return (
     <>
       <PageHead back={back} title={<span className="st-title"><DomainBadge bookingTypeId={bookingTypeId} />ניהול בחירות - {name}</span>} />
       <Card aria-label={`ניהול בחירות ${name}`} hint="שם שדה או אפשרות שמשתנים כאן משתקפים מיד בטופס פתיחת הקריאה">
-        {loading ? (
+        {settings.isPending ? (
           <div className="card-body"><Loading rows={6} /></div>
-        ) : failed ? (
+        ) : settings.isError ? (
           <div className="card-body">
-            <ErrorNotice error={failed.error} title="לא ניתן לטעון את שדות הטופס." onRetry={() => void failed.refetch()} />
+            <ErrorNotice error={settings.error} title="לא ניתן לטעון את שדות הטופס." onRetry={() => void settings.refetch()} />
           </div>
         ) : !fields.length ? (
           <EmptyState title="אין שדות בטופס של סוג קריאה זה" />
@@ -316,7 +263,7 @@ export function ChoicesScreen() {
             <SideNav
               className="st-opt-nav"
               label="שדות הטופס"
-              items={fields.map((field) => ({ id: field.id, label: field.label, meta: editableIds.has(field.id) ? 'אפשרויות' : undefined }))}
+              items={fields.map((field) => ({ id: field.id, label: field.label, meta: field.canManageOptions ? 'אפשרויות' : undefined }))}
               currentId={current?.id ?? null}
               onSelect={(id) => setPickedId(id)}
             />
@@ -324,25 +271,33 @@ export function ChoicesScreen() {
               <div className="ch-panel" key={current.id}>
                 <div className="ch-panel-head">
                   <h3>{current.label}</h3>
-                  <Button size="sm" icon="edit" onClick={() => setRenaming(current)} data-tip="שינוי שם השדה">
-                    שינוי שם
-                  </Button>
+                  {current.canRename ? (
+                    <Button size="sm" icon="edit" onClick={() => setRenaming(current)} data-tip="שינוי שם השדה">
+                      שינוי שם
+                    </Button>
+                  ) : null}
                 </div>
-                {editableIds.has(current.id) ? (
+                {current.canManageOptions ? (
                   <FieldChoices isSuper={isSuper} field={current} reload={reload} />
                 ) : (
                   <p className="small muted" style={{ margin: 0 }}>
-                    שדה זה אינו רשימת בחירה, ולכן אין בו אפשרויות לעריכה - אפשר לשנות את שמו בעברית.
+                    אפשרויות השדה הזה אינן נערכות במסך זה.
                   </p>
                 )}
-                {current.helpUrl && mayUploadGuidelines ? <GuidelinesFile isSuper={isSuper} helpUrl={current.helpUrl} /> : null}
+                {canEditGuidelines && current.helpUrl ? <GuidelinesFile isSuper={isSuper} helpUrl={current.helpUrl} /> : null}
               </div>
             ) : null}
           </div>
         )}
       </Card>
       {renaming ? (
-        <FieldLabelDialog isSuper={isSuper} field={{ id: renaming.id, label: renaming.ownLabel }} reload={reload} onClose={() => setRenaming(null)} />
+        <FieldLabelDialog
+          isSuper={isSuper}
+          field={{ id: renaming.id, label: renaming.ownLabel }}
+          others={fields.filter((field) => field.id !== renaming.id).map((field) => ({ field_display_name: field.ownLabel }))}
+          reload={reload}
+          onClose={() => setRenaming(null)}
+        />
       ) : null}
     </>
   );

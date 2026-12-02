@@ -65,7 +65,6 @@ export function FieldOptionsEditor({ unitId, bookingTypeId, settings, field, can
           nodes={tree}
           depth={0}
           canEdit={canEdit}
-          fieldTypes={settings.field_types}
           onEdit={(option) => setTarget({ option, parent: null })}
           onAddChild={(parent) => setTarget({ parent })}
           onRemove={(node) => void askRemove(node)}

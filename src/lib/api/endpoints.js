@@ -77,18 +77,8 @@ export const settingsApi = {
   saveSystemReferences: (bookingTypeId, details) =>
     send('put', `${APPROVER}/system-references`, { booking_type_id: bookingTypeId, details_values: details }),
 
-  createField: (unitId, bookingTypeId, body) =>
-    send('post', `${SUPER}/form-fields/${unitId}/${bookingTypeId}`, body),
-  updateField: (id, body) => send('put', `${SUPER}/form-fields/${id}`, body),
-  reorderFields: (unitId, bookingTypeId, ids) =>
-    send('put', `${SUPER}/form-fields/${unitId}/${bookingTypeId}/order`, { ids }),
-  removeField: (id, version) => send('delete', `${SUPER}/form-fields/${id}`, undefined, { params: version ? { version } : undefined }),
-  setFieldEditable: (id, editable, version) =>
-    send('put', `${SUPER}/form-fields/${id}/editable`, { editable, version }),
-
   saveOption: (formFieldId, body) => send('put', `${SUPER}/update-option/${formFieldId}`, body),
   removeOption: (formFieldId, optionId) => send('delete', `${SUPER}/remove-option/${formFieldId}`, { option_id: optionId }),
-  optionSiblings: (optionId, signal) => getData(`${SUPER}/get-siblings-options/${optionId}`, undefined, signal),
   saveStatement: (unitId, bookingTypeId, body) =>
     send('put', `${SUPER}/update-statement/${unitId}/${bookingTypeId}`, body),
 };

@@ -5,7 +5,7 @@ export const PERSONAL_NUMBER_MAX = 8;
 export const PHONE_LENGTH = 10;
 
 const NAME_CHARS = /^[א-ת'\-\s]+$/u;
-const PHONE = /^05\d{8}$/;
+const PHONE = /^(?:05\d|07[2-9]|0[23489])-?\d{7}$/;
 
 export function validateNewUser(input) {
   const errors = {};
@@ -17,7 +17,7 @@ export function validateNewUser(input) {
   if (!PERSONAL_NUMBER_PATTERN.test(input.personalNumber.trim())) errors.personalNumber = 'מספר אישי אינו תקין';
 
   const phone = input.phone.trim();
-  if (phone && !PHONE.test(phone)) errors.phone = 'מספר טלפון אינו תקין - יש להזין 10 ספרות המתחילות ב-05';
+  if (phone && !PHONE.test(phone)) errors.phone = 'מספר טלפון אינו תקין (נייד 05, קו 02/03/04/08/09 או 07)';
 
   return errors;
 }
@@ -27,7 +27,7 @@ export function digitsOnly(value, max) {
 }
 
 export function toNewUserBody(input, choice) {
-  const phone = input.phone.trim();
+  const phone = digitsOnly(input.phone, PHONE_LENGTH);
   return {
     personal_number: input.personalNumber.trim(),
     full_name: input.fullName.trim(),

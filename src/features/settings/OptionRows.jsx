@@ -4,8 +4,6 @@ import { AnimatedText } from '@/components/ui/AnimatedText';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chips';
 import { OPTION_FIELD_TYPES } from '@/lib/labels';
-import { fieldTypeName } from './fieldRules';
-import { FIELD_TYPE_TEXT } from './constants';
 
 function canHoldChildren(option) {
   if (option.is_input) return false;
@@ -13,21 +11,19 @@ function canHoldChildren(option) {
   return option.has_category;
 }
 
-export function OptionRows({ nodes, depth, canEdit, fieldTypes, onEdit, onAddChild, onRemove, lastRoot, removingId = null }) {
+export function OptionRows({ nodes, depth, canEdit, onEdit, onAddChild, onRemove, lastRoot, removingId = null }) {
   return (
     <>
       {nodes.map((node, index) => {
         const { option } = node;
         const isCategory = node.children.length > 0;
         const blocked = isCategory ? 'יש להסיר קודם את תתי האפשרויות' : lastRoot && depth === 0 ? 'שדה בחירה חייב לכלול לפחות אפשרות אחת' : '';
-        const typed = option.field_type_id != null && option.field_type_id !== FIELD_TYPE_TEXT;
         return (
           <div key={option.id}>
             <div className={`st-opt${isCategory ? ' cat' : ''}${removingId === option.id ? ' leaving' : ''}`} style={{ '--depth': depth, '--i': Math.min(index, 12) }}>
               <span className="name"><AnimatedText>{option.name}</AnimatedText></span>
               {option.code ? <Chip tone="info" title="הקוד הקבוע של האפשרות"><span className="ltr">{option.code}</span></Chip> : null}
               {option.is_input ? <Chip tone="acc">הזנת ערך</Chip> : null}
-              {typed ? <Chip>{fieldTypeName(option.field_type_id, fieldTypes)}</Chip> : null}
               {isCategory ? <Chip>{node.children.length} תתי-אפשרויות</Chip> : null}
               {canEdit ? (
                 <span className="st-actions">
@@ -40,7 +36,7 @@ export function OptionRows({ nodes, depth, canEdit, fieldTypes, onEdit, onAddChi
               ) : null}
             </div>
             {isCategory ? (
-              <OptionRows nodes={node.children} depth={depth + 1} canEdit={canEdit} fieldTypes={fieldTypes} onEdit={onEdit} onAddChild={onAddChild} onRemove={onRemove} lastRoot={false} removingId={removingId} />
+              <OptionRows nodes={node.children} depth={depth + 1} canEdit={canEdit} onEdit={onEdit} onAddChild={onAddChild} onRemove={onRemove} lastRoot={false} removingId={removingId} />
             ) : null}
           </div>
         );

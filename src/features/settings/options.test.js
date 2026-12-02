@@ -19,8 +19,6 @@ function field(id, type, parent = null) {
     version: 1,
     used_by: 0,
     is_custom: false,
-    can_change_type: false,
-    can_remove: false,
   };
 }
 

@@ -28,28 +28,3 @@ export function buildFieldTree(fields) {
 export function flattenNode(node) {
   return [node, ...node.children.flatMap(flattenNode)];
 }
-
-export function standAloneIds(fields) {
-  return fields
-    .filter((field) => field.parent_id === null)
-    .sort(byPosition)
-    .map((field) => field.id);
-}
-
-export function moveItem(items, from, to) {
-  const next = [...items];
-  if (from < 0 || from >= next.length || to < 0 || to >= next.length || from === to) return next;
-  const [moved] = next.splice(from, 1);
-  next.splice(to, 0, moved);
-  return next;
-}
-
-export function applyOrder(fields, orderedIds) {
-  const place = new Map(orderedIds.map((id, index) => [id, index]));
-  return fields.map((field) => (place.has(field.id) ? { ...field, position: place.get(field.id) } : field));
-}
-
-export function isCompleteOrder(fields, orderedIds) {
-  const expected = standAloneIds(fields);
-  return expected.length === orderedIds.length && [...expected].sort((a, b) => a - b).join() === [...orderedIds].sort((a, b) => a - b).join();
-}

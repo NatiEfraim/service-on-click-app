@@ -1,18 +1,14 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { Select } from '@/components/ui/Select';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
-import { Seg } from '@/components/ui/Controls';
 import { FormDialog } from '@/components/ui/FormDialog';
+import { Switch } from '@/components/ui/Switch';
 import { settingsApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 
-import { OPTION_FIELD_TYPES } from '@/lib/labels';
-import { FIELD_TYPE_NUMBER, FIELD_TYPE_TEXT, INPUT_TYPES } from './constants';
 import { optionCodeError, optionNameError } from './fieldRules';
 import { useReloadSettings } from './useSettings';
 
@@ -21,40 +17,17 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
   const ids = useId();
   const { option, parent } = target;
 
-  const known = option?.field_type_id ?? null;
-  const lookup = useQuery({
-    queryKey: ['option-type', option?.id],
-    queryFn: ({ signal }) => settingsApi.optionSiblings(option.id, signal),
-    enabled: Boolean(option) && known === null,
-    staleTime: 60_000,
-  });
-  const loadedType = known ?? lookup.data?.siblings.find((sibling) => sibling.option_id === option?.id)?.field_type_id ?? null;
-
   const [name, setName] = useState(option?.name ?? '');
-  const [kind, setKind] = useState(option?.is_input ? 'input' : 'choice');
-  const [typeId, setTypeId] = useState(known);
   const [code, setCode] = useState(option?.code ?? '');
+  const [isCategory, setIsCategory] = useState(false);
   const [extras, setExtras] = useState([]);
   const [problem, setProblem] = useState('');
   const [codeProblem, setCodeProblem] = useState('');
   const { a11y, error: fieldError } = fieldErrors(ids, { name: problem, code: codeProblem });
   const [error, setError] = useState('');
   const savedCode = option?.code ?? '';
-
-  const [seenType, setSeenType] = useState(loadedType);
-  if (loadedType !== seenType) {
-    setSeenType(loadedType);
-    if (typeId === null && loadedType !== null) {
-      setTypeId(loadedType);
-      if (loadedType === FIELD_TYPE_NUMBER) setKind('input');
-    }
-  }
-
-  const types = settings.field_types.filter((type) => (kind === 'input' ? INPUT_TYPES.includes(type.id) : type.id !== FIELD_TYPE_NUMBER));
-  const chosen = typeId !== null && types.some((type) => type.id === typeId) ? typeId : (types.find((type) => type.id === FIELD_TYPE_TEXT)?.id ?? types[0]?.id ?? null);
-  const isList = chosen !== null && OPTION_FIELD_TYPES.includes(chosen);
-  const offerExtras = !option && kind === 'choice' && isList;
   const codeChanged = code.trim() !== savedCode;
+  const offerExtras = !option && isCategory;
 
   const mutation = useSaveMutation({
     mutationFn: async () => {
@@ -62,15 +35,13 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
         ...(option ? { option_id: option.id } : {}),
         option_name: name.trim(),
         parent_option_id: parent?.id ?? option?.parent_id ?? null,
-        has_category: isList || Boolean(option?.has_category),
-        field_type_id: chosen,
-        is_input: kind === 'input',
+        has_category: option ? Boolean(option.has_category) : isCategory,
         ...(codeChanged || (!option && code.trim()) ? { code: code.trim() } : {}),
       });
       const savedId = saved.data?.option_id;
       if (offerExtras && savedId) {
         for (const extra of extras.map((value) => value.trim()).filter(Boolean)) {
-          await settingsApi.saveOption(field.id, { option_name: extra, parent_option_id: savedId, has_category: false, field_type_id: FIELD_TYPE_TEXT, is_input: false });
+          await settingsApi.saveOption(field.id, { option_name: extra, parent_option_id: savedId, has_category: false });
         }
       }
     },
@@ -82,8 +53,10 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
   });
 
   function submit() {
-    const unchanged = option && name.trim() === option.name && chosen === loadedType && (kind === 'input') === Boolean(option.is_input) && !codeChanged;
-    const found = unchanged ? 'לא בוצע שינוי.' : optionNameError(name, siblings) ?? extras.map((extra, index) => (extra.trim() ? optionNameError(extra, extras.filter((_, other) => other !== index)) : null)).find(Boolean) ?? null;
+    const unchanged = option && name.trim() === option.name && !codeChanged;
+    const found = unchanged
+      ? 'לא בוצע שינוי.'
+      : optionNameError(name, siblings) ?? extras.map((extra, index) => (extra.trim() ? optionNameError(extra, extras.filter((_, other) => other !== index)) : null)).find(Boolean) ?? null;
     const codeFound = optionCodeError(code, requireCode && !option);
     setProblem(found ?? '');
     setCodeProblem(codeFound ?? '');
@@ -96,11 +69,10 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
 
   return (
     <FormDialog
-      dirty={name.trim() !== (option?.name ?? '').trim() || kind !== (option?.is_input ? 'input' : 'choice') || extras.some((extra) => extra.trim() !== '') || (typeId !== null && typeId !== loadedType) || codeChanged}
+      dirty={name.trim() !== (option?.name ?? '').trim() || codeChanged || (!option && isCategory) || extras.some((extra) => extra.trim() !== '')}
       title={option ? 'עריכת אפשרות' : 'אפשרות חדשה'}
       onClose={onClose}
       busy={mutation.isPending}
-      submitDisabled={Boolean(option) && lookup.isPending && known === null}
       onSubmit={submit}
     >
       <p className="small muted" style={{ margin: 0 }}>{where}</p>
@@ -120,25 +92,15 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
           }}
         />
       </Field>
+      {fieldError('name')}
 
-      <Field as="div" label="סוג האפשרות">
-        <Seg
-          label="סוג האפשרות"
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: 'choice', label: 'בחירה' },
-            { value: 'input', label: 'הזנת ערך' },
-          ]}
-        />
-      </Field>
-
-      <Field label="סוג שדה">
-        <Select className="input" value={chosen ?? ''} onChange={(event) => setTypeId(Number(event.target.value))} options={types} />
-      </Field>
-      <p className="small muted" style={{ margin: 0 }}>
-        {kind === 'input' ? 'המבקש יקליד ערך במקום לבחור.' : isList ? 'אפשרות מסוג רשימה מכילה תתי-אפשרויות משלה.' : 'אפשרות רגילה לבחירה.'}
-      </p>
+      {option?.has_category ? (
+        <p className="small muted" style={{ margin: 0 }}>אפשרות זו מכילה תתי-אפשרויות.</p>
+      ) : !option ? (
+        <Switch checked={isCategory} onChange={setIsCategory} hint="אפשרות מסוג קטגוריה מכילה תתי-אפשרויות משלה.">
+          אפשרות זו מכילה תתי-אפשרויות
+        </Switch>
+      ) : null}
 
       <Field label={requireCode && !option ? 'קוד (חובה בשדה זה)' : 'קוד (רשות)'}>
         <input
@@ -185,7 +147,6 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
         </div>
       ) : null}
 
-      {fieldError('name')}
       <p className="small muted" style={{ margin: 0 }}>
         השינוי נשמר מיד ונרשם בהיסטוריית השינויים.
       </p>

@@ -23,9 +23,17 @@ describe('validateNewUser', () => {
     expect(validateNewUser({ ...valid, personalNumber: '99900a1' }).personalNumber).toBe('מספר אישי אינו תקין');
   });
 
-  it('refuses a phone that does not start with 05 and have 10 digits', () => {
-    expect(validateNewUser({ ...valid, phone: '0612345678' }).phone).toContain('05');
-    expect(validateNewUser({ ...valid, phone: '054123456' }).phone).toContain('05');
+  it('accepts a mobile, landline or 07X number, with or without a hyphen', () => {
+    for (const phone of ['0543524993', '054-3524993', '037368839', '03-7368839', '0722345678', '072-2345678']) {
+      expect(validateNewUser({ ...valid, phone })).toEqual({});
+    }
+  });
+
+  it('refuses a number that cannot be an Israeli phone', () => {
+    expect(validateNewUser({ ...valid, phone: '0612345678' }).phone).toBeTruthy();
+    expect(validateNewUser({ ...valid, phone: '054123456' }).phone).toBeTruthy();
+    expect(validateNewUser({ ...valid, phone: '+1-279-774-7366' }).phone).toBeTruthy();
+    expect(validateNewUser({ ...valid, phone: '(754) 825-1913' }).phone).toBeTruthy();
   });
 });
 
@@ -51,6 +59,11 @@ describe('toNewUserBody', () => {
       unit_id: 1,
       department_id: 4,
     });
+  });
+
+  it('sends the phone as plain digits, dropping a hyphen', () => {
+    expect(toNewUserBody({ ...valid, phone: '054-3524993' }, { departmentId: null }).phone).toBe('0543524993');
+    expect(toNewUserBody({ ...valid, phone: '03-7368839' }, { departmentId: null }).phone).toBe('037368839');
   });
 });
 

@@ -10,8 +10,7 @@ import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { buildOptionTree, choiceFields, countOptions } from './options';
 import { FieldOptionsEditor } from './FieldOptionsEditor';
 
-export function OptionsTab({ unitId, bookingTypeId, settings, editable = false }) {
-  const canEdit = editable && Boolean(settings.can_edit_global);
+export function OptionsTab({ unitId, bookingTypeId, settings }) {
   const search = useSearchParams();
   const setParams = useSetSearchParams();
 
@@ -42,6 +41,7 @@ export function OptionsTab({ unitId, bookingTypeId, settings, editable = false }
 
   if (!current) return <EmptyState title="אין שדות בחירה בטופס זה" />;
 
+  const canEdit = Boolean(shown.can_manage_options);
   const select = (id) => setParams({ field: String(id) });
 
   const shownSubs = subFields(shown.id);
