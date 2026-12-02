@@ -268,7 +268,6 @@ export function RequestForm({ found, onHome, onDone }) {
                     <label htmlFor={props.id}>
                       {field.label}
                       {field.required ? <span className="req" aria-hidden> *</span> : null}
-                      {isLocked ? <span className="rq-sap">נתון נגזר מהמערכת SAP</span> : null}
                       {field.helpUrl ? (
                         <a
                           className="rq-help"
