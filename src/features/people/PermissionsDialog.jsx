@@ -46,8 +46,10 @@ class SaveFailure extends Error {
 
 function successMessage(saved) {
   const roles = saved.includes('roles') || saved.includes('admin');
-  if (roles && saved.includes('department')) return 'הפרטים עודכנו. שינוי ההרשאות נרשם בהיסטוריית השינויים.';
+  const org = saved.includes('unit') || saved.includes('department');
+  if (roles && org) return 'הפרטים עודכנו. שינוי ההרשאות נרשם בהיסטוריית השינויים.';
   if (roles) return 'ההרשאות עודכנו ונרשמו בהיסטוריית השינויים.';
+  if (saved.includes('unit')) return 'שיוך היחידה עודכן.';
   return 'שיוך המחלקה עודכן.';
 }
 
@@ -91,6 +93,7 @@ export function PermissionsDialog({ target, onClose }) {
     setFormError('');
   };
   const [departmentEdit, setDepartmentEdit] = useState(null);
+  const [unitEdit, setUnitEdit] = useState(null);
   const [reason, setReason] = useState('');
   const [reasonProblem, setReasonProblem] = useState('');
   const [formError, setFormError] = useState('');
@@ -116,26 +119,55 @@ export function PermissionsDialog({ target, onClose }) {
   const changed = new Set(changes.map((change) => cellKey(change.role, change.bookingTypeId)));
 
   const approverUser = approver.data?.user ?? null;
-  const unitId = personData?.unit_id ?? approverUser?.unit_id ?? null;
-  const currentDepartment = personData?.department_id ?? approverUser?.department_id ?? null;
+  const adminUser = admin.data?.user ?? null;
+  const canEditUnit = Boolean(admin.data?.can_edit_unit);
+  const units = admin.data?.units ?? [];
+
+  const currentUnitId = personData?.unit_id ?? approverUser?.unit_id ?? adminUser?.unit_id ?? null;
+  const currentDepartment = personData?.department_id ?? approverUser?.department_id ?? adminUser?.department_id ?? null;
+
+  const chosenUnitId = !canEditUnit || unitEdit === null ? currentUnitId : Number(unitEdit);
+  const unitChanged = canEditUnit && chosenUnitId !== currentUnitId;
+
+  const departmentsOf = (unitId) => {
+    if (unitId === null) return [];
+    if (canEditUnit) {
+      const unit = units.find((item) => item.id === unitId);
+      return (unit?.departments ?? []).map((department) => {
+        const known = catalog.departments?.find((entry) => entry.id === department.id);
+        return { id: department.id, name: department.name, is_shared: known?.is_shared, is_active: known?.is_active };
+      });
+    }
+    return catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
+  };
+
   const chosenDepartment = departmentEdit === null ? currentDepartment : departmentEdit === '' ? null : Number(departmentEdit);
-  const departmentChanged = departmentEdit !== null && chosenDepartment !== currentDepartment;
-  const changeCount = changes.length + (departmentChanged ? 1 : 0);
+  const departmentChanged = chosenDepartment !== currentDepartment;
+  const orgChanged = unitChanged || departmentChanged;
+  const changeCount = changes.length + (orgChanged ? 1 : 0);
 
   const requiredRoles = useMemo(() => departmentRequiredRoles(approver.data), [approver.data]);
   const officerAfterSave = matrix ? needsDepartment(matrix, edits, requiredRoles) : false;
 
-  const departments = unitId === null ? [] : catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
+  const departments = departmentsOf(chosenUnitId);
   const knowsShared = departments.some((department) => department.is_shared !== undefined);
   const options = officerAfterSave && knowsShared ? departments.filter((department) => department.is_shared) : departments;
   const currentOutside =
-    currentDepartment !== null && !options.some((department) => department.id === currentDepartment)
+    !unitChanged && currentDepartment !== null && !options.some((department) => department.id === currentDepartment)
       ? {
           id: currentDepartment,
-          name: personData?.department_name ?? approverUser?.department_name ?? departmentName(currentDepartment) ?? 'מחלקה',
+          name: personData?.department_name ?? approverUser?.department_name ?? adminUser?.department_name ?? departmentName(currentDepartment) ?? 'מחלקה',
           why: departments.some((department) => department.id === currentDepartment) ? 'לא מוכרת לאפליקציה' : 'מושבתת',
         }
       : null;
+
+  const selectUnit = (value) => {
+    setUnitEdit(value);
+    const list = departmentsOf(Number(value));
+    const keep = chosenDepartment !== null && list.some((department) => department.id === chosenDepartment);
+    setDepartmentEdit(keep ? String(chosenDepartment) : '');
+    setFormError('');
+  };
 
   async function reload() {
     await Promise.all([person.refetch(), approver.refetch(), me.is_super_admin ? admin.refetch() : Promise.resolve()]);
@@ -145,9 +177,15 @@ export function PermissionsDialog({ target, onClose }) {
     mutationFn: async (plan) => {
       const saved = [];
       try {
-        const withGrant = plan.officer && plan.department !== undefined && plan.department !== null && plan.approver.length > 0;
+        const unitFirst = plan.unit && plan.unit.departmentId !== null;
+        const unitLast = plan.unit && plan.unit.departmentId === null;
+        const withGrant = !plan.unit && plan.officer && plan.department !== undefined && plan.department !== null && plan.approver.length > 0;
 
-        if (plan.department !== undefined && plan.department !== null && !withGrant) {
+        if (unitFirst) {
+          await peopleApi.setUnit(target.uuid, plan.unit.unitId, plan.unit.departmentId);
+          saved.push('unit');
+        }
+        if (!plan.unit && plan.department !== undefined && plan.department !== null && !withGrant) {
           await peopleApi.setDepartment(target.uuid, plan.department);
           saved.push('department');
         }
@@ -165,7 +203,11 @@ export function PermissionsDialog({ target, onClose }) {
           await peopleApi.assignAdmin({ uuid: target.uuid, reason: plan.reason, role_assignments: plan.admin });
           saved.push('admin');
         }
-        if (plan.department === null) {
+        if (unitLast) {
+          await peopleApi.setUnit(target.uuid, plan.unit.unitId, plan.unit.departmentId);
+          saved.push('unit');
+        }
+        if (!plan.unit && plan.department === null) {
           await peopleApi.setDepartment(target.uuid, null);
           saved.push('department');
         }
@@ -206,7 +248,7 @@ export function PermissionsDialog({ target, onClose }) {
     const permissionsChange = changes.length > 0;
     const problem = reasonError(reason, permissionsChange);
     setReasonProblem(problem ?? '');
-    if (!permissionsChange && !departmentChanged) {
+    if (!permissionsChange && !orgChanged) {
       setFormError('לא בוצע שינוי.');
       return;
     }
@@ -222,7 +264,8 @@ export function PermissionsDialog({ target, onClose }) {
     }
     if (problem) return;
     mutation.mutate({
-      department: departmentChanged ? chosenDepartment : undefined,
+      unit: canEditUnit && orgChanged ? { unitId: chosenUnitId, departmentId: chosenDepartment } : null,
+      department: !canEditUnit && departmentChanged ? chosenDepartment : undefined,
       officer: officerAfterSave,
       approver: approverAssignments(matrix, edits),
       admin: adminAssignments(matrix, edits),
@@ -272,7 +315,7 @@ export function PermissionsDialog({ target, onClose }) {
 
   return (
     <FormDialog
-      dirty={changes.length > 0 || (departmentEdit !== null && departmentEdit !== (currentDepartment === null ? '' : String(currentDepartment))) || reason.trim() !== ''}
+      dirty={changes.length > 0 || orgChanged || reason.trim() !== ''}
       title={`הרשאות: ${displayName}`}
       wide
       onClose={onClose}
@@ -306,6 +349,18 @@ export function PermissionsDialog({ target, onClose }) {
               </span>
             </div>
             {SHOW_DEPARTMENTS ? (
+            <>
+            {canEditUnit ? (
+            <Field label="יחידה">
+              <Select
+                className="input"
+                options={units}
+                value={unitEdit ?? (currentUnitId === null ? '' : String(currentUnitId))}
+                disabled={busy}
+                onChange={(event) => selectUnit(event.target.value)}
+              />
+            </Field>
+            ) : null}
             <Field label={officerAfterSave ? 'מחלקה (חובה לרמ"ד תו"ב)' : 'מחלקה'}>
               <Select
                 className="input"
@@ -338,6 +393,7 @@ export function PermissionsDialog({ target, onClose }) {
                 ))}
               </Select>
             </Field>
+            </>
             ) : null}
           </div>
 

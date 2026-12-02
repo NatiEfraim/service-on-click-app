@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { Logo } from '@/components/layout/Logo';
+import { StartupLoading } from '@/components/ui/StartupLoading';
 import { ApiError } from '@/lib/api/client';
 import { authApi } from '@/lib/api/endpoints';
 import { APP_NAME, DEV_LOGIN, LOGIN_URL } from '@/lib/config';
@@ -22,6 +23,10 @@ export function LoginForm() {
   const { state: adfsState, error: adfsError } = useAdfsLogin(() => {
     window.location.assign(safeNext(new URLSearchParams(window.location.search).get('next'), window.location.origin));
   });
+
+  if (adfsState === 'signing-in' || (adfsState === 'waiting' && !DEV_LOGIN)) {
+    return <StartupLoading />;
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -84,12 +89,6 @@ export function LoginForm() {
         ) : (
           <div style={{ display: 'grid', gap: 14 }}>
             <h1>התחברות</h1>
-            {adfsState === 'waiting' && (
-              <p className="login-hint">ממתין לאימות ADFS...</p>
-            )}
-            {adfsState === 'signing-in' && (
-              <p className="login-hint">מתחבר...</p>
-            )}
             {(adfsState === 'failed' || adfsError) && (
               <Notice tone="warn">{adfsError || 'ההתחברות נכשלה. נסו שוב.'}</Notice>
             )}

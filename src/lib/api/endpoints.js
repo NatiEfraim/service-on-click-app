@@ -127,6 +127,8 @@ export const peopleApi = {
   assignAdmin: (body) => send('post', `${SUPER}/assign-admin-role`, body),
   setDepartment: (userUuid, departmentId) =>
     send('put', `${ADMIN}/users/${userUuid}/department`, { department_id: departmentId }),
+  setUnit: (userUuid, unitId, departmentId) =>
+    send('put', `${SUPER}/users/${userUuid}/unit`, { unit_id: unitId, department_id: departmentId }),
 };
 
 export const orgApi = {
