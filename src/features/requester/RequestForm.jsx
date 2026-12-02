@@ -133,7 +133,7 @@ export function RequestForm({ found, onHome, onDone }) {
         setValues((previous) => ({ ...previous, ...Object.fromEntries(filled.map(({ field, value }) => [field.id, value])) }));
         const lockedNow = filled.filter(({ field }) => field.autofillLocked).map(({ field }) => field.id);
         setLocked(new Set(lockedNow));
-        setLookup({ state: 'found', message: lockedNow.length ? 'הפרטים אותרו ומולאו בטופס; מה שמולא מהמאגר נעול, ואת השאר ניתן לתקן לפני השליחה.' : 'הפרטים אותרו ומולאו בטופס; ניתן לתקן אותם לפני השליחה.' });
+        setLookup({ state: 'found', message: '' });
         // found, but ותיקן sent no rank (the column not configured, or it has none for this person): say so under דרגה
         const rank = data.person.rank;
         setRankMissing(fields.some((field) => field.autofillKey === 'rank') && (rank === null || rank === undefined || rank === ''));
@@ -312,7 +312,7 @@ export function RequestForm({ found, onHome, onDone }) {
                   ...(lengthCap ? { maxLength: lengthCap } : {}),
                   ...(rule?.digits ? { inputMode: 'numeric' } : {}),
                   ...(rule?.digits || rule?.ltr ? { dir: 'ltr' } : {}),
-                  ...(isLocked ? { readOnly: true, 'aria-readonly': true, 'aria-describedby': `rq-${field.id}-lock` } : {}),
+                  ...(isLocked ? { readOnly: true, 'aria-readonly': true } : {}),
                 };
                 return (
                   <div
@@ -323,8 +323,7 @@ export function RequestForm({ found, onHome, onDone }) {
                     <label htmlFor={props.id}>
                       {field.label}
                       {field.required ? <span className="req" aria-hidden> *</span> : null}
-                      {/* filled from the registry by the ID number: marked, and read only */}
-                      {isLocked ? <span id={`rq-${field.id}-lock`} className="rq-lock" data-tip="מולא מהמאגר לפי המספר האישי ואינו ניתן לעריכה">מולא מהמאגר</span> : null}
+                      {isLocked ? <span className="rq-sap">נתון נגזר מהמערכת SAP</span> : null}
                       {/* the guidelines behind the field (the infosec guidelines of a new user), in a popup; the
                           anchor never navigates itself - a relative help_url is the API's and must carry the login */}
                       {field.helpUrl ? (
@@ -393,8 +392,8 @@ export function RequestForm({ found, onHome, onDone }) {
                     <Fold show={Boolean(error)}>
                       <span className="rq-err">{error}</span>
                     </Fold>
-                    {/* what the person lookup said: found and filled, not found, or not available right now */}
-                    <Fold show={isLookup && lookup.state !== 'idle'}>
+                    {/* what the person lookup said: searching, not found, or not available right now */}
+                    <Fold show={isLookup && lookup.state !== 'idle' && lookup.state !== 'found'}>
                       <span className={`rq-lookup ${lookup.state}`} aria-live="polite">{lookup.message}</span>
                     </Fold>
                     {/* the person was found but ותיקן carries no rank: the word under דרגה, until a rank is typed */}
