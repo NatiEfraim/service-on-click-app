@@ -18,6 +18,15 @@
 .ppl-head .who span { font-size: 13px; color: var(--mute); }
 .ppl-head .field { min-width: 200px; }
 
+@supports (appearance: base-select) {
+  .ppl-head select.input::picker(select) {
+    position-area: block-end span-left;
+    position-try-fallbacks: flip-block;
+    min-inline-size: anchor-size(width);
+    max-inline-size: anchor-size(width);
+  }
+}
+
 .ppl-matrix-wrap { border: 1px solid var(--line); border-radius: var(--r-sm); overflow-x: auto; }
 .ppl-matrix { margin: 0; }
 .ppl-matrix .ppl-c { text-align: center; }
