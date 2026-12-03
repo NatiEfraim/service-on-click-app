@@ -10,6 +10,7 @@ import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { ApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
+import { MOBILE_PHONE_HINT } from '@/lib/mobileSync';
 import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
 import { useDebounced } from '@/lib/useDebounced';
 
@@ -173,6 +174,7 @@ export function NewUserDialog({ onClose, onCreated }) {
                 {...a11y('phone')}
               />
             </Field>
+            <span className="small muted">{MOBILE_PHONE_HINT}</span>
             {fieldError('phone')}
           </div>
         </div>

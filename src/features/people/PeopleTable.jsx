@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chips';
 import { initials } from '@/lib/format';
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
+import { MOBILE_REACH_LABEL, MOBILE_REACH_TIP, mobileReachGap } from '@/lib/mobileSync';
 import { useSession } from '@/providers/SessionProvider';
 import { grantChip, holdsControlOfficer } from './permissions';
 
@@ -49,6 +50,7 @@ export function PeopleTable({ rows, onOpen }) {
           {rows.map((row) => {
             const label = row.name ?? `ת״ז ${row.personalId ?? ''}`.trim();
             const officer = holdsControlOfficer(row.grants);
+            const reachGap = mobileReachGap(row);
             return (
               <tr key={row.uuid} className="clk" onClick={() => onOpen(row)}>
                 <td>
@@ -99,6 +101,11 @@ export function PeopleTable({ rows, onOpen }) {
                         </Chip>
                       );
                     })}
+                    {reachGap ? (
+                      <Chip tone="warn" title={MOBILE_REACH_TIP[reachGap]}>
+                        {MOBILE_REACH_LABEL}
+                      </Chip>
+                    ) : null}
                     {!row.isSuperAdmin && row.grants.length === 0 ? <span className="muted small">ללא תפקיד</span> : null}
                   </div>
                 </td>

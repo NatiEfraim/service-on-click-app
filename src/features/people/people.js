@@ -33,7 +33,7 @@ export function compareByName(a, b) {
   return NAME_COLLATOR.compare(a.name, b.name);
 }
 
-const holderRow = (row, phone, grants) => ({
+const holderRow = (row, grants, phone) => ({
   uuid: row.uuid,
   name: row.full_name,
   personalNumber: row.personal_number,
@@ -49,7 +49,7 @@ export function mergeRoleHolders(approvers, admins) {
   const people = new Map();
 
   for (const row of approvers) {
-    people.set(row.uuid, holderRow(row, row.phone, grantsFromApprover(row)));
+    people.set(row.uuid, holderRow(row, grantsFromApprover(row), row.phone));
   }
 
   for (const row of admins) {
@@ -57,7 +57,7 @@ export function mergeRoleHolders(approvers, admins) {
     if (existing) {
       if (!existing.grants.some((grant) => grant.role === 'commander')) existing.grants = [commanderGrant(), ...existing.grants];
     } else {
-      people.set(row.uuid, holderRow(row, null, [commanderGrant()]));
+      people.set(row.uuid, holderRow(row, [commanderGrant()]));
     }
   }
 
@@ -107,9 +107,9 @@ export async function attachCommanderGrants(rows, loadUser) {
     const record = records[index];
     if (!record?.permissions) return;
     const exact = grantsFromPermissionNames(record.permissions.map((permission) => permission.name)).filter((grant) => grant.role !== 'user');
-    if (exact.length) named.set(row.uuid, exact);
+    if (exact.length) named.set(row.uuid, { grants: exact, phone: record.phone });
   });
-  return rows.map((row) => (named.has(row.uuid) ? { ...row, grants: named.get(row.uuid) } : row));
+  return rows.map((row) => (named.has(row.uuid) ? { ...row, ...named.get(row.uuid) } : row));
 }
 
 export async function loadAllPages(

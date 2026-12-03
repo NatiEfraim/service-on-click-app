@@ -85,6 +85,12 @@ describe('mergeRoleHolders', () => {
     expect(rows.find((row) => row.uuid === '1')?.affiliation).toBeNull();
   });
 
+  it('carries the phone of a get-approvers row and leaves it unknown for a commanders-list row', () => {
+    const rows = mergeRoleHolders([{ ...approver('2', 'דניאל', [['approver', 1]]), phone: '0531234567' }], [admin('1', 'נתנאל')]);
+    expect(rows.find((row) => row.uuid === '2')?.phone).toBe('0531234567');
+    expect(rows.find((row) => row.uuid === '1')?.phone).toBeUndefined();
+  });
+
   it('keeps the department of a get-approvers row (the list carries it; the commanders list does not)', () => {
     const rows = mergeRoleHolders(
       [{ ...approver('2', 'דניאל', [['transportation_control_officer', 8]]), department_id: 5, department_name: 'לי"ד' }],
@@ -108,6 +114,14 @@ describe('attachCommanderGrants', () => {
     expect(named.find((row) => row.uuid === '2')?.grants).toEqual([{ role: 'admin_ict', bookingTypeIds: [20, 21] }]);
     expect(named.find((row) => row.uuid === '3')?.grants.map((grant) => grant.role)).toEqual(['commander', 'vice_approver']);
     expect(named).not.toBe(rows);
+  });
+
+  it('takes the phone off the record it already read, which the commanders list does not carry', async () => {
+    const named = await attachCommanderGrants(rows, async (row) => records[row.uuid] ?? null);
+    expect(named.find((row) => row.uuid === '1')?.phone).toBe('0535215312');
+    expect(named.find((row) => row.uuid === '3')?.phone).toBeNull();
+    const unread = await attachCommanderGrants(rows, async () => null);
+    expect(unread.find((row) => row.uuid === '1')?.phone).toBeUndefined();
   });
 
   it('reads nothing when the list is too long, or when a lookup fails', async () => {
