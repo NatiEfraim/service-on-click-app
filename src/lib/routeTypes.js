@@ -31,6 +31,7 @@ const ROLE = {
   department_security_officer: { id: 103, name: 'department_security_officer', label: 'קב"ט מחלקתי' },
   interview_coordinator: { id: 104, name: 'interview_coordinator', label: 'מתאם תחקיר' },
   admin_ict: { id: 152, name: 'admin_ict', label: 'מפקד תקשוב' },
+  admin_infosec: { id: 102, name: 'admin_infosec', label: 'מפקד ביטחון מידע' },
 };
 
 const CLEARANCE_STEPS = [
@@ -105,7 +106,7 @@ const FALLBACK_ROUTES = {
     steps: CLEARANCE_STEPS,
     requester_role: ROLE.department_security_officer,
     owner_role: ROLE.infosec_officer,
-    roles: [ROLE.infosec_officer, ROLE.interview_coordinator],
+    roles: [ROLE.infosec_officer, ROLE.interview_coordinator, ROLE.admin_infosec],
     assignment: { statuses: [101, 102, 103, 104], assigners: ['infosec_officer'], candidates: ['interview_coordinator', 'infosec_officer'], self: ['interview_coordinator'] },
   },
   ...Object.fromEntries(ICT_ROUTE_TYPES.map((id) => [id, ICT_GATED_TYPES.includes(id) ? GATED_DESK_ROUTE : SERVICE_DESK_ROUTE])),

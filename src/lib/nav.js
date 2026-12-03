@@ -3,11 +3,11 @@ import { ICT_GATED_TYPES } from '@/lib/routeTypes';
 import { isTopicType } from '@/lib/topicTypes';
 
 export function canAct(me) {
-  return me.is_super_admin || me.permissions.some((permission) => /^(admin|admin_ict|approver|vice_approver|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_\d+$/.test(permission));
+  return me.is_super_admin || me.permissions.some((permission) => /^(admin|admin_ict|admin_infosec|approver|vice_approver|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_\d+$/.test(permission));
 }
 
 export function isCommander(me) {
-  return Boolean(me.is_admin || me.is_ict_admin);
+  return Boolean(me.is_admin || me.is_ict_admin || me.is_infosec_admin);
 }
 
 export function can(me, capability) {
@@ -25,7 +25,7 @@ export function commandedTypeIds(me) {
     .filter(Boolean)
     .map((match) => Number(match[1]))
     .filter((id) => !ICT_GATED_TYPES.includes(id));
-  return [...new Set([...ids.filter((id) => !isTopicType(id)), ...officer])];
+  return [...new Set([...(me.commanded_booking_types ?? []).map(Number), ...ids.filter((id) => !isTopicType(id)), ...officer])];
 }
 
 export function canOpenDomains(me) {

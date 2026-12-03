@@ -150,7 +150,6 @@ const INPUT_RULES = {
   first_name: { letters: true },
   last_name: { letters: true },
   department: { letters: true },
-  branch: { letters: true },
   section: { letters: true },
   role: { letters: true },
   rank: { letters: true },

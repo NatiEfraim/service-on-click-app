@@ -70,9 +70,10 @@ export const ROLE_NAME = {
   infosec_officer: 'קצין ביטחון מידע',
   ict_handler: 'מנהל תקשוב',
   admin_ict: 'מפקד תקשוב',
+  admin_infosec: 'מפקד ביטחון מידע',
   department_security_officer: 'קב"ט מחלקתי',
   interview_coordinator: 'מתאם תחקיר',
-  commander: 'מפקד מחנה / מפקד תקשוב',
+  commander: 'מפקד מחנה / תקשוב / ביטחון מידע',
   user: 'משתמש',
 };
 

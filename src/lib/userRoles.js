@@ -4,6 +4,7 @@ const RANK = [
   'super_admin',
   'admin',
   'admin_ict',
+  'admin_infosec',
   'infosec_officer',
   'approver',
   'transportation_control_officer',

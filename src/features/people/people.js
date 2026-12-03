@@ -1,6 +1,6 @@
 import { grantsFromApprover, grantsFromPermissionNames } from './permissions';
 import { ICT_ROUTE_TYPES } from '@/lib/routeTypes';
-import { isTopicType } from '@/lib/topicTypes';
+import { INFOSEC_TYPES, isTopicType } from '@/lib/topicTypes';
 
 export const PAGE_SIZE = 20;
 
@@ -39,7 +39,7 @@ const holderRow = (row, phone, grants) => ({
   personalNumber: row.personal_number,
   personalId: null,
   phone,
-  affiliation: null,
+  affiliation: row.unit_name == null ? null : { unitName: row.unit_name },
   department: departmentOf(row),
   isSuperAdmin: false,
   grants,
@@ -78,13 +78,16 @@ export function campUsersOnly(people, keep = isCampType) {
 
 const isCampType = (id) => !isTopicType(id);
 const isIctType = (id) => ICT_ROUTE_TYPES.includes(Number(id));
+const isInfosecType = (id) => INFOSEC_TYPES.includes(Number(id));
 
 export function managerScope(me) {
-  const camp = Boolean(me.is_admin);
-  const ict = Boolean(me.is_ict_admin);
-  if (ict && !camp) return isIctType;
-  if (ict && camp) return (id) => isCampType(id) || isIctType(id);
-  return isCampType;
+  const commanded = (me.commanded_booking_types ?? []).map(Number);
+  const scopes = [];
+  if (commanded.some(isCampType) || Boolean(me.is_admin && !me.is_ict_admin && !me.is_infosec_admin)) scopes.push(isCampType);
+  if (commanded.some(isIctType) || Boolean(me.is_ict_admin)) scopes.push(isIctType);
+  if (commanded.some(isInfosecType) || Boolean(me.is_infosec_admin)) scopes.push(isInfosecType);
+  if (!scopes.length) return isCampType;
+  return (id) => scopes.some((inScope) => inScope(id));
 }
 
 function campGrants(grants, keep) {

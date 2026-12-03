@@ -319,11 +319,17 @@ describe('cleanInput (what may be typed in a form field)', () => {
     expect(cleanInput(inputRuleOf('phone'), '054-123 45678')).toBe('0541234567');
     expect(cleanInput(inputRuleOf('commander_phone'), '05412345678')).toBe('0541234567');
   });
-  it('names, department, branch, rank, commander: letters only, no digits', () => {
+  it('names, department, rank, commander: letters only, no digits', () => {
     expect(cleanInput(inputRuleOf('first_name'), 'דניאל1')).toBe('דניאל');
     expect(cleanInput(inputRuleOf('last_name'), "בן-חיים אבו'ת")).toBe("בן-חיים אבו'ת");
     expect(cleanInput(inputRuleOf('rank'), 'רס"ל 7')).toBe('רס"ל ');
     expect(cleanInput(inputRuleOf('commander_name'), 'Dan 2')).toBe('Dan ');
+    expect(cleanInput(inputRuleOf('department'), 'לוגיסטיקה 4')).toBe('לוגיסטיקה ');
+  });
+  it('branch (ענף): takes digits, as the server always did', () => {
+    expect(cleanInput(inputRuleOf('branch'), 'ענף 3')).toBe('ענף 3');
+    expect(cleanInput(inputRuleOf('branch'), '3')).toBe('3');
+    expect(inputRuleOf('branch')).toBeNull();
   });
   it('any other field is left as typed', () => {
     expect(cleanInput(inputRuleOf('notes'), 'abc 123')).toBe('abc 123');

@@ -471,7 +471,54 @@ describe('the service desk\'s commander (admin_ict, the second commander flag)',
     expect(roleLabel('vice_approver')).toBe('מש"ק תחום');
     expect(roleLabel('admin_ict')).toBe('מפקד תקשוב');
     expect(grantChip({ role: 'admin_ict', bookingTypeIds: [20, 21, 22] }, typeName).label).toBe('מפקד תקשוב: 3 תחומים');
-    expect(grantChip({ role: 'commander', bookingTypeIds: null }, typeName).label).toBe('מפקד מחנה / מפקד תקשוב');
+    expect(grantChip({ role: 'commander', bookingTypeIds: null }, typeName).label).toBe('מפקד מחנה / תקשוב / ביטחון מידע');
+  });
+});
+
+describe('the ביטחון מידע commander (admin_infosec, role 102)', () => {
+  const caller = callerFrom({ is_super_admin: false, permissions: ['admin_infosec_14', 'admin_infosec_15', 'admin_infosec_16'], user: { uuid: 'me' } });
+
+  it('commands exactly 14, 15 and 16', () => {
+    expect([...caller.administered]).toEqual([14, 15, 16]);
+    expect(roleApplies('admin_infosec', 14)).toBe(true);
+    expect(roleApplies('admin_infosec', 15)).toBe(true);
+    expect(roleApplies('admin_infosec', 16)).toBe(true);
+    expect(roleApplies('admin_infosec', 1)).toBe(false);
+    expect(roleApplies('admin_infosec', 20)).toBe(false);
+    expect(roleApplies('admin_infosec', 24)).toBe(false);
+  });
+
+  it('staffs its own types with every role but a commander one, and reaches no other system', () => {
+    expect(lockReason(caller, 'x', 15, 'infosec_officer')).toBeNull();
+    expect(lockReason(caller, 'x', 14, 'interview_coordinator')).toBeNull();
+    expect(lockReason(caller, 'x', 14, 'department_security_officer')).toBeNull();
+    expect(lockReason(caller, 'x', 14, REQUESTER)).toBeNull();
+    expect(lockReason(caller, 'x', 14, 'admin_infosec')).toBe(LOCK_SUPER_ADMIN_ONLY);
+    expect(lockReason(caller, 'x', 14, 'admin')).toBe(LOCK_SUPER_ADMIN_ONLY);
+    expect(lockReason(caller, 'x', 20, 'vice_approver')).toBe(LOCK_TOPIC);
+    expect(lockReason(caller, 'x', 1, 'approver')).toBe(LOCK_DOMAIN);
+    expect(lockReason(caller, 'me', 15, 'infosec_officer')).toBe(LOCK_SELF);
+  });
+
+  it('is a column of the super admin only, sent to assign-admin-role under its own flag', () => {
+    const matrix = buildMatrix({
+      approver: { role_options: { approver: 3, vice_approver: 4 }, permissions: [] },
+      admin: { role_options: { admin: 2, admin_ict: 152, admin_infosec: 102 }, permissions: [{ booking_type_id: 15, is_admin: null, is_admin_ict: null, is_admin_infosec: false }] },
+      permissionNames: [],
+      caller: callerFrom({ is_super_admin: true, permissions: [], user: { uuid: 'root' } }),
+      targetUuid: 'p',
+    });
+    expect(matrix.roles).toContain('admin_infosec');
+    expect(matrix.rows[0].cells.admin_infosec).toEqual({ value: false, lock: null });
+    expect(matrix.rows[0].cells.admin).toBeUndefined();
+    expect(adminAssignments(matrix, { [cellKey('admin_infosec', 15)]: true })).toEqual([{ booking_type_id: 15, is_admin_infosec: true }]);
+    expect(approverAssignments(matrix, { [cellKey('admin_infosec', 15)]: true })).toEqual([]);
+  });
+
+  it('is named on a person\'s chips and in the route of the clearance grant', () => {
+    expect(roleLabel('admin_infosec')).toBe('מפקד ביטחון מידע');
+    expect(roleLabel('admin_infosec', 14)).toBe('מפקד ביטחון מידע');
+    expect(grantChip({ role: 'admin_infosec', bookingTypeIds: [14, 15, 16] }, typeName).label).toBe('מפקד ביטחון מידע: 3 תחומים');
   });
 });
 

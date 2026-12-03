@@ -76,6 +76,15 @@ describe('mergeRoleHolders', () => {
     expect(mergeRoleHolders([], [admin('1', 'נתנאל'), admin('1', 'נתנאל')])).toHaveLength(1);
   });
 
+  it('reads the unit each row carries, and leaves it unknown for a row without one', () => {
+    const rows = mergeRoleHolders(
+      [{ ...approver('2', 'דניאל', [['approver', 1]]), unit_name: 'חט"ל' }],
+      [{ ...admin('1', 'נתנאל'), unit_name: null }],
+    );
+    expect(rows.find((row) => row.uuid === '2')?.affiliation).toEqual({ unitName: 'חט"ל' });
+    expect(rows.find((row) => row.uuid === '1')?.affiliation).toBeNull();
+  });
+
   it('keeps the department of a get-approvers row (the list carries it; the commanders list does not)', () => {
     const rows = mergeRoleHolders(
       [{ ...approver('2', 'דניאל', [['transportation_control_officer', 8]]), department_id: 5, department_name: 'לי"ד' }],
@@ -190,11 +199,23 @@ describe('campUsersOnly (everyone, as a camp commander sees them)', () => {
 });
 
 describe('managerScope (whose domains a system commander sees people on)', () => {
-  const people = [{ uuid: 'ict', name: 'a', isSuperAdmin: false, grants: [{ role: 'vice_approver', bookingTypeIds: [21] }] }, { uuid: 'camp', name: 'b', isSuperAdmin: false, grants: [{ role: 'approver', bookingTypeIds: [1] }] }];
-  it('gives the ICT commander the תקשוב people and the camp commander the camp ones', () => {
-    expect(campHoldersOnly(people, managerScope({ is_ict_admin: true })).map((p) => p.uuid)).toEqual(['ict']);
-    expect(campHoldersOnly(people, managerScope({ is_admin: true })).map((p) => p.uuid)).toEqual(['camp']);
-    expect(campHoldersOnly(people, managerScope({ is_admin: true, is_ict_admin: true })).map((p) => p.uuid)).toEqual(['ict', 'camp']);
+  const people = [
+    { uuid: 'ict', name: 'a', isSuperAdmin: false, grants: [{ role: 'vice_approver', bookingTypeIds: [21] }] },
+    { uuid: 'camp', name: 'b', isSuperAdmin: false, grants: [{ role: 'approver', bookingTypeIds: [1] }] },
+    { uuid: 'infosec', name: 'c', isSuperAdmin: false, grants: [{ role: 'infosec_officer', bookingTypeIds: [15] }] },
+  ];
+  const seen = (me) => campHoldersOnly(people, managerScope(me)).map((person) => person.uuid);
+
+  it('gives each commander their own system and none of the others (is_admin is now true for all three)', () => {
+    expect(seen({ is_admin: true, is_ict_admin: true })).toEqual(['ict']);
+    expect(seen({ is_admin: true, is_infosec_admin: true })).toEqual(['infosec']);
+    expect(seen({ is_admin: true })).toEqual(['camp']);
+    expect(seen({ is_ict_admin: true })).toEqual(['ict']);
+  });
+
+  it('reads a commander of two systems off commanded_booking_types, which the flags alone cannot say', () => {
+    expect(seen({ is_admin: true, is_ict_admin: true, commanded_booking_types: [1, 21] })).toEqual(['ict', 'camp']);
+    expect(seen({ is_admin: true, is_infosec_admin: true, commanded_booking_types: [15, 21] })).toEqual(['ict', 'infosec']);
   });
 
   it('counts תיקיות רשת (26) among the ICT commander domains', () => {

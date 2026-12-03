@@ -1,16 +1,18 @@
 import { ROLE_NAME } from '@/lib/labels';
 import { hasOwnRoute, routeRoleLabel, routeRoles } from '@/lib/routeTypes';
-import { isTopicType, topicHandlerRole } from '@/lib/topicTypes';
+import { INFOSEC_TYPES, isTopicType, topicHandlerRole } from '@/lib/topicTypes';
 
-const ROLE_ORDER = ['commander', 'admin', 'admin_ict', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer', 'ict_handler', 'infosec_officer', 'interview_coordinator', 'department_security_officer'];
+const ROLE_ORDER = ['commander', 'admin', 'admin_ict', 'admin_infosec', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer', 'ict_handler', 'infosec_officer', 'interview_coordinator', 'department_security_officer'];
 
 const NOT_A_GRANT = new Set(['user', 'super_admin']);
 
 export const COMMANDER_FLAGS = [
   { role: 'admin', flag: 'is_admin' },
   { role: 'admin_ict', flag: 'is_admin_ict' },
+  { role: 'admin_infosec', flag: 'is_admin_infosec' },
 ];
 const COMMANDER_ROLES = new Set(COMMANDER_FLAGS.map((commander) => commander.role));
+const SYSTEM_COMMANDER_ROLES = new Set(['admin_ict', 'admin_infosec']);
 
 const roleRank = (role) => {
   const index = ROLE_ORDER.indexOf(role);
@@ -69,13 +71,14 @@ export function grantChip(grant, domainName) {
 
 export function callerFrom(me) {
   const administered = new Set();
-  const ictCommanded = new Set();
+  const systemCommanded = new Set();
   for (const name of me.permissions) {
     const parsed = parsePermissionName(name);
-    if (parsed && COMMANDER_ROLES.has(parsed.role)) administered.add(parsed.bookingTypeId);
-    if (parsed?.role === 'admin_ict') ictCommanded.add(parsed.bookingTypeId);
+    if (!parsed) continue;
+    if (COMMANDER_ROLES.has(parsed.role)) administered.add(parsed.bookingTypeId);
+    if (SYSTEM_COMMANDER_ROLES.has(parsed.role)) systemCommanded.add(parsed.bookingTypeId);
   }
-  return { isSuperAdmin: me.is_super_admin, administered, ictCommanded, uuid: me.user.uuid };
+  return { isSuperAdmin: me.is_super_admin, administered, systemCommanded, uuid: me.user.uuid };
 }
 
 export const LOCK_SELF = 'לא ניתן לשנות את ההרשאות של עצמך';
@@ -83,17 +86,17 @@ export const LOCK_DOMAIN = 'ניתן לשבץ רק בתחומים שבניהול
 
 export const LOCK_SUPER_ADMIN_ONLY = 'רק מנהל מערכת יכול לשבץ בתפקיד זה';
 
-const SUPER_ADMIN_ONLY_ROLES = new Set(['infosec_officer', 'ict_handler', 'admin_ict', 'department_security_officer', 'interview_coordinator']);
+const SUPER_ADMIN_ONLY_ROLES = new Set(['infosec_officer', 'ict_handler', 'department_security_officer', 'interview_coordinator']);
 
 export const LOCK_TOPIC = 'רק מנהל מערכת משבץ בתחומי ביטחון מידע ותקשוב';
 
 export function lockReason(caller, targetUuid, bookingTypeId, role = null) {
   if (caller.isSuperAdmin) return null;
   if (targetUuid === caller.uuid) return LOCK_SELF;
-  const ictOwn = caller.ictCommanded?.has(Number(bookingTypeId)) ?? false;
-  if (isTopicType(bookingTypeId) && !ictOwn) return LOCK_TOPIC;
-  if (role && SUPER_ADMIN_ONLY_ROLES.has(role)) return LOCK_SUPER_ADMIN_ONLY;
-  if (!ictOwn && !caller.administered.has(bookingTypeId)) return LOCK_DOMAIN;
+  const own = caller.systemCommanded?.has(Number(bookingTypeId)) ?? false;
+  if (isTopicType(bookingTypeId) && !own) return LOCK_TOPIC;
+  if (role && (COMMANDER_ROLES.has(role) || (!own && SUPER_ADMIN_ONLY_ROLES.has(role)))) return LOCK_SUPER_ADMIN_ONLY;
+  if (!own && !caller.administered.has(bookingTypeId)) return LOCK_DOMAIN;
   return null;
 }
 
@@ -119,6 +122,7 @@ const ROUTE_ROLES = new Set(['department_security_officer', 'interview_coordinat
 
 export function roleApplies(role, bookingTypeId) {
   const id = Number(bookingTypeId);
+  if (role === 'admin_infosec') return INFOSEC_TYPES.includes(id);
   if (hasOwnRoute(id)) return routeRoles(id).some((candidate) => candidate.name === role);
   if (ROUTE_ROLES.has(role) || role === 'admin_ict') return false;
   const handler = topicHandlerRole(id);

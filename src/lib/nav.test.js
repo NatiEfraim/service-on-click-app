@@ -157,6 +157,35 @@ describe('the service desk\'s roles (תקשוב)', () => {
   });
 });
 
+describe('the ביטחון מידע commander (admin_infosec)', () => {
+  const INFOSEC = [14, 15, 16];
+  const commander = makeMe({
+    is_admin: true,
+    is_infosec_admin: true,
+    permissions: INFOSEC.map((id) => `admin_infosec_${id}`),
+    commanded_booking_types: INFOSEC,
+    caps: ['users.manage', 'dashboard.view', 'reports.view', 'targets.manage'],
+    managed_booking_types: INFOSEC,
+    dashboard_booking_types: INFOSEC,
+    route_booking_types: [14],
+    route_owner_booking_types: [14],
+  });
+
+  it('acts, commands, and opens the service domains and users of its three types', () => {
+    expect(canAct(commander)).toBe(true);
+    expect(isCommander(commander)).toBe(true);
+    expect(canOpenDomains(commander)).toBe(true);
+    expect(commandedTypeIds(commander)).toEqual(INFOSEC);
+    expect(requestsHref(commander)).toContain('view=open');
+    const manage = buildNav(commander).find((entry) => entry.id === 'manage');
+    expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['domains', 'users']);
+  });
+
+  it('needs commanded_booking_types for its domains: 15 and 16 own no route, and admin_infosec_15 is no admin_15', () => {
+    expect(commandedTypeIds({ ...commander, commanded_booking_types: undefined })).toEqual([]);
+  });
+});
+
 describe('the clearance grant\'s roles', () => {
   it('lets the coordinator and the officer act (the "ממתינות לי" view), and the officer open the domains screens', () => {
     expect(canAct(makeMe({ permissions: ['interview_coordinator_14'] }))).toBe(true);

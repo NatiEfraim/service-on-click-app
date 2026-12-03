@@ -9,17 +9,19 @@ import { grantChip, holdsControlOfficer } from './permissions';
 
 const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשות הוא רואה';
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
+const NO_DEPARTMENT = 'טרם שוייך למחלקה';
+const NO_UNIT = 'ללא שיוך ליחידה';
 
 function PersonDepartment({ department, officer }) {
   const name = department ? department.name ?? 'מחלקה' : null;
-  if (!officer) return <span className="small muted">{name ?? 'ללא מחלקה'}</span>;
+  if (!officer) return <span className="small muted">{name ?? NO_DEPARTMENT}</span>;
   return name ? (
     <Chip tone="acc" title={OFFICER_TIP}>
       {name}
     </Chip>
   ) : (
     <Chip tone="warn" title={OFFICER_MISSING}>
-      ללא מחלקה
+      {NO_DEPARTMENT}
     </Chip>
   );
 }
@@ -73,15 +75,11 @@ export function PeopleTable({ rows, onOpen }) {
                 </td>
                 {showAffiliation ? (
                   <td>
-                    {row.affiliation ? (
-                      <>
-                        {row.affiliation.unitName ?? 'ללא שיוך ליחידה'}
-                        {SHOW_DEPARTMENTS ? (
-                          <div>
-                            <PersonDepartment department={row.department} officer={officer} />
-                          </div>
-                        ) : null}
-                      </>
+                    {row.affiliation?.unitName ?? NO_UNIT}
+                    {SHOW_DEPARTMENTS ? (
+                      <div>
+                        <PersonDepartment department={row.department} officer={officer} />
+                      </div>
                     ) : null}
                   </td>
                 ) : null}

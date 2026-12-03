@@ -71,7 +71,7 @@ describe('route types', () => {
     expect(sectionLabel('handler', catalog)).toBe('למילוי על ידי גורמים רלוונטיים');
     expect(sectionLabel('requester')).toBe('פרטים נוספים');
     expect(routeRoles(14, catalog).map((role) => role.name)).toEqual(['department_security_officer', 'infosec_officer', 'interview_coordinator']);
-    expect(routeRoles(14).map((role) => role.label)).toEqual(['קב"ט מחלקתי', 'קצין ביטחון מידע', 'מתאם תחקיר']);
+    expect(routeRoles(14).map((role) => role.label)).toEqual(['קב"ט מחלקתי', 'קצין ביטחון מידע', 'מתאם תחקיר', 'מפקד ביטחון מידע']);
     expect(routeRoles(5)).toEqual([]);
   });
 
@@ -82,6 +82,12 @@ describe('route types', () => {
     expect(routeHandlerStages(14)).toEqual(['interview_assignment', 'interviewed']);
     expect(routeStatusLabel(4, 14)).toBe('נדחתה ע"י קצין ביטחון מידע');
     expect(routeStatusLabel(102, 14)).toBeNull();
+  });
+
+  it('counts the ביטחון מידע commander among its people, as the catalog does', () => {
+    expect(routeRoleLabel('admin_infosec', 14)).toBe('מפקד ביטחון מידע');
+    expect(routeRoleLabel('admin_infosec', 20)).toBeNull();
+    expect(routeRoleLabel('admin_infosec', 24)).toBeNull();
   });
 });
 
