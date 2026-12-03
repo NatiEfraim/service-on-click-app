@@ -426,7 +426,7 @@ describe('ביטחון מידע / תקשוב roles (roles & permissions guide)',
 });
 
 describe('the service desk\'s commander (admin_ict, the second commander flag)', () => {
-  const ICT = [20, 21, 22, 23, 24, 25];
+  const ICT = [20, 21, 22, 23, 24, 25, 26];
   const deskAnswer = {
     role_options: { approver: 3, vice_approver: 4, infosec_officer: 101 },
     user: { full_name: 'x', personal_number: '1' },

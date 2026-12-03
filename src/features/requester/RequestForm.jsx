@@ -56,6 +56,8 @@ export function RequestForm({ found, onHome, onDone }) {
   const form = useQuery({ queryKey: [...REQUESTER_KEY, 'form', type.id], queryFn: ({ signal }) => fetchForm(type.id, signal), staleTime: 5 * 60_000 });
   const allFields = flatten(form.data?.fields ?? []);
   const allowsFiles = form.data?.allowsFiles !== false;
+  const attachmentsNote = form.data?.attachmentsNote ?? [];
+  const attachmentsTemplateUrl = form.data?.attachmentsTemplateUrl ?? null;
   const [values, setValues] = useState({});
   const fields = shownFields(allFields, values);
   const [typed, setTyped] = useState({});
@@ -163,6 +165,7 @@ export function RequestForm({ found, onHome, onDone }) {
     if (rankField && id === rankField.id && String(value ?? '').trim() !== '') setRankMissing(false);
   };
   const guidelines = useDocumentPopup();
+  const formTemplate = useDocumentPopup();
   const [helpFieldId, setHelpFieldId] = useState(null);
   const openHelp = (field) => {
     setHelpSeen((previous) => new Set(previous).add(field.id));
@@ -268,6 +271,7 @@ export function RequestForm({ found, onHome, onDone }) {
                     <label htmlFor={props.id}>
                       {field.label}
                       {field.required ? <span className="req" aria-hidden> *</span> : null}
+                      {isLocked ? <span className="rq-sap">נתון נגזר מהמערכת SAP</span> : null}
                       {field.helpUrl ? (
                         <a
                           className="rq-help"
@@ -339,6 +343,22 @@ export function RequestForm({ found, onHome, onDone }) {
               {allowsFiles ? (
                 <div className="field wide">
                   <span className="label">קבצים מצורפים</span>
+                  {attachmentsNote.length ? (
+                    <ul className="rq-hint rq-note">
+                      {attachmentsNote.map((line) => <li key={line}>{line}</li>)}
+                    </ul>
+                  ) : null}
+                  {attachmentsTemplateUrl ? (
+                    <div>
+                      <Button
+                        size="sm"
+                        icon="download"
+                        onClick={() => formTemplate.show(attachmentsTemplateUrl).catch(() => setFileNote('לא ניתן לפתוח את הטופס להורדה כעת.'))}
+                      >
+                        הורדת הטופס למילוי
+                      </Button>
+                    </div>
+                  ) : null}
                   <div
                     className="rq-drop"
                     onDragOver={(event) => event.preventDefault()}
@@ -381,6 +401,7 @@ export function RequestForm({ found, onHome, onDone }) {
         title="הנחיות ביטחון המידע"
         onApprove={helpFieldId ? () => set(helpFieldId, '1') : undefined}
       />
+      <DocumentModal popup={formTemplate} title="הטופס למילוי" />
     </form>
   );
 }

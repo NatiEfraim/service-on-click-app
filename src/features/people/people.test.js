@@ -196,4 +196,10 @@ describe('managerScope (whose domains a system commander sees people on)', () =>
     expect(campHoldersOnly(people, managerScope({ is_admin: true })).map((p) => p.uuid)).toEqual(['camp']);
     expect(campHoldersOnly(people, managerScope({ is_admin: true, is_ict_admin: true })).map((p) => p.uuid)).toEqual(['ict', 'camp']);
   });
+
+  it('counts תיקיות רשת (26) among the ICT commander domains', () => {
+    const folders = [{ uuid: 'folders', name: 'c', isSuperAdmin: false, grants: [{ role: 'vice_approver', bookingTypeIds: [26] }] }];
+    expect(campHoldersOnly(folders, managerScope({ is_ict_admin: true })).map((p) => p.uuid)).toEqual(['folders']);
+    expect(campHoldersOnly(folders, managerScope({ is_admin: true })).map((p) => p.uuid)).toEqual([]);
+  });
 });

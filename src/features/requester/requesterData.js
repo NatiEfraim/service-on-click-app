@@ -214,7 +214,12 @@ export async function fetchForm(typeId, signal) {
     .filter((raw) => !['file', 'image', 'hidden'].includes(raw.field_type?.name) && raw.section !== 'handler')
     .sort((a, b) => a.position - b.position)
     .map(toField);
-  return { fields, allowsFiles: response?.allows_attachments !== false };
+  return {
+    fields,
+    allowsFiles: response?.allows_attachments !== false,
+    attachmentsNote: Array.isArray(response?.attachments_note) ? response.attachments_note : [],
+    attachmentsTemplateUrl: typeof response?.attachments_template_url === 'string' ? response.attachments_template_url : null,
+  };
 }
 
 export async function submitRequest(typeId, values, files, typed = {}) {

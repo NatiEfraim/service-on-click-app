@@ -32,7 +32,7 @@ export const WINDOWS = [
 
 export const DEFAULT_WINDOW_DAYS = 30;
 
-export const APPROVAL_STAGES = ['control_officer', 'vice_approver', 'approver', 'barber', 'interview_assignment', 'interviewed', 'service_desk_queue'];
+export const APPROVAL_STAGES = ['control_officer', 'vice_approver', 'approver', 'barber', 'interview_assignment', 'interviewed', 'infosec_approval', 'service_desk_queue'];
 
 export const PIPELINE_STAGES = ['control_officer', 'vice_approver', 'approver', 'barber', 'supplier_approval', 'supplier_number', 'realization', ...ROUTE_STAGE_ORDER];
 
@@ -48,6 +48,7 @@ const STAGE_STATUSES = {
   interview_scheduled: [102],
   interviewed: [103],
   awaiting_clearance: [104],
+  infosec_approval: [152],
   service_desk_queue: [1],
   service_desk_handling: [151],
 };

@@ -20,6 +20,11 @@ describe('new barber route', () => {
     expect(CLOSED_STATUS_IDS).toContain(11);
     expect(OPEN_STATUS_IDS).toContain(3);
   });
+  it('counts a request waiting at the ביטחון מידע gate as open', () => {
+    // "הקריאות שלי" asks the server for these ids: 152 missing would hide the requester's own request from them.
+    expect(OPEN_STATUS_IDS).toContain(152);
+    expect(CLOSED_STATUS_IDS).not.toContain(152);
+  });
   it('updates only barber decisions in place, preserving other types animation behavior', () => {
     expect(isBarberDecision({ booking_type_id: 5 }, { status_id: 11 })).toBe(true);
     expect(isBarberDecision({ booking_type_id: 5 }, { status_id: 12 })).toBe(true);

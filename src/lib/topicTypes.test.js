@@ -3,9 +3,9 @@ import { routeFor, routePosition } from '@/features/bookings/route';
 import { ICT_TYPES, INFOSEC_TYPES, isTopicType, topicBooking, topicHandlerName, topicHandlerRole, topicOf, topicStatusLabel } from './topicTypes';
 
 describe('the topics', () => {
-  it('are ביטחון מידע (14-16) and תקשוב (20-25, the service desk); the removed "permissions" kinds are gone', () => {
+  it('are ביטחון מידע (14-16) and תקשוב (20-26, the service desk); the removed "permissions" kinds are gone', () => {
     expect(INFOSEC_TYPES).toEqual([14, 15, 16]);
-    expect(ICT_TYPES).toEqual([20, 21, 22, 23, 24, 25]);
+    expect(ICT_TYPES).toEqual([20, 21, 22, 23, 24, 25, 26]);
     expect(topicOf(22)).toBe('ict');
     expect(topicOf(17)).toBeNull();
     expect(isTopicType(25)).toBe(true);

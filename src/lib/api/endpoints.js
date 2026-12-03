@@ -21,7 +21,8 @@ export const authApi = {
 };
 
 export const CLOSED_STATUS_IDS = [4, 5, 6, 7, 11, 12, 13, 105];
-export const OPEN_STATUS_IDS = [1, 2, 3, 8, 9, 10, 14, 15, 16, 17, 18, 101, 102, 103, 104, 151];
+// 152 = ממתין לאישור ביטחון מידע: the gate is a waiting step, so a request standing there is open like any other.
+export const OPEN_STATUS_IDS = [1, 2, 3, 8, 9, 10, 14, 15, 16, 17, 18, 101, 102, 103, 104, 151, 152];
 
 export const requesterApi = {
   user: (signal) => getData('/user', undefined, signal),
@@ -96,6 +97,11 @@ export const selectsApi = {
     const body = new FormData();
     body.append('file', file);
     return send('post', `${isSuper ? SUPER : ADMIN}/infosec-guidelines`, body);
+  },
+  uploadFormTemplate: (isSuper, bookingTypeId, file) => {
+    const body = new FormData();
+    body.append('file', file);
+    return send('post', `${isSuper ? SUPER : ADMIN}/form-template/${bookingTypeId}`, body);
   },
 };
 

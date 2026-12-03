@@ -1,7 +1,7 @@
 import { hasOwnRoute, routeStatusLabel } from './routeTypes';
 
 export const INFOSEC_TYPES = [14, 15, 16];
-export const ICT_TYPES = [20, 21, 22, 23, 24, 25];
+export const ICT_TYPES = [20, 21, 22, 23, 24, 25, 26];
 
 export function topicOf(bookingTypeId) {
   const id = Number(bookingTypeId);

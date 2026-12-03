@@ -57,6 +57,11 @@ describe('buildNav', () => {
     expect(commandedTypeIds(me)).toEqual([1, 2]);
   });
 
+  it('counts the infosec officer\'s own types as domains, but not the ICT types they merely gate', () => {
+    const me = makeMe({ permissions: ['infosec_officer_14', 'infosec_officer_15', 'infosec_officer_16', 'infosec_officer_24', 'infosec_officer_26'], caps: ['dashboard.view'] });
+    expect(commandedTypeIds(me)).toEqual([14, 15, 16]);
+  });
+
   it('reduces a handler to the queue alone', () => {
     const me = makeMe({ is_handler_only: true, permissions: ['vice_approver_1'] });
     expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' })]);
@@ -120,7 +125,7 @@ describe('unified requests navigation', () => {
 });
 
 describe('the service desk\'s roles (תקשוב)', () => {
-  const ICT = [20, 21, 22, 23, 24, 25];
+  const ICT = [20, 21, 22, 23, 24, 25, 26];
   const commander = makeMe({
     is_ict_admin: true,
     permissions: ICT.map((id) => `admin_ict_${id}`),

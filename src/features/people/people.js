@@ -1,4 +1,5 @@
 import { grantsFromApprover, grantsFromPermissionNames } from './permissions';
+import { ICT_ROUTE_TYPES } from '@/lib/routeTypes';
 import { isTopicType } from '@/lib/topicTypes';
 
 export const PAGE_SIZE = 20;
@@ -76,7 +77,7 @@ export function campUsersOnly(people, keep = isCampType) {
 }
 
 const isCampType = (id) => !isTopicType(id);
-const isIctType = (id) => id >= 20 && id <= 25;
+const isIctType = (id) => ICT_ROUTE_TYPES.includes(Number(id));
 
 export function managerScope(me) {
   const camp = Boolean(me.is_admin);

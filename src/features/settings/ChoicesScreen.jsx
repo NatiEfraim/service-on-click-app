@@ -204,6 +204,62 @@ function GuidelinesFile({ isSuper, helpUrl }) {
   );
 }
 
+function FormTemplateFile({ isSuper, bookingTypeId, note, currentUrl, onUploaded }) {
+  const picker = useRef(null);
+  const popup = useDocumentPopup();
+  const [problem, setProblem] = useState('');
+
+  const upload = useSaveMutation({
+    mutationFn: (file) => selectsApi.uploadFormTemplate(isSuper, bookingTypeId, file),
+    success: (result) => result.message || 'הטופס להורדה הועלה בהצלחה.',
+    onSaved: () => { setProblem(''); onUploaded?.(); },
+    onFailed: (error) => setProblem(error.message || 'ההעלאה נכשלה.'),
+  });
+
+  function pick(list) {
+    const file = Array.from(list ?? [])[0];
+    if (!file) return;
+    if (file.type !== 'application/pdf') {
+      setProblem('ניתן להעלות קובץ PDF בלבד.');
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setProblem('גודל הקובץ המרבי הוא 10MB.');
+      return;
+    }
+    setProblem('');
+    upload.mutate(file);
+  }
+
+  return (
+    <div className="ch-doc">
+      <b>הטופס למילוי</b>
+      <span className="small muted">הקובץ שהפונים מורידים, ממלאים בכתב יד וסורקים חזרה כצרופה. PDF, עד 10MB; הקובץ החדש מחליף את הקודם.</span>
+      {note.length ? (
+        <ul className="small muted ch-doc-note">
+          {note.map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      ) : null}
+      <div className="ch-doc-act">
+        <Button size="sm" variant="primary" icon="clip" loading={upload.isPending} onClick={() => picker.current?.click()}>
+          העלאת הטופס למילוי (PDF)
+        </Button>
+        <Button
+          size="sm"
+          icon="eye"
+          disabled={!currentUrl}
+          onClick={() => void popup.show(currentUrl).catch((error) => setProblem(error?.message || 'לא ניתן לפתוח את הקובץ כעת.'))}
+        >
+          צפייה בקובץ הנוכחי
+        </Button>
+        <input ref={picker} type="file" hidden accept="application/pdf" onChange={(event) => { pick(event.target.files); event.target.value = ''; }} />
+      </div>
+      <FormError>{problem}</FormError>
+      <DocumentModal popup={popup} title="הטופס למילוי" />
+    </div>
+  );
+}
+
 export function ChoicesScreen() {
   const params = useParams();
   const { me, typeName } = useSession();
@@ -217,6 +273,8 @@ export function ChoicesScreen() {
   const settings = useSettingsQuery(unitId, bookingTypeId, administers && unitId > 0);
 
   const canEditGuidelines = Boolean(settings.data?.can_edit_guidelines);
+  const attachmentsNote = settings.data?.attachments_note ?? [];
+  const attachmentsTemplateUrl = settings.data?.attachments_template_url ?? null;
   const fields = useMemo(() => {
     const rows = settings.data?.form_fields ?? [];
     return [...rows]
@@ -285,6 +343,15 @@ export function ChoicesScreen() {
                   </p>
                 )}
                 {canEditGuidelines && current.helpUrl ? <GuidelinesFile isSuper={isSuper} helpUrl={current.helpUrl} /> : null}
+                {attachmentsNote.length && current.id === fields[0]?.id ? (
+                  <FormTemplateFile
+                    isSuper={isSuper}
+                    bookingTypeId={bookingTypeId}
+                    note={attachmentsNote}
+                    currentUrl={attachmentsTemplateUrl}
+                    onUploaded={() => void settings.refetch()}
+                  />
+                ) : null}
               </div>
             ) : null}
           </div>

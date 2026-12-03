@@ -1,6 +1,8 @@
 export const CLEARANCE_GRANT_TYPE_ID = 14;
 
-export const ICT_ROUTE_TYPES = [20, 21, 22, 23, 24, 25];
+export const ICT_ROUTE_TYPES = [20, 21, 22, 23, 24, 25, 26];
+
+export const ICT_GATED_TYPES = [24, 26];
 
 export const ROUTE_TYPES = [CLEARANCE_GRANT_TYPE_ID, ...ICT_ROUTE_TYPES];
 
@@ -16,7 +18,9 @@ export const CLEARANCE_STAGE_ORDER = ['interview_assignment', 'interview_schedul
 
 export const SERVICE_DESK_STAGE_ORDER = ['service_desk_queue', 'service_desk_handling'];
 
-export const ROUTE_STAGE_ORDER = [...CLEARANCE_STAGE_ORDER, ...SERVICE_DESK_STAGE_ORDER];
+export const GATED_DESK_STAGE_ORDER = ['infosec_approval', ...SERVICE_DESK_STAGE_ORDER];
+
+export const ROUTE_STAGE_ORDER = [...CLEARANCE_STAGE_ORDER, 'infosec_approval', ...SERVICE_DESK_STAGE_ORDER];
 
 export const SECTION_LABELS = { requester: 'פרטים נוספים', handler: 'למילוי על ידי גורמים רלוונטיים' };
 
@@ -43,7 +47,7 @@ const SERVICE_DESK_STEPS = [
   { status_id: 5, label: 'סיום טיפול' },
 ];
 
-const STEP_KEYS = { 1: 'received', 5: 'completed', 101: 'interview_assignment', 102: 'interview_scheduled', 103: 'interviewed', 104: 'awaiting_clearance', 105: 'clearance_granted', 151: 'in_service_desk' };
+const STEP_KEYS = { 1: 'received', 5: 'completed', 101: 'interview_assignment', 102: 'interview_scheduled', 103: 'interviewed', 104: 'awaiting_clearance', 105: 'clearance_granted', 151: 'in_service_desk', 152: 'awaiting_infosec_approval' };
 
 const ROUTE_KNOWLEDGE = {
   clearance_grant: {
@@ -62,6 +66,14 @@ const ROUTE_KNOWLEDGE = {
     roleLabels: { vice_approver: 'נציג מוקד' },
     statusLabels: { 1: 'הקריאה נשלחה', 5: 'סיום טיפול', 6: 'בוטלה ע"י המבקש', 7: 'נסגרה ללא ביצוע' },
   },
+  ict_infosec_gated: {
+    stages: GATED_DESK_STAGE_ORDER,
+    stageOf: { 152: 'infosec_approval', 1: 'service_desk_queue', 151: 'service_desk_handling' },
+    handlerStages: SERVICE_DESK_STAGE_ORDER,
+    handlerSection: false,
+    roleLabels: { vice_approver: 'נציג מוקד' },
+    statusLabels: { 152: 'ממתין לאישור ביטחון מידע', 1: 'הקריאה נשלחה', 4: 'נדחתה ע"י קצין ביטחון מידע', 5: 'סיום טיפול', 6: 'בוטלה ע"י המבקש', 7: 'נסגרה ללא ביצוע' },
+  },
 };
 
 const SERVICE_DESK_ROUTE = {
@@ -76,6 +88,14 @@ const SERVICE_DESK_ROUTE = {
   assignment: { statuses: [1, 151], assigners: ['admin_ict'], candidates: ['vice_approver', 'admin_ict'], self: ['vice_approver'] },
 };
 
+const GATED_DESK_ROUTE = {
+  ...SERVICE_DESK_ROUTE,
+  key: 'ict_infosec_gated',
+  status_ids: [152, 1, 151, 5, 7, 6, 4],
+  steps: [{ status_id: 152, label: 'אישור ביטחון מידע' }, ...SERVICE_DESK_STEPS],
+  roles: [ROLE.vice_approver, ROLE.admin_ict, ROLE.infosec_officer],
+};
+
 const FALLBACK_ROUTES = {
   [CLEARANCE_GRANT_TYPE_ID]: {
     key: 'clearance_grant',
@@ -88,7 +108,7 @@ const FALLBACK_ROUTES = {
     roles: [ROLE.infosec_officer, ROLE.interview_coordinator],
     assignment: { statuses: [101, 102, 103, 104], assigners: ['infosec_officer'], candidates: ['interview_coordinator', 'infosec_officer'], self: ['interview_coordinator'] },
   },
-  ...Object.fromEntries(ICT_ROUTE_TYPES.map((id) => [id, SERVICE_DESK_ROUTE])),
+  ...Object.fromEntries(ICT_ROUTE_TYPES.map((id) => [id, ICT_GATED_TYPES.includes(id) ? GATED_DESK_ROUTE : SERVICE_DESK_ROUTE])),
 };
 
 const TERMINAL_STATUS_IDS = [4, 5, 6, 7, 12, 13, 105];

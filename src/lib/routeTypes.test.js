@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasHandlerSection, hasOwnRoute, isRouteStatus, routeHandlerStages, routeOf, routeRoleLabel, routeRoles, routeStageOf, routeStages, routeStatusLabel, routeSteps, sectionLabel } from './routeTypes';
+import { ICT_GATED_TYPES, hasHandlerSection, hasOwnRoute, isRouteStatus, routeHandlerStages, routeOf, routeRoleLabel, routeRoles, routeStageOf, routeStages, routeStatusLabel, routeSteps, sectionLabel } from './routeTypes';
 
 const catalog = {
   statuses: [{ id: 1, name: 'received' }, { id: 5, name: 'completed' }, { id: 101, name: 'interview_assignment' }, { id: 102, name: 'interview_scheduled' }, { id: 103, name: 'interviewed' }, { id: 104, name: 'awaiting_clearance' }, { id: 105, name: 'clearance_granted' }, { id: 151, name: 'in_service_desk' }],
@@ -29,10 +29,10 @@ const catalog = {
 };
 
 describe('route types', () => {
-  it('knows the clearance grant and the six service desk types, and nothing else', () => {
+  it('knows the clearance grant and the seven service desk types, and nothing else', () => {
     expect(hasOwnRoute(14)).toBe(true);
     expect(hasOwnRoute('14')).toBe(true);
-    for (const id of [20, 21, 22, 23, 24, 25]) expect(hasOwnRoute(id)).toBe(true);
+    for (const id of [20, 21, 22, 23, 24, 25, 26]) expect(hasOwnRoute(id)).toBe(true);
     expect(hasOwnRoute(15)).toBe(false);
     expect(hasOwnRoute(1)).toBe(false);
     expect(isRouteStatus(101)).toBe(true);
@@ -128,5 +128,38 @@ describe('the service desk (תקשוב, 20-25): sent, in handling, closed', () =
     expect(routeStatusLabel(5, 20)).toBe('סיום טיפול');
     expect(routeStatusLabel(151, 20)).toBeNull();
     expect(routeStatusLabel(1, 1)).toBeNull();
+  });
+});
+
+describe('the ביטחון מידע gate on the ICT types', () => {
+  it('stands only before פתיחת משתמש and תיקיות רשת', () => {
+    expect(ICT_GATED_TYPES).toEqual([24, 26]);
+    expect(routeOf(24).key).toBe('ict_infosec_gated');
+    expect(routeOf(26).key).toBe('ict_infosec_gated');
+    expect(routeOf(20).key).toBe('ict_service_desk');
+    expect(routeOf(25).key).toBe('ict_service_desk');
+  });
+
+  it('adds one step before the desk queue and leaves the rest of the route alone', () => {
+    expect(routeSteps(24).map((step) => step.status_id)).toEqual([152, 1, 151, 5]);
+    expect(routeSteps(24).map((step) => step.stage)).toEqual(['infosec_approval', 'service_desk_queue', 'service_desk_handling', 'closed']);
+    expect(routeSteps(24).map((step) => step.key)).toEqual(['awaiting_infosec_approval', 'received', 'in_service_desk', 'completed']);
+    expect(routeStages(24)).toEqual(['infosec_approval', 'service_desk_queue', 'service_desk_handling']);
+    expect(routeStageOf(152, 24)).toBe('infosec_approval');
+    expect(routeStageOf(1, 24)).toBe('service_desk_queue');
+    expect(routeStageOf(4, 24)).toBe('closed');
+  });
+
+  it('puts the officer among its people and names the two statuses only it has', () => {
+    expect(routeRoles(24).map((role) => role.name)).toEqual(['user', 'admin_ict', 'vice_approver', 'infosec_officer']);
+    expect(routeStatusLabel(152, 24)).toBe('ממתין לאישור ביטחון מידע');
+    expect(routeStatusLabel(4, 24)).toBe('נדחתה ע"י קצין ביטחון מידע');
+    expect(routeStatusLabel(152, 20)).toBeNull();
+    expect(routeHandlerStages(24)).toEqual(['service_desk_queue', 'service_desk_handling']);
+  });
+
+  it('is served by the backend when the catalog knows better', () => {
+    const served = { ...catalog, routes: { ...catalog.routes, 24: { ...catalog.routes[20], key: 'ict_service_desk' } } };
+    expect(routeOf(24, served).key).toBe('ict_service_desk');
   });
 });

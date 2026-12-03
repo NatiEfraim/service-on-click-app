@@ -126,6 +126,8 @@
 .rq-declare.waiting input { cursor: not-allowed; }
 /* the server's help line under a field (the way to write a new user name) */
 .rq-hint { font-size: 12.5px; color: var(--mute); line-height: 1.4; }
+/* the scanning instructions above the file picker, one line per rule */
+.rq-note { margin: 0 0 6px; padding-inline-start: 18px; display: grid; gap: 2px; }
 /* the guidelines behind a field, beside its label; the icon sits on the text's line */
 .rq-help { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 8px; font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
 .rq-help .ico { width: 14px; height: 14px; }
@@ -133,6 +135,7 @@
 .rq-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 /* the guidelines popup: the PDF fills the dialog, tall enough to read without leaving the form */
 /* a field the person lookup filled and locked: read only, a plain greyed surface with no edit cursor and no chip */
+.rq-sap { display: inline-block; margin-inline-start: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--warn); background: var(--warn-w); vertical-align: middle; }
 .rq-fields .rq-locked .input[readonly] { background: var(--surface-2); color: var(--ink-2); cursor: default; }
 .rq-fields .rq-locked .input[readonly]:focus { box-shadow: none; }
 /* what the person lookup by ID number said (RequestForm): looking, found and filled, not found, not available */

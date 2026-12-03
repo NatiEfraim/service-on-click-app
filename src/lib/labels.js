@@ -26,6 +26,7 @@ export const STAGE_SHORT = {
   interview_scheduled: 'נקבע מול המועמד',
   interviewed: 'תוחקר',
   awaiting_clearance: 'ממתין לקבלת הכשר',
+  infosec_approval: 'ממתין לאישור ביטחון מידע',
   service_desk_queue: 'ממתין לנציג מוקד',
   service_desk_handling: 'בטיפול נציג מוקד',
 };
@@ -46,6 +47,7 @@ export const STAGE_COLOR = {
   interview_scheduled: '#39828C',
   interviewed: '#AD903F',
   awaiting_clearance: '#1F8E8B',
+  infosec_approval: '#7A4FB0',
   service_desk_queue: '#8C3F68',
   service_desk_handling: '#1F8E8B',
 };

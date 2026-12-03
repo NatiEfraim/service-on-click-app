@@ -126,7 +126,6 @@ export function roleApplies(role, bookingTypeId) {
   if (role === 'infosec_officer' || role === 'ict_handler') return false;
   if (role === 'out_unit_food_control_officer') return id === 10;
   if (role === 'in_unit_food_control_officer') return id === 11;
-  if (role === 'admin_ict') return id >= 20 && id <= 25;
   if (role === 'vice_approver') return id !== 5;
   if (CONTROL_OFFICER_ROLES.has(role)) return id === CONTROL_OFFICER_TYPE[role];
   return true;

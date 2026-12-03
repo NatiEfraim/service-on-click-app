@@ -1,4 +1,5 @@
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
+import { ICT_GATED_TYPES } from '@/lib/routeTypes';
 import { isTopicType } from '@/lib/topicTypes';
 
 export function canAct(me) {
@@ -19,7 +20,11 @@ export function ownsRoutes(me) {
 
 export function commandedTypeIds(me) {
   const ids = (me.permissions ?? []).map((permission) => /^(?:admin|approver)_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
-  const officer = (me.permissions ?? []).map((permission) => /^infosec_officer_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
+  const officer = (me.permissions ?? [])
+    .map((permission) => /^infosec_officer_(\d+)$/.exec(permission))
+    .filter(Boolean)
+    .map((match) => Number(match[1]))
+    .filter((id) => !ICT_GATED_TYPES.includes(id));
   return [...new Set([...ids.filter((id) => !isTopicType(id)), ...officer])];
 }
 
