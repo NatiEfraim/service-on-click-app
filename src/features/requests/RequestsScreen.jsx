@@ -34,6 +34,7 @@ import { hasOwnRoute } from '@/lib/routeTypes';
 import { ListEnd } from '@/components/ui/ListEnd';
 import { useBookingPages } from '@/features/bookings/useBookingPages';
 import { useBulkActions } from '@/features/bookings/useBulkActions';
+import { useDomainFocus } from '@/lib/useDomainFocus';
 
 const ASSIGNED_OPTIONS = [
   { value: '', label: 'כל הקריאות' },
@@ -43,6 +44,7 @@ const ASSIGNED_OPTIONS = [
 
 export function RequestsScreen() {
   const { me, catalog, can, canAct } = useSession();
+  const focus = useDomainFocus();
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -79,7 +81,9 @@ export function RequestsScreen() {
     return () => window.clearTimeout(timer);
   }, [text, filters.q, update]);
 
-  const apiParams = useMemo(() => toApiParams({ ...filters, page: 1 }, PAGE_SIZE), [filters]);
+  // the domain focus (user menu) narrows the list: a picked domain inside it, else all the focused ones
+  const focusTypes = focus.types(filters.types);
+  const apiParams = useMemo(() => ({ ...toApiParams({ ...filters, page: 1 }, PAGE_SIZE), types: focusTypes }), [filters, focusTypes]);
   const { query, rows, total } = useBookingPages([...keys.bookingList(apiParams), 'infinite'], (page, signal) => bookingsApi.list({ ...apiParams, page }, signal));
   const filtersKey = JSON.stringify(apiParams);
   const bulk = useBulkActions(rows, filtersKey, { decideMany: action.decideMany });
@@ -123,7 +127,7 @@ export function RequestsScreen() {
     { id: 'decide', label: 'דורשות הכרעה' },
   ];
 
-  const managedTypes = catalog.booking_types.filter((type) => me.managed_booking_types.includes(type.id));
+  const managedTypes = focus.keep(catalog.booking_types.filter((type) => me.managed_booking_types.includes(type.id)));
   const filterOptions = workflowFilterOptions(me, catalog, filters.types);
   const actsOnRoutes = (me.route_booking_types ?? []).length > 0;
   const showAssigned = actsOnRoutes && (!filters.types || filters.types.split(',').some((id) => hasOwnRoute(id)));

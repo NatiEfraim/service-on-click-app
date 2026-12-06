@@ -19,6 +19,7 @@ import { useDebounced } from '@/lib/useDebounced';
 import { useSession } from '@/providers/SessionProvider';
 import { CARD_EDGE, LOAD_AHEAD_PX, MIN_LIST_HEIGHT, PAGE_SIZE, SEARCH_DELAY_MS } from './constants';
 import { DomainFilter } from './DomainFilter';
+import { useDomainFocus } from '@/lib/useDomainFocus';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { ListEnd } from '@/components/ui/ListEnd';
 import { useBookingPages } from '@/features/bookings/useBookingPages';
@@ -32,12 +33,13 @@ export function QueueScreen() {
   const action = useStatusAction({ animateOut: true });
   const search = useSearchParams();
   const pickedType = Number(search.get('types')) || null;
+  const focus = useDomainFocus();
   const types = pickedType && me.managed_booking_types.includes(pickedType) ? String(pickedType) : '';
 
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
 
-  const params = { mine: true, open_only: true, per_page: PAGE_SIZE, sort: 'stage_age_hours', dir: 'desc', q, stage, types, from, to };
+  const params = { mine: true, open_only: true, per_page: PAGE_SIZE, sort: 'stage_age_hours', dir: 'desc', q, stage, types: focus.types(types), from, to };
   const { query, rows, total } = useBookingPages([...keys.bookingList(params), 'infinite'], (page, signal) => bookingsApi.list({ ...params, page }, signal));
   const bulk = useBulkActions(rows, JSON.stringify(params), { decideMany: action.decideMany });
   const filtered = Boolean(q || stage || types || from || to);

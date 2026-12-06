@@ -4,9 +4,10 @@ import { initials } from '@/lib/format';
 import { userRoles } from '@/lib/userRoles';
 import { useSession } from '@/providers/SessionProvider';
 import { Icon } from '@/components/ui/Icon';
+import { Switch } from '@/components/ui/Switch';
 import { useDropdown } from './menuHooks';
 
-export function UserMenu() {
+export function UserMenu({ alerts = null, onFocus = null }) {
   const { me, unitName, typeName, signOut } = useSession();
   const { open, toggle, ref, hover, presence } = useDropdown();
 
@@ -46,6 +47,19 @@ export function UserMenu() {
               מספר אישי <span className="serial">{me.user.personal_number}</span>
             </div>
           </div>
+          {alerts?.supported ? (
+            <div className="user-alerts">
+              <Switch checked={alerts.on} disabled={alerts.blocked} onChange={(value) => void alerts.setOn(value)} hint={alerts.blocked ? 'ההתראות חסומות בהגדרות הדפדפן לאתר זה' : 'כשהלשונית ברקע ומגיעות קריאות חדשות שממתינות לך'}>
+                התראות בדפדפן
+              </Switch>
+            </div>
+          ) : null}
+          {onFocus ? (
+            <button type="button" className="mi" onClick={() => { toggle(); onFocus(); }}>
+              <Icon name="layers" />
+              סינון תחומים
+            </button>
+          ) : null}
           <button type="button" className="mi" onClick={() => void signOut()}>
             <Icon name="logout" />
             התנתקות

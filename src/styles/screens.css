@@ -130,6 +130,8 @@ img.dico { width: 18px; height: 18px; object-fit: contain; flex: none; vertical-
 .age.near .bar span { background: #D9A21B; } .age.late .bar span, .age.over .bar span { background: var(--bad); }
 .age .v { font-size: 13px; color: var(--ink-2); }
 .age.over .v { color: var(--bad); font-weight: 700; }
+/* about to miss the target: a small warning pill under the bar with the time left */
+.age-soon { justify-self: center; font-size: 11.5px; font-weight: 700; color: var(--warn); background: var(--warn-w); border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent); border-radius: 999px; padding: 0 8px; white-space: nowrap; }
 .clip { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--accent); }
 .clip .ico { width: 14px; height: 14px; }
 @media (max-width: 980px) {
@@ -999,4 +1001,6 @@ tr[data-preview-row] > td > * { transition: opacity 200ms var(--ease-out); }
 .modal .bulk-go { flex: 1; }
 @media (prefers-reduced-motion: reduce) {
   .bulk-arrow, .bulk-state .ico, .bulk-state.is-sending .bulk-dot, .bulk-own { animation: none; }
-}
+}/* the bulk decision's countdown before the first send: the time left, then the way back */
+.bulk-countdown { flex: 1; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.bulk-countdown b { color: var(--ink); }

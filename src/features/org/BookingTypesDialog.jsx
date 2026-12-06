@@ -9,8 +9,10 @@ import { keys } from '@/lib/api/keys';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
 import { useAfterOrgChange } from './useAfterOrgChange';
-import { BookingTypeCards } from './BookingTypeCards';
+import { DomainToggleCards } from '@/components/booking/DomainToggleCards';
 import './org.css';
+
+const SECTION_OF_DOMAIN = { camp: 'service', infosec: 'infosec', ict: 'ict' };
 
 export function BookingTypesDialog({ unit, department = null, onClose }) {
   const confirm = useConfirm();
@@ -87,11 +89,13 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
         ) : query.isError ? (
           <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
         ) : rows.length ? (
-          <BookingTypeCards
+          <DomainToggleCards
             rows={rows}
-            checkedOf={checkedOf}
+            isOn={checkedOf}
+            savedOn={(row) => row.assigned}
             disabled={mutation.isPending}
             onSet={setMany}
+            sectionOfRow={(row) => SECTION_OF_DOMAIN[row.domain] ?? 'service'}
           />
         ) : (
           <p className="small muted" style={{ margin: 0 }}>

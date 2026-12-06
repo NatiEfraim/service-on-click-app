@@ -106,6 +106,9 @@ export function AgeColumnsHeader() {
     </div>
   );
 }
+// About to miss the target (past the warning share of it, not over yet): how long is left, in hours or minutes
+const soonLabel = (left) => (left >= 1 ? `חורגת בעוד ${Math.round(left)} ש׳` : `חורגת בעוד ${Math.max(1, Math.round(left * 60))} דק׳`);
+
 export function AgeBar({ booking }) {
   if (booking.stage === 'closed') return <span className="muted small">סגורה</span>;
 
@@ -132,6 +135,7 @@ export function AgeBar({ booking }) {
           <span style={{ width: `${Math.max(4, ratio * 100)}%` }} />
         </span>
       ) : null}
+      {tone === 'late' ? <span className="age-soon">{soonLabel(target - age)}</span> : null}
     </div>
   );
 }

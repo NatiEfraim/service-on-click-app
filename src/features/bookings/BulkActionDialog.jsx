@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Feedback';
@@ -16,6 +16,9 @@ import { useToast } from '@/providers/UiProvider';
 import { retryTargets, runBulkMove } from './bulk';
 import { BulkTargetList } from './BulkTargetList';
 import { CommentField } from './CommentField';
+import { UNDO_MS } from '@/lib/undoable';
+
+const UNDO_S = UNDO_MS / 1000;
 
 const toneOf = (action) => {
   const tone = actionTone(action);
@@ -38,6 +41,19 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
   const [failures, setFailures] = useState([]);
   const attempts = useRef(new Map());
   const movedTotal = useRef(0);
+
+  // A short countdown before the first send, with a way back: nothing is sent while it runs
+  const [countdown, setCountdown] = useState(null);
+  useEffect(() => {
+    if (countdown === null) return undefined;
+    if (countdown === 0) {
+      setCountdown(null);
+      void run(bookings);
+      return undefined;
+    }
+    const timer = setTimeout(() => setCountdown((left) => (left === null ? null : left - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [countdown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tone = toneOf(action);
   const running = phase === 'running';
@@ -99,7 +115,7 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
     setOwnProblems(ownFound);
     const firstBad = Object.keys(ownFound)[0];
     if (firstBad) setSelected(Number(firstBad));
-    if (!shared && !firstBad) void run(bookings);
+    if (!shared && !firstBad) setCountdown(UNDO_S);
   }
 
   function retry() {
@@ -158,7 +174,16 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
         ) : null}
       </>
     );
-    footer = (
+    footer = countdown !== null ? (
+      <>
+        <span className="bulk-countdown" role="status" aria-live="polite">
+          {action.label} {count === 1 ? 'לקריאה אחת' : `ל-${count} קריאות`} תתחיל בעוד <b>{countdown}</b> שניות
+        </span>
+        <Button variant="primary" onClick={() => setCountdown(null)}>
+          ביטול
+        </Button>
+      </>
+    ) : (
       <>
         <Button className="bulk-go" variant={tone === 'bad' ? 'danger-solid' : 'primary'} disabled={!count} onClick={start}>
           {action.label} {count === 1 ? 'לקריאה אחת' : `ל-${count} קריאות`}

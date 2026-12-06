@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
+import { useWaitingAlerts, useWaitingAlertsSetting, WAITING_POLL_MS } from '@/lib/useWaitingAlerts';
 import { buildNav, isActivePath } from '@/lib/nav';
 import { APP_NAME } from '@/lib/config';
 import { useSession } from '@/providers/SessionProvider';
@@ -15,16 +16,30 @@ import { GlobalSearch } from './GlobalSearch';
 import { Logo } from './Logo';
 import { ManageMenu } from './ManageMenu';
 import { UserMenu } from './UserMenu';
+import { DomainFocusBanner, DomainFocusDialog } from './DomainFocusDialog';
+import { useDomainFocus } from '@/lib/useDomainFocus';
 
 export function TopBar() {
   const { me } = useSession();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [focusing, setFocusing] = useState(false);
+  const focus = useDomainFocus();
   const nav = buildNav(me);
   const hasQueue = nav.some((entry) => entry.kind === 'link' && entry.counter === 'queue');
 
-  const overview = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), enabled: hasQueue, staleTime: 60_000 });
+  // with browser alerts on, the count is refreshed every minute, also while the tab is in the background
+  const alerts = useWaitingAlertsSetting();
+  const overview = useQuery({
+    queryKey: keys.overview,
+    queryFn: ({ signal }) => insightsApi.overview(signal),
+    enabled: hasQueue,
+    staleTime: 60_000,
+    refetchInterval: alerts.on ? WAITING_POLL_MS : false,
+    refetchIntervalInBackground: alerts.on,
+  });
   const waiting = overview.data?.awaiting_me.count ?? 0;
+  useWaitingAlerts(overview.data ? waiting : null, hasQueue);
 
   const navRef = useRef(null);
   const indicatorRef = useRef(null);
@@ -56,6 +71,7 @@ export function TopBar() {
   }, [pathname, nav.length]);
 
   return (
+    <>
     <header className="topbar">
       <div className="topbar-in">
         <Button className="icon menu-btn" aria-label="תפריט" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
@@ -89,9 +105,12 @@ export function TopBar() {
         </nav>
         <div className="top-tools">
           {!me.is_handler_only ? <GlobalSearch /> : null}
-          <UserMenu />
+          <UserMenu alerts={hasQueue ? alerts : null} onFocus={focus.available ? () => setFocusing(true) : null} />
         </div>
       </div>
     </header>
+    <DomainFocusBanner onEdit={() => setFocusing(true)} />
+    {focusing ? <DomainFocusDialog onClose={() => setFocusing(false)} /> : null}
+    </>
   );
 }

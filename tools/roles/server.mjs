@@ -22,7 +22,7 @@ const ROLES = new Set(['super_admin', 'admin', 'approver', 'vice_approver', 'use
 /** Runs `php artisan users:permissions ...args --json` in the API folder (arguments passed as a list: no shell). */
 function artisan(args) {
   return new Promise((resolve, reject) => {
-    execFile('php', ['artisan', 'users:permissions', ...args, '--json'], { cwd: API_DIR, timeout: 60_000, windowsHide: true }, (error, stdout, stderr) => {
+    execFile('php', ['artisan', 'users:permissions', ...args, '--json', '--no-interaction'], { cwd: API_DIR, timeout: 60_000, windowsHide: true }, (error, stdout, stderr) => {
       if (error) return reject(new Error((stderr || stdout || error.message).trim()));
       try {
         // the JSON is the last line (artisan may print notices before it)

@@ -17,6 +17,7 @@ import { actionTone, COMMENT_MAX, commentError } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
 import { handleWriteError } from '@/lib/useSaveMutation';
+import { scheduleUndoable } from '@/lib/undoable';
 import { sortedHandlerFields, splitValueErrors } from './HandlerFieldsPanel';
 
 export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
@@ -28,6 +29,8 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
   const attempt = useRef({ key: newKey(), fingerprint: '' });
+  // true once the dialog closed and the decision waits behind the undo toast: errors then go to a toast, not the form
+  const deferred = useRef(false);
 
   const requiredIds = (action.required_fields ?? []).map(Number);
   const clearedIds = (action.clears_fields ?? []).map(Number);
@@ -59,19 +62,19 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
     onSuccess: async (result) => {
       toast(result.message || 'הקריאה עודכנה.', 'ok');
       if (isHoldStatus(action.status_id)) {
-        onDone?.({ hold: true });
+        if (!deferred.current) onDone?.({ hold: true });
         onClose();
         await invalidateWork(client);
         return;
       }
       if (onDecided) {
         onDecided(actionTone(action) === 'danger' ? 'bad' : 'ok');
-        onDone?.({ hold: false });
+        if (!deferred.current) onDone?.({ hold: false });
         onClose();
         return;
       }
       const animated = notifyBookingDecision(booking.serial_number, actionTone(action) === 'danger' ? 'bad' : 'ok');
-      onDone?.({ hold: false });
+      if (!deferred.current) onDone?.({ hold: false });
       onClose();
       if (!animated) await invalidateWork(client);
     },
@@ -84,6 +87,10 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
         onClose();
       });
       if (!shown) return;
+      if (deferred.current) {
+        toast(`${action.label} - קריאה ${booking.serial_number}: ${shown.message || 'הפעולה נכשלה.'}`, 'bad');
+        return;
+      }
       const { byField, message } = splitValueErrors(shown);
       setValueErrors(byField);
       setError(message);
@@ -104,6 +111,15 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
     setValueErrors(problems);
     if (problem || Object.keys(problems).length) return;
     setError('');
+    // A plain decision closes at once and waits five seconds behind an undo toast before it is sent. One that fills
+    // fields is sent at once: the server may answer about a field, and that answer belongs next to the field.
+    if (!needsFields) {
+      deferred.current = true;
+      onDone?.({ hold: isHoldStatus(action.status_id) });
+      onClose();
+      scheduleUndoable({ message: `${action.label} · קריאה ${booking.serial_number}`, run: () => mutation.mutate() });
+      return;
+    }
     mutation.mutate();
   }
 
