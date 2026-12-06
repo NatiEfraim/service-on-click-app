@@ -228,6 +228,8 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
   /* centred by inset + auto margins, not a transform: a select's list is anchored to the select, and some Chrome versions
      anchor it to where the box would be without the transform (the list opened half a dialog away) */
   position: fixed; z-index: 71; inset: 0; margin: auto; height: fit-content; width: min(560px, calc(100vw - 24px)); max-height: 88vh; overflow-y: auto;
+  /* the bar's room is kept even before it shows, so the content does not jump narrower when a group opens and it appears */
+  scrollbar-gutter: stable;
   background: var(--surface); border-radius: var(--r); box-shadow: 0 24px 60px rgba(43, 36, 51, .25); animation: modal-in 200ms var(--ease-out);
 }
 /* opens the way it closes: a slight scale with the fade (the transform keeps the centring) */

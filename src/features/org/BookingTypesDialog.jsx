@@ -2,9 +2,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { TOPIC_SECTIONS } from '@/components/booking/CategoryGroup';
-import { Button } from '@/components/ui/Button';
-import { Checkbox } from '@/components/ui/Checkbox';
 import { ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { orgApi } from '@/lib/api/endpoints';
@@ -12,9 +9,8 @@ import { keys } from '@/lib/api/keys';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
 import { useAfterOrgChange } from './useAfterOrgChange';
+import { BookingTypeCards } from './BookingTypeCards';
 import './org.css';
-
-const SECTION_OF_DOMAIN = { camp: 'service', infosec: 'infosec', ict: 'ict' };
 
 export function BookingTypesDialog({ unit, department = null, onClose }) {
   const confirm = useConfirm();
@@ -78,6 +74,7 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
       busy={mutation.isPending}
       submitDisabled={query.isPending || query.isError}
       onSubmit={submit}
+      wide
     >
       <div className="org-dialog">
         <p className="small muted" style={{ margin: 0 }}>
@@ -90,50 +87,12 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
         ) : query.isError ? (
           <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
         ) : rows.length ? (
-          <>
-            <div className="org-bt-all">
-              <Button size="sm" variant="ghost" disabled={mutation.isPending} onClick={() => setMany(rows.map((row) => row.id), true)}>
-                בחר הכל
-              </Button>
-              <Button size="sm" variant="ghost" disabled={mutation.isPending} onClick={() => setMany(rows.map((row) => row.id), false)}>
-                נקה הכל
-              </Button>
-            </div>
-            {TOPIC_SECTIONS.map((section) => {
-            const sectionRows = rows.filter((row) => (SECTION_OF_DOMAIN[row.domain] ?? 'service') === section.id);
-            if (!sectionRows.length) return null;
-            const checkedCount = sectionRows.filter(checkedOf).length;
-            const groupAllChecked = checkedCount === sectionRows.length;
-            const groupIndeterminate = checkedCount > 0 && !groupAllChecked;
-            return (
-              <section key={section.id} className="org-bt-group">
-                <div className="org-bt-group-head">
-                  <Checkbox
-                    checked={groupAllChecked}
-                    indeterminate={groupIndeterminate}
-                    disabled={mutation.isPending}
-                    aria-label={`${groupAllChecked ? 'נקה' : 'בחר'} את כל ${section.label}`}
-                    onChange={() => setMany(sectionRows.map((row) => row.id), !groupAllChecked)}
-                  />
-                  <h3>{section.label}</h3>
-                </div>
-                {sectionRows.map((row) => (
-                  <Checkbox
-                    key={row.id}
-                    checked={checkedOf(row)}
-                    disabled={mutation.isPending}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      setEdits((prev) => ({ ...prev, [row.id]: checked }));
-                    }}
-                  >
-                    {row.display_name || row.name}
-                  </Checkbox>
-                ))}
-              </section>
-            );
-            })}
-          </>
+          <BookingTypeCards
+            rows={rows}
+            checkedOf={checkedOf}
+            disabled={mutation.isPending}
+            onSet={setMany}
+          />
         ) : (
           <p className="small muted" style={{ margin: 0 }}>
             ליחידה אין סוגי קריאות משויכים, ולכן אין מה לשייך למחלקה.

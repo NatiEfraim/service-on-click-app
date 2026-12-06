@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState } from 'react';
+import { Fragment, useState, useContext } from 'react';
 import { RequesterRows } from '@/components/booking/RequesterRows';
 import { DepartmentChip } from '@/components/booking/DepartmentChip';
 import { DomainBadge } from '@/components/booking/DomainBadge';
@@ -24,6 +24,7 @@ import { HandlerBlock } from './HandlerBlock';
 import { HandlerFieldsPanel } from './HandlerFieldsPanel';
 import { ResolveConflictDialog } from './ResolveConflictDialog';
 import { useStatusAction } from './useStatusAction';
+import { DrawerDecisionContext } from './drawerList';
 import { CommentsPanel } from '@/components/booking/CommentsPanel';
 
 function FadingTag({ value, children }) {
@@ -59,7 +60,7 @@ function actorOf(entry) {
 export function Body({ booking }) {
   const session = useSession();
   const { catalog, can, canAct, unitName, typeName, departmentName, statusLabel } = session;
-  const status = useStatusAction();
+  const status = useStatusAction({ onDone: useContext(DrawerDecisionContext) ?? undefined });
   const [resolving, setResolving] = useState(null);
 
   const routeType = hasOwnRoute(booking.booking_type_id) || (Array.isArray(booking.progress) && booking.progress.length > 0);

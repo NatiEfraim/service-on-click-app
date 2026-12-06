@@ -128,3 +128,56 @@
    a little longer starts softly, moves evenly and settles, so the dialog grows at an even pace. */
 .pp-group-body.reveal { transition: grid-template-rows 420ms cubic-bezier(0.65, 0, 0.35, 1); }
 @media (prefers-reduced-motion: reduce) { .pp-group-body.reveal { transition: none; } }
+
+/* ---------- domain cards inside a CategoryGroup (user permissions, unit/department booking types) */
+.pp-cards { display: grid; gap: 10px; }
+
+.pp-group-inner > .pp-cards-grid { padding: 4px 14px 14px; }
+
+/* the domain cards: three to a row; an assigned card takes its domain's colour on its edge. When a category opens they
+   come in one after another (40ms apart, so the eye reads them in order); when it closes they leave together, fast */
+.pp-cards-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pp-card {
+  display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-2);
+  border-inline-start: 3px solid var(--line-2);
+  opacity: 0; transform: translateY(6px);
+  transition: opacity 120ms ease, transform 120ms ease, border-color var(--dur-base) ease, box-shadow var(--dur-base) var(--ease-out);
+}
+.pp-group.open .pp-card {
+  opacity: 1; transform: none;
+  transition: opacity 220ms var(--ease-out) calc(var(--i, 0) * 40ms), transform 260ms var(--ease-out) calc(var(--i, 0) * 40ms),
+    border-color var(--dur-base) ease, box-shadow var(--dur-base) var(--ease-out);
+}
+.pp-card.set { border-inline-start-color: var(--dc); box-shadow: 0 4px 14px -8px rgba(43, 36, 51, .3); }
+.pp-card.changed { box-shadow: 0 0 0 2px var(--accent-soft); }
+.pp-card.locked { opacity: .55; }
+.pp-group.open .pp-card.locked { opacity: .55; }
+.pp-card header { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 2px; align-items: center; }
+.pp-card header > :first-child { grid-row: span 2; }
+.pp-card header b { font-size: 14px; line-height: 1.25; }
+@media (hover: hover) and (pointer: fine) {
+  .pp-group.open .pp-card:not(.locked):hover { box-shadow: 0 8px 20px -12px rgba(43, 36, 51, .45); }
+  .pp-group.open .pp-card.set:not(.locked):hover { box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--dc) 60%, transparent); }
+}
+
+/* the role badge - state indication: keyed by the role, so a new role fades and settles in instead of the text swapping */
+.pp-badge {
+  justify-self: start; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--accent-wash); color: var(--accent);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+@starting-style { .pp-badge { opacity: 0; transform: translateY(2px) scale(.94); } }
+.pp-badge.none { background: transparent; color: var(--mute); padding-inline: 0; }
+
+/* the domain picture of a permissions card: in its tile at 40px (the picture ~30px), so its outline stays a crisp line
+   instead of a blurred sub-pixel one at 18px; tinted with the domain colour when the card holds a role */
+.pp-card header .dom { width: 40px; height: 40px; border-radius: 11px; transition: background-color var(--dur-base) ease, border-color var(--dur-base) ease; }
+.pp-card header .dom :is(img, .category-artwork) { width: 76%; height: 76%; }
+.pp-card.set header .dom { background: color-mix(in srgb, var(--dc) 12%, var(--surface)); border-color: color-mix(in srgb, var(--dc) 45%, var(--line)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-card, .pp-group.open .pp-card { transform: none; transition: opacity 120ms ease, border-color var(--dur-base) ease; }
+  @starting-style { .pp-badge { transform: none; } }
+}
+/* a card's switch row, under its header */
+.pp-card-requester { padding-top: 8px; border-top: 1px dashed var(--line-2); font-size: 13px; }
+.pp-card-requester .st-switch { font-size: 13px; }

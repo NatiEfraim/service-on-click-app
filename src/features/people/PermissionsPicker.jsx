@@ -1,17 +1,8 @@
 'use client';
 
-import { CategoryGroup, groupBySection } from '@/components/booking/CategoryGroup';
+import { CategoryGroup, groupBySection, PendingTag } from '@/components/booking/CategoryGroup';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { AnimatedText } from '@/components/ui/AnimatedText';
-import { usePresence } from '@/components/ui/usePresence';
-
-const PENDING_EXIT_MS = 150;
-
-function PendingTag({ show }) {
-  const presence = usePresence(show, PENDING_EXIT_MS);
-  if (!presence.mounted) return null;
-  return <span className="pp-group-pending" data-closing={presence.closing || undefined}>שינויים ממתינים</span>;
-}
 import { domainColor } from '@/lib/labels';
 import { Switch } from '@/components/ui/Switch';
 import { cellKey, REQUESTER, roleLabel, shownValue } from './permissions';

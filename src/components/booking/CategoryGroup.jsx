@@ -7,6 +7,16 @@ import { topicOf } from '@/lib/topicTypes';
 import { CATEGORY_ICONS } from './ServiceIcon';
 import './categoryGroup.css';
 import { Reveal } from '@/components/ui/Reveal';
+import { usePresence } from '@/components/ui/usePresence';
+
+const PENDING_EXIT_MS = 150;
+
+// The 'pending changes' tag in a group's head: fades in when a card in the group changed, out when undone.
+export function PendingTag({ show }) {
+  const presence = usePresence(show, PENDING_EXIT_MS);
+  if (!presence.mounted) return null;
+  return <span className="pp-group-pending" data-closing={presence.closing || undefined}>שינויים ממתינים</span>;
+}
 
 export const TOPIC_SECTIONS = [
   { id: 'service', label: 'מפקדת מחנה', tint: '#E8826A' },

@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { createContext, useEffect, useRef, useSyncExternalStore } from 'react';
+
+// Set by the booking drawer: called after a decision so the drawer can move on to the next booking in the list.
+export const DrawerDecisionContext = createContext(null);
 
 let current = null;
 const listeners = new Set();

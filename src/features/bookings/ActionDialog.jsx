@@ -59,19 +59,19 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
     onSuccess: async (result) => {
       toast(result.message || 'הקריאה עודכנה.', 'ok');
       if (isHoldStatus(action.status_id)) {
-        onDone?.();
+        onDone?.({ hold: true });
         onClose();
         await invalidateWork(client);
         return;
       }
       if (onDecided) {
         onDecided(actionTone(action) === 'danger' ? 'bad' : 'ok');
-        onDone?.();
+        onDone?.({ hold: false });
         onClose();
         return;
       }
       const animated = notifyBookingDecision(booking.serial_number, actionTone(action) === 'danger' ? 'bad' : 'ok');
-      onDone?.();
+      onDone?.({ hold: false });
       onClose();
       if (!animated) await invalidateWork(client);
     },

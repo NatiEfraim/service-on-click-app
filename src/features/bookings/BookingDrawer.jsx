@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { SerialTitle } from '@/components/booking/SerialTitle';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DrawerStepper } from './DrawerStepper';
 import { Drawer } from '@/components/ui/Drawer';
 import { ErrorNotice, Loading } from '@/components/ui/Feedback';
@@ -10,6 +10,7 @@ import { bookingsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { Body } from './BookingBody';
 import { isBookingKey } from './useBookingDrawer';
+import { DrawerDecisionContext, placeInList, useDrawerList } from './drawerList';
 
 const SWAP_OUT_MS = 90;
 
@@ -48,6 +49,19 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
     return () => clearTimeout(timer);
   }, [switching, ready, shown, leaving]);
 
+  // After a decision (not a hold) the drawer moves on to the next booking of the list it was opened from,
+  // read before the list refreshes and drops the decided row. Opened from anywhere else, it stays put.
+  const list = useDrawerList();
+  const placeRef = useRef(null);
+  placeRef.current = placeInList(list, bookingKey);
+  const afterDecision = useCallback(
+    ({ hold } = {}) => {
+      const next = placeRef.current?.next;
+      if (!hold && next) onGo(next);
+    },
+    [onGo],
+  );
+
   const onDecision = () => {
     setDecidedKey(bookingKey);
     onClose();
@@ -79,7 +93,9 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
         <Loading rows={10} />
       ) : (
         <div key={shown.uuid ?? shown.serial_number} className={`drawer-swap${leaving ? ' out' : ''}`} aria-busy={leaving || undefined}>
-          <Body booking={shown} />
+          <DrawerDecisionContext.Provider value={afterDecision}>
+            <Body booking={shown} />
+          </DrawerDecisionContext.Provider>
         </div>
       )}
       {query.isFetching && !query.isPending ? (
