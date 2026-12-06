@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { Tabs } from '@/components/ui/Controls';
@@ -9,6 +9,7 @@ import { Denied, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
 import { PageHead } from '@/components/ui/PageHead';
 import { useFitToWindow } from '@/lib/useFitToWindow';
+import { useLeaveGuard } from '@/lib/useLeaveGuard';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { useSession } from '@/providers/SessionProvider';
 import { TABS } from './constants';
@@ -45,6 +46,10 @@ export function SettingsScreen() {
   const card = useRef(null);
   useFitToWindow(card, 180, query.isSuccess);
 
+  // the operation settings' unsaved changes: closing the page, a link, or another tab asks first
+  const [unsaved, setUnsaved] = useState(false);
+  const confirmLeave = useLeaveGuard(unsaved);
+
   const showStatement = false;
   const hidden = new Set(showStatement && (me.is_super_admin || me.is_admin) ? [] : ['statement']);
   const webForm = isTopicType(bookingTypeId);
@@ -75,7 +80,10 @@ export function SettingsScreen() {
   if (!unitId || !bookingTypeId) return <Denied>הכתובת אינה תקינה.</Denied>;
   if (query.data && !tabs.length) return <Denied>אין בתחום הזה הגדרות שפתוחות לך.</Denied>;
 
-  const setTab = (id) => setParams({ tab: id, field: null, day: null });
+  const setTab = async (id) => {
+    if (id !== tab && !(await confirmLeave())) return;
+    setParams({ tab: id, field: null, day: null });
+  };
 
   const name = typeName(bookingTypeId);
   const back = (
@@ -128,7 +136,7 @@ export function SettingsScreen() {
           <div dir="rtl">
           {tab === 'form' && seesForm ? <FormTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} /> : null}
           {tab === 'target' ? <TargetTab bookingTypeId={bookingTypeId} /> : null}
-          {tab === 'refs' ? <OperationsTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} ownUnit={ownUnit} /> : null}
+          {tab === 'refs' ? <OperationsTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} ownUnit={ownUnit} onDirtyChange={setUnsaved} /> : null}
           {tab === 'dates' ? <DatesTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} ownUnit={ownUnit} ownUnitId={me.user.unit_id} typeName={name} /> : null}
           {tab === 'barber' ? <BarberDaysTab /> : null}
           {tab === 'options' ? <OptionsTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} /> : null}

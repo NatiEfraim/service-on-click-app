@@ -135,8 +135,20 @@
 /* Keep Save centered on the controls, below their labels. */
 .st-readable-settings .setting .vals { --operation-control-height: 44px; }
 .st-readable-settings .setting .field > .input { height: var(--operation-control-height); }
-.st-operation-save { height: var(--operation-control-height); display: flex; align-items: center; }
-
+/* the operation settings' one save: always shown, stuck to the bottom of the screen while the list scrolls; the button
+   wakes up once a setting changed */
+.st-savebar {
+  position: sticky; bottom: 0; z-index: 2;
+  display: flex; align-items: center; gap: 10px; justify-content: flex-end;
+  padding: 12px 18px; border-top: 1px solid var(--line-2);
+  background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(6px);
+  border-radius: 0 0 var(--r) var(--r);
+  transition: box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+}
+.st-savebar.has-changes { border-top-color: var(--accent-soft); box-shadow: 0 -8px 20px -14px rgb(43 36 51 / 35%); }
+.st-savebar-note { margin-inline-end: auto; font-size: 15px; color: var(--mute); }
+.st-savebar.has-changes .st-savebar-note { color: var(--accent); font-weight: 600; }
+.st-savebar .st-savebar-note.is-error { color: var(--bad); font-weight: 600; }
 /* Keep tabs visible and scroll settings inside the viewport-sized card. */
 .st-fit-card { display: flex; flex-direction: column; min-height: 0; }
 .st-fit-card > :first-child { flex: none; }
