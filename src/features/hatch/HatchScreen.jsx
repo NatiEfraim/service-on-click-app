@@ -65,6 +65,7 @@ export function HatchScreen() {
           button="ייבא קובץ הזמנות"
           run={hatchApi.importBookingJson}
           read={importLines}
+          direction="import"
           forceLabel="לקיחה מחדש מה-FTP"
           next={(data) => (importSucceeded(data) ? { tone: 'info', text: 'השלב הבא: ייבוא הקבצים המצורפים, ואחריו ייבוא לוג הפעולות.' } : null)}
         />
@@ -74,6 +75,7 @@ export function HatchScreen() {
           button="ייבא קבצים מצורפים"
           run={hatchApi.importFiles}
           read={importLines}
+          direction="import"
           forceLabel="לקיחה מחדש מה-FTP"
           next={(data) => (importSucceeded(data) ? { tone: 'info', text: 'השלב הבא: ייבוא לוג הפעולות.' } : null)}
         />
@@ -83,6 +85,7 @@ export function HatchScreen() {
           button="ייבא קובץ לוג פעולות"
           run={hatchApi.importApplicationLogJson}
           read={importLines}
+          direction="import"
           forceLabel="לקיחה מחדש מה-FTP"
         />
       </div>

@@ -211,7 +211,9 @@ svg.chart text { fill: var(--mute); font-size: 13px; font-family: var(--font); }
 .home-top .dtile { padding: 14px 8px 12px; gap: 6px; }
 /* home fits the window: top row and the stage bars share the height left under the page head */
 .page:has(> .home), .page:has(.home) { padding-bottom: 16px; }
-.home { height: calc(100dvh - var(--home-top, 160px) - 16px - var(--footer-h)); min-height: 520px; display: flex; flex-direction: column; gap: 14px; }
+/* a short window (the browser zoomed in: 150% leaves ~710px) keeps the charts readable - the page scrolls a little
+   instead of squeezing the stage columns flat */
+.home { height: calc(100dvh - var(--home-top, 160px) - 16px - var(--footer-h)); min-height: 660px; display: flex; flex-direction: column; gap: 14px; }
 .home .home-top { flex: 1 1 50%; min-height: 0; }
 .home .tiles { height: 100%; }
 .home .dtile { min-height: 0; align-content: center; padding: 8px; }
@@ -479,10 +481,17 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 /* The sort label is part of its control, so it cannot be hidden by grid placement. */
 .toolbar:has(> .requests-sort-control) { display: grid; column-gap: 14px; grid-template-columns: auto auto auto 1fr 116px 192px; }
 .toolbar:has(> .requests-sort-control) > .grow { display: none; }
+.toolbar:has(> .requests-sort-control):not(:has(> .age-columns-header)) { grid-template-columns: auto auto auto 1fr auto; }
+.toolbar:has(> .requests-sort-control):not(:has(> .age-columns-header)) > .requests-sort-control { grid-column: 5; }
 .toolbar:has(> .requests-sort-control) > .age-columns-header { grid-column: 5; grid-row: 1; position: static; transform: none; }
 .requests-sort-control { grid-column: 6; grid-row: 1; display: flex; flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .requests-sort-control > label { font-size: 14px; line-height: 1.4; flex: none; }
 .requests-filter-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fit-card:has(> .toolbar > .requests-sort-control) { container: requests-card / inline-size; }
+@container requests-card (max-width: 1240px) {
+  .toolbar:has(> .requests-sort-control), .toolbar:has(> .requests-sort-control):not(:has(> .age-columns-header)) { display: flex; flex-wrap: wrap; row-gap: 10px; }
+  .toolbar:has(> .requests-sort-control) > .requests-sort-control { margin-inline-start: auto; }
+}
 .requests-clear.btn { width: 32px; height: 32px; padding: 6px; justify-content: center; }
 
 .barber-status-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
@@ -661,7 +670,8 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .hcols { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .hcols-main { flex: 1; min-height: 0; display: flex; align-items: stretch; }
 .hcols-chart { flex: 1; min-width: 0; }
-.hcols-legend { font-size: 16px; flex: none; flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 6px; padding: 8px 18px; border-inline-end: 1px solid var(--line-2); }
+/* safe center: a legend taller than its room starts at the top and scrolls, instead of spilling out both ends */
+.hcols-legend { font-size: 16px; flex: none; flex-direction: column; flex-wrap: nowrap; justify-content: safe center; gap: 6px; padding: 8px 18px; border-inline-end: 1px solid var(--line-2); overflow-y: auto; scrollbar-width: thin; }
 .hcols-domains { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 8px 12px 10px; border-top: 1px solid var(--line-2); }
 .hcols-domains button {
   all: unset; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; cursor: pointer;

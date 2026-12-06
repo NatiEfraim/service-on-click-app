@@ -165,7 +165,7 @@ details.card > summary { list-style: none; }
 details.card > summary::-webkit-details-marker { display: none; }
 
 /* ---------- segmented controls, tabs, toolbars, pager */
-.seg { display: inline-flex; background: var(--line-2); border-radius: var(--r-sm); padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg { display: inline-flex; background: var(--line-2); border-radius: var(--r-sm); padding: 3px; gap: 2px; flex-wrap: nowrap; flex: none; }
 .seg button {
   border: 0; background: transparent; padding: 6px 13px; border-radius: 6px; cursor: pointer; color: var(--ink-2); font-weight: 600; font-size: 14px; white-space: nowrap;
   /* the white pill fades from the old choice to the new one */
@@ -237,6 +237,10 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
 .modal header h3 { margin: 0; font-size: 20px; font-weight: 700; }
 .modal .mb { padding: 8px 22px 6px; display: grid; gap: 14px; }
 .modal footer { padding: 16px 22px 20px; display: flex; gap: 8px; }
+/* a tall dialog in a short window (zoomed in): only the body scrolls; the title and the buttons stay in view */
+.modal > header, .modal > footer { position: sticky; z-index: 2; background: var(--surface); }
+.modal > header { top: 0; }
+.modal > footer { bottom: 0; }
 /* Toasts (react-toastify) keep the library's own look, as in Rio; only the typeface follows the project */
 :root { --toastify-font-family: var(--font); }
 .Toastify__toast { font-size: 13px; }

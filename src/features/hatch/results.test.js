@@ -7,7 +7,7 @@ const tones = (lines) => lines.map((line) => line.tone);
 describe('exportLines', () => {
   it('reports a send with its channel, count, file and marked rows', () => {
     const lines = exportLines({ enabled: true, channel: 'ftp', result: { destination: 'FTP folder /x/', built: { written: true, records: 4, in_file: 31, file: 'f.json' }, file: 'f.json', marked: 4, errors: [] } }, 'הגדרות', 'records');
-    expect(texts(lines)[0]).toBe('מסלול: דרך ה-FTP');
+    expect(texts(lines)[0]).toBe('מסלול: ייצוא דרך FTP');
     expect(texts(lines)).toContain('נשלחו 4 הגדרות בקובץ f.json.');
     expect(tones(lines)).not.toContain('bad');
   });

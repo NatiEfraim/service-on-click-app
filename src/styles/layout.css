@@ -76,7 +76,9 @@
 .menu a[aria-current="page"] { background: var(--accent-wash); color: var(--accent); }
 .menu small { display: block; font-weight: 400; color: var(--mute); font-size: 13px; }
 
-.top-tools { margin-inline-start: auto; display: flex; align-items: center; gap: 12px; }
+/* the brand and the menu keep their size; the tools give way first (the search shrinks down to 120px) */
+.brand, .tabs-nav { flex: none; }
+.top-tools { margin-inline-start: auto; display: flex; align-items: center; gap: 12px; flex: 0 1 auto; min-width: 0; }
 /* a handler's domains (QueueScreen head): icon + name each, the picked one filled */
 /* one row; if the domains outgrow it, the row scrolls sideways rather than breaking onto a second line */
 .domain-filter { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding: 2px; scrollbar-width: none; }
@@ -93,7 +95,7 @@
   .domain-pick:not([aria-pressed="true"]):hover { border-color: var(--accent-mid); background: var(--accent-wash); }
 }
 .domain-pick:active { transform: scale(0.97); }
-.search { position: relative; width: 260px; }
+.search { position: relative; width: 260px; flex: 0 1 auto; min-width: 120px; }
 .search input { width: 100%; height: 40px; padding: 8px 36px 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
 .search .ico { position: absolute; inset-inline-start: 11px; top: 50%; transform: translateY(-50%); color: var(--mute); pointer-events: none; }
 .search input { padding-inline: 36px 12px; }
@@ -109,7 +111,9 @@
   background: transparent; color: var(--nav-ink); cursor: pointer; transition: box-shadow .15s ease;
 }
 .userbtn:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85); }
-.userbtn .nm { font-weight: 600; font-size: 14px; line-height: 1.2; text-align: start; }
+/* one line each, cut with "…": a long name never wraps and pushes the bar out of the window (zoomed in) */
+.userbtn .nm { font-weight: 600; font-size: 14px; line-height: 1.2; text-align: start; white-space: nowrap; max-width: 170px; }
+.userbtn .nm, .userbtn .nm small { overflow: hidden; text-overflow: ellipsis; }
 .userbtn .nm small { display: block; font-weight: 400; color: var(--nav-ink); font-size: 12px; }
 .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--accent-soft); color: var(--accent-ink); flex: none; }
 .topbar .userbtn .avatar { background: var(--nav-chip); color: var(--nav-chip-ink); }
@@ -153,20 +157,29 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
 .card-foot { padding: 10px 18px; border-top: 1px solid var(--line-2); display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--mute); }
 .dcard { border-top: 4px solid var(--dc, var(--accent)); display: grid; }
 
-@media (max-width: 1180px) {
-  .g-7-5, .g-3 { grid-template-columns: 1fr; }
+/* a narrower window - a smaller screen, or the browser zoomed in (150% on a 1920 screen leaves 1280): the bar gives up
+   room step by step before anything spills out of it; under 980 it turns into the menu button */
+@media (max-width: 1400px) {
+  .topbar-in { gap: 14px; }
   .search { width: 200px; }
-  .tabs-nav > a, .tabs-nav > .dd > button { padding: 0 8px; }
   .brand span { display: none; }
 }
-@media (max-width: 980px) {
-  .topbar { padding: 8px 10px 24px; }
-  .topbar-in { height: 56px; padding: 0 10px; gap: 10px; border-radius: 16px; }
+@media (max-width: 1290px) {
+  .userbtn .nm { display: none; }
+  .userbtn { padding: 4px 6px; }
+}
+@media (max-width: 1180px) {
+  .g-7-5, .g-3 { grid-template-columns: 1fr; }
+  .tabs-nav > a, .tabs-nav > .dd > button { padding: 0 8px; }
+}
+/* the menu folds into the menu button: below this, its seven items no longer fit beside the brand and the tools */
+@media (max-width: 1100px) {
+  .topbar-in { gap: 10px; }
   .topbar .menu-btn { display: inline-flex; }
   .tabs-nav { display: none; }
   .tabs-nav.open {
     display: grid; position: absolute; top: calc(100% + 8px); inset-inline: 10px; height: auto; padding: 8px; gap: 2px; border-radius: 16px;
-    background: var(--nav); border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 16px 36px -18px rgba(43, 36, 51, .55);
+    background: var(--nav); border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 16px 36px -18px rgba(43, 36, 51, .55); max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain;
   }
   .tabs-nav.open > a, .tabs-nav.open > .dd > button { width: 100%; height: 44px; justify-content: flex-start; border-radius: var(--r-sm); }
   .tabs-nav.open .menu { position: static; box-shadow: none; border: 0; padding: 0 12px; background: transparent; }
@@ -174,9 +187,12 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
   .tabs-nav.open .menu a small { color: var(--nav-ink); opacity: .8; }
   .tabs-nav.open .menu a:hover { background: rgba(255, 255, 255, .1); }
   .tabs-nav.open .menu a[aria-current="page"] { background: rgba(255, 255, 255, .14); color: var(--nav-ink); }
+  .search { width: auto; flex: 1 1 auto; }
+}
+@media (max-width: 980px) {
+  .topbar { padding: 8px 10px 24px; }
+  .topbar-in { height: 56px; padding: 0 10px; border-radius: 16px; }
   .page { padding: 18px 14px 48px; }
-  .search { width: auto; flex: 1; }
-  .userbtn .nm { display: none; }
   .g-2 { grid-template-columns: 1fr; }
   .page-head h1 { font-size: 26px; }
 }

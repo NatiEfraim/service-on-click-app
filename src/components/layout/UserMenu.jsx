@@ -17,7 +17,7 @@ export function UserMenu() {
 
   return (
     <div className="dd" ref={ref} {...hover}>
-      <button type="button" className="userbtn" aria-haspopup="true" aria-expanded={open} onClick={toggle}>
+      <button type="button" className="userbtn" aria-label={name} title={name} aria-haspopup="true" aria-expanded={open} onClick={toggle}>
         <span className="avatar">{initials(name)}</span>
         <span className="nm">
           {name}

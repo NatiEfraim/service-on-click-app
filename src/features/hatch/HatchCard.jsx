@@ -10,14 +10,13 @@ import { Notice } from '@/components/ui/Feedback';
 import { ApiError } from '@/lib/api/client';
 import { EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 
-const CHANNELS = [
-  { value: 'ftp', label: 'דרך ה-FTP' },
-  { value: 'bucket', label: 'ישירות ל-bucket' },
-];
+import { channelName } from './results';
+
+const channelsFor = (direction) => ['ftp', 'bucket'].map((value) => ({ value, label: channelName(direction, value) }));
 
 const NOTICE_TONE = { bad: 'bad', warn: 'warn', ok: '', info: '' };
 
-export function HatchCard({ title, hint, button, run, read, withForce = true, children, filters = {}, ftpOnlyFilters = false, next, forceLabel = 'שליחה בכפייה' }) {
+export function HatchCard({ title, hint, button, run, read, withForce = true, children, filters = {}, ftpOnlyFilters = false, next, forceLabel = 'שליחה בכפייה', direction = 'export' }) {
   const [force, setForce] = useState(false);
   const [channel, setChannel] = useState('ftp');
   const forceApplies = withForce && channel === 'ftp';
@@ -52,16 +51,16 @@ export function HatchCard({ title, hint, button, run, read, withForce = true, ch
   return (
     <Card title={title} hint={hint}>
       <CardBody>
-        <Seg label={`מסלול: ${title}`} options={CHANNELS} value={channel} onChange={setChannel} />
+        <Seg label={`מסלול: ${title}`} options={channelsFor(direction)} value={channel} onChange={setChannel} />
         <div className="hatch-form">
           {children ? (
-            <fieldset className="hatch-filters" disabled={!filtersApply} data-tip={filtersApply ? undefined : 'הסינון חל רק במסלול דרך ה-FTP'}>
+            <fieldset className="hatch-filters" disabled={!filtersApply} data-tip={filtersApply ? undefined : `הסינון חל רק ב${channelName(direction, 'ftp')}`}>
               {children}
             </fieldset>
           ) : null}
           {withForce ? (
             <Checkbox
-              tip={forceApplies ? undefined : 'במסלול ישירות ל-bucket אין לכך משמעות'}
+              tip={forceApplies ? undefined : `ב${channelName(direction, 'bucket')} אין לכך משמעות`}
               checked={force}
               disabled={mutation.isPending || !forceApplies}
               onChange={(event) => setForce(event.target.checked)}
