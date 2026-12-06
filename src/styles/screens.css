@@ -630,6 +630,10 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .hatch-stack .card-body > .seg { margin-bottom: 12px; }
 .hatch-filters { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: inherit; transition: opacity var(--dur-fast) ease; }
 .hatch-filters:disabled { opacity: .5; }
+.hatch-upload-fold { flex: 1 1 100%; min-width: 0; }
+.hatch-upload { display: grid; gap: 8px; min-width: 0; }
+/* the folds take no room while shut, so the form's gap does not leave a hole */
+.hatch-upload-fold:not(.open) { margin-block-end: -10px; }
 .hatch-form .cbx:has(input:disabled) { opacity: .5; }
 .report-export { display: inline-flex; align-items: center; gap: 12px; margin-inline-start: auto; }
 

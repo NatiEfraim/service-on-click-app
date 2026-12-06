@@ -49,7 +49,7 @@ export function UserMenu({ alerts = null, onFocus = null }) {
           </div>
           {alerts?.supported ? (
             <div className="user-alerts">
-              <Switch checked={alerts.on} disabled={alerts.blocked} onChange={(value) => void alerts.setOn(value)} hint={alerts.blocked ? 'ההתראות חסומות בהגדרות הדפדפן לאתר זה' : 'כשהלשונית ברקע ומגיעות קריאות חדשות שממתינות לך'}>
+              <Switch status checked={alerts.on} disabled={alerts.blocked} onChange={(value) => void alerts.setOn(value)} hint={alerts.blocked ? 'ההתראות חסומות בהגדרות הדפדפן לאתר זה' : 'כשהלשונית ברקע ומגיעות קריאות חדשות שממתינות לך'}>
                 התראות בדפדפן
               </Switch>
             </div>

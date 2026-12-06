@@ -286,6 +286,11 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
 /* Time picker: same surface, accent and top-layer placement as the calendar. */
 .tp-trigger.input { display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; width: 132px; min-height: 44px; padding: 9px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; cursor: pointer; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: 0 2px 3px rgb(61 49 74 / 3%); transition: border-color 160ms, box-shadow 160ms, background-color 160ms; }
 .tp-trigger .ico { width: 20px; height: 20px; color: var(--accent-mid); }
+/* numbers, phones and codes keep their left-to-right order but start on the right, like the Hebrew around them */
+input.input[dir="ltr"], textarea.input[dir="ltr"] { text-align: right; }
+/* number fields: typed, without the browser's up / down arrows */
+input.input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .tp-trigger:hover:not(:disabled), .tp-trigger[aria-expanded="true"] { border-color: var(--accent-mid); background: var(--accent-wash); }
 .tp-trigger:focus-visible { outline: 2px solid var(--accent-teal); outline-offset: 3px; }
 .tp-trigger:disabled { opacity: .6; cursor: not-allowed; }
@@ -598,6 +603,8 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
 .st-switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
 .st-switch:has(input:disabled) { cursor: not-allowed; color: var(--mute); }
 .st-switch input:disabled + .track { opacity: .5; }
+.st-switch.status .track { background: var(--bad); }
+.st-switch.status input:checked + .track { background: var(--ok); }
 @media (prefers-reduced-motion: reduce) { .st-switch .track, .st-switch .track::after { transition: none; } }
 
 /* A booking whose status needs a decision (ConflictBadge): a red square with a warning sign, sized by --badge */

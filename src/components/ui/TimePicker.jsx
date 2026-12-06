@@ -92,8 +92,9 @@ export function TimePicker({ value, onChange, label = 'שעה', disabled = false
       if (!open) { setDraft(timeParts(value)); focused.current = false; }
       setOpen(!open);
     }}>
-      <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      {/* the time first: in RTL it sits on the right, where a Hebrew reader starts; the clock closes the field */}
       <span dir="ltr">{value ? timeValue(timeParts(value).hour, timeParts(value).minute) : 'בחירת שעה'}</span>
+      <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </button>
     {presence.mounted && place ? createPortal(
       <div ref={popup} id={id} role="dialog" aria-label={'בחירת ' + label} className="menu tp-popup" data-closing={presence.closing || undefined} inert={presence.closing || undefined} onKeyDown={keyboard} style={{ position: 'fixed', ...place, right: 'auto' }}>

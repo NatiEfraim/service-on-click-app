@@ -8,12 +8,15 @@ import { FormDialog } from '@/components/ui/FormDialog';
 import { Switch } from '@/components/ui/Switch';
 import { settingsApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
+import { useSession } from '@/providers/SessionProvider';
 
 import { optionCodeError, optionNameError } from './fieldRules';
 import { useReloadSettings } from './useSettings';
 
 export function OptionDialog({ unitId, bookingTypeId, settings, field, target, siblings, requireCode = false, onClose }) {
   const reload = useReloadSettings(unitId, bookingTypeId);
+  const { me } = useSession();
+  const isSuper = Boolean(me.is_super_admin);
   const ids = useId();
   const { option, parent } = target;
 
@@ -31,7 +34,7 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
 
   const mutation = useSaveMutation({
     mutationFn: async () => {
-      const saved = await settingsApi.saveOption(field.id, {
+      const saved = await settingsApi.saveOption(isSuper, field.id, {
         ...(option ? { option_id: option.id } : {}),
         option_name: name.trim(),
         parent_option_id: parent?.id ?? option?.parent_id ?? null,
@@ -41,7 +44,7 @@ export function OptionDialog({ unitId, bookingTypeId, settings, field, target, s
       const savedId = saved.data?.option_id;
       if (offerExtras && savedId) {
         for (const extra of extras.map((value) => value.trim()).filter(Boolean)) {
-          await settingsApi.saveOption(field.id, { option_name: extra, parent_option_id: savedId, has_category: false });
+          await settingsApi.saveOption(isSuper, field.id, { option_name: extra, parent_option_id: savedId, has_category: false });
         }
       }
     },

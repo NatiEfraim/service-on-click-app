@@ -2,7 +2,7 @@
 
 import { toast as toastify } from 'react-toastify';
 
-export const UNDO_MS = 5000;
+export const UNDO_MS = 2500;
 
 // Hold an action back for a few seconds behind a toast with an "undo" button. Nothing is sent until the time runs
 // out (or the toast is closed by its ✕, which means "go ahead"); "undo" drops it and nothing reaches the server.

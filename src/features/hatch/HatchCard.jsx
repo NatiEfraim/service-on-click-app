@@ -5,30 +5,54 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { FileDrop } from '@/components/ui/FileDrop';
 import { Seg } from '@/components/ui/Controls';
 import { Notice } from '@/components/ui/Feedback';
+import { Reveal } from '@/components/ui/Reveal';
 import { ApiError } from '@/lib/api/client';
+import { hatchApi } from '@/lib/api/endpoints';
 import { EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 
-import { channelName } from './results';
+import { channelName, formatSize, uploadLines, uploadProblem, uploadRule, uploadSetProblem } from './results';
 
-const channelsFor = (direction) => ['ftp', 'bucket'].map((value) => ({ value, label: channelName(direction, value) }));
+const channelsFor = (direction, upload) => ['ftp', 'bucket', ...(upload ? ['upload'] : [])].map((value) => ({ value, label: channelName(direction, value) }));
+
+// 413: the request was stopped before the API (web server / PHP size limits), so there is no message from it
+const uploadFailure = (error) => {
+  if (error instanceof ApiError && error.status === 413) return 'הקבצים גדולים מדי לשרת. נסו להעלות פחות קבצים בכל פעם.';
+  return error instanceof ApiError ? error.message : 'הפעולה נכשלה. נסו שוב.';
+};
 
 const NOTICE_TONE = { bad: 'bad', warn: 'warn', ok: '', info: '' };
 
-export function HatchCard({ title, hint, button, run, read, withForce = true, children, filters = {}, ftpOnlyFilters = false, next, forceLabel = 'שליחה בכפייה', direction = 'export' }) {
+export function HatchCard({ title, hint, button, run, read, withForce = true, children, filters = {}, ftpOnlyFilters = false, next, forceLabel = 'שליחה בכפייה', direction = 'export', uploadKind = null }) {
   const [force, setForce] = useState(false);
   const [channel, setChannel] = useState('ftp');
   const forceApplies = withForce && channel === 'ftp';
   const filtersApply = !ftpOnlyFilters || channel === 'ftp';
+  // "upload": files picked or dropped here, handed to the server, which imports them at once
+  const uploading = channel === 'upload';
+  const [files, setFiles] = useState([]);
+  const [turnedAway, setTurnedAway] = useState([]);
+  const setProblem = uploading ? uploadSetProblem(files) : null;
+  function addFiles(list) {
+    const known = new Set(files.map((file) => file.name));
+    const fresh = Array.from(list).filter((file) => !known.has(file.name));
+    setTurnedAway(fresh.filter((file) => uploadProblem(uploadKind, file)).map((file) => `${file.name}: ${uploadProblem(uploadKind, file)}`));
+    setFiles([...files, ...fresh.filter((file) => !uploadProblem(uploadKind, file))]);
+  }
   const [shown, setShown] = useState(null);
   const mutation = useMutation({
-    mutationFn: () => run({ channel, ...(filtersApply ? filters : {}), ...(forceApplies ? { force: force ? 1 : 0 } : {}) }),
+    mutationFn: () => (uploading ? hatchApi.upload(uploadKind, files) : run({ channel, ...(filtersApply ? filters : {}), ...(forceApplies ? { force: force ? 1 : 0 } : {}) })),
     onSuccess: (data) => {
       const extra = next?.(data);
-      setShown((prev) => ({ seq: (prev?.seq ?? 0) + 1, lines: [...read(data), ...(extra ? [extra] : [])], failure: null }));
+      if (uploading) {
+        setFiles([]);
+        setTurnedAway([]);
+      }
+      setShown((prev) => ({ seq: (prev?.seq ?? 0) + 1, lines: [...(uploading ? uploadLines(data) : read(data)), ...(extra ? [extra] : [])], failure: null }));
     },
-    onError: (error) => setShown((prev) => ({ seq: (prev?.seq ?? 0) + 1, lines: [], failure: error instanceof ApiError ? error.message : 'הפעולה נכשלה. נסו שוב.' })),
+    onError: (error) => setShown((prev) => ({ seq: (prev?.seq ?? 0) + 1, lines: [], failure: uploadFailure(error) })),
   });
 
   const resultBox = useRef(null);
@@ -51,14 +75,30 @@ export function HatchCard({ title, hint, button, run, read, withForce = true, ch
   return (
     <Card title={title} hint={hint}>
       <CardBody>
-        <Seg label={`מסלול: ${title}`} options={channelsFor(direction)} value={channel} onChange={setChannel} />
+        <Seg label={`מסלול: ${title}`} options={channelsFor(direction, Boolean(uploadKind))} value={channel} onChange={setChannel} />
         <div className="hatch-form">
           {children ? (
             <fieldset className="hatch-filters" disabled={!filtersApply} data-tip={filtersApply ? undefined : `הסינון חל רק ב${channelName(direction, 'ftp')}`}>
               {children}
             </fieldset>
           ) : null}
+          {uploadKind ? (
+            <Reveal open={uploading} className="hatch-upload-fold" innerClassName="hatch-upload">
+              <FileDrop
+                files={files}
+                onAdd={addFiles}
+                onRemove={(file) => setFiles(files.filter((one) => one !== file))}
+                accept={uploadRule(uploadKind).accept}
+                hint={`גררו לכאן או בחרו: ${uploadRule(uploadKind).hint}`}
+                disabled={mutation.isPending}
+                size={formatSize}
+              />
+              {turnedAway.length ? <Notice tone="warn">{`לא נוספו: ${turnedAway.join(' · ')}`}</Notice> : null}
+              {setProblem ? <Notice tone="bad">{setProblem}</Notice> : null}
+            </Reveal>
+          ) : null}
           {withForce ? (
+            <Reveal open={!uploading} className="hatch-force-fold">
             <Checkbox
               tip={forceApplies ? undefined : `ב${channelName(direction, 'bucket')} אין לכך משמעות`}
               checked={force}
@@ -67,9 +107,10 @@ export function HatchCard({ title, hint, button, run, read, withForce = true, ch
             >
               {forceLabel}
             </Checkbox>
+            </Reveal>
           ) : null}
-          <Button variant="primary" loading={mutation.isPending} onClick={() => mutation.mutate()}>
-            {button}
+          <Button variant="primary" loading={mutation.isPending} disabled={uploading && (!files.length || Boolean(setProblem))} onClick={() => mutation.mutate()}>
+            {uploading ? `העלאה וייבוא${files.length ? ` של ${files.length} קבצים` : ''}` : button}
           </Button>
         </div>
         <div ref={resultBox}>

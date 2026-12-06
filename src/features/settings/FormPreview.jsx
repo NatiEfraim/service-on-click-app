@@ -74,7 +74,8 @@ function PreviewField({ node, options, span }) {
   );
 }
 
-export function FormPreview({ roots, options, sections = [] }) {
+// hideTitle: inside the preview dialog, whose own title already says it (the heading stays for screen readers)
+export function FormPreview({ roots, options, sections = [], hideTitle = false }) {
   const routeForm = roots.some((node) => node.field.section === 'handler' || Number(node.field.col_span) > 1);
   const label = (id) => sections.find((section) => section.id === id)?.label ?? SECTION_LABELS[id] ?? id;
   const groups = routeForm
@@ -83,7 +84,7 @@ export function FormPreview({ roots, options, sections = [] }) {
 
   return (
     <div className="st-form-preview">
-      <h3 id="st-preview-title">כך הטופס ייראה למבקש</h3>
+      <h3 id="st-preview-title" className={hideTitle ? 'sr' : undefined}>כך הטופס ייראה למבקש</h3>
       {groups.map((group) => (
         <div key={group.id} className="st-pv-section">
           {group.label ? (

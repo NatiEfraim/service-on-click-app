@@ -18,7 +18,8 @@ import { BulkTargetList } from './BulkTargetList';
 import { CommentField } from './CommentField';
 import { UNDO_MS } from '@/lib/undoable';
 
-const UNDO_S = UNDO_MS / 1000;
+// whole seconds, so the countdown reaches 0 whatever UNDO_MS is (2500 ms counts 3, 2, 1)
+const UNDO_S = Math.max(1, Math.ceil(UNDO_MS / 1000));
 
 const toneOf = (action) => {
   const tone = actionTone(action);

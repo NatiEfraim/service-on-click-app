@@ -5,22 +5,26 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/Feedback';
 import { settingsApi } from '@/lib/api/endpoints';
+import { useSession } from '@/providers/SessionProvider';
 import { useConfirm, useToast } from '@/providers/UiProvider';
 import { OptionDialog } from './OptionDialog';
 import { buildOptionTree } from './options';
-import { OptionRows } from './OptionRows';
+import { collapseOptionRow, OptionRows } from './OptionRows';
 import { handleWriteError, useReloadSettings } from './useSettings';
 
 export function FieldOptionsEditor({ unitId, bookingTypeId, settings, field, canEdit = false }) {
   const toast = useToast();
   const confirm = useConfirm();
   const reload = useReloadSettings(unitId, bookingTypeId);
+  const { me } = useSession();
+  const isSuper = Boolean(me.is_super_admin);
   const [target, setTarget] = useState(null);
   const tree = useMemo(() => buildOptionTree(settings.options ?? [], field.id), [settings.options, field.id]);
 
   const removal = useMutation({
-    mutationFn: (option) => settingsApi.removeOption(option.form_field_id, option.id),
-    onSuccess: async () => {
+    mutationFn: (option) => settingsApi.removeOption(isSuper, option.form_field_id, option.id),
+    onSuccess: async (_data, option) => {
+      await collapseOptionRow(option.id);
       toast('האפשרות הוסרה מהטופס. אם נבחרה בקריאות קיימות, היא נשמרת בהן.', 'ok');
       await reload();
     },
@@ -52,13 +56,6 @@ export function FieldOptionsEditor({ unitId, bookingTypeId, settings, field, can
 
   return (
     <div className="st-field-options">
-      {canEdit ? (
-        <div className="st-field-options-bar">
-          <Button size="sm" variant="primary" icon="plus" onClick={() => setTarget({ parent: null })}>
-            הוספת אפשרות
-          </Button>
-        </div>
-      ) : null}
       <div className="st-field-options-list">
       {tree.length ? (
         <OptionRows
@@ -75,6 +72,13 @@ export function FieldOptionsEditor({ unitId, bookingTypeId, settings, field, can
         <EmptyState title="אין אפשרויות בשדה זה">{canEdit ? 'הוסיפו אפשרות ראשונה.' : null}</EmptyState>
       )}
       </div>
+      {canEdit ? (
+        <div className="st-field-options-add">
+          <Button size="sm" icon="plus" iconEnd onClick={() => setTarget({ parent: null })}>
+            הוספת אפשרות
+          </Button>
+        </div>
+      ) : null}
       {target ? (
         <OptionDialog
           key={`${target.option?.id ?? 'new'}-${target.parent?.id ?? 'root'}`}

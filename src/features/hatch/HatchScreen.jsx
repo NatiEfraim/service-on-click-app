@@ -63,7 +63,7 @@ export function HatchScreen() {
           title="1. קובץ הזמנות"
           hint="ההזמנות שהמשתמשים שלחו באפליקציה"
           button="ייבא קובץ הזמנות"
-          run={hatchApi.importBookingJson}
+          run={hatchApi.importBookingJson} uploadKind="bookings"
           read={importLines}
           direction="import"
           forceLabel="לקיחה מחדש מה-FTP"
@@ -73,7 +73,7 @@ export function HatchScreen() {
           title="2. קבצים מצורפים"
           hint="קבצים ותמונות של ההזמנות"
           button="ייבא קבצים מצורפים"
-          run={hatchApi.importFiles}
+          run={hatchApi.importFiles} uploadKind="files"
           read={importLines}
           direction="import"
           forceLabel="לקיחה מחדש מה-FTP"
@@ -83,7 +83,7 @@ export function HatchScreen() {
           title="3. קובץ לוג פעולות"
           hint="יש לייבא את קובץ ההזמנות לפני ייבוא לוג הפעולות"
           button="ייבא קובץ לוג פעולות"
-          run={hatchApi.importApplicationLogJson}
+          run={hatchApi.importApplicationLogJson} uploadKind="application_log"
           read={importLines}
           direction="import"
           forceLabel="לקיחה מחדש מה-FTP"

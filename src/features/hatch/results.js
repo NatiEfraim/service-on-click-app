@@ -5,7 +5,7 @@ const SERVER_ERROR = 'הפעולה נכשלה בשרת. נסו שוב או בד�
 
 const CHANNEL_NAME = {
   export: { ftp: 'ייצוא דרך FTP', bucket: 'ייצוא ישירות ל-bucket' },
-  import: { ftp: 'ייבוא דרך FTP', bucket: 'ייבוא ישירות מה-bucket' },
+  import: { ftp: 'ייבוא דרך FTP', bucket: 'ייבוא ישירות מה-bucket', upload: 'העלאה מהמחשב' },
 };
 export const channelName = (direction, channel) => CHANNEL_NAME[direction]?.[channel] ?? channel;
 
@@ -56,3 +56,66 @@ export function importLines(data) {
 }
 
 export const importSucceeded = (data) => Boolean(data?.ok && data?.ran);
+
+// Files handed over from the browser (POST digital-hatch/upload). The server checks everything again; these checks
+// only spare the user a long upload that would be turned away.
+const MB = 1024 * 1024;
+export const UPLOAD_LIMITS = { file: 50 * MB, total: 200 * MB, count: 50 };
+const UPLOAD_RULES = {
+  bookings: { accept: '.json', prefix: 'SrvOnClick_b2r_export_bookings_', hint: 'קובצי JSON של הזמנות' },
+  application_log: { accept: '.json', prefix: 'SrvOnClick_b2r_application_logs_', hint: 'קובצי JSON של לוג פעולות' },
+  files: { accept: '.jpg,.jpeg,.png,.pdf,.zip', prefix: 'SrvOnClickFiles_', hint: 'תמונות, PDF או קובץ ZIP' },
+};
+export const uploadRule = (kind) => UPLOAD_RULES[kind];
+
+export function formatSize(bytes) {
+  if (bytes >= MB) return `${(bytes / MB).toFixed(1)}MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+}
+
+const extOf = (name) => (name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? '');
+
+// The reason a single file would be turned away, or null. Wording matches the server's own reasons.
+export function uploadProblem(kind, file) {
+  const rule = UPLOAD_RULES[kind];
+  const ext = extOf(file.name);
+  if (!rule.accept.split(',').includes(ext)) return 'סוג קובץ לא נתמך';
+  if (file.size > UPLOAD_LIMITS.file) return 'הקובץ גדול מ-50MB';
+  if (ext !== '.zip' && !file.name.startsWith(rule.prefix)) return 'שם הקובץ אינו בתבנית של הצוהר';
+  return null;
+}
+
+// Problems with the whole set (count, total size), or null
+export function uploadSetProblem(files) {
+  if (files.length > UPLOAD_LIMITS.count) return `ניתן להעלות עד ${UPLOAD_LIMITS.count} קבצים בפעם אחת.`;
+  const total = files.reduce((sum, file) => sum + file.size, 0);
+  if (total > UPLOAD_LIMITS.total) return `סך הקבצים (${formatSize(total)}) גדול מ-200MB.`;
+  return null;
+}
+
+const nameList = (rows) => rows.map((row) => (row.reason ? `${row.name}: ${row.reason}` : row.name)).join(' · ');
+
+// Lines for the upload answer: what was imported and what was turned away, grouped by the zip each came out of.
+export function uploadLines(data) {
+  if (!data) return [{ tone: 'bad', text: SERVER_ERROR }];
+  if (data.ok === false) return [{ tone: 'bad', text: data.error || SERVER_ERROR }];
+  const accepted = data.accepted ?? [];
+  const rejected = data.rejected ?? [];
+  const lines = [];
+  const groups = new Map();
+  for (const row of [...accepted.map((r) => ({ ...r, ok: true })), ...rejected]) {
+    const key = row.from_zip ?? '';
+    if (!groups.has(key)) groups.set(key, { ok: [], bad: [] });
+    groups.get(key)[row.ok ? 'ok' : 'bad'].push(row);
+  }
+  for (const [zip, group] of groups) {
+    const where = zip ? `מתוך ${zip}: ` : '';
+    // a zip that was itself accepted is a container, not an imported file
+    const imported = group.ok.filter((row) => zip || extOf(row.name) !== '.zip');
+    if (imported.length) lines.push({ tone: 'ok', text: `${where}נקלטו ${imported.length} קבצים - ${nameList(imported)}` });
+    if (group.bad.length) lines.push({ tone: 'warn', text: `${where}לא נקלטו ${group.bad.length} - ${nameList(group.bad)}` });
+  }
+  if (data.ran) lines.push({ tone: 'ok', text: 'הייבוא הסתיים בהצלחה.' });
+  else lines.push({ tone: 'info', text: 'אף קובץ לא נקלט, ולכן לא בוצע ייבוא.' });
+  return lines;
+}

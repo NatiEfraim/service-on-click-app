@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chips';
 import { EmptyState } from '@/components/ui/Feedback';
+import { Modal } from '@/components/ui/Modal';
 import { OPTION_FIELD_TYPES } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { buildFieldTree, flattenNode } from './fieldTree';
@@ -40,9 +41,7 @@ function FieldRow({ node, settings, ordinal, onRename }) {
       </div>
       {field.can_rename ? (
         <div className="st-actions">
-          <Button size="sm" icon="edit" aria-label={`שינוי שם ${field.field_display_name}`} onClick={() => onRename(field)}>
-            שינוי שם
-          </Button>
+          <Button size="sm" icon="edit" data-tip="שינוי שם" aria-label={`שינוי שם ${field.field_display_name}`} onClick={() => onRename(field)} />
         </div>
       ) : (
         <span className="st-empty-cell" />
@@ -55,6 +54,7 @@ export function FormTab({ unitId, bookingTypeId, settings }) {
   const { me } = useSession();
   const reload = useReloadSettings(unitId, bookingTypeId);
   const [renaming, setRenaming] = useState(null);
+  const [previewing, setPreviewing] = useState(false);
 
   const { roots, orphans } = useMemo(() => buildFieldTree(settings.form_fields), [settings.form_fields]);
   const total = settings.form_fields.length;
@@ -66,6 +66,11 @@ export function FormTab({ unitId, bookingTypeId, settings }) {
           <b>{total} שדות בטופס</b>
           <span className="grow" />
           <span className="small muted">מבנה הטופס קבוע. אפשר לשנות שמות שדות ואת אפשרויות הבחירה.</span>
+          {total > 0 ? (
+            <Button size="sm" icon="eye" onClick={() => setPreviewing(true)}>
+              תצוגה מקדימה
+            </Button>
+          ) : null}
         </div>
 
         {total === 0 ? (
@@ -90,7 +95,11 @@ export function FormTab({ unitId, bookingTypeId, settings }) {
         ) : null}
       </div>
 
-      <FormPreview roots={roots} options={settings.options} sections={settings.sections} />
+      {previewing ? (
+        <Modal wide title="כך הטופס ייראה למבקש" onClose={() => setPreviewing(false)}>
+          <FormPreview hideTitle roots={roots} options={settings.options} sections={settings.sections} />
+        </Modal>
+      ) : null}
 
       {renaming ? (
         <FieldLabelDialog

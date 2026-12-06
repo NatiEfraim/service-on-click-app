@@ -78,8 +78,10 @@ export const settingsApi = {
   saveSystemReferences: (bookingTypeId, details) =>
     send('put', `${APPROVER}/system-references`, { booking_type_id: bookingTypeId, details_values: details }),
 
-  saveOption: (formFieldId, body) => send('put', `${SUPER}/update-option/${formFieldId}`, body),
-  removeOption: (formFieldId, optionId) => send('delete', `${SUPER}/remove-option/${formFieldId}`, { option_id: optionId }),
+  // the same endpoints sit behind both doors: the super admin's, and the commanders' (admin, admin_ict, admin_infosec)
+  saveOption: (isSuper, formFieldId, body) => send('put', `${isSuper ? SUPER : ADMIN}/update-option/${formFieldId}`, body),
+  removeOption: (isSuper, formFieldId, optionId) =>
+    send('delete', `${isSuper ? SUPER : ADMIN}/remove-option/${formFieldId}`, { option_id: optionId }),
   saveStatement: (unitId, bookingTypeId, body) =>
     send('put', `${SUPER}/update-statement/${unitId}/${bookingTypeId}`, body),
 };
@@ -170,6 +172,14 @@ export const hatchApi = {
   importBookingJson: (body) => hatchRun('import-booking-json', body),
   importApplicationLogJson: (body) => hatchRun('import-application-log-json', body),
   importFiles: (body) => hatchRun('import-files', body),
+  // Files picked in the browser: laid in the hatch's bucket folder and imported at once. 200 even when every file
+  // was turned away (see accepted / rejected); 500 carries { ok: false, error }.
+  upload: async (kind, files) => {
+    const form = new FormData();
+    form.append('kind', kind);
+    files.forEach((file) => form.append('files[]', file));
+    return (await send('post', `${HATCH}/upload`, form, { validateStatus: (status) => (status >= 200 && status < 300) || status === 500 })).data;
+  },
 };
 
 export const syncApi = {

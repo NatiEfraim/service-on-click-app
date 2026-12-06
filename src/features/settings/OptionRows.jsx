@@ -4,6 +4,17 @@ import { AnimatedText } from '@/components/ui/AnimatedText';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chips';
 import { OPTION_FIELD_TYPES } from '@/lib/labels';
+import { EASE_IN, prefersReducedMotion } from '@/lib/motion';
+
+// a removed option fades out and its row folds shut before the list reloads without it
+export async function collapseOptionRow(optionId) {
+  const row = document.querySelector(`[data-option-row="${optionId}"]`);
+  if (!row || prefersReducedMotion()) return;
+  const height = `${row.getBoundingClientRect().height}px`;
+  const fade = row.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EASE_IN, fill: 'forwards' });
+  const fold = row.animate([{ height, overflow: 'hidden' }, { height: '0px', overflow: 'hidden' }], { duration: 220, delay: 100, easing: EASE_IN, fill: 'forwards' });
+  await Promise.allSettled([fade.finished, fold.finished]);
+}
 
 function canHoldChildren(option) {
   if (option.is_input) return false;
@@ -19,7 +30,7 @@ export function OptionRows({ nodes, depth, canEdit, onEdit, onAddChild, onRemove
         const isCategory = node.children.length > 0;
         const blocked = isCategory ? 'יש להסיר קודם את תתי האפשרויות' : lastRoot && depth === 0 ? 'שדה בחירה חייב לכלול לפחות אפשרות אחת' : '';
         return (
-          <div key={option.id}>
+          <div key={option.id} data-option-row={option.id}>
             <div className={`st-opt${isCategory ? ' cat' : ''}${removingId === option.id ? ' leaving' : ''}`} style={{ '--depth': depth, '--i': Math.min(index, 12) }}>
               <span className="name"><AnimatedText>{option.name}</AnimatedText></span>
               {option.code ? <Chip tone="info" title="הקוד הקבוע של האפשרות"><span className="ltr">{option.code}</span></Chip> : null}
