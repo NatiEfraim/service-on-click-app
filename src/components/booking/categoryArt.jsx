@@ -293,17 +293,18 @@ export const ARTWORK = {
     ),
   },
   '/icons/requester/network-folder.svg': {
-    viewBox: '0 0 32 32',
+    viewBox: '0 0 42 42',
     art: (
       <g fill="none">
-        <path d="M3.5 6 a2 2 0 0 1 2 -2 H11 L13 6 H22.5 a2 2 0 0 1 2 2 V15 a2 2 0 0 1 -2 2 H5.5 a2 2 0 0 1 -2 -2 Z" fill="#8CC79A" stroke="#26232B" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M14 17 V22 M5 22 H27 M5 22 V25 M27 22 V25 M14 22 V25" stroke="#26232B" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        <rect data-scene-part="net-node-0" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} x="2.5" y="25" width="5" height="4" rx="1" fill="#FFFFFF" stroke="#26232B" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-        <rect data-scene-part="net-node-1" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} x="11.5" y="25" width="5" height="4" rx="1" fill="#FFFFFF" stroke="#26232B" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-        <rect data-scene-part="net-node-2" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} x="24.5" y="25" width="5" height="4" rx="1" fill="#FFFFFF" stroke="#26232B" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-        <circle data-scene-part="net-packet-0" data-dx="-9" className="category-art-scene-effect" cx="14" cy="17" r="1.4" fill="#2C6FD3" />
-        <circle data-scene-part="net-packet-1" data-dx="0" className="category-art-scene-effect" cx="14" cy="17" r="1.4" fill="#2C6FD3" />
-        <circle data-scene-part="net-packet-2" data-dx="13" className="category-art-scene-effect" cx="14" cy="17" r="1.4" fill="#2C6FD3" />
+        <g data-scene-part="nf-wifi" style={{ transformBox: 'fill-box', transformOrigin: '50% 100%', opacity: 0, transform: 'scale(.4)' }}>
+          <path data-scene-part="nf-wave" d="M16 7 Q21 3 26 7" stroke="#6C8BD9" strokeWidth="1.8" strokeLinecap="round" />
+          <path data-scene-part="nf-wave" d="M18.5 9.5 Q21 7.5 23.5 9.5" stroke="#6C8BD9" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+        <path data-scene-part="nf-back" style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }} d="M5 12 Q5 10 7 10 H15 L18 13 H35 Q37 13 37 15 V34 Q37 36 35 36 H7 Q5 36 5 34 Z" fill="#F2A541" stroke="#26232B" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+        <rect data-scene-part="nf-paper" style={{ transformBox: 'fill-box', transformOrigin: '50% 100%', opacity: 0, transform: 'translateY(8px) scale(.7)' }} x="10" y="12" width="10" height="13" rx="1.5" fill="#BFE3F2" stroke="#26232B" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+        <rect data-scene-part="nf-paper" style={{ transformBox: 'fill-box', transformOrigin: '50% 100%', opacity: 0, transform: 'translateY(8px) scale(.7)' }} x="16" y="11" width="10" height="13" rx="1.5" fill="#FFF3B0" stroke="#26232B" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+        <rect data-scene-part="nf-paper" style={{ transformBox: 'fill-box', transformOrigin: '50% 100%', opacity: 0, transform: 'translateY(8px) scale(.7)' }} x="22" y="12" width="10" height="13" rx="1.5" fill="#F7C6D9" stroke="#26232B" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+        <path data-scene-part="nf-front" style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }} d="M4 19 Q4 17 6 17 H36 Q38 17 38 19 L37 34 Q37 36 35 36 H7 Q5 36 5 34 Z" fill="#FFC857" stroke="#26232B" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
       </g>
     ),
   },

@@ -120,6 +120,7 @@ const REQUEST_TYPE_NAMES = {
   14: 'clearance_grant',
   15: 'removable_media',
   16: 'security_incident',
+  26: 'network_folder',
 };
 
 export function domainIconSrc(bookingTypeId, name = REQUEST_TYPE_NAMES[bookingTypeId]) {

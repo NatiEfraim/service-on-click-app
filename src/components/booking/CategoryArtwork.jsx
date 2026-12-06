@@ -5,12 +5,14 @@ import { EASE_BACK, EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/mo
 import { closeSandwich, isSandwich, makeSandwich, openSandwich } from './sandwichMake';
 import { closePotLid, cookPot, isPot, openPotLid } from './potCook';
 import { clearCar, enterCar, fillCar, isCarRide, leaveCar, mountCar, pickCar } from './carRide';
+import { closeFolder, isNetworkFolder, mountFolder, openFolder, pickFolder } from './folderOpen';
 import { clearTruck, closeTruckDoor, isTruckUnloaded, isUnloadingTruck, openTruckDoor, unloadTruck } from './truckUnload';
 import { ARTWORK } from './categoryArt';
 import { setIncidentAlarm, startIncidentGlance, stopIncidentGlance } from './incidentEye';
 
 const PRESSABLE_SCENES = [
   { is: isCarRide, enter: enterCar, leave: leaveCar, pick: pickCar, unpick: clearCar, mount: mountCar },
+  { is: isNetworkFolder, enter: openFolder, leave: closeFolder, pick: pickFolder, unpick: closeFolder, mount: mountFolder },
   { is: isUnloadingTruck, enter: openTruckDoor, leave: closeTruckDoor, pick: (svg) => unloadTruck(svg, { stay: true }), unpick: clearTruck, mount: (svg) => unloadTruck(svg, { stay: true }) },
   { is: isPot, enter: openPotLid, leave: closePotLid, pick: cookPot },
   { is: isSandwich, enter: openSandwich, leave: closeSandwich, pick: makeSandwich },
@@ -65,6 +67,18 @@ export function CategoryArtwork({ src, size, fallback = null, className = '', pl
       return () => {
         host.removeEventListener('pointerenter', onTruckEnter);
         host.removeEventListener('pointerleave', onTruckLeave);
+      };
+    }
+    if (playOn !== 'click' && isNetworkFolder(svg)) {
+      const onEnter = (event) => { if (event.pointerType === 'mouse') pickFolder(svg); };
+      const onLeave = () => closeFolder(svg);
+      if (mouse) {
+        host.addEventListener('pointerenter', onEnter);
+        host.addEventListener('pointerleave', onLeave);
+      }
+      return () => {
+        host.removeEventListener('pointerenter', onEnter);
+        host.removeEventListener('pointerleave', onLeave);
       };
     }
     if (playOn !== 'click' && isCarRide(svg)) {
@@ -263,24 +277,8 @@ function playArtwork(artwork) {
     return;
   }
 
-  if (part('net-packet-0')) {
-    for (const i of [0, 1, 2]) {
-      const packet = part(`net-packet-${i}`);
-      const dx = Number(packet.dataset.dx);
-      animate(packet, [
-        { opacity: 1, transform: 'none' },
-        { transform: 'translate(0, 5px)', offset: 0.4 },
-        { transform: `translate(${dx}px, 5px)`, offset: 0.8 },
-        { opacity: 1, transform: `translate(${dx}px, 8px)`, offset: 0.95 },
-        { opacity: 0, transform: `translate(${dx}px, 8px)` },
-      ], { duration: 750, delay: i * 120, easing: 'linear' });
-      animate(part(`net-node-${i}`), [
-        { fill: '#FFFFFF', transform: 'none' },
-        { fill: '#7CF29A', transform: 'scale(1.2)', offset: 0.3 },
-        { fill: '#7CF29A', transform: 'none', offset: 0.7 },
-        { fill: '#FFFFFF' },
-      ], { duration: 600, delay: 720 + i * 120 });
-    }
+  if (isNetworkFolder(artwork)) {
+    pickFolder(artwork);
     return;
   }
 

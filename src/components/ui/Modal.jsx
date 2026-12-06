@@ -10,7 +10,7 @@ import { useExitGhost } from './useExitGhost';
 import { useIsClient } from './useIsClient';
 
 const FADE_OUT = [{ opacity: 1 }, { opacity: 0 }];
-const DIALOG_OUT = [{ opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%, -50%) scale(0.97)' }];
+const DIALOG_OUT = [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '0.97' }];
 
 function ModalInner({ title, onClose, children, footer, wide, busy, initialFocus }) {
   const ref = useRef(null);
