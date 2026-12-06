@@ -39,9 +39,9 @@ function FieldRow({ node, settings, ordinal, onRename }) {
         </div>
         {notes.length ? <div className="t2">{notes.join(' · ')}</div> : null}
       </div>
-      {field.can_rename ? (
+      {field.can_rename || field.can_edit_required ? (
         <div className="st-actions">
-          <Button size="sm" icon="edit" data-tip="שינוי שם" aria-label={`שינוי שם ${field.field_display_name}`} onClick={() => onRename(field)} />
+          <Button size="sm" icon="edit" data-tip="עריכת השדה" aria-label={`עריכת השדה ${field.field_display_name}`} onClick={() => onRename(field)} />
         </div>
       ) : (
         <span className="st-empty-cell" />
@@ -104,7 +104,13 @@ export function FormTab({ unitId, bookingTypeId, settings }) {
       {renaming ? (
         <FieldLabelDialog
           isSuper={me.is_super_admin}
-          field={{ id: renaming.id, label: renaming.field_display_name }}
+          field={{
+            id: renaming.id,
+            label: renaming.field_display_name,
+            required: Boolean(renaming.is_required),
+            canRename: renaming.can_rename !== false,
+            canEditRequired: renaming.can_edit_required !== false,
+          }}
           others={settings.form_fields.filter((other) => other.id !== renaming.id)}
           reload={reload}
           onClose={() => setRenaming(null)}

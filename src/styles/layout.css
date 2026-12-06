@@ -198,9 +198,11 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
 }
 @media (max-width: 760px) { .cols2 { grid-template-columns: 1fr; } }
 
-/* the domain focus strip under the top bar: what the lists are narrowed to, change it, or show everything */
+/* the "תצוגה כ…" strip under the top bar: who is being looked at, change it, or go back (see ViewAs.jsx) */
 .focus-banner { display: flex; align-items: center; gap: 12px; margin: 10px auto 0; padding: 8px 14px; max-width: var(--page-max, 1600px); width: calc(100% - 36px); border-radius: 12px; background: var(--accent-wash); color: var(--accent); font-size: 14px; animation: fade 200ms var(--ease-out); }
 .focus-banner > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .focus-banner button { all: unset; cursor: pointer; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
 .focus-banner button:hover { background: rgba(61, 49, 74, .08); }
 .focus-banner button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* "תצוגה כ…": the same strip, in the hold colour, so it is never mistaken for the person's own view */
+.view-as-banner { background: color-mix(in srgb, var(--hold) 16%, var(--surface)); color: var(--ink, inherit); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hold) 45%, transparent); }

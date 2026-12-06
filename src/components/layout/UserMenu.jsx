@@ -5,9 +5,10 @@ import { userRoles } from '@/lib/userRoles';
 import { useSession } from '@/providers/SessionProvider';
 import { Icon } from '@/components/ui/Icon';
 import { Switch } from '@/components/ui/Switch';
+import { endViewAs } from '@/lib/viewAs';
 import { useDropdown } from './menuHooks';
 
-export function UserMenu({ alerts = null, onFocus = null }) {
+export function UserMenu({ alerts = null, onViewAs = null }) {
   const { me, unitName, typeName, signOut } = useSession();
   const { open, toggle, ref, hover, presence } = useDropdown();
 
@@ -54,13 +55,19 @@ export function UserMenu({ alerts = null, onFocus = null }) {
               </Switch>
             </div>
           ) : null}
-          {onFocus ? (
-            <button type="button" className="mi" onClick={() => { toggle(); onFocus(); }}>
-              <Icon name="layers" />
-              סינון תחומים
+          {onViewAs ? (
+            <button type="button" className="mi" onClick={() => { toggle(); onViewAs(); }}>
+              <Icon name="eye" />
+              {me.view_as ? 'החלפת תצוגה' : 'תצוגה כ…'}
             </button>
           ) : null}
-          <button type="button" className="mi" onClick={() => void signOut()}>
+          {me.view_as ? (
+            <button type="button" className="mi" onClick={() => endViewAs()}>
+              <Icon name="right" />
+              חזרה לתצוגה שלי
+            </button>
+          ) : null}
+          <button type="button" className="mi" onClick={() => { endViewAs({ reload: false }); void signOut(); }}>
             <Icon name="logout" />
             התנתקות
           </button>

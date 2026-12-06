@@ -4,12 +4,11 @@ import { DomainIcon } from '@/components/booking/DomainBadge';
 import { Icon } from '@/components/ui/Icon';
 import { useSession } from '@/providers/SessionProvider';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
-import { useDomainFocus } from '@/lib/useDomainFocus';
 
 export function DomainFilter({ picked }) {
   const { me, typeName } = useSession();
   const setParams = useSetSearchParams();
-  const domains = useDomainFocus().keep(me.managed_booking_types);
+  const domains = me.managed_booking_types;
   if (domains.length < 2) return null;
 
   return (

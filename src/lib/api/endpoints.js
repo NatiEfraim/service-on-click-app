@@ -93,8 +93,12 @@ export const selectsApi = {
   saveOption: (isSuper, formFieldId, body) => send('put', `${isSuper ? SUPER : ADMIN}/update-option/${formFieldId}`, body),
   removeOption: (isSuper, formFieldId, optionId) =>
     send('delete', `${isSuper ? SUPER : ADMIN}/remove-option/${formFieldId}`, { option_id: optionId }),
-  saveFieldLabel: (isSuper, formFieldId, displayName) =>
-    send('put', `${isSuper ? SUPER : ADMIN}/update-field-label/${formFieldId}`, { field_display_name: displayName }),
+  // isRequired left undefined = the key is not sent and the field's 'must fill' flag stays as it is
+  saveFieldLabel: (isSuper, formFieldId, displayName, isRequired) =>
+    send('put', `${isSuper ? SUPER : ADMIN}/update-field-label/${formFieldId}`, {
+      field_display_name: displayName,
+      ...(isRequired === undefined ? {} : { is_required: isRequired }),
+    }),
   uploadGuidelines: (isSuper, file) => {
     const body = new FormData();
     body.append('file', file);

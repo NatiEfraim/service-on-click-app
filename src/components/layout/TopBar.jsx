@@ -16,15 +16,13 @@ import { GlobalSearch } from './GlobalSearch';
 import { Logo } from './Logo';
 import { ManageMenu } from './ManageMenu';
 import { UserMenu } from './UserMenu';
-import { DomainFocusBanner, DomainFocusDialog } from './DomainFocusDialog';
-import { useDomainFocus } from '@/lib/useDomainFocus';
+import { ViewAsBanner, ViewAsDialog, viewAsOptions } from './ViewAs';
 
 export function TopBar() {
   const { me } = useSession();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [focusing, setFocusing] = useState(false);
-  const focus = useDomainFocus();
+  const [choosingView, setChoosingView] = useState(false);
   const nav = buildNav(me);
   const hasQueue = nav.some((entry) => entry.kind === 'link' && entry.counter === 'queue');
 
@@ -39,7 +37,7 @@ export function TopBar() {
     refetchIntervalInBackground: alerts.on,
   });
   const waiting = overview.data?.awaiting_me.count ?? 0;
-  useWaitingAlerts(overview.data ? waiting : null, hasQueue);
+  useWaitingAlerts(overview.data ?? null, hasQueue);
 
   const navRef = useRef(null);
   const indicatorRef = useRef(null);
@@ -105,12 +103,12 @@ export function TopBar() {
         </nav>
         <div className="top-tools">
           {!me.is_handler_only ? <GlobalSearch /> : null}
-          <UserMenu alerts={hasQueue ? alerts : null} onFocus={focus.available ? () => setFocusing(true) : null} />
+          <UserMenu alerts={hasQueue ? alerts : null} onViewAs={viewAsOptions(me).length ? () => setChoosingView(true) : null} />
         </div>
       </div>
     </header>
-    <DomainFocusBanner onEdit={() => setFocusing(true)} />
-    {focusing ? <DomainFocusDialog onClose={() => setFocusing(false)} /> : null}
+    <ViewAsBanner onEdit={() => setChoosingView(true)} />
+    {choosingView ? <ViewAsDialog onClose={() => setChoosingView(false)} /> : null}
     </>
   );
 }

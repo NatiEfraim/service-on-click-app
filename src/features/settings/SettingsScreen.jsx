@@ -54,7 +54,11 @@ export function SettingsScreen() {
   const hidden = new Set(showStatement && (me.is_super_admin || me.is_admin) ? [] : ['statement']);
   const webForm = isTopicType(bookingTypeId);
   const ownsType = (me.route_owner_booking_types ?? []).map(Number).includes(bookingTypeId);
-  const seesForm = webForm && (me.is_super_admin || ownsType);
+  // the web forms: their owner (or the super admin). The camp types the app shares: the camp commander, once the API
+  // marks any of their fields as editable (can_rename / can_edit_required)
+  const campCommander = me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`);
+  const editableFields = (query.data?.form_fields ?? []).some((field) => field.can_rename || field.can_edit_required);
+  const seesForm = webForm ? me.is_super_admin || ownsType : campCommander && editableFields;
   if (!seesForm) hidden.add('form');
   if (!webForm) hidden.add('options');
   if (webForm) hidden.add('target');

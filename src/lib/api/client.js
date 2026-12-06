@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios';
+import { endViewAs, readViewAs, VIEW_AS_HEADER, viewAsHeader } from '@/lib/viewAs';
 
 export const http = axios.create({
   baseURL: '/api',
@@ -99,6 +100,13 @@ export function toApiError(error) {
   return new ApiError(status, message ?? fallbackFor(status), normalizeFieldErrors((data)?.errors), Number.isFinite(wait) && wait >= 0 ? wait : null);
 }
 
+// "תצוגה כ…": every request carries the view this tab is in (see lib/viewAs.js)
+http.interceptors.request.use((config) => {
+  const header = viewAsHeader(readViewAs());
+  if (header) config.headers.set(VIEW_AS_HEADER, header);
+  return config;
+});
+
 let onUnauthorized = null;
 
 export function setUnauthorizedHandler(handler) {
@@ -119,6 +127,8 @@ http.interceptors.response.use(
     const apiError = toApiError(error);
     const url = axios.isAxiosError(error) ? (error.config?.url ?? '') : '';
     if (apiError.unauthenticated && !url.endsWith('/login')) onUnauthorized?.();
+    // the view asked for is no longer allowed (or malformed): drop it and come back as the person themselves
+    if (axios.isAxiosError(error) && error.response?.data?.code === 'view_as_invalid' && readViewAs()) endViewAs();
     return Promise.reject(apiError);
   },
 );

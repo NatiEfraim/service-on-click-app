@@ -55,6 +55,7 @@ function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, on
       {requester ? (
         <div className="pp-card-requester" data-tip={requester.lock ? (lock ? undefined : requester.lock) : REQUESTER_TIP}>
           <Switch
+            status
             checked={shownValue(row, REQUESTER, edits) === true}
             disabled={Boolean(requester.lock) || busy}
             onChange={(value) => onSetRequester(row, value)}
