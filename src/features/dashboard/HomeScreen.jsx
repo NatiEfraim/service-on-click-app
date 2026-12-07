@@ -180,7 +180,7 @@ export function HomeScreen() {
       >
         <div className="hcols">
           <div className="hcols-main">
-            <div className="legend hcols-legend">
+            <div key={`legend-${chartType ?? 'none'}`} className={`legend hcols-legend chart-fade${fading ? ' out' : ''}`}>
               {CHART_STAGE_ORDER.filter((id) => shownStages[id] > 0).map((id) => (
                 <span key={id}>
                   <i style={{ background: STAGE_COLOR[id] }} />
@@ -188,7 +188,7 @@ export function HomeScreen() {
                 </span>
               ))}
             </div>
-            <div key={chartType ?? 'none'} className={`chart-fade hcols-chart${fading ? ' out' : ''}`}>
+            <div key={`chart-${chartType ?? 'none'}`} className={`chart-fade hcols-chart${fading ? ' out' : ''}`}>
               {chartType === null ? (
                 <EmptyState title="אין קריאות פתוחות" />
               ) : (

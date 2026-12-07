@@ -23,6 +23,8 @@ import { useBookingPages } from '@/features/bookings/useBookingPages';
 
 const PER_PAGE = 25;
 const MIN_TABLE_HEIGHT = 320;
+// serial, domain, status, requester, personal number, unit, created, status changed (fixed, so later pages cannot re-size them)
+const COLUMN_WIDTHS = ['10%', '11%', '11%', '15%', '10%', '13%', '15%', '15%'];
 const EMPTY = { booking_type_id: '', status_id: '', from_created_at: '', to_created_at: '' };
 
 function exportMessage(error) {
@@ -46,7 +48,7 @@ export function BookingsReportScreen() {
   const card = useRef(null);
   const scroller = useRef(null);
   const sentinel = useRef(null);
-  useFitToWindow(card, MIN_TABLE_HEIGHT);
+  useFitToWindow(card, MIN_TABLE_HEIGHT, true, { fill: true });
   const { isFetchingNextPage } = query;
   useInfiniteScroll({ sentinel, scroller, query, ahead: 400, remountKey: rows.length });
 
@@ -80,7 +82,7 @@ export function BookingsReportScreen() {
             <ClearFilters onClick={() => update(EMPTY)} />
           ) : null}
           <span className="report-export">
-            {meta ? <span className="hint">{meta.total} קריאות</span> : null}
+            <span className="hint report-count">{meta ? `${meta.total} קריאות` : ''}</span>
             <Button size="sm" variant="primary" icon="download" loading={exporting.isPending} disabled={!meta || meta.total === 0} onClick={() => exporting.mutate()}>
               {exporting.isPending ? 'מכין את הקובץ...' : 'ייצוא לאקסל'}
             </Button>
@@ -99,7 +101,10 @@ export function BookingsReportScreen() {
           <div className={`fit-fill${query.isPlaceholderData ? ' is-stale' : ''}`}>
             {preview.node}
             <div ref={scroller} className="queue-scroll audit-scroll">
-              <table className="t">
+              <table className="t report-table">
+                <colgroup>
+                  {COLUMN_WIDTHS.map((width, index) => <col key={index} style={{ width }} />)}
+                </colgroup>
                 <thead>
                   <tr>
                     <th>מספר קריאה</th>
@@ -121,8 +126,8 @@ export function BookingsReportScreen() {
                       <td>{row.owner_name ?? '—'}</td>
                       <td style={{ textAlign: 'center' }}><span className="ltr">{row.owner_personal_number ?? '—'}</span></td>
                       <td>{row.unit_name ?? '—'}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{row.created_at ? fmtDateTime(row.created_at) : '—'}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{row.status_changed_at ? fmtDateTime(row.status_changed_at) : '—'}</td>
+                      <td>{row.created_at ? fmtDateTime(row.created_at) : '—'}</td>
+                      <td>{row.status_changed_at ? fmtDateTime(row.status_changed_at) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>

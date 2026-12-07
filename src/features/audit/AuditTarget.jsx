@@ -11,7 +11,7 @@ export function AuditTarget({ row, onPeek }) {
   if (row.booking_serial) {
     return (
       <span className="audit-booking">
-        קריאה {row.booking_serial}
+        <span className="audit-booking-serial">קריאה {row.booking_serial}</span>
         <button
           type="button"
           className="audit-peek-btn"

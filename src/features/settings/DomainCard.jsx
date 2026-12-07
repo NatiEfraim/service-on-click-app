@@ -58,7 +58,7 @@ export function DomainCard({ unitId, bookingTypeId, index }) {
         </div>
         {query.data ? (
           <span className="tools">
-            {administersChoices ? (
+            {administersChoices && topicHandler ? (
               <Link className="btn sm ghost" href={`/manage/choices/${unitId}/${bookingTypeId}`}>
                 ניהול בחירות
               </Link>

@@ -173,6 +173,7 @@ export const hatchApi = {
   exportBookingStatus: (body) => hatchRun('export-booking-status', body),
   exportUsers: (body) => hatchRun('export-users', body),
   exportSystemReferences: (body) => hatchRun('export-system-references', body),
+  exportOrg: (body) => hatchRun('export-org', body),
   importBookingJson: (body) => hatchRun('import-booking-json', body),
   importApplicationLogJson: (body) => hatchRun('import-application-log-json', body),
   importFiles: (body) => hatchRun('import-files', body),

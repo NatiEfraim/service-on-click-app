@@ -17,6 +17,7 @@ import { REQUESTER_KEY } from '@/features/requester/useRequester';
 import { selectsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { fieldPath } from './options';
+import { isTopicType } from '@/lib/topicTypes';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
 import { useSession } from '@/providers/SessionProvider';
@@ -267,7 +268,9 @@ export function ChoicesScreen() {
   const unitId = toId(params.unitId);
   const bookingTypeId = toId(params.bookingTypeId);
   const isSuper = Boolean(me.is_super_admin);
-  const administers = isSuper || ADMINISTERS.some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`));
+  // the מפקדת מחנה domains: their form is view only, so this editing screen is closed for them
+  const campType = bookingTypeId > 0 && !isTopicType(bookingTypeId);
+  const administers = !campType && (isSuper || ADMINISTERS.some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`)));
   const reload = useReloadChoices(bookingTypeId);
 
   const settings = useSettingsQuery(unitId, bookingTypeId, administers && unitId > 0);
@@ -302,6 +305,7 @@ export function ChoicesScreen() {
   );
 
   if (!unitId || !bookingTypeId) return <Denied>הכתובת אינה תקינה.</Denied>;
+  if (campType) return <Denied>לא ניתן לערוך את מבנה הטופס בתחומי מפקדת מחנה.</Denied>;
   if (!administers) return <Denied>ניהול הבחירות שמור למנהל סוג הקריאה ביחידתו.</Denied>;
 
   return (

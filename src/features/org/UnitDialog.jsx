@@ -16,6 +16,7 @@ import {
   NAME_MAX,
   validateExportCodes,
   validateUnit,
+  CODES_SYNC_HINT,
 } from './rules';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
@@ -135,6 +136,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
         <p className="small muted" style={{ margin: 0 }}>
           {unit ? 'שינוי השם נשאר במערכת הפנימית. האות אינה ניתנת לשינוי, כי האפליקציה מזהה את היחידה לפיה.' : 'לאפליקציה תישלח רק האות. השם נשאר כאן, והאות לא ניתנת לשינוי אחרי היצירה.'}
         </p>
+        <p className="small muted" style={{ margin: 0 }}>{CODES_SYNC_HINT}</p>
         <FormError>{formError}</FormError>
       </form>
     </FormDialog>

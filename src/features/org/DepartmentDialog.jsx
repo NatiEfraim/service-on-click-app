@@ -15,6 +15,7 @@ import {
   NAME_MAX,
   validateDepartment,
   validateExportCodes,
+  CODES_SYNC_HINT,
 } from './rules';
 import { useAfterOrgChange } from './useAfterOrgChange';
 
@@ -138,6 +139,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
             ? 'מחלקה משותפת עם האפליקציה: השם העברי קבוע, ושדות הייצוא ניתנים לעריכה.'
             : 'שם המחלקה פנימי בלבד ולא מועבר לאפליקציה.'}
         </p>
+        <p className="small muted" style={{ margin: 0 }}>{CODES_SYNC_HINT}</p>
         <FormError>{formError}</FormError>
       </form>
     </FormDialog>

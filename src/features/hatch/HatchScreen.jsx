@@ -6,7 +6,7 @@ import { Field } from '@/components/ui/Field';
 import { PageHead } from '@/components/ui/PageHead';
 import { hatchApi } from '@/lib/api/endpoints';
 import { useSession } from '@/providers/SessionProvider';
-import { exportLines, importLines, importSucceeded } from './results';
+import { exportLines, importLines, importSucceeded, orgLines } from './results';
 import { HatchCard } from './HatchCard';
 
 export function HatchScreen() {
@@ -52,6 +52,13 @@ export function HatchScreen() {
           button="שלח קובץ הגדרות מערכת"
           run={hatchApi.exportSystemReferences}
           read={(data) => exportLines(data, 'הגדרות', 'records')}
+        />
+        <HatchCard
+          title="קובץ יחידות ומחלקות"
+          hint="יחידות שהקוד שלהן - או של אחת ממחלקותיהן - השתנה"
+          button="שלח קובץ יחידות ומחלקות"
+          run={hatchApi.exportOrg}
+          read={orgLines}
         />
       </div>
       </section>

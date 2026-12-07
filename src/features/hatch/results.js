@@ -17,7 +17,13 @@ const SKIPPED = {
 const errorLines = (...lists) => lists.flatMap((list) => list ?? []).map((text) => ({ tone: 'bad', text }));
 const channelLine = (data, direction) => (data?.channel ? [{ tone: 'info', text: `מסלול: ${channelName(direction, data.channel)}` }] : []);
 
+// noun: a plural string ('משתמשים'), or { many, one, sentOne } when the count of one needs its own wording
+// (e.g. { many: 'יחידות', one: 'יחידה אחת', sentOne: 'נשלחה' }).
+const counted = (count, noun) => (typeof noun !== 'string' && count === 1 ? noun.one : `${count} ${typeof noun === 'string' ? noun : noun.many}`);
+const sentVerb = (count, noun) => (typeof noun !== 'string' && count === 1 ? noun.sentOne : 'נשלחו');
+
 export function exportLines(data, noun, countKey) {
+  const many = typeof noun === 'string' ? noun : noun.many;
   if (!data) return [{ tone: 'bad', text: SERVER_ERROR }];
   if (data.enabled === false) return [{ tone: 'info', text: FTP_OFF }];
   if (data.queued) return [...channelLine(data, 'export'), { tone: 'info', text: QUEUED }];
@@ -34,10 +40,11 @@ export function exportLines(data, noun, countKey) {
   const built = result.built;
   const file = result.file ?? built?.file;
   if (built?.written) {
-    lines.push({ tone: 'ok', text: `נשלחו ${built[countKey] ?? 0} ${noun}${file ? ` בקובץ ${file}` : ''}.` });
-    if (built.in_file != null) lines.push({ tone: 'info', text: `בקובץ של היום: ${built.in_file} ${noun}.` });
+    const sent = built[countKey] ?? 0;
+    lines.push({ tone: 'ok', text: `${sentVerb(sent, noun)} ${counted(sent, noun)}${file ? ` בקובץ ${file}` : ''}.` });
+    if (built.in_file != null) lines.push({ tone: 'info', text: `בקובץ של היום: ${counted(built.in_file, noun)}.` });
   } else if (built?.reason === 'nothing_waiting') {
-    lines.push({ tone: 'info', text: `אין ${noun} בהמתנה.` });
+    lines.push({ tone: 'info', text: `אין ${many} בהמתנה.` });
   } else if (built?.reason === 'unchanged') {
     lines.push({ tone: 'info', text: 'הקובץ זהה לשליחה האחרונה ולכן לא נשלח שוב. סמנו "שליחה בכפייה" כדי לשלוח בכל זאת.' });
   }
@@ -45,6 +52,18 @@ export function exportLines(data, noun, countKey) {
   if (result.marked != null) lines.push({ tone: 'info', text: `סומנו כנשלחו: ${result.marked}.` });
   if (result.errors?.length) lines.push({ tone: 'warn', text: 'הסימון לא נוקה - הריצה הבאה תנסה שוב.' });
   return [...lines, ...errorLines(result.errors)];
+}
+
+const UNITS = { many: 'יחידות', one: 'יחידה אחת', sentOne: 'נשלחה' };
+const DEPARTMENTS = { many: 'מחלקות', one: 'מחלקה אחת' };
+
+// The units-and-departments file: one object per unit with its departments inside
+export function orgLines(data) {
+  const lines = exportLines(data, UNITS, 'units').map((line) =>
+    line.text.startsWith('סומנו כנשלחו:') ? { ...line, text: `סומנו כנשלחו: ${data.result.marked} (יחידות ומחלקות).` } : line);
+  const built = data?.result?.built;
+  if (built?.written && built.departments != null) lines.push({ tone: 'info', text: `כולל ${counted(built.departments, DEPARTMENTS)}.` });
+  return lines;
 }
 
 export function importLines(data) {

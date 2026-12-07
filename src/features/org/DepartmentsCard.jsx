@@ -48,6 +48,7 @@ export function DepartmentsCard({ unit }) {
         <span className="org-name">
           <b>{department.name}</b>
           {department.is_shared ? <Chip tone="info" title={SHARED_TIP}>{SHARED_BADGE}</Chip> : null}
+          {department.is_active && !department.code_name?.trim() ? <Chip tone="warn" title="למחלקה אין קוד שם - היא תישלח לאפליקציה בלי קוד.">ללא קוד</Chip> : null}
         </span>
       ),
     },
@@ -86,7 +87,7 @@ export function DepartmentsCard({ unit }) {
               variant={department.is_active ? 'danger' : 'default'}
               loading={busyId === department.id}
               disabled={(change.isPending && busyId !== department.id) || department.is_shared || hasUsers}
-              data-tip={stateTip ?? (department.is_active ? 'השבתה והעברה לארכיון' : undefined)}
+              data-tip={stateTip ?? (department.is_active ? 'השבתה והעברה לארכיון. המחלקה תוסר מקובץ היחידות בסנכרון הבא.' : undefined)}
               aria-label={`${department.is_active ? 'השבתת' : 'הפעלת'} המחלקה ${department.name}`}
               onClick={() => {
                 setActionError('');

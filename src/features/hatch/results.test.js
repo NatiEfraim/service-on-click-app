@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportLines, importLines, importSucceeded } from './results';
+import { exportLines, importLines, importSucceeded, orgLines } from './results';
 
 const texts = (lines) => lines.map((line) => line.text);
 const tones = (lines) => lines.map((line) => line.tone);
@@ -45,5 +45,35 @@ describe('importLines', () => {
   });
   it('no body at all: a server error', () => {
     expect(tones(importLines(undefined))).toEqual(['bad']);
+  });
+});
+
+describe('orgLines', () => {
+  const run = (built) => texts(orgLines({ enabled: true, channel: 'ftp', result: { built, file: 'o.json', marked: 9, errors: [] } }));
+  it('reports units and their departments when written', () => {
+    const lines = run({ written: true, units: 3, departments: 8, in_file: 4 });
+    expect(lines).toContain('נשלחו 3 יחידות בקובץ o.json.');
+    expect(lines).toContain('בקובץ של היום: 4 יחידות.');
+    expect(lines).toContain('כולל 8 מחלקות.');
+    expect(lines).toContain('סומנו כנשלחו: 9 (יחידות ומחלקות).');
+  });
+  it('uses the singular for one unit and one department', () => {
+    const lines = run({ written: true, units: 1, departments: 1, in_file: 1 });
+    expect(lines).toContain('נשלחה יחידה אחת בקובץ o.json.');
+    expect(lines).toContain('בקובץ של היום: יחידה אחת.');
+    expect(lines).toContain('כולל מחלקה אחת.');
+  });
+  it('one unit with 8 departments', () => {
+    const lines = run({ written: true, units: 1, departments: 8, in_file: 4 });
+    expect(lines).toContain('נשלחה יחידה אחת בקובץ o.json.');
+    expect(lines).toContain('כולל 8 מחלקות.');
+  });
+  it('nothing waiting has no departments line', () => {
+    const lines = run({ written: false, reason: 'nothing_waiting' });
+    expect(lines).toContain('אין יחידות בהמתנה.');
+    expect(lines.join(' ')).not.toContain('כולל');
+  });
+  it('other cards keep their plural wording for one', () => {
+    expect(texts(exportLines({ result: { built: { written: true, users: 1 } } }, 'משתמשים', 'users'))).toContain('נשלחו 1 משתמשים.');
   });
 });
