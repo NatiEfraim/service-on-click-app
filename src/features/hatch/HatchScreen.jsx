@@ -55,7 +55,7 @@ export function HatchScreen() {
         />
         <HatchCard
           title="קובץ יחידות ומחלקות"
-          hint="יחידות שהקוד שלהן - או של אחת ממחלקותיהן - השתנה"
+          hint="יחידות שהקוד שלהן השתנה, או שמחלקה שלהן נוספה, שונתה או הועברה"
           button="שלח קובץ יחידות ומחלקות"
           run={hatchApi.exportOrg}
           read={orgLines}

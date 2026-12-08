@@ -74,9 +74,9 @@ export const SHARED_BADGE = 'משותפת';
 export const SHARED_TIP = 'מחלקה משותפת עם האפליקציה - השם והמצב קבועים';
 export const SHARED_LOCKED = 'מחלקה משותפת עם האפליקציה: לא ניתן לשנות את שמה או להשבית אותה';
 export const HAS_USERS_LOCKED = 'יש להעביר את המשתמשים למחלקה אחרת לפני ההשבתה';
-// Shown under the code fields of the unit and department dialogs
-export const CODES_SYNC_HINT = 'הקודים נשלחים לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
-export const DEPARTMENTS_HINT = 'מחלקה משותפת מוכרת לאפליקציה; מחלקה שנוצרת כאן פנימית בלבד';
+export const CODE_SYNC_HINT = 'הקוד נשלח לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
+export const NAME_CODE_SYNC_HINT = 'שם המחלקה והקוד שלה נשלחים לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
+export const DEPARTMENTS_HINT = 'מחלקה משותפת מוכרת לאפליקציה; כל המחלקות הפעילות נשלחות בקובץ היחידות והמחלקות';
 
 export const UNIT_BASE_LOCKED = 'יחידת מפקדת המחנה היא הבסיס של המערכת ולא ניתן למחוק אותה';
 export const UNIT_HAS_USERS_LOCKED = 'יש להעביר את המשתמשים ליחידה אחרת לפני המחיקה';

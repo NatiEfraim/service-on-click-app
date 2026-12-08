@@ -48,7 +48,6 @@ export function DepartmentsCard({ unit }) {
         <span className="org-name">
           <b>{department.name}</b>
           {department.is_shared ? <Chip tone="info" title={SHARED_TIP}>{SHARED_BADGE}</Chip> : null}
-          {department.is_active && !department.code_name?.trim() ? <Chip tone="warn" title="למחלקה אין קוד שם - היא תישלח לאפליקציה בלי קוד.">ללא קוד</Chip> : null}
         </span>
       ),
     },
