@@ -13,6 +13,7 @@ const FIELD_KIND = {
   week: ['text', 'week'],
   select: ['select', 'text'],
   radio: ['select', 'text'],
+  multi_select: ['multi', 'text'],
 };
 
 const LTR_INPUTS = ['tel', 'email', 'url', 'number'];

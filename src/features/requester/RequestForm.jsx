@@ -14,6 +14,7 @@ import { DocumentModal, useDocumentPopup } from '@/components/ui/DocumentModal';
 import { validateValue } from '@/lib/form-fields';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { ChoiceField } from './ChoiceField';
+import { MultiChoiceField } from './MultiChoiceField';
 import { ATTACH_ACCEPT, autofillValue, choicePath, cleanInput, fetchForm, inputRuleOf, MAX_FILE_BYTES, MAX_FILES, shownFields, submitRequest, todayIso } from './requesterData';
 import { markSeen } from './seen';
 import { REQUESTER_KEY } from './useRequester';
@@ -22,6 +23,10 @@ import { TypePicture } from '@/components/booking/TypePicture';
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
 
 function fieldError(field, raw, typed) {
+  if (field.kind === 'multi') {
+    const picked = Array.isArray(raw) ? raw : [];
+    return picked.length || !field.required ? '' : field.rules.required ?? 'שדה חובה';
+  }
   const value = String(raw ?? '').trim();
   if (field.kind === 'declaration') return value === '1' || !field.required ? '' : field.rules.messages.accepted ?? field.rules.required ?? 'יש לאשר את ההצהרה';
   if (field.kind === 'select') {
@@ -43,7 +48,7 @@ const flatten = (fields, depth = 0) => fields.flatMap((field) => [{ ...field, de
 function spanOf(field, columns) {
   if (field.depth || field.kind === 'declaration') return columns;
   if (columns === 4) return Math.min(field.colSpan, 4);
-  return field.kind === 'textarea' ? 2 : 1;
+  return field.kind === 'textarea' || field.kind === 'multi' ? 2 : 1;
 }
 
 const LOOKUP_DELAY_MS = 500;
@@ -268,7 +273,7 @@ export function RequestForm({ found, onHome, onDone }) {
                     className={`field${field.depth ? ' sub' : ''}${isLocked ? ' rq-locked' : ''}`}
                     style={{ gridColumn: `span ${spanOf(field, columns)}`, ...(field.depth ? { paddingInlineStart: field.depth * 18 } : {}) }}
                   >
-                    <label htmlFor={props.id}>
+                    <label htmlFor={props.id} id={`${props.id}-label`}>
                       {field.label}
                       {field.required ? <span className="req" aria-hidden> *</span> : null}
                       {isLocked ? <span className="rq-sap">נתון נגזר מהמערכת SAP</span> : null}
@@ -302,6 +307,16 @@ export function RequestForm({ found, onHome, onDone }) {
                         <textarea className="input" rows={4} {...props} />
                         {lengthCap ? <span className="rq-count" aria-hidden>{String(values[field.id] ?? '').length} / {lengthCap}</span> : null}
                       </>
+                    ) : field.kind === 'multi' ? (
+                      <MultiChoiceField
+                        id={props.id}
+                        labelId={`${props.id}-label`}
+                        field={field}
+                        value={values[field.id] ?? []}
+                        onChange={(value) => set(field.id, value)}
+                        invalid={Boolean(error)}
+                        disabled={isLocked}
+                      />
                     ) : field.kind === 'select' ? (
                       <ChoiceField
                         id={props.id}

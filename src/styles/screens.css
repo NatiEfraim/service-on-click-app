@@ -358,7 +358,8 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 @media (prefers-reduced-motion: reduce) { .station.third-party, .mr i.third-party, .rail-track.hold .rail-marker { animation: none; } }
 .kv { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: 7px 14px; margin: 0; }
 .kv dt { color: var(--mute); font-size: 14px; }
-.kv dd { margin: 0; overflow-wrap: anywhere; }
+/* pre-line keeps the line breaks of a multi-line form value (the "הערות" textarea of forms 14/20/21) */
+.kv dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .kv dt.sub, .kv dd.sub { padding-inline-start: 14px; }
 .timeline { list-style: none; margin: 0; padding: 0; }
 .timeline li { position: relative; padding: 0 24px 15px 0; }

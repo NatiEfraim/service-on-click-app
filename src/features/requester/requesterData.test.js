@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { autofillValue, counterOf, fetchForm, fetchMyRequests, requestCategories, requestRoute, shownFields, stageOf, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
+import { autofillValue, counterOf, fetchForm, fetchMyRequests, leafChoices, requestCategories, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
 
 const CONSTRUCTION = 13;
 const TRANSPORT = 8;
 const BARBER = 5;
+const SOFTWARE_INSTALL = 20;
 
 describe('fetchMyRequests', () => {
   it('filters open requests on the server and reads past the history page limit', async () => {
@@ -20,6 +21,76 @@ describe('fetchMyRequests', () => {
       expect(requests.at(-1)).toMatchObject({ id: 'older', statusId: 8 });
     } finally {
       myBookings.mockRestore();
+    }
+  });
+});
+
+describe('a multi-select', () => {
+  const softwareField = {
+    id: 3003,
+    field_name: 'software_name',
+    field_type: { id: 20, name: 'multi_select' },
+    position: 30,
+    is_required: true,
+    options: [{ id: 30028, name: '7-Zip' }, { id: 30029, name: 'Notepad++' }],
+  };
+
+  it('becomes a list of checkboxes, one per final option', async () => {
+    const form = vi.spyOn(requesterApi, 'form').mockResolvedValue({ data: [softwareField] });
+    try {
+      const { fields } = await fetchForm(SOFTWARE_INSTALL);
+      expect(fields[0].kind).toBe('multi');
+      expect(leafChoices(fields[0].options)).toEqual([{ id: 30028, label: '7-Zip' }, { id: 30029, label: 'Notepad++' }]);
+    } finally {
+      form.mockRestore();
+    }
+  });
+
+  it('labels a nested option with its path', () => {
+    const options = [
+      { id: 1, name: 'קטגוריה', children: [{ id: 2, name: 'אפשרות', children: [] }] },
+      { id: 3, name: 'לבד', children: [] },
+    ];
+    expect(leafChoices(options)).toEqual([{ id: 2, label: 'קטגוריה › אפשרות' }, { id: 3, label: 'לבד' }]);
+  });
+
+  it('stays a plain field on a camp form, where a multi_select holds a plain value', async () => {
+    const form = vi.spyOn(requesterApi, 'form').mockResolvedValue({
+      data: [
+        { ...softwareField, id: 7001, field_name: 'dairy', field_display_name: 'חלבי' },
+        { id: 7002, field_name: 'start_time', field_type: { id: 20, name: 'multi_select' }, position: 40, options: null },
+      ],
+    });
+    try {
+      const { fields } = await fetchForm(CONSTRUCTION);
+      expect(fields.map((field) => field.kind)).toEqual(['text', 'text']);
+    } finally {
+      form.mockRestore();
+    }
+  });
+
+  it('sends every ticked option as values[id][] and leaves an empty field out', async () => {
+    const create = vi.spyOn(requesterApi, 'create').mockResolvedValue({ uuid: 'u' });
+    try {
+      await submitRequest(SOFTWARE_INSTALL, { 3001: '30001', 3003: ['30028', '30029'], 3035: '' }, []);
+      const body = create.mock.calls[0][1];
+      expect(body.getAll('values[3003][]')).toEqual(['30028', '30029']);
+      expect(body.get('values[3001]')).toBe('30001');
+      expect(body.has('values[3035]')).toBe(false);
+    } finally {
+      create.mockRestore();
+    }
+  });
+
+  it('sends nothing for a field with no option ticked', async () => {
+    const create = vi.spyOn(requesterApi, 'create').mockResolvedValue({ uuid: 'u' });
+    try {
+      await submitRequest(SOFTWARE_INSTALL, { 3003: [] }, []);
+      const body = create.mock.calls[0][1];
+      expect(body.has('values[3003][]')).toBe(false);
+      expect(body.has('values[3003]')).toBe(false);
+    } finally {
+      create.mockRestore();
     }
   });
 });
@@ -355,8 +426,10 @@ describe('cleanInput (what may be typed in a form field)', () => {
   it('size in GB: digits only', () => {
     expect(cleanInput(inputRuleOf('size'), '12.5 GB')).toBe('125');
   });
-  it('a computer name: English letters, digits and hyphen, no spaces', () => {
+  it('a computer name or an IP: English letters, digits, hyphen and dot, no spaces', () => {
     expect(cleanInput(inputRuleOf('computer_name'), 'PC-12 אב_3')).toBe('PC-123');
+    expect(cleanInput(inputRuleOf('computer_name'), 'AI0099a-12ab')).toBe('AI0099a-12ab');
+    expect(cleanInput(inputRuleOf('computer_name'), '10.0.0.1 ')).toBe('10.0.0.1');
   });
   it("a printer's IP: digits and dots, at most 15", () => {
     expect(cleanInput(inputRuleOf('printer_ip'), '10.0.0.1 ip')).toBe('10.0.0.1');

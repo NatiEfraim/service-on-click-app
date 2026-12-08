@@ -4,7 +4,7 @@ import { parsePermissionName } from '@/features/people/permissions';
 import { fieldKind, fieldRules } from '@/lib/form-fields';
 import { domainIconSrc, requesterIconSrc } from '@/lib/labels';
 import { routeStageOf } from '@/lib/routeTypes';
-import { topicStatusLabel } from '@/lib/topicTypes';
+import { isTopicType, topicStatusLabel } from '@/lib/topicTypes';
 import { optionText, uploadAttachment, uploadAttachments } from '@/lib/booking-values';
 
 export const ATTACH_ACCEPT = 'image/jpeg,image/png,image/gif,image/webp,application/pdf';
@@ -112,17 +112,24 @@ function toDependsOn(raw) {
   return { field: String(raw.field), values: Array.isArray(raw.values) ? raw.values.map(String) : [] };
 }
 
-function toField(raw) {
+export function leafChoices(options, trail = []) {
+  return options.flatMap((option) => (option.children.length
+    ? leafChoices(option.children, [...trail, option.name])
+    : [{ id: option.id, label: [...trail, option.name].join(' › ') }]));
+}
+
+function toField(raw, webOnly) {
   const { kind, inputType, ltr } = fieldKind(raw.field_type?.name);
   const rules = fieldRules(raw.validations);
   const declaration = raw.field_type?.name === 'checkbox' && !(raw.options ?? []).length;
   const orgChoice = raw.options_source != null;
+  const plainMulti = kind === 'multi' && !webOnly;
   return {
     id: raw.id,
     optionsSource: orgChoice ? String(raw.options_source) : null,
     fieldName: raw.field_name ?? '',
     label: raw.field_display_name ?? raw.field_name ?? '',
-    kind: declaration ? 'declaration' : orgChoice ? 'select' : kind,
+    kind: declaration ? 'declaration' : orgChoice ? 'select' : plainMulti ? 'text' : kind,
     inputType,
     ltr,
     required: Boolean(raw.is_required),
@@ -137,11 +144,11 @@ function toField(raw) {
     helpUrl: typeof raw.help_url === 'string' && raw.help_url.trim() ? raw.help_url.trim() : null,
     dependsOn: toDependsOn(raw.depends_on),
     options: (raw.options ?? []).map(toChoice),
-    children: [...(raw.children ?? [])].sort((a, b) => a.position - b.position).map(toField),
+    children: [...(raw.children ?? [])].sort((a, b) => a.position - b.position).map((child) => toField(child, webOnly)),
   };
 }
 
-const COMPUTER_NAME = { allow: /[A-Za-z0-9-]/, ltr: true };
+const COMPUTER_NAME = { allow: /[A-Za-z0-9.-]/, ltr: true };
 const INPUT_RULES = {
   personal_id: { digits: true, max: 9 },
   personal_number: { digits: true, max: 9 },
@@ -209,10 +216,11 @@ export function shownFields(fields, values) {
 
 export async function fetchForm(typeId, signal) {
   const response = await requesterApi.form(typeId, signal);
+  const webOnly = isTopicType(typeId);
   const fields = [...(response?.data ?? [])]
     .filter((raw) => !['file', 'image', 'hidden'].includes(raw.field_type?.name) && raw.section !== 'handler')
     .sort((a, b) => a.position - b.position)
-    .map(toField);
+    .map((raw) => toField(raw, webOnly));
   return {
     fields,
     allowsFiles: response?.allows_attachments !== false,
@@ -224,7 +232,11 @@ export async function fetchForm(typeId, signal) {
 export async function submitRequest(typeId, values, files, typed = {}) {
   const body = new FormData();
   for (const [fieldId, value] of Object.entries(values)) {
-    if (value !== undefined && value !== null && value !== '') body.append(`values[${fieldId}]`, value);
+    if (Array.isArray(value)) {
+      for (const item of value) body.append(`values[${fieldId}][]`, item);
+    } else if (value !== undefined && value !== null && value !== '') {
+      body.append(`values[${fieldId}]`, value);
+    }
   }
   for (const [fieldId, value] of Object.entries(typed)) {
     if (value !== undefined && value !== null && String(value).trim() !== '') body.append(`option_values[${fieldId}]`, value);

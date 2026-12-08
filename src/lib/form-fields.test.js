@@ -9,6 +9,33 @@ describe('fieldKind', () => {
     expect(fieldKind('date').inputType).toBe('date');
     expect(fieldKind('something_new')).toEqual({ kind: 'text', inputType: 'text', ltr: false });
   });
+  it('draws a multi-select as its own kind', () => {
+    expect(fieldKind('multi_select')).toEqual({ kind: 'multi', inputType: 'text', ltr: false });
+  });
+});
+
+describe('forms 20/21: computer name or IP', () => {
+  const FORMAT = 'שם המחשב חייב להתחיל ב-AI0099, AI0099a, AI0058, AI5095 או AI5000, ואחריו מקף ו-4 עד 7 אותיות באנגלית או ספרות - או כתובת IP תקינה';
+  const rules = fieldRules({
+    required: 'יש להזין שם מחשב או כתובת IP',
+    string: 'פורמט אינו תקין',
+    'regex:/^(?:(?:AI0099a?|AI0058|AI5095|AI5000)-[A-Za-z0-9]{4,7}|(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d))$/i': FORMAT,
+    'max:15': 'ניתן להזין עד 15 תווים',
+  });
+
+  it.each(['AI0099-1234', 'AI0099a-1234', 'AI0058-ABCD', 'AI5095-abc1234', 'AI5000-12AB', 'ai0099-x1y2', '10.0.0.1', '192.168.1.254', '255.255.255.255', '0.0.0.0'])(
+    'accepts %s',
+    (value) => expect(validateValue(rules, value, { required: true })).toBeNull(),
+  );
+
+  it.each(['PC-001', 'AI0099-123', 'AI0099-12345678', 'AI0100-1234', 'AI0099b-1234', 'AI0058a-1234', 'AI0099_1234', 'AI00991234', '256.1.1.1', '10.0.0', '10.0.0.1.5', '010.0.0.1', '10.0.0.1/24', 'fe80::1'])(
+    'refuses %s',
+    (value) => expect(validateValue(rules, value, { required: true })).toBe(FORMAT),
+  );
+
+  it('asks for a value when the field is left empty', () => {
+    expect(validateValue(rules, '', { required: true })).toBe('יש להזין שם מחשב או כתובת IP');
+  });
 });
 
 describe('parseValidations', () => {

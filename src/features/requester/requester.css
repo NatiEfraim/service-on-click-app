@@ -401,6 +401,9 @@ button.rq-counter:focus-visible { outline: 2px solid var(--accent); outline-offs
 
 /* a choice field: its sub-choice dropdown and its "type in a value" box fade and rise in as they appear (ChoiceField) */
 .rq-choice { display: grid; gap: 8px; }
+/* a multi-select (forms 20/21: שם התוכנה): one checkbox per option, wrapping inside a bordered group. The invalid
+   border and the shake come from .rq-fields [aria-invalid="true"], which the group carries like any other field */
+.rq-multi { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; }
 /* a choice dropdown fills its field: a native select sizes to its label (inline), and only the customizable select
    (appearance: base-select, selects.css) is a full-width flex box - so a browser without it would show a narrow box */
 .rq-choice-step > select.input { width: 100%; box-sizing: border-box; }
