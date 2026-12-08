@@ -5,11 +5,10 @@ import { userRoles } from '@/lib/userRoles';
 import { useSession } from '@/providers/SessionProvider';
 import { Icon } from '@/components/ui/Icon';
 import { Switch } from '@/components/ui/Switch';
-// VIEW-AS DISABLED for production (2026-12-07): commented out, not deleted. To bring it back, uncomment every "VIEW-AS DISABLED" block.
-// import { endViewAs } from '@/lib/viewAs';
+import { endViewAs } from '@/lib/viewAs';
 import { useDropdown } from './menuHooks';
 
-export function UserMenu({ alerts = null /* VIEW-AS DISABLED: , onViewAs = null */ }) {
+export function UserMenu({ alerts = null, onViewAs = null }) {
   const { me, unitName, typeName, signOut } = useSession();
   const { open, toggle, ref, hover, presence } = useDropdown();
 
@@ -56,7 +55,6 @@ export function UserMenu({ alerts = null /* VIEW-AS DISABLED: , onViewAs = null 
               </Switch>
             </div>
           ) : null}
-          {/* VIEW-AS DISABLED
           {onViewAs ? (
             <button type="button" className="mi" onClick={() => { toggle(); onViewAs(); }}>
               <Icon name="eye" />
@@ -69,8 +67,7 @@ export function UserMenu({ alerts = null /* VIEW-AS DISABLED: , onViewAs = null 
               חזרה לתצוגה שלי
             </button>
           ) : null}
-          */}
-          <button type="button" className="mi" onClick={() => { /* VIEW-AS DISABLED: endViewAs({ reload: false }); */ void signOut(); }}>
+          <button type="button" className="mi" onClick={() => { endViewAs({ reload: false }); void signOut(); }}>
             <Icon name="logout" />
             התנתקות
           </button>

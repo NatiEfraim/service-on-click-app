@@ -224,6 +224,7 @@ export async function fetchForm(typeId, signal) {
   return {
     fields,
     allowsFiles: response?.allows_attachments !== false,
+    attachmentsRequired: response?.attachments_required === true,
     attachmentsNote: Array.isArray(response?.attachments_note) ? response.attachments_note : [],
     attachmentsTemplateUrl: typeof response?.attachments_template_url === 'string' ? response.attachments_template_url : null,
   };

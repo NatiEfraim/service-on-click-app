@@ -104,6 +104,8 @@ export const selectsApi = {
     body.append('file', file);
     return send('post', `${isSuper ? SUPER : ADMIN}/infosec-guidelines`, body);
   },
+  saveAttachmentsRequired: (isSuper, bookingTypeId, isRequired) =>
+    send('put', `${isSuper ? SUPER : ADMIN}/update-attachments/${bookingTypeId}`, { is_required: isRequired }),
   uploadFormTemplate: (isSuper, bookingTypeId, file) => {
     const body = new FormData();
     body.append('file', file);

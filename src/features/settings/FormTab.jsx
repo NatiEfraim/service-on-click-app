@@ -7,12 +7,14 @@ import { EmptyState } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
 import { OPTION_FIELD_TYPES } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
+import { attachmentsSetting } from './attachments';
+import { AttachmentsCard } from './AttachmentsCard';
 import { buildFieldTree, flattenNode } from './fieldTree';
 import { FieldLabelDialog } from './FieldLabelDialog';
 import { FormPreview } from './FormPreview';
 import { useReloadSettings } from './useSettings';
 
-function FieldRow({ node, settings, ordinal, readOnly, onRename }) {
+function FieldRow({ node, settings, ordinal, onRename }) {
   const { field } = node;
   const choiceCount = OPTION_FIELD_TYPES.includes(field.field_type_id)
     ? settings.options.filter((option) => option.form_field_id === field.id).length
@@ -39,7 +41,7 @@ function FieldRow({ node, settings, ordinal, readOnly, onRename }) {
         </div>
         {notes.length ? <div className="t2">{notes.join(' · ')}</div> : null}
       </div>
-      {!readOnly && (field.can_rename || field.can_edit_required) ? (
+      {field.can_rename || field.can_edit_required ? (
         <div className="st-actions">
           <Button size="sm" icon="edit" data-tip="עריכת השדה" aria-label={`עריכת השדה ${field.field_display_name}`} onClick={() => onRename(field)} />
         </div>
@@ -50,7 +52,7 @@ function FieldRow({ node, settings, ordinal, readOnly, onRename }) {
   );
 }
 
-export function FormTab({ unitId, bookingTypeId, settings, readOnly = false }) {
+export function FormTab({ unitId, bookingTypeId, settings }) {
   const { me } = useSession();
   const reload = useReloadSettings(unitId, bookingTypeId);
   const [renaming, setRenaming] = useState(null);
@@ -65,7 +67,7 @@ export function FormTab({ unitId, bookingTypeId, settings, readOnly = false }) {
         <div className="toolbar">
           <b>{total} שדות בטופס</b>
           <span className="grow" />
-          <span className="small muted">{readOnly ? 'לצפייה בלבד. לא ניתן לערוך את מבנה הטופס בתחומי מפקדת מחנה.' : 'מבנה הטופס קבוע. אפשר לשנות שמות שדות ואת אפשרויות הבחירה.'}</span>
+          <span className="small muted">מבנה הטופס קבוע. אפשר לשנות שמות שדות ואת אפשרויות הבחירה.</span>
           {total > 0 ? (
             <Button size="sm" icon="eye" onClick={() => setPreviewing(true)}>
               תצוגה מקדימה
@@ -80,7 +82,7 @@ export function FormTab({ unitId, bookingTypeId, settings, readOnly = false }) {
             {roots.map((node, index) => (
               <div key={node.field.id} className="st-item">
                 {flattenNode(node).map((row, rowIndex) => (
-                  <FieldRow key={row.field.id} node={row} settings={settings} ordinal={rowIndex === 0 ? index + 1 : undefined} readOnly={readOnly} onRename={setRenaming} />
+                  <FieldRow key={row.field.id} node={row} settings={settings} ordinal={rowIndex === 0 ? index + 1 : undefined} onRename={setRenaming} />
                 ))}
               </div>
             ))}
@@ -89,19 +91,20 @@ export function FormTab({ unitId, bookingTypeId, settings, readOnly = false }) {
         {orphans.length ? (
           <div className="fields st-fields">
             {orphans.map((field) => (
-              <FieldRow key={field.id} node={{ field, depth: 1, children: [] }} settings={settings} readOnly={readOnly} onRename={setRenaming} />
+              <FieldRow key={field.id} node={{ field, depth: 1, children: [] }} settings={settings} onRename={setRenaming} />
             ))}
           </div>
         ) : null}
+        <AttachmentsCard isSuper={me.is_super_admin} unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} />
       </div>
 
       {previewing ? (
         <Modal wide title="כך הטופס ייראה למבקש" onClose={() => setPreviewing(false)}>
-          <FormPreview hideTitle roots={roots} options={settings.options} sections={settings.sections} />
+          <FormPreview hideTitle roots={roots} options={settings.options} sections={settings.sections} attachments={attachmentsSetting(settings)} />
         </Modal>
       ) : null}
 
-      {renaming && !readOnly ? (
+      {renaming ? (
         <FieldLabelDialog
           isSuper={me.is_super_admin}
           field={{

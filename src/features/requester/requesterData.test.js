@@ -5,6 +5,7 @@ import { autofillValue, counterOf, fetchForm, fetchMyRequests, leafChoices, requ
 const CONSTRUCTION = 13;
 const TRANSPORT = 8;
 const BARBER = 5;
+const CLEARANCE_GRANT = 14;
 const SOFTWARE_INSTALL = 20;
 
 describe('fetchMyRequests', () => {
@@ -118,7 +119,18 @@ describe('fetchForm', () => {
   it('allows attachments when the server does not say otherwise (an older server sends no flag)', async () => {
     const form = vi.spyOn(requesterApi, 'form').mockResolvedValue({ data: [] });
     try {
-      expect((await fetchForm(13)).allowsFiles).toBe(true);
+      const { allowsFiles, attachmentsRequired } = await fetchForm(13);
+      expect(allowsFiles).toBe(true);
+      expect(attachmentsRequired).toBe(false);
+    } finally {
+      form.mockRestore();
+    }
+  });
+
+  it('asks for a file only when the server says the attachment is required', async () => {
+    const form = vi.spyOn(requesterApi, 'form').mockResolvedValue({ attachments_required: true, data: [] });
+    try {
+      expect((await fetchForm(CLEARANCE_GRANT)).attachmentsRequired).toBe(true);
     } finally {
       form.mockRestore();
     }

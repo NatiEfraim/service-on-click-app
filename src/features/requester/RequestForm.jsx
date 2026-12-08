@@ -61,6 +61,7 @@ export function RequestForm({ found, onHome, onDone }) {
   const form = useQuery({ queryKey: [...REQUESTER_KEY, 'form', type.id], queryFn: ({ signal }) => fetchForm(type.id, signal), staleTime: 5 * 60_000 });
   const allFields = flatten(form.data?.fields ?? []);
   const allowsFiles = form.data?.allowsFiles !== false;
+  const filesRequired = allowsFiles && form.data?.attachmentsRequired === true;
   const attachmentsNote = form.data?.attachmentsNote ?? [];
   const attachmentsTemplateUrl = form.data?.attachmentsTemplateUrl ?? null;
   const [values, setValues] = useState({});
@@ -145,7 +146,8 @@ export function RequestForm({ found, onHome, onDone }) {
   });
 
   const errors = Object.fromEntries(fields.map((field) => [field.id, fieldError(field, values[field.id], typed[field.id])]));
-  const valid = fields.every((field) => !errors[field.id]);
+  const filesMissing = filesRequired && files.length === 0 ? 'יש לצרף לפחות קובץ אחד' : '';
+  const valid = fields.every((field) => !errors[field.id]) && !filesMissing;
   const set = (id, value) => {
     setValues((previous) => {
       if (previous[id] === value) return previous;
@@ -357,7 +359,10 @@ export function RequestForm({ found, onHome, onDone }) {
               })}
               {allowsFiles ? (
                 <div className="field wide">
-                  <span className="label">קבצים מצורפים</span>
+                  <span className="label">
+                    קבצים מצורפים
+                    {filesRequired ? <span className="req" aria-hidden> *</span> : null}
+                  </span>
                   {attachmentsNote.length ? (
                     <ul className="rq-hint rq-note">
                       {attachmentsNote.map((line) => <li key={line}>{line}</li>)}
@@ -376,14 +381,17 @@ export function RequestForm({ found, onHome, onDone }) {
                   ) : null}
                   <div
                     className="rq-drop"
+                    aria-invalid={touched && filesMissing ? true : undefined}
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files); }}
                   >
                     <Button size="sm" icon="clip" onClick={() => picker.current?.click()} disabled={files.length >= MAX_FILES}>צירוף קבצים</Button>
-                    <span className="small muted">תמונות או PDF, עד {MAX_FILES} קבצים, עד 10MB כל אחד (לא חובה)</span>
+                    <span className="small muted">תמונות או PDF, עד {MAX_FILES} קבצים, עד 10MB כל אחד {filesRequired ? '(חובה)' : '(לא חובה)'}</span>
                     <input ref={picker} type="file" hidden multiple accept={ATTACH_ACCEPT} onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }} />
                   </div>
-                  {fileNote || serverErrors.files ? <span className="rq-err">{serverErrors.files || fileNote}</span> : null}
+                  {serverErrors.files || fileNote || (touched && filesMissing) ? (
+                    <span className="rq-err">{serverErrors.files || fileNote || filesMissing}</span>
+                  ) : null}
                   {files.length ? (
                     <ul className="rq-files">
                       {files.map((file) => (

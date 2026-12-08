@@ -54,10 +54,7 @@ export function SettingsScreen() {
   const hidden = new Set(showStatement && (me.is_super_admin || me.is_admin) ? [] : ['statement']);
   const webForm = isTopicType(bookingTypeId);
   const ownsType = (me.route_owner_booking_types ?? []).map(Number).includes(bookingTypeId);
-  // the web forms: their owner (or the super admin) may edit them. The camp (מפקדת מחנה) types: the camp commander
-  // sees the form view only; its structure, names and required flags are never edited here
-  const campCommander = me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`);
-  const seesForm = webForm ? me.is_super_admin || ownsType : campCommander;
+  const seesForm = webForm && (me.is_super_admin || ownsType);
   if (!seesForm) hidden.add('form');
   if (!webForm) hidden.add('options');
   if (webForm) hidden.add('target');
@@ -137,7 +134,7 @@ export function SettingsScreen() {
         <Tabs tabs={tabs} value={tab} onChange={setTab} label="הגדרות התחום" />
         <div className="st-panel st-panel-scroll" role="tabpanel" aria-label={tabs.find((candidate) => candidate.id === tab)?.label}>
           <div dir="rtl">
-          {tab === 'form' && seesForm ? <FormTab readOnly={!webForm} unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} /> : null}
+          {tab === 'form' && seesForm ? <FormTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} /> : null}
           {tab === 'target' ? <TargetTab bookingTypeId={bookingTypeId} /> : null}
           {tab === 'refs' ? <OperationsTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} ownUnit={ownUnit} onDirtyChange={setUnsaved} /> : null}
           {tab === 'dates' ? <DatesTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} ownUnit={ownUnit} ownUnitId={me.user.unit_id} typeName={name} /> : null}

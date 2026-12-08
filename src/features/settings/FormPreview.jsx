@@ -74,8 +74,38 @@ function PreviewField({ node, options, span }) {
   );
 }
 
+function AttachmentsPreview({ attachments }) {
+  if (!attachments?.allowed) return null;
+  return (
+    <div className="st-pv-section">
+      <div className="preview-form" role="group" aria-label="קבצים מצורפים">
+        <div className="st-pv-field">
+          <div className="field">
+            <span>
+              קבצים מצורפים
+              {attachments.required ? (
+                <>
+                  {' '}
+                  <span className="req" aria-hidden="true">
+                    *
+                  </span>
+                  <span className="sr"> (חובה)</span>
+                </>
+              ) : null}
+            </span>
+            <span className="st-pv-box">
+              <Icon name="clip" />
+              צירוף קבצים
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // hideTitle: inside the preview dialog, whose own title already says it (the heading stays for screen readers)
-export function FormPreview({ roots, options, sections = [], hideTitle = false }) {
+export function FormPreview({ roots, options, sections = [], hideTitle = false, attachments = null }) {
   const routeForm = roots.some((node) => node.field.section === 'handler' || Number(node.field.col_span) > 1);
   const label = (id) => sections.find((section) => section.id === id)?.label ?? SECTION_LABELS[id] ?? id;
   const groups = routeForm
@@ -100,6 +130,7 @@ export function FormPreview({ roots, options, sections = [], hideTitle = false }
           </div>
         </div>
       ))}
+      <AttachmentsPreview attachments={attachments} />
     </div>
   );
 }

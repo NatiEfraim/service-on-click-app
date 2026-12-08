@@ -16,15 +16,13 @@ import { GlobalSearch } from './GlobalSearch';
 import { Logo } from './Logo';
 import { ManageMenu } from './ManageMenu';
 import { UserMenu } from './UserMenu';
-// VIEW-AS DISABLED for production (2026-12-07): commented out, not deleted. To bring it back, uncomment every "VIEW-AS DISABLED" block.
-// import { ViewAsBanner, ViewAsDialog, viewAsOptions } from './ViewAs';
+import { ViewAsBanner, ViewAsDialog, viewAsOptions } from './ViewAs';
 
 export function TopBar() {
   const { me } = useSession();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  // VIEW-AS DISABLED
-  // const [choosingView, setChoosingView] = useState(false);
+  const [choosingView, setChoosingView] = useState(false);
   const nav = buildNav(me);
   const hasQueue = nav.some((entry) => entry.kind === 'link' && entry.counter === 'queue');
 
@@ -105,14 +103,12 @@ export function TopBar() {
         </nav>
         <div className="top-tools">
           {!me.is_handler_only ? <GlobalSearch /> : null}
-          <UserMenu alerts={hasQueue ? alerts : null} /* VIEW-AS DISABLED: onViewAs={viewAsOptions(me).length ? () => setChoosingView(true) : null} */ />
+          <UserMenu alerts={hasQueue ? alerts : null} onViewAs={viewAsOptions(me).length ? () => setChoosingView(true) : null} />
         </div>
       </div>
     </header>
-    {/* VIEW-AS DISABLED
     <ViewAsBanner onEdit={() => setChoosingView(true)} />
     {choosingView ? <ViewAsDialog onClose={() => setChoosingView(false)} /> : null}
-    */}
     </>
   );
 }
