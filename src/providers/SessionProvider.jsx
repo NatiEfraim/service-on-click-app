@@ -3,14 +3,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Countdown } from '@/components/ui/Countdown';
 import { StartupLoading } from '@/components/ui/StartupLoading';
 import { RequesterHome } from '@/features/requester/RequesterHome';
-import { ApiError, setUnauthorizedHandler } from '@/lib/api/client';
+import { ApiError, retryAfterMs, setUnauthorizedHandler } from '@/lib/api/client';
 import { authApi, startupApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 
 import { APP_NAME, DEV_LOGIN, LOGIN_URL } from '@/lib/config';
 import { canAct as userCanAct, can as userCan } from '@/lib/nav';
+import { useCountdown } from '@/lib/useCountdown';
 
 const SessionContext = createContext(null);
 
@@ -88,25 +90,40 @@ export function SessionProvider({ children }) {
 
   const error = meQuery.error ?? catalogQuery.error;
 
+  const throttled = error instanceof ApiError && error.throttled;
+  const failedAt = meQuery.error ? meQuery.errorUpdatedAt : catalogQuery.errorUpdatedAt;
+  const secondsLeft = useCountdown(throttled ? failedAt + retryAfterMs(error.retryAfter) : null, () => {
+    if (meQuery.error) void meQuery.refetch();
+    else void catalogQuery.refetch();
+  });
+
   if (session) return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 
   if (error) {
     const denied = error instanceof ApiError && error.denied;
+    let title = 'לא ניתן להתחבר למערכת';
+    let hint = error instanceof ApiError ? error.message : 'אירעה שגיאה. נסו שוב.';
+    if (denied) {
+      title = 'אין לך הרשאה להשתמש במערכת הניהול';
+      hint = 'החשבון שלך אינו משויך לתפקיד ניהולי. אם זו טעות, יש לפנות למפקד המחנה או למנהל המערכת.';
+    } else if (throttled) {
+      title = 'יותר מדי בקשות בזמן קצר';
+      hint = 'השרת ביקש להמתין רגע. המערכת תיטען מחדש אוטומטית בסוף הספירה - אין צורך לרענן את הדף.';
+    }
     const card = (
       <FullPage>
-        <div className="login-card" role="alert">
+        <div className={`login-card${throttled ? ' waiting' : ''}`} role="alert">
           <div className="login-brand">
             <div>
               <b>{APP_NAME}</b>
               <span>ניהול ובקרה</span>
             </div>
           </div>
-          <h1>{denied ? 'אין לך הרשאה להשתמש במערכת הניהול' : 'לא ניתן להתחבר למערכת'}</h1>
-          <p className="login-hint">
-            {denied ? 'החשבון שלך אינו משויך לתפקיד ניהולי. אם זו טעות, יש לפנות למפקד המחנה או למנהל המערכת.' : error instanceof ApiError ? error.message : 'אירעה שגיאה. נסו שוב.'}
-          </p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {!denied ? (
+          {throttled ? <Countdown seconds={secondsLeft} /> : null}
+          <h1>{title}</h1>
+          <p className="login-hint">{hint}</p>
+          <div className="login-actions">
+            {!denied && !throttled ? (
               <Button
                 variant="primary"
                 onClick={() => {

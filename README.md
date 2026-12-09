@@ -64,7 +64,7 @@ See [`.env.example`](.env.example). The defaults work for local development with
 |---|---|---|
 | `API_ORIGIN` | `http://localhost:8000` | where `/api/*` is forwarded, as an origin with no `/api` (a trailing `/api` is dropped). Read by `next dev` and **`next build`** (Next bakes rewrites at build time) |
 | `NEXT_PUBLIC_DEV_LOGIN` | `true` | show the personal-number login form; set `false` on DEV and PROD (ADFS) |
-| `NEXT_PUBLIC_ADFS_URL` | empty | the ADFS service. The login page loads `${NEXT_PUBLIC_ADFS_URL}/api/token` in a hidden frame, takes the token it posts and sends `{ "token": ... }` to the API's `/login`. Empty = ADFS off |
+| `NEXT_PUBLIC_ADFS_URL` | empty | the ADFS service. The login page loads `${NEXT_PUBLIC_ADFS_URL}/api/token` in a hidden frame, takes the token it posts and sends `{ "token": ... }` to the API's `/login`. It asks `/user` first, so a refresh with a live session does not log in again; one browser sends at most one `/login` every 5 s (tabs take turns); after a `429` it waits the `Retry-After` and tries again by itself (`src/features/auth/adfsSignIn.js`). Empty = ADFS off |
 | `NEXT_PUBLIC_LOGIN_URL` | empty | where to send a user whose session ended when the form is off (e.g. the ADFS address) |
 
 Three ways to run, chosen by these variables (all `NEXT_PUBLIC_*` and `API_ORIGIN` are fixed at build time, so each image is built for one):
@@ -188,7 +188,9 @@ service desk route).
 - **The list is empty / "no bookings"**: the API database is empty. Import the sample files (see Quick start). The importer moves files to
   `loaded-json/`; copy `loaded-json/SrvOnClick_b2r_*_<date>.json` back to `import-json/booking-data/` and `import-json/application-log/`, then call
   `/api/test-import` again.
-- **`429`** ("בקשות מרובות לשרת"): the API's rate limit (100 requests a minute per user). Wait a minute.
+- **`429`** ("בקשות מרובות לשרת"): the API's rate limit (100 requests a minute per user; a `/login` without a live session counts against
+  the address it comes from, which behind the Next.js proxy is one address for everybody). The login page and the startup screen wait the
+  `Retry-After` and try again by themselves; refreshing does not make it shorter.
 - **Everything redirects to `/login`**: the API is not running on `API_ORIGIN`, or the session ended.
 - **`Module not found: Can't resolve '@/...'`**: a `tsconfig.json` saved with a UTF-8 BOM (Windows PowerShell `Set-Content` adds one). Re-save it without BOM.
 - **Changed `API_ORIGIN` but requests still go to the old address**: restart `next dev` / rebuild; rewrites are fixed when Next starts or builds.
