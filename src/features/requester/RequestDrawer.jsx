@@ -30,13 +30,13 @@ function valueText(value) {
   return String(value);
 }
 
-const when = (value) => {
+const when = (value, dateOnly = false) => {
   if (!value) return '—';
   if (/^d{1,2}[/.]d{1,2}[/.]d{2,4}$/.test(String(value).trim())) {
     const day = parseDay(value);
     return day ? fmtDate(day) : String(value);
   }
-  const text = fmtDateTime(value);
+  const text = dateOnly ? fmtDate(value) : fmtDateTime(value);
   return text === '—' ? String(value) : text;
 };
 
@@ -154,8 +154,8 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
               <div className="body">
                 <dl className="kv">
                   {details.requester ? <RequesterRows name={details.requester.name} personalId={details.requester.personalId} phone={details.requester.phone} /> : null}
-                  <dt>נפתחה</dt>
-                  <dd>{when(details.createdAt)}</dd>
+                  <dt>נפתחה בתאריך</dt>
+                  <dd>{when(details.createdAt, true)}</dd>
                   {details.updatedAt && details.updatedAt !== details.createdAt ? (
                     <>
                       <dt>עדכון אחרון</dt>
