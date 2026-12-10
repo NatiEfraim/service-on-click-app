@@ -17,7 +17,16 @@ const API_DIR = path.resolve(process.env.API_DIR ?? path.join(here, '..', '..', 
 const PORT = Number(process.env.ROLES_PORT ?? 3001);
 const HOST = '127.0.0.1'; // this machine only
 
-const ROLES = new Set(['super_admin', 'admin', 'approver', 'vice_approver', 'user', 'transportation_control_officer', 'infosec_officer', 'ict_handler']);
+// the roles the API itself lists (admin_ict, admin_infosec, ...), read once from the command; a fixed list here
+// went stale and refused every role added later
+let knownRoles = null;
+async function roleNames() {
+  knownRoles ??= artisan([]).then((data) => new Set(data.roles.map((role) => role.name))).catch((error) => {
+    knownRoles = null;
+    throw error;
+  });
+  return knownRoles;
+}
 
 /** Runs `php artisan users:permissions ...args --json` in the API folder (arguments passed as a list: no shell). */
 function artisan(args) {
@@ -64,7 +73,7 @@ createServer(async (req, res) => {
       const { personal_number: personalNumber, role, types } = JSON.parse((await readBody(req)) || '{}');
       // validated here so only known values ever reach the command line
       if (!/^\d{5,9}$/.test(String(personalNumber ?? ''))) return send(res, 400, { error: 'מספר אישי לא תקין' });
-      if (!ROLES.has(role)) return send(res, 400, { error: 'תפקיד לא מוכר' });
+      if (typeof role !== 'string' || !(await roleNames()).has(role)) return send(res, 400, { error: 'תפקיד לא מוכר' });
       if (!Array.isArray(types) || !types.every((id) => Number.isInteger(id) && id > 0)) return send(res, 400, { error: 'תחומים לא תקינים' });
 
       const args = [String(personalNumber), `--role=${role}`];
