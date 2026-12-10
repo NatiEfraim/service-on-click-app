@@ -23,6 +23,8 @@ import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { ListEnd } from '@/components/ui/ListEnd';
 import { useBookingPages } from '@/features/bookings/useBookingPages';
 import { useBulkActions } from '@/features/bookings/useBulkActions';
+import { useListKeys } from '@/features/bookings/useListKeys';
+import { bookingKey } from '@/features/bookings/useBookingDrawer';
 
 export function QueueScreen() {
   const { me, canAct, typeName } = useSession();
@@ -40,6 +42,7 @@ export function QueueScreen() {
   const params = { mine: true, open_only: true, per_page: PAGE_SIZE, sort: 'stage_age_hours', dir: 'desc', q, stage, types, from, to };
   const { query, rows, total } = useBookingPages([...keys.bookingList(params), 'infinite'], (page, signal) => bookingsApi.list({ ...params, page }, signal));
   const bulk = useBulkActions(rows, JSON.stringify(params), { decideMany: action.decideMany });
+  const focusedKey = useListKeys(rows, JSON.stringify(params));
   const filtered = Boolean(q || stage || types || from || to);
   const baseTitle = me.is_handler_only ? 'הקריאות שלי לטיפול' : 'ממתין לטיפולי';
   const title = types ? `${baseTitle}: ${typeName(Number(types))}` : baseTitle;
@@ -126,7 +129,7 @@ export function QueueScreen() {
             <div ref={scroller} className="queue-scroll fade-in">
               <div className="tickets" aria-busy={query.isFetching || undefined}>
                 {rows.map((row) => (
-                  <Ticket key={row.serial_number} booking={row} onAction={action.start} outcome={action.outcomes[row.serial_number]} select={bulk.select(row)} />
+                  <Ticket key={row.serial_number} booking={row} onAction={action.start} outcome={action.outcomes[row.serial_number]} select={bulk.select(row)} focused={focusedKey === bookingKey(row)} />
                 ))}
               </div>
               <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage}>

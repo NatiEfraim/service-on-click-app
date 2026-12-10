@@ -50,7 +50,7 @@ function useCoveredBox(ref, selected) {
   return selected ? box : null;
 }
 
-export function Ticket({ booking: given, showActions = true, onAction, outcome, entering = false, showSelectedIdentity = true, select }) {
+export function Ticket({ booking: given, showActions = true, onAction, outcome, entering = false, showSelectedIdentity = true, select, focused = false }) {
   const booking = topicBooking(given);
   const { catalog, me, unitName, can } = useSession();
   const canResolve = hasOpenConflict(booking) && can('sync.operate');
@@ -69,6 +69,10 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
   }, [selected]);
+  // the keyboard focus mark (useListKeys): kept in view at once, no smooth scroll for a key press
+  useEffect(() => {
+    if (focused) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [focused]);
   const covered = useCoveredBox(ref, selected && showSelectedIdentity);
   const previewRef = useRef(null);
   const drawerElement = covered?.drawer;
@@ -160,8 +164,8 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
     <>
       <div
         ref={ref}
-        className={`ticket${select ? ' selectable' : ''}${select?.checked ? ' picked' : ''}${outcome ? ` leaving ${outcome}` : ''}${lifted ? ' selected' : ''}${selected && !showSelectedIdentity ? ' hide-selected-identity' : ''}${covered ? ' covered' : ''}`}
-        aria-current={selected ? 'true' : undefined}
+        className={`ticket${select ? ' selectable' : ''}${select?.checked ? ' picked' : ''}${outcome ? ` leaving ${outcome}` : ''}${lifted ? ' selected' : ''}${focused ? ' kbd-focus' : ''}${selected && !showSelectedIdentity ? ' hide-selected-identity' : ''}${covered ? ' covered' : ''}`}
+        aria-current={selected ? 'true' : focused ? 'location' : undefined}
         aria-hidden={outcome || covered ? true : undefined}
         inert={covered ? true : undefined}
         style={{ '--dc': domainColor(booking.booking_type_id), '--stamp-ms': `${ROW_STAMP_MS}ms` }}

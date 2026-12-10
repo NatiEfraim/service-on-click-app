@@ -7,11 +7,18 @@ import { Icon } from '@/components/ui/Icon';
 import { Switch } from '@/components/ui/Switch';
 import { endViewAs } from '@/lib/viewAs';
 import { useDropdown } from './menuHooks';
+import { DomainBadge } from '@/components/booking/DomainBadge';
+import { fmtAgo } from '@/lib/format';
+import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
+import { useRecentBookings } from '@/features/bookings/useRecentBookings';
+import { openPalette, PALETTE_SHORTCUT } from '@/features/palette/openPalette';
 
 export function UserMenu({ alerts = null, onViewAs = null }) {
   const { me, unitName, typeName, signOut } = useSession();
   const { open, toggle, ref, hover, presence } = useDropdown();
 
+  const recent = useRecentBookings();
+  const drawer = useBookingDrawer();
   const name = me.user.full_name ?? me.user.personal_number;
   const roles = userRoles(me);
   const top = roles[0]?.label ?? '';
@@ -48,6 +55,25 @@ export function UserMenu({ alerts = null, onViewAs = null }) {
               מספר אישי <span className="serial">{me.user.personal_number}</span>
             </div>
           </div>
+          {recent.items.length ? (
+            <div className="user-recent" role="group" aria-labelledby="user-recent-head">
+              <div id="user-recent-head" className="user-recent-head small muted">נצפו לאחרונה</div>
+              {recent.items.map((item) => (
+                <button key={item.key} type="button" className="mi user-recent-item" onClick={() => { toggle(); drawer.open(item.key); }}>
+                  {item.typeId ? <DomainBadge bookingTypeId={item.typeId} size="sm" /> : <Icon name="file" />}
+                  <span className="user-recent-text">
+                    <span>{item.title || 'קריאה ' + item.serial}</span>
+                    <span className="small muted">{[item.type, item.serial].filter(Boolean).join(' · ')} · {fmtAgo(item.at)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <button type="button" className="mi" onClick={() => { toggle(); openPalette(); }}>
+            <Icon name="search" />
+            <span style={{ flex: 1 }}>חיפוש מהיר</span>
+            <kbd>{PALETTE_SHORTCUT}</kbd>
+          </button>
           {alerts?.supported ? (
             <div className="user-alerts">
               <Switch status checked={alerts.on} disabled={alerts.blocked} onChange={(value) => void alerts.setOn(value)} hint={alerts.blocked ? 'ההתראות חסומות בהגדרות הדפדפן לאתר זה' : 'כשהלשונית ברקע ומגיעות קריאות חדשות שממתינות לך'}>

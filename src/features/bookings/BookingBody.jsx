@@ -4,7 +4,7 @@ import { Fragment, useState, useContext } from 'react';
 import { RequesterRows } from '@/components/booking/RequesterRows';
 import { DepartmentChip } from '@/components/booking/DepartmentChip';
 import { DomainBadge } from '@/components/booking/DomainBadge';
-import { Rail } from '@/components/booking/RouteViz';
+import { Rail, StageTimeline } from '@/components/booking/RouteViz';
 import { Button } from '@/components/ui/Button';
 import { Chip, NeedsDecision, SourceTag, StatusChip } from '@/components/ui/Chips';
 import { Notice } from '@/components/ui/Feedback';
@@ -112,6 +112,7 @@ export function Body({ booking }) {
         </header>
         <div className="body">
           <Rail booking={booking} catalog={catalog} history={history} />
+          <StageTimeline history={history} closed={booking.stage === 'closed'} />
           {isHoldStatus(booking.status_id) ? (
             <Notice tone="warn">{booking.status_label}. {booking.stage?.startsWith('supplier') ? 'זו המתנה קודמת שלא משויך אליה שלב הטיפול המקורי.' : 'הקריאה נשארת באותו שלב: ' + booking.stage_label + '.'}</Notice>
           ) : null}

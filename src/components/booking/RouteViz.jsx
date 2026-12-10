@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { usePresence } from '@/components/ui/usePresence';
@@ -8,6 +8,7 @@ import { bookingsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { fmtDateTime, fmtHours } from '@/lib/format';
 import { DEFAULT_WARN_RATIO, targetHoursOr } from '@/lib/targets';
+import { SLOW_STAGE_HOURS, stageTimes } from '@/features/bookings/stageTimes';
 
 export function withTimes(stations, here) {
   return stations.map((station, index) => (index !== here && station.at ? { ...station, sub: fmtDateTime(station.at) } : station));
@@ -138,4 +139,51 @@ export function AgeBar({ booking }) {
       {tone === 'late' ? <span className="age-soon">{soonLabel(target - age)}</span> : null}
     </div>
   );
+}
+
+/**
+ * The request's stages as one horizontal line, from its status history: who moved it into each stage, when, and how
+ * long it stayed. A stage over the "usual" limit (stageTimes.js: SLOW_STAGE_HOURS) is marked red; the current stage
+ * shows the time elapsed so far.
+ */
+export function StageTimeline({ history, closed = false }) {
+  const now = useNow(!closed);
+  const stages = stageTimes(history, { closed, now });
+  if (stages.length < 2) return null;
+  return (
+    <ol className="stage-line" dir="rtl" aria-label={`שלבי הקריאה. שלב איטי: מעל ${fmtHours(SLOW_STAGE_HOURS)}`}>
+      {stages.map((stage) => {
+        const took = stage.hours == null ? 'סיום' : `${stage.current ? 'עד כה ' : ''}${fmtHours(stage.hours)}`;
+        const slow = stage.slow ? ` · מעל ${fmtHours(SLOW_STAGE_HOURS)}` : '';
+        return (
+          <li
+            key={stage.key}
+            className={`stage-step${stage.slow ? ' slow' : ''}${stage.current ? ' current' : ''}`}
+            data-tip={`${stage.label}${stage.actor ? ` · ${stage.actor}` : ''} · ${fmtDateTime(stage.at)} · ${took}${slow}`}
+            aria-label={`${stage.label}, ${stage.actor || 'לא ידוע מי'}, ${fmtDateTime(stage.at)}, ${took}${stage.slow ? ', ארוך מהרגיל' : ''}${stage.current ? ', שלב נוכחי' : ''}`}
+          >
+            <span className="stage-dot" aria-hidden="true" />
+            <span className="stage-name">{stage.label}</span>
+            <span className="stage-meta">{stage.actor || '—'}</span>
+            <span className="stage-meta">{fmtDateTime(stage.at)}</span>
+            <span className="stage-took">{took}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+const TICK_MS = 60_000;
+
+/** The current time, refreshed once a minute while `running` (unmounts with the drawer). */
+function useNow(running) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return undefined;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => clearInterval(id);
+  }, [running]);
+  return now;
 }
