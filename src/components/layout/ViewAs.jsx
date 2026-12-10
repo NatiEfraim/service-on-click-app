@@ -10,7 +10,11 @@ import { useSession } from '@/providers/SessionProvider';
 
 const WORDS = { on: 'נכלל', off: 'לא נכלל', allOn: 'בחירת כל', allOff: 'ביטול כל', some: 'תחומים נבחרו', none: 'תחומים, אף אחד לא נבחר' };
 
-export const viewAsOptions = (me) => me.view_as_options ?? [];
+// the API lists the plain requester ("user") first; it goes last so the dialog opens on a managing role
+export const viewAsOptions = (me) => {
+  const options = me.view_as_options ?? [];
+  return [...options.filter((one) => one.role !== 'user'), ...options.filter((one) => one.role === 'user')];
+};
 
 export function ViewAsDialog({ onClose }) {
   const { me, catalog } = useSession();
