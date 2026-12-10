@@ -134,12 +134,10 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
   if (composing) {
     main = (
       <>
-        {pickedCount > count ? (
-          <Notice>
+        <Notice show={pickedCount > count}>
             {pickedCount - count === 1 ? 'קריאה אחת מהנבחרות לא ממתינה לפעולה הזו ונשארת מסומנת' : `${pickedCount - count} מהנבחרות לא ממתינות לפעולה הזו ונשארות מסומנות`}, לפעולה אחרת.
           </Notice>
-        ) : null}
-        {action.clearsFields ? <Notice tone="warn">בחלק מהקריאות יימחקו הפרטים שמילאו הגורמים המטפלים. המטפל נשאר.</Notice> : null}
+        <Notice show={Boolean(action.clearsFields)} tone="warn">בחלק מהקריאות יימחקו הפרטים שמילאו הגורמים המטפלים. המטפל נשאר.</Notice>
         {sharedTargets.length ? (
           <CommentField
             label={`${ownCount ? `הערה לשאר ${sharedTargets.length === 1 ? 'הקריאה' : `${sharedTargets.length} הקריאות`}` : 'הערה לכל הקריאות'}${sharedRequired ? ' (חובה)' : ' (רשות)'}`}

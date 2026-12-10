@@ -3,8 +3,10 @@ import '@/styles/tokens.css';
 import '@/styles/layout.css';
 import '@/styles/components.css';
 import '@/styles/screens.css';
+import '@/styles/status.css';
 import '@/styles/selects.css';
 import { Footer } from '@/components/layout/Footer';
+import { ConnectionBoundary } from '@/components/layout/ConnectionBoundary';
 import { QueryProvider } from '@/providers/QueryProvider';
 import { UiProvider } from '@/providers/UiProvider';
 
@@ -31,8 +33,10 @@ export default function RootLayout({ children }) {
       <body>
         <QueryProvider>
           <UiProvider>
-            <div className="app-body">{children}</div>
-            <Footer />
+            <ConnectionBoundary>
+              <div className="app-body">{children}</div>
+              <Footer />
+            </ConnectionBoundary>
           </UiProvider>
         </QueryProvider>
       </body>

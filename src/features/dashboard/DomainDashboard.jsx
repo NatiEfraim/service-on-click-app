@@ -292,7 +292,7 @@ export function DomainDashboard() {
               ))}
             </div>
           ) : (
-            <EmptyState title="אין קריאות פתוחות" />
+            <EmptyState animate title="אין קריאות פתוחות" />
           )}
         </Card>
 
@@ -315,7 +315,7 @@ export function DomainDashboard() {
               ))}
             </ul>
           ) : (
-            <EmptyState title="אין כרגע דבר שדורש טיפול" />
+            <EmptyState animate title="אין כרגע דבר שדורש טיפול" />
           )}
         </Card>
       </div>

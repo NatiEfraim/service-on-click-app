@@ -14,7 +14,7 @@ import { StatTile } from '@/components/ui/Stat';
 import { usePresence } from '@/components/ui/usePresence';
 import { ResolveConflictDialog } from '@/features/bookings/ResolveConflictDialog';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
-import { ApiError } from '@/lib/api/client';
+import { toApiError } from '@/lib/api/client';
 import { syncApi } from '@/lib/api/endpoints';
 import { invalidateWork, keys } from '@/lib/api/keys';
 import { fmtAgo, fmtDateTime } from '@/lib/format';
@@ -96,7 +96,7 @@ export function SyncScreen() {
       toast(data?.busy ? 'שליחה כבר מתבצעת - נסו שוב עוד רגע.' : data?.enabled === false ? 'השליחה לאפליקציה כבויה בשרת.' : 'השליחה הופעלה.', data?.busy || data?.enabled === false ? 'bad' : 'ok');
       await invalidateWork(client);
     },
-    onError: (e) => toast(e instanceof ApiError ? e.message : 'השליחה נכשלה.', 'bad'),
+    onError: (e) => toast(toApiError(e, 'השליחה נכשלה.').message, 'bad'),
   });
   const retry = useMutation({
     mutationFn: (id) => syncApi.retry(id),
@@ -105,7 +105,7 @@ export function SyncScreen() {
       await invalidateWork(client);
     },
     onError: async (e) => {
-      toast(e instanceof ApiError ? e.message : 'השליחה החוזרת נכשלה.', 'bad');
+      toast(toApiError(e, 'השליחה החוזרת נכשלה.').message, 'bad');
       await invalidateWork(client);
     },
   });

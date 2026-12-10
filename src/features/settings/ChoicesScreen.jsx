@@ -3,16 +3,14 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { DocumentModal, useDocumentPopup } from '@/components/ui/DocumentModal';
 import { Denied, EmptyState, ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
 import { PageHead } from '@/components/ui/PageHead';
 import { SideNav } from '@/components/ui/SideNav';
-import { MAX_FILE_BYTES } from '@/features/requester/requesterData';
 import { REQUESTER_KEY } from '@/features/requester/useRequester';
 import { selectsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
@@ -22,6 +20,7 @@ import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
 import { useSession } from '@/providers/SessionProvider';
 import { FieldLabelDialog } from './FieldLabelDialog';
+import { PdfDocField } from './PdfDocField';
 import { useSettingsQuery } from './useSettings';
 import './settings.css';
 
@@ -155,109 +154,37 @@ function FieldChoices({ isSuper, field, reload }) {
 }
 
 function GuidelinesFile({ isSuper, helpUrl }) {
-  const picker = useRef(null);
-  const popup = useDocumentPopup();
-  const [note, setNote] = useState('');
-
-  const upload = useSaveMutation({
-    mutationFn: (file) => selectsApi.uploadGuidelines(isSuper, file),
-    success: (result) => result.message || 'קובץ ההנחיות הועלה בהצלחה.',
-    onSaved: () => setNote(''),
-    onFailed: (error) => setNote(error.message || 'ההעלאה נכשלה.'),
-  });
-
-  function pick(list) {
-    const file = Array.from(list ?? [])[0];
-    if (!file) return;
-    if (file.type !== 'application/pdf') {
-      setNote('ניתן להעלות קובץ PDF בלבד.');
-      return;
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      setNote('גודל הקובץ המרבי הוא 10MB.');
-      return;
-    }
-    setNote('');
-    upload.mutate(file);
-  }
-
   return (
-    <div className="ch-doc">
-      <b>קובץ ההנחיות</b>
-      <span className="small muted">הקובץ שהפונים רואים בחלון ההנחיות שליד ההצהרה. PDF, עד 10MB; הקובץ החדש מחליף את הקודם לכל היחידות.</span>
-      <div className="ch-doc-act">
-        <Button size="sm" variant="primary" icon="clip" loading={upload.isPending} onClick={() => picker.current?.click()}>
-          העלאת קובץ הנחיות (PDF)
-        </Button>
-        <Button
-          size="sm"
-          icon="eye"
-          disabled={!helpUrl}
-          onClick={() => void popup.show(helpUrl).catch((error) => setNote(error?.message || 'לא ניתן לפתוח את הקובץ כעת.'))}
-        >
-          צפייה בקובץ הנוכחי
-        </Button>
-        <input ref={picker} type="file" hidden accept="application/pdf" onChange={(event) => { pick(event.target.files); event.target.value = ''; }} />
-      </div>
-      <FormError>{note}</FormError>
-      <DocumentModal popup={popup} title="הנחיות ביטחון המידע" />
-    </div>
+    <PdfDocField
+      title="קובץ ההנחיות"
+      hint="הקובץ שהפונים רואים בחלון ההנחיות שליד ההצהרה. PDF, עד 10MB; הקובץ החדש מחליף את הקודם לכל היחידות."
+      uploadLabel="העלאת קובץ הנחיות (PDF)"
+      modalTitle="הנחיות ביטחון המידע"
+      currentUrl={helpUrl}
+      upload={(file) => selectsApi.uploadGuidelines(isSuper, file)}
+      successText="קובץ ההנחיות הועלה בהצלחה."
+    />
   );
 }
 
 function FormTemplateFile({ isSuper, bookingTypeId, note, currentUrl, onUploaded }) {
-  const picker = useRef(null);
-  const popup = useDocumentPopup();
-  const [problem, setProblem] = useState('');
-
-  const upload = useSaveMutation({
-    mutationFn: (file) => selectsApi.uploadFormTemplate(isSuper, bookingTypeId, file),
-    success: (result) => result.message || 'הטופס להורדה הועלה בהצלחה.',
-    onSaved: () => { setProblem(''); onUploaded?.(); },
-    onFailed: (error) => setProblem(error.message || 'ההעלאה נכשלה.'),
-  });
-
-  function pick(list) {
-    const file = Array.from(list ?? [])[0];
-    if (!file) return;
-    if (file.type !== 'application/pdf') {
-      setProblem('ניתן להעלות קובץ PDF בלבד.');
-      return;
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      setProblem('גודל הקובץ המרבי הוא 10MB.');
-      return;
-    }
-    setProblem('');
-    upload.mutate(file);
-  }
-
   return (
-    <div className="ch-doc">
-      <b>הטופס למילוי</b>
-      <span className="small muted">הקובץ שהפונים מורידים, ממלאים בכתב יד וסורקים חזרה כצרופה. PDF, עד 10MB; הקובץ החדש מחליף את הקודם.</span>
+    <PdfDocField
+      title="הטופס למילוי"
+      hint="הקובץ שהפונים מורידים, ממלאים בכתב יד וסורקים חזרה כצרופה. PDF, עד 10MB; הקובץ החדש מחליף את הקודם."
+      uploadLabel="העלאת הטופס למילוי (PDF)"
+      modalTitle="הטופס למילוי"
+      currentUrl={currentUrl}
+      upload={(file) => selectsApi.uploadFormTemplate(isSuper, bookingTypeId, file)}
+      successText="הטופס להורדה הועלה בהצלחה."
+      onUploaded={onUploaded}
+    >
       {note.length ? (
         <ul className="small muted ch-doc-note">
           {note.map((line) => <li key={line}>{line}</li>)}
         </ul>
       ) : null}
-      <div className="ch-doc-act">
-        <Button size="sm" variant="primary" icon="clip" loading={upload.isPending} onClick={() => picker.current?.click()}>
-          העלאת הטופס למילוי (PDF)
-        </Button>
-        <Button
-          size="sm"
-          icon="eye"
-          disabled={!currentUrl}
-          onClick={() => void popup.show(currentUrl).catch((error) => setProblem(error?.message || 'לא ניתן לפתוח את הקובץ כעת.'))}
-        >
-          צפייה בקובץ הנוכחי
-        </Button>
-        <input ref={picker} type="file" hidden accept="application/pdf" onChange={(event) => { pick(event.target.files); event.target.value = ''; }} />
-      </div>
-      <FormError>{problem}</FormError>
-      <DocumentModal popup={popup} title="הטופס למילוי" />
-    </div>
+    </PdfDocField>
   );
 }
 

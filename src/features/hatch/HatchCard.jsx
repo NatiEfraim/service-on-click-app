@@ -93,8 +93,8 @@ export function HatchCard({ title, hint, button, run, read, withForce = true, ch
                 disabled={mutation.isPending}
                 size={formatSize}
               />
-              {turnedAway.length ? <Notice tone="warn">{`לא נוספו: ${turnedAway.join(' · ')}`}</Notice> : null}
-              {setProblem ? <Notice tone="bad">{setProblem}</Notice> : null}
+              <Notice show={turnedAway.length > 0} tone="warn">{`לא נוספו: ${turnedAway.join(' · ')}`}</Notice>
+              <Notice show={Boolean(setProblem)} tone="bad">{setProblem}</Notice>
             </Reveal>
           ) : null}
           {withForce ? (

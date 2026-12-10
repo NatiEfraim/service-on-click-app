@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { Tabs } from '@/components/ui/Controls';
 import { Denied, ErrorNotice, Loading } from '@/components/ui/Feedback';
+import { FadeIn } from '@/components/ui/FadeIn';
 import { Icon } from '@/components/ui/Icon';
 import { PageHead } from '@/components/ui/PageHead';
 import { useFitToWindow } from '@/lib/useFitToWindow';
@@ -133,7 +134,7 @@ export function SettingsScreen() {
       <section ref={card} className="card st-tabs-card st-fit-card" aria-label={`הגדרות ${name}`}>
         <Tabs tabs={tabs} value={tab} onChange={setTab} label="הגדרות התחום" />
         <div className="st-panel st-panel-scroll" role="tabpanel" aria-label={tabs.find((candidate) => candidate.id === tab)?.label}>
-          <div dir="rtl">
+          <FadeIn key={tab} rise={false} dir="rtl">
           {tab === 'form' && seesForm ? <FormTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} /> : null}
           {tab === 'target' ? <TargetTab bookingTypeId={bookingTypeId} /> : null}
           {tab === 'refs' ? <OperationsTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} ownUnit={ownUnit} onDirtyChange={setUnsaved} /> : null}
@@ -141,7 +142,7 @@ export function SettingsScreen() {
           {tab === 'barber' ? <BarberDaysTab /> : null}
           {tab === 'options' ? <OptionsTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} /> : null}
           {tab === 'statement' ? <StatementTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} /> : null}
-        </div></div>
+        </FadeIn></div>
       </section>
     </>
   );

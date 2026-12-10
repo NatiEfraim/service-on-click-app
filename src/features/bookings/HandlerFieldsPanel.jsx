@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { FieldInput } from '@/components/booking/FieldInput';
 import { Button } from '@/components/ui/Button';
 import { FormError } from '@/components/ui/Feedback';
-import { ApiError } from '@/lib/api/client';
+import { toApiError } from '@/lib/api/client';
 import { bookingsApi } from '@/lib/api/endpoints';
 import { invalidateWork } from '@/lib/api/keys';
 import { fieldKind, fieldRules, validateValue } from '@/lib/form-fields';
@@ -47,7 +47,7 @@ export function HandlerFieldsPanel({ booking, title, hint }) {
       await invalidateWork(client);
     },
     onError: async (e) => {
-      const apiError = e instanceof ApiError ? e : new ApiError(0, 'העדכון נכשל.');
+      const apiError = toApiError(e, 'העדכון נכשל.');
       const shown = await handleWriteError(apiError, toast, () => invalidateWork(client));
       if (!shown) return;
       const { byField, message } = splitValueErrors(shown);

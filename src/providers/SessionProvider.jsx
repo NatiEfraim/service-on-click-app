@@ -2,16 +2,21 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
+import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Countdown } from '@/components/ui/Countdown';
 import { StartupLoading } from '@/components/ui/StartupLoading';
+import { ForbiddenPage, ServerErrorPage } from '@/components/ui/StatusPage';
+import { connectionFacts, isConnectionError } from '@/lib/statusFacts';
 import { RequesterHome } from '@/features/requester/RequesterHome';
 import { ApiError, retryAfterMs, setUnauthorizedHandler } from '@/lib/api/client';
 import { authApi, startupApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 
+import SupportBot from '@/features/support/SupportBot';
+
 import { APP_NAME, DEV_LOGIN, LOGIN_URL } from '@/lib/config';
-import { canAct as userCanAct, can as userCan } from '@/lib/nav';
+import { isRequesterPath, canAct as userCanAct, can as userCan } from '@/lib/nav';
 import { useCountdown } from '@/lib/useCountdown';
 
 const SessionContext = createContext(null);
@@ -37,12 +42,9 @@ export function redirectToLogin() {
   window.location.assign(`/login?${params.toString()}`);
 }
 
-function FullPage({ children }) {
-  return <div className="login-wrap">{children}</div>;
-}
-
 export function SessionProvider({ children }) {
   const client = useQueryClient();
+  const pathname = usePathname();
 
   const meQuery = useQuery({ queryKey: keys.me, queryFn: ({ signal }) => startupApi.me(signal), staleTime: Infinity, retry: false });
   const catalogQuery = useQuery({ queryKey: keys.catalog, queryFn: ({ signal }) => startupApi.catalog(signal), staleTime: Infinity, retry: false, enabled: meQuery.isSuccess });
@@ -97,51 +99,52 @@ export function SessionProvider({ children }) {
     else void catalogQuery.refetch();
   });
 
-  if (session) return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
+  if (session) return <SessionContext.Provider value={session}>{children}<SupportBot me={me} /></SessionContext.Provider>;
 
   if (error) {
-    const denied = error instanceof ApiError && error.denied;
-    let title = 'לא ניתן להתחבר למערכת';
-    let hint = error instanceof ApiError ? error.message : 'אירעה שגיאה. נסו שוב.';
-    if (denied) {
-      title = 'אין לך הרשאה להשתמש במערכת הניהול';
-      hint = 'החשבון שלך אינו משויך לתפקיד ניהולי. אם זו טעות, יש לפנות למפקד המחנה או למנהל המערכת.';
-    } else if (throttled) {
-      title = 'יותר מדי בקשות בזמן קצר';
-      hint = 'השרת ביקש להמתין רגע. המערכת תיטען מחדש אוטומטית בסוף הספירה - אין צורך לרענן את הדף.';
-    }
-    const card = (
-      <FullPage>
-        <div className={`login-card${throttled ? ' waiting' : ''}`} role="alert">
-          <div className="login-brand">
-            <div>
-              <b>{APP_NAME}</b>
-              <span>ניהול ובקרה</span>
+    if (throttled) {
+      return (
+        <div className="login-wrap">
+          <div className="login-card waiting" role="alert">
+            <div className="login-brand">
+              <div>
+                <b>{APP_NAME}</b>
+                <span>ניהול ובקרה</span>
+              </div>
+            </div>
+            <Countdown seconds={secondsLeft} />
+            <h1>יותר מדי בקשות בזמן קצר</h1>
+            <p className="login-hint">השרת ביקש להמתין רגע. המערכת תיטען מחדש אוטומטית בסוף הספירה - אין צורך לרענן את הדף.</p>
+            <div className="login-actions">
+              <Button icon="logout" onClick={() => void signOut()}>
+                התנתקות
+              </Button>
             </div>
           </div>
-          {throttled ? <Countdown seconds={secondsLeft} /> : null}
-          <h1>{title}</h1>
-          <p className="login-hint">{hint}</p>
-          <div className="login-actions">
-            {!denied && !throttled ? (
-              <Button
-                variant="primary"
-                onClick={() => {
-                  void meQuery.refetch();
-                  void catalogQuery.refetch();
-                }}
-              >
-                נסו שוב
-              </Button>
-            ) : null}
-            <Button icon="logout" onClick={() => void signOut()}>
-              התנתקות
-            </Button>
-          </div>
         </div>
-      </FullPage>
-    );
-    return denied ? <RequesterHome onSignOut={signOut} fallback={card} /> : card;
+      );
+    }
+
+    const denied = error instanceof ApiError && error.denied;
+    if (!denied) {
+      const connection = isConnectionError(error);
+      return (
+        <ServerErrorPage
+          connection={connection}
+          title={connection ? undefined : 'לא ניתן להתחבר למערכת'}
+          lead={connection ? undefined : 'הכניסה למערכת נכשלה. אפשר לנסות שוב, או להתנתק ולהתחבר מחדש.'}
+          facts={connection ? connectionFacts(error) : [{ label: 'הודעת השרת', value: error?.message || null }]}
+          onRetry={() => {
+            void meQuery.refetch();
+            void catalogQuery.refetch();
+          }}
+          onSignOut={signOut}
+        />
+      );
+    }
+    const card = <ForbiddenPage standalone lead="החשבון שלך אינו משויך לתפקיד ניהולי. אם זו טעות, פנו למפקד המחנה או למנהל המערכת." onSignOut={signOut} />;
+    // a requester-only user: their own home lives on /; any other (management) route is a 403, not the home under the wrong URL
+    return isRequesterPath(pathname) ? <RequesterHome onSignOut={signOut} fallback={card} /> : <ForbiddenPage standalone onSignOut={signOut} />;
   }
 
   return <StartupLoading />;

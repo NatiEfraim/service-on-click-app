@@ -6,30 +6,38 @@ import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { orgApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
+import { useConfirm } from '@/providers/UiProvider';
 import {
+  APPLICATION_ID_CONFIRM,
+  applicationIdChanged,
+  APPLICATION_NAME_MAX,
+  APPLICATION_SYNC_HINT,
+  cleanApplicationName,
   cleanCode,
-  cleanCodeNum,
   cleanNameEn,
   CODE_MAX,
   isUnnamed,
   NAME_EN_MAX,
   NAME_MAX,
-  validateExportCodes,
+  validateApplicationFields,
   validateUnit,
-  CODE_SYNC_HINT,
 } from './rules';
+import { ApplicationIdField } from './ApplicationIdField';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
 export function UnitDialog({ unit, units, onClose, onSaved }) {
   const afterChange = useAfterOrgChange();
   const formId = useId();
+  const confirm = useConfirm();
 
   const [code, setCode] = useState(unit?.code ?? '');
   const [name, setName] = useState(unit && !isUnnamed(unit) ? unit.name : '');
   const [nameEn, setNameEn] = useState(unit?.name_en ?? '');
-  const [codeNum, setCodeNum] = useState(unit && unit.code_num !== unit.id ? String(unit.code_num) : '');
-  const [start] = useState({ code, name, nameEn, codeNum });
+  // Empty in the input means "the default": the row id, and the unit's letter.
+  const [applicationId, setApplicationId] = useState(unit && unit.application_id !== unit.id ? String(unit.application_id) : '');
+  const [applicationName, setApplicationName] = useState(unit && unit.application_name !== unit.code ? unit.application_name : '');
+  const [start] = useState({ code, name, nameEn, applicationId, applicationName });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
@@ -47,19 +55,26 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
 
   const { a11y, error } = fieldErrors(formId, errors);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     setFormError('');
     const others = units.filter((other) => other.id !== unit?.id);
-    const found = { ...validateUnit({ code, name }, others), ...validateExportCodes({ nameEn, codeNum }) };
+    const found = { ...validateUnit({ code, name }, others), ...validateApplicationFields({ nameEn, applicationName, applicationId }) };
     setErrors(found);
     if (Object.keys(found).length) return;
-    mutation.mutate({ code: code.trim().toUpperCase(), name: name.trim(), name_en: nameEn.trim(), code_num: codeNum.trim() });
+    if (unit && applicationIdChanged(applicationId, start.applicationId, unit.id) && !(await confirm(APPLICATION_ID_CONFIRM))) return;
+    mutation.mutate({
+      code: code.trim().toUpperCase(),
+      name: name.trim(),
+      name_en: nameEn.trim(),
+      application_id: applicationId.trim(),
+      application_name: applicationName.trim(),
+    });
   }
 
   return (
     <FormDialog
-      dirty={code !== start.code || name !== start.name || nameEn !== start.nameEn || codeNum !== start.codeNum}
+      dirty={code !== start.code || name !== start.name || nameEn !== start.nameEn || applicationId !== start.applicationId || applicationName !== start.applicationName}
       title={unit ? `עריכת היחידה ${unit.code}` : 'יחידה חדשה'}
       onClose={onClose}
       busy={mutation.isPending}
@@ -67,76 +82,71 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
     >
       <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
         <div className="cols2">
-          <div>
-            <Field label="אות (מוצגת באפליקציה)">
-              <input
-                className="input org-code"
-                dir="ltr"
-                style={{ textAlign: 'start' }}
-                value={code}
-                maxLength={CODE_MAX}
-                readOnly={unit !== null}
-                autoComplete="off"
-                {...a11y('code')}
-                onChange={(event) => setCode(cleanCode(event.target.value))}
-              />
-            </Field>
-            {error('code')}
-          </div>
-          <div>
-            <Field label="שם היחידה (פנימי)">
-              <input
-                className="input"
-                value={name}
-                maxLength={NAME_MAX}
-                autoComplete="off"
-                placeholder="למשל: כנף צפון"
-                {...a11y('name')}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-            {error('name')}
-          </div>
+          <Field label="אות היחידה" error={error('code')}>
+            <input
+              className="input org-code"
+              dir="ltr"
+              style={{ textAlign: 'start' }}
+              value={code}
+              maxLength={CODE_MAX}
+              readOnly={unit !== null}
+              autoComplete="off"
+              {...a11y('code')}
+              onChange={(event) => setCode(cleanCode(event.target.value))}
+            />
+          </Field>
+          <Field label="שם היחידה (פנימי)" error={error('name')}>
+            <input
+              className="input"
+              value={name}
+              maxLength={NAME_MAX}
+              autoComplete="off"
+              placeholder="למשל: כנף צפון"
+              {...a11y('name')}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
         </div>
         <div className="cols2">
-          <div>
-            <Field label="שם באנגלית (לא חובה)">
-              <input
-                className="input"
-                dir="ltr"
-                style={{ textAlign: 'start' }}
-                value={nameEn}
-                maxLength={NAME_EN_MAX}
-                autoComplete="off"
-                placeholder="North Wing"
-                {...a11y('name_en')}
-                onChange={(event) => setNameEn(cleanNameEn(event.target.value))}
-              />
-            </Field>
-            {error('name_en')}
-          </div>
-          <div>
-            <Field label="קוד מספרי (לא חובה)">
-              <input
-                className="input"
-                dir="ltr"
-                style={{ textAlign: 'start' }}
-                inputMode="numeric"
-                value={codeNum}
-                autoComplete="off"
-                placeholder={unit ? String(unit.id) : ''}
-                {...a11y('code_num')}
-                onChange={(event) => setCodeNum(cleanCodeNum(event.target.value))}
-              />
-            </Field>
-            {error('code_num')}
-            <p className="small muted" style={{ margin: '4px 0 0' }}>ברירת המחדל: המזהה</p>
-          </div>
+          <Field label="שם באנגלית (לא חובה)" error={error('name_en')}>
+            <input
+              className="input"
+              dir="ltr"
+              style={{ textAlign: 'start' }}
+              value={nameEn}
+              maxLength={NAME_EN_MAX}
+              autoComplete="off"
+              placeholder="North Wing"
+              {...a11y('name_en')}
+              onChange={(event) => setNameEn(cleanNameEn(event.target.value))}
+            />
+          </Field>
+        </div>
+        <div className="cols2">
+          <ApplicationIdField
+            value={applicationId}
+            onChange={setApplicationId}
+            rowId={unit?.id}
+            hint="ברירת המחדל: מזהה היחידה"
+            error={error('application_id')}
+            inputProps={a11y('application_id')}
+          />
+          <Field label="שם באפליקציה (לא חובה)" error={error('application_name')} hint="ברירת המחדל: האות של היחידה">
+            <input
+              className="input"
+              value={applicationName}
+              maxLength={APPLICATION_NAME_MAX}
+              autoComplete="off"
+              placeholder={code || 'H'}
+              {...a11y('application_name')}
+              onChange={(event) => setApplicationName(cleanApplicationName(event.target.value))}
+            />
+          </Field>
         </div>
         <p className="small muted" style={{ margin: 0 }}>
-          {unit ? 'שינוי השם נשאר במערכת הפנימית. האות אינה ניתנת לשינוי, כי האפליקציה מזהה את היחידה לפיה.' : 'לאפליקציה תישלח רק האות. השם נשאר כאן, והאות לא ניתנת לשינוי אחרי היצירה.'}
+          {unit ? 'שם היחידה נשאר במערכת הפנימית, והאות אינה ניתנת לשינוי. האפליקציה מזהה את היחידה לפי המזהה באפליקציה ומציגה את השם באפליקציה.' : 'לאפליקציה יישלחו רק המזהה והשם באפליקציה - כברירת מחדל מזהה היחידה והאות שלה. שם היחידה נשאר כאן, והאות אינה ניתנת לשינוי אחרי היצירה.'}
         </p>
-        <p className="small muted" style={{ margin: 0 }}>{CODE_SYNC_HINT}</p>
+        <p className="small muted" style={{ margin: 0 }}>{APPLICATION_SYNC_HINT}</p>
         <FormError>{formError}</FormError>
       </form>
     </FormDialog>

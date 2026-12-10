@@ -7,7 +7,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EmptyState, ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, toApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { isMobilePhone, isMobileSyncedType, MOBILE_GRANT_WARNING } from '@/lib/mobileSync';
@@ -214,7 +214,7 @@ export function PermissionsDialog({ target, onClose }) {
           saved.push('department');
         }
       } catch (e) {
-        throw new SaveFailure(e instanceof ApiError ? e : new ApiError(0, 'השמירה נכשלה.'), saved);
+        throw new SaveFailure(toApiError(e, 'השמירה נכשלה.'), saved);
       }
       return saved;
     },

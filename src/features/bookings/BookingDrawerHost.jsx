@@ -22,7 +22,7 @@ function SerialLinkResolver({ serial, onClose, onGo }) {
   const missing = lookup.isError || (lookup.isSuccess && !uuid);
   return (
     <Drawer label={`קריאה ${serial}`} onClose={onClose} title="קריאה">
-      {missing ? <EmptyState title="הקריאה לא נמצאה">ייתכן שהיא אינה שייכת לתחומים שלך.</EmptyState> : <Loading rows={6} />}
+      {missing ? <EmptyState animate title="הקריאה לא נמצאה">ייתכן שהיא אינה שייכת לתחומים שלך.</EmptyState> : <Loading rows={6} />}
     </Drawer>
   );
 }

@@ -1,11 +1,10 @@
 import { Guard } from '@/components/layout/Guard';
 import { OrgScreen } from '@/features/org/OrgScreen';
-
-export const metadata = { title: 'יחידות' };
+import { ORG_LABEL } from '@/lib/nav';
 
 export default function OrgPage() {
   return (
-    <Guard capability="config.global" message="ניהול יחידות ומחלקות שמור למנהל מערכת.">
+    <Guard title={ORG_LABEL} capability="config.global">
       <OrgScreen />
     </Guard>
   );

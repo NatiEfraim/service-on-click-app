@@ -88,7 +88,7 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
       }
     >
       {query.isError ? (
-        <ErrorNotice error={query.error} title="לא ניתן להציג את הקריאה." onRetry={() => void query.refetch()} />
+        <ErrorNotice animate error={query.error} title="לא ניתן להציג את הקריאה." onRetry={() => void query.refetch()} />
       ) : shown === null ? (
         <Loading rows={10} />
       ) : (

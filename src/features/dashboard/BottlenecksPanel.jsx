@@ -74,7 +74,7 @@ export function BottlenecksPanel({ types, days }) {
             </table>
           </div>
         ) : (
-          <EmptyState title="אין קריאות פתוחות" />
+          <EmptyState animate title="אין קריאות פתוחות" />
         )}
       </Card>
 
@@ -103,7 +103,7 @@ export function BottlenecksPanel({ types, days }) {
             </table>
           </div>
         ) : (
-          <EmptyState title="אין נתוני טיפול בחלון הזמן" />
+          <EmptyState animate title="אין נתוני טיפול בחלון הזמן" />
         )}
         <div className="card-foot">{query.data.definitions}</div>
       </Card>
