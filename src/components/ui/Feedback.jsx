@@ -4,23 +4,38 @@ import { ApiError } from '@/lib/api/client';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { Fold } from './Fold';
+import { FadeIn } from './FadeIn';
 
-export function Notice({ tone = '', children, action, className = '', style }) {
+// show: when given, the notice folds open / closed with it (like FormError); without it the notice renders as is.
+export function Notice({ show, ...props }) {
+  if (show === undefined) return <NoticeBox {...props} />;
   return (
-    <div className={`notice ${tone} ${className}`.trim()} role={tone === 'bad' ? 'alert' : undefined} style={style}>
-      <Icon name={tone === 'bad' || tone === 'warn' ? 'alert' : 'info'} />
-      <div>{children}</div>
-      {action}
-    </div>
+    <Fold show={Boolean(show)}>
+      <NoticeBox {...props} />
+    </Fold>
   );
 }
 
-export function ErrorNotice({ error, onRetry, title = 'לא ניתן לטעון את המסך.' }) {
+// animate: the notice itself fades in on mount (no extra wrapper).
+function NoticeBox({ tone = '', children, action, className = '', style, animate = false }) {
+  const Tag = animate ? FadeIn : 'div';
+  return (
+    <Tag className={`notice ${tone} ${className}`.trim()} role={tone === 'bad' ? 'alert' : undefined} style={style}>
+      <Icon name={tone === 'bad' || tone === 'warn' ? 'alert' : 'info'} />
+      <div>{children}</div>
+      {action}
+    </Tag>
+  );
+}
+
+// animate: fades the notice in when it mounts.
+export function ErrorNotice({ error, onRetry, title = 'לא ניתן לטעון את המסך.', animate = false }) {
   const message = error instanceof ApiError ? error.message : 'אירעה שגיאה. נסו שוב.';
   const retryable = onRetry && !(error instanceof ApiError && error.denied);
   return (
     <Notice
       tone="bad"
+      animate={animate}
       action={
         retryable ? (
           <Button size="sm" onClick={onRetry}>
@@ -63,12 +78,14 @@ export function fieldErrors(formId, errors) {
   };
 }
 
-export function EmptyState({ title, children }) {
+// animate: fades the empty state in when it mounts.
+export function EmptyState({ title, children, animate = false }) {
+  const Tag = animate ? FadeIn : 'div';
   return (
-    <div className="empty">
+    <Tag className="empty">
       <b>{title}</b>
       {children}
-    </div>
+    </Tag>
   );
 }
 

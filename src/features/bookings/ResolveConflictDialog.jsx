@@ -8,7 +8,7 @@ import { FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { Icon } from '@/components/ui/Icon';
-import { ApiError } from '@/lib/api/client';
+import { toApiError } from '@/lib/api/client';
 import { syncApi } from '@/lib/api/endpoints';
 import { invalidateWork } from '@/lib/api/keys';
 import { notifyBookingDecision } from '@/lib/booking-decisions';
@@ -66,7 +66,7 @@ export function ResolveConflictDialog({ booking, onClose }) {
       if (!animated) await invalidateWork(client);
     },
     onError: async (e) => {
-      const apiError = e instanceof ApiError ? e : new ApiError(0, 'ההכרעה נכשלה.');
+      const apiError = toApiError(e, 'ההכרעה נכשלה.');
       if (apiError.stale) {
         toast(apiError.message, 'bad');
         await invalidateWork(client);

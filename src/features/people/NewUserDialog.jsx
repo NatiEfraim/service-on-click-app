@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
-import { ApiError } from '@/lib/api/client';
+import { toApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { MOBILE_PHONE_HINT } from '@/lib/mobileSync';
 import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
@@ -67,7 +67,7 @@ export function NewUserDialog({ onClose, onCreated }) {
       await invalidatePeople(client);
     },
     onError: (e) => {
-      const apiError = e instanceof ApiError ? e : new ApiError(0, 'יצירת המשתמש נכשלה.');
+      const apiError = toApiError(e, 'יצירת המשתמש נכשלה.');
       const fromServer = {};
       for (const [key, messages] of Object.entries(apiError.fieldErrors)) {
         const field = fieldOfServerError(key);

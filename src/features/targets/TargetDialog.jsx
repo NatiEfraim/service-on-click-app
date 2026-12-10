@@ -6,7 +6,7 @@ import { FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { Select } from '@/components/ui/Select';
 import { FormDialog } from '@/components/ui/FormDialog';
-import { ApiError } from '@/lib/api/client';
+import { toApiError } from '@/lib/api/client';
 import { insightsApi } from '@/lib/api/endpoints';
 import { invalidateWork, keys } from '@/lib/api/keys';
 
@@ -35,7 +35,7 @@ export function TargetDialog({ bookingTypeId, current, onClose }) {
       await Promise.all([invalidateWork(client), client.invalidateQueries({ queryKey: keys.targets }), client.invalidateQueries({ queryKey: keys.settingsAll })]);
       onClose();
     },
-    onError: (e) => setError(e instanceof ApiError ? e.message : 'השמירה נכשלה.'),
+    onError: (e) => setError(toApiError(e, 'השמירה נכשלה.').message),
   });
 
   function submit() {

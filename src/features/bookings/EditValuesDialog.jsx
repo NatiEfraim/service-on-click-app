@@ -7,7 +7,7 @@ import { FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { editableInitialValue } from '@/lib/booking-values';
-import { ApiError } from '@/lib/api/client';
+import { toApiError } from '@/lib/api/client';
 import { bookingsApi } from '@/lib/api/endpoints';
 import { invalidateWork } from '@/lib/api/keys';
 
@@ -37,7 +37,7 @@ export function EditValuesDialog({ booking, onClose }) {
       onClose();
     },
     onError: async (e) => {
-      const apiError = e instanceof ApiError ? e : new ApiError(0, 'העדכון נכשל.');
+      const apiError = toApiError(e, 'העדכון נכשל.');
       const shown = await handleWriteError(apiError, toast, async () => {
         await invalidateWork(client);
         onClose();

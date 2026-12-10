@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react';
 import { FieldInput } from '@/components/booking/FieldInput';
 import { fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { FormDialog } from '@/components/ui/FormDialog';
-import { ApiError } from '@/lib/api/client';
+import { toApiError } from '@/lib/api/client';
 import { bookingsApi } from '@/lib/api/endpoints';
 import { invalidateWork, keys } from '@/lib/api/keys';
 
@@ -79,7 +79,7 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
       if (!animated) await invalidateWork(client);
     },
     onError: async (e) => {
-      const apiError = e instanceof ApiError ? e : new ApiError(0, 'הפעולה נכשלה.');
+      const apiError = toApiError(e, 'הפעולה נכשלה.');
       if (!apiError.offline && apiError.status < 500) attempt.current = { key: newKey(), fingerprint: '' };
 
       const shown = await handleWriteError(apiError, toast, async () => {

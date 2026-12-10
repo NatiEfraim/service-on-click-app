@@ -507,6 +507,14 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .hatch-form .field { min-width: 200px; }
 .hatch-result { display: grid; gap: 8px; padding-top: 14px; transition: opacity 200ms ease; }
 .hatch-result[data-busy] { opacity: .5; }
+/* result lines arrive one after another (40ms apart, capped at the 5th) */
+.hatch-result > .notice { animation: hatch-line-in var(--dur-base) var(--ease-out) both; }
+.hatch-result > .notice:nth-child(2) { animation-delay: 40ms; }
+.hatch-result > .notice:nth-child(3) { animation-delay: 80ms; }
+.hatch-result > .notice:nth-child(4) { animation-delay: 120ms; }
+.hatch-result > .notice:nth-child(n+5) { animation-delay: 160ms; }
+@keyframes hatch-line-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hatch-result > .notice { animation-delay: 0ms !important; } }
 
 /* Audit log: the opened row's before / after folds open and fades in under it, and folds away on close. */
 .t tbody tr.audit-open td { background: var(--hover); }

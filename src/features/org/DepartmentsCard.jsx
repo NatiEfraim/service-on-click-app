@@ -1,15 +1,13 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Card, CardBody } from '@/components/ui/Card';
+import { Card, CardNotice } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chips';
 import { DataTable } from '@/components/ui/DataTable';
-import { EmptyState, Notice } from '@/components/ui/Feedback';
-import { ApiError } from '@/lib/api/client';
+import { EmptyState } from '@/components/ui/Feedback';
 import { orgApi } from '@/lib/api/endpoints';
-import { useToast } from '@/providers/UiProvider';
+import { useSaveMutation } from '@/lib/useSaveMutation';
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentDialog } from './DepartmentDialog';
 import { DEPARTMENTS_HINT, HAS_USERS_LOCKED, SHARED_BADGE, SHARED_LOCKED, SHARED_TIP } from './rules';
@@ -17,24 +15,19 @@ import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
 export function DepartmentsCard({ unit }) {
-  const toast = useToast();
   const afterChange = useAfterOrgChange();
   const [dialog, setDialog] = useState(null);
   const [typesFor, setTypesFor] = useState(null);
   const [actionError, setActionError] = useState('');
 
-  const change = useMutation({
+  const change = useSaveMutation({
     mutationFn: ({ department, archive }) => (archive ? orgApi.archiveDepartment(department.id) : orgApi.updateDepartment(department.id, { is_active: true })),
-    onSuccess: async (result, { archive }) => {
-      setActionError('');
-      toast(result?.message || (archive ? 'המחלקה הושבתה.' : 'המחלקה הופעלה.'), 'ok');
-      await afterChange();
-    },
-    onError: async (e) => {
-      const apiError = e instanceof ApiError ? e : new ApiError(0, 'הפעולה נכשלה.');
-      setActionError(apiError.message);
-      if (apiError.stale) await afterChange();
-    },
+    success: (result, { archive }) => result?.message || (archive ? 'המחלקה הושבתה.' : 'המחלקה הופעלה.'),
+    reload: afterChange,
+    onSaved: () => setActionError(''),
+    inlineErrors: true,
+    failText: 'הפעולה נכשלה.',
+    onFailed: (apiError) => setActionError(apiError.message),
   });
 
   const busyId = change.isPending ? change.variables?.department.id : null;
@@ -112,11 +105,7 @@ export function DepartmentsCard({ unit }) {
           <Button size="sm" variant="primary" icon="plus" aria-label="מחלקה חדשה" data-tip="מחלקה חדשה" onClick={() => setDialog({ department: null })} />
         }
       >
-        {actionError ? (
-          <CardBody>
-            <Notice tone="bad">{actionError}</Notice>
-          </CardBody>
-        ) : null}
+        <CardNotice>{actionError}</CardNotice>
         <DataTable
           label={`מחלקות ביחידה ${unit.name}`}
           columns={columns}

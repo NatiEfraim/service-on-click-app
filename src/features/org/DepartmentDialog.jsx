@@ -68,72 +68,59 @@ export function DepartmentDialog({ unit, department, onClose }) {
       formId={formId}
     >
       <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
-        <div>
-          <Field label="שם המחלקה">
+        <Field label="שם המחלקה" error={error('name')}>
+          <input
+            className="input"
+            value={name}
+            maxLength={NAME_MAX}
+            readOnly={shared}
+            autoComplete="off"
+            {...a11y('name')}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
+        <div className="cols2">
+          <Field label="שם באנגלית (לא חובה)" error={error('name_en')}>
             <input
               className="input"
-              value={name}
-              maxLength={NAME_MAX}
-              readOnly={shared}
+              dir="ltr"
+              style={{ textAlign: 'start' }}
+              value={nameEn}
+              maxLength={NAME_EN_MAX}
               autoComplete="off"
-              {...a11y('name')}
-              onChange={(event) => setName(event.target.value)}
+              placeholder="Logistics"
+              {...a11y('name_en')}
+              onChange={(event) => setNameEn(cleanNameEn(event.target.value))}
             />
           </Field>
-          {error('name')}
+          <Field label="קוד שם (לא חובה)" error={error('code_name')}>
+            <input
+              className="input"
+              dir="ltr"
+              style={{ textAlign: 'start' }}
+              value={codeName}
+              maxLength={CODE_NAME_MAX}
+              autoComplete="off"
+              placeholder="LOG"
+              {...a11y('code_name')}
+              onChange={(event) => setCodeName(cleanCodeName(event.target.value))}
+            />
+          </Field>
         </div>
         <div className="cols2">
-          <div>
-            <Field label="שם באנגלית (לא חובה)">
-              <input
-                className="input"
-                dir="ltr"
-                style={{ textAlign: 'start' }}
-                value={nameEn}
-                maxLength={NAME_EN_MAX}
-                autoComplete="off"
-                placeholder="Logistics"
-                {...a11y('name_en')}
-                onChange={(event) => setNameEn(cleanNameEn(event.target.value))}
-              />
-            </Field>
-            {error('name_en')}
-          </div>
-          <div>
-            <Field label="קוד שם (לא חובה)">
-              <input
-                className="input"
-                dir="ltr"
-                style={{ textAlign: 'start' }}
-                value={codeName}
-                maxLength={CODE_NAME_MAX}
-                autoComplete="off"
-                placeholder="LOG"
-                {...a11y('code_name')}
-                onChange={(event) => setCodeName(cleanCodeName(event.target.value))}
-              />
-            </Field>
-            {error('code_name')}
-          </div>
-        </div>
-        <div className="cols2">
-          <div>
-            <Field label="קוד מספרי (לא חובה)">
-              <input
-                className="input"
-                dir="ltr"
-                style={{ textAlign: 'start' }}
-                inputMode="numeric"
-                value={codeNum}
-                autoComplete="off"
-                placeholder={department ? String(department.id) : ''}
-                {...a11y('code_num')}
-                onChange={(event) => setCodeNum(cleanCodeNum(event.target.value))}
-              />
-            </Field>
-            {error('code_num')}
-            <p className="small muted" style={{ margin: '4px 0 0' }}>ברירת המחדל: המזהה</p>
-          </div>
+          <Field label="קוד מספרי (לא חובה)" error={error('code_num')} hint="ברירת המחדל: המזהה">
+            <input
+              className="input"
+              dir="ltr"
+              style={{ textAlign: 'start' }}
+              inputMode="numeric"
+              value={codeNum}
+              autoComplete="off"
+              placeholder={department ? String(department.id) : ''}
+              {...a11y('code_num')}
+              onChange={(event) => setCodeNum(cleanCodeNum(event.target.value))}
+            />
+          </Field>
         </div>
         {shared ? (
           <p className="small muted" style={{ margin: 0 }}>מחלקה משותפת עם האפליקציה: השם העברי קבוע, והקוד המספרי ניתן לעריכה.</p>

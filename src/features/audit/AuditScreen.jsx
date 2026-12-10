@@ -123,9 +123,9 @@ export function AuditScreen() {
         {query.isPending ? (
           <div className="card-body"><Loading rows={8} /></div>
         ) : query.isError && rows.length === 0 ? (
-          <div className="card-body"><ErrorNotice error={query.error} onRetry={() => void query.refetch()} /></div>
+          <div className="card-body"><ErrorNotice animate error={query.error} onRetry={() => void query.refetch()} /></div>
         ) : rows.length === 0 ? (
-          <div className="card-body"><EmptyState title={filtered ? 'אין רשומות שמתאימות לסינון.' : 'עדיין אין רשומות בהיסטוריה.'} /></div>
+          <div className="card-body"><EmptyState animate title={filtered ? 'אין רשומות שמתאימות לסינון.' : 'עדיין אין רשומות בהיסטוריה.'} /></div>
         ) : (
           <div className={`fit-fill${query.isPlaceholderData ? ' is-stale' : ''}`}>
           {preview.node}

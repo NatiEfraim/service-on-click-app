@@ -1,18 +1,18 @@
 'use client';
 
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Card, CardBody } from '@/components/ui/Card';
+import { Card, CardBody, CardNotice } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chips';
 import { DataTable } from '@/components/ui/DataTable';
-import { EmptyState, ErrorNotice, Loading, Notice } from '@/components/ui/Feedback';
+import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { PageHead } from '@/components/ui/PageHead';
-import { ApiError } from '@/lib/api/client';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-import { useConfirm, useToast } from '@/providers/UiProvider';
+import { useSaveMutation } from '@/lib/useSaveMutation';
+import { useConfirm } from '@/providers/UiProvider';
 
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentsCard } from './DepartmentsCard';
@@ -22,7 +22,6 @@ import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
 export function OrgScreen() {
-  const toast = useToast();
   const confirm = useConfirm();
   const afterChange = useAfterOrgChange();
   const org = useQuery({ queryKey: keys.org, queryFn: ({ signal }) => orgApi.list(signal) });
@@ -37,18 +36,14 @@ export function OrgScreen() {
 
   const pick = (id) => setPickedId(id);
 
-  const archive = useMutation({
+  const archive = useSaveMutation({
     mutationFn: (unit) => orgApi.archiveUnit(unit.id),
-    onSuccess: async (result) => {
-      setActionError('');
-      toast(result?.message || 'היחידה נמחקה.', 'ok');
-      await afterChange();
-    },
-    onError: async (e) => {
-      const apiError = e instanceof ApiError ? e : new ApiError(0, 'הפעולה נכשלה.');
-      setActionError(apiError.message);
-      if (apiError.stale) await afterChange();
-    },
+    success: (result) => result?.message || 'היחידה נמחקה.',
+    reload: afterChange,
+    onSaved: () => setActionError(''),
+    inlineErrors: true,
+    failText: 'הפעולה נכשלה.',
+    onFailed: (apiError) => setActionError(apiError.message),
   });
 
   async function askArchive(unit) {
@@ -145,11 +140,7 @@ export function OrgScreen() {
           <Button size="sm" variant="primary" icon="plus" aria-label="יחידה חדשה" data-tip="יחידה חדשה" onClick={() => setUnitDialog({ unit: null })} />
         }
       >
-        {actionError ? (
-          <CardBody>
-            <Notice tone="bad">{actionError}</Notice>
-          </CardBody>
-        ) : null}
+        <CardNotice>{actionError}</CardNotice>
         {org.isPending ? (
           <CardBody>
             <Loading rows={4} />

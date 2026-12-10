@@ -75,11 +75,11 @@ function normalizeFieldErrors(errors) {
   return out;
 }
 
-export function toApiError(error) {
+export function toApiError(error, fallbackMessage) {
   if (error instanceof ApiError) return error;
 
   if (!axios.isAxiosError(error)) {
-    return new ApiError(0, error instanceof Error && HEBREW.test(error.message) ? error.message : FALLBACK_MESSAGE[0]);
+    return new ApiError(0, error instanceof Error && HEBREW.test(error.message) ? error.message : (fallbackMessage ?? FALLBACK_MESSAGE[0]));
   }
 
   const response = (error).response;

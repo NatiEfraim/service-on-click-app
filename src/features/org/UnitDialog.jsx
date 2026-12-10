@@ -67,71 +67,58 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
     >
       <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
         <div className="cols2">
-          <div>
-            <Field label="אות (מוצגת באפליקציה)">
-              <input
-                className="input org-code"
-                dir="ltr"
-                style={{ textAlign: 'start' }}
-                value={code}
-                maxLength={CODE_MAX}
-                readOnly={unit !== null}
-                autoComplete="off"
-                {...a11y('code')}
-                onChange={(event) => setCode(cleanCode(event.target.value))}
-              />
-            </Field>
-            {error('code')}
-          </div>
-          <div>
-            <Field label="שם היחידה (פנימי)">
-              <input
-                className="input"
-                value={name}
-                maxLength={NAME_MAX}
-                autoComplete="off"
-                placeholder="למשל: כנף צפון"
-                {...a11y('name')}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-            {error('name')}
-          </div>
+          <Field label="אות (מוצגת באפליקציה)" error={error('code')}>
+            <input
+              className="input org-code"
+              dir="ltr"
+              style={{ textAlign: 'start' }}
+              value={code}
+              maxLength={CODE_MAX}
+              readOnly={unit !== null}
+              autoComplete="off"
+              {...a11y('code')}
+              onChange={(event) => setCode(cleanCode(event.target.value))}
+            />
+          </Field>
+          <Field label="שם היחידה (פנימי)" error={error('name')}>
+            <input
+              className="input"
+              value={name}
+              maxLength={NAME_MAX}
+              autoComplete="off"
+              placeholder="למשל: כנף צפון"
+              {...a11y('name')}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
         </div>
         <div className="cols2">
-          <div>
-            <Field label="שם באנגלית (לא חובה)">
-              <input
-                className="input"
-                dir="ltr"
-                style={{ textAlign: 'start' }}
-                value={nameEn}
-                maxLength={NAME_EN_MAX}
-                autoComplete="off"
-                placeholder="North Wing"
-                {...a11y('name_en')}
-                onChange={(event) => setNameEn(cleanNameEn(event.target.value))}
-              />
-            </Field>
-            {error('name_en')}
-          </div>
-          <div>
-            <Field label="קוד מספרי (לא חובה)">
-              <input
-                className="input"
-                dir="ltr"
-                style={{ textAlign: 'start' }}
-                inputMode="numeric"
-                value={codeNum}
-                autoComplete="off"
-                placeholder={unit ? String(unit.id) : ''}
-                {...a11y('code_num')}
-                onChange={(event) => setCodeNum(cleanCodeNum(event.target.value))}
-              />
-            </Field>
-            {error('code_num')}
-            <p className="small muted" style={{ margin: '4px 0 0' }}>ברירת המחדל: המזהה</p>
-          </div>
+          <Field label="שם באנגלית (לא חובה)" error={error('name_en')}>
+            <input
+              className="input"
+              dir="ltr"
+              style={{ textAlign: 'start' }}
+              value={nameEn}
+              maxLength={NAME_EN_MAX}
+              autoComplete="off"
+              placeholder="North Wing"
+              {...a11y('name_en')}
+              onChange={(event) => setNameEn(cleanNameEn(event.target.value))}
+            />
+          </Field>
+          <Field label="קוד מספרי (לא חובה)" error={error('code_num')} hint="ברירת המחדל: המזהה">
+            <input
+              className="input"
+              dir="ltr"
+              style={{ textAlign: 'start' }}
+              inputMode="numeric"
+              value={codeNum}
+              autoComplete="off"
+              placeholder={unit ? String(unit.id) : ''}
+              {...a11y('code_num')}
+              onChange={(event) => setCodeNum(cleanCodeNum(event.target.value))}
+            />
+          </Field>
         </div>
         <p className="small muted" style={{ margin: 0 }}>
           {unit ? 'שינוי השם נשאר במערכת הפנימית. האות אינה ניתנת לשינוי, כי האפליקציה מזהה את היחידה לפיה.' : 'לאפליקציה תישלח רק האות. השם נשאר כאן, והאות לא ניתנת לשינוי אחרי היצירה.'}
