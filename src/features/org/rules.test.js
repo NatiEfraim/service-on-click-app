@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applicationIdChanged,
   cleanCode,
-  cleanCodeName,
-  cleanCodeNum,
+  APPLICATION_ID_ERROR,
+  APPLICATION_NAME_ERROR,
+  cleanApplicationId,
+  cleanApplicationName,
   cleanNameEn,
   CODE_ERROR,
-  CODE_NAME_ERROR,
-  CODE_NUM_ERROR,
   isUnnamed,
   NAME_CHARS_ERROR,
   NAME_EN_ERROR,
   NAME_LENGTH_ERROR,
   nameError,
   validateDepartment,
-  validateExportCodes,
+  validateApplicationFields,
   validateUnit,
 } from './rules';
 
@@ -84,41 +85,43 @@ describe('validateDepartment', () => {
   });
 });
 
-describe('validateExportCodes (the optional future-export fields)', () => {
-  it('accepts empties (not set) and sane values', () => {
-    expect(validateExportCodes({})).toEqual({});
-    expect(validateExportCodes({ nameEn: '', codeName: '', codeNum: '' })).toEqual({});
-    expect(validateExportCodes({ nameEn: 'North Wing 2.0', codeName: 'LOG_1-A', codeNum: '901' })).toEqual({});
-    expect(validateExportCodes({ codeNum: '999999999' })).toEqual({});
+describe('validateApplicationFields', () => {
+  it('accepts empty and well-formed application fields', () => {
+    expect(validateApplicationFields({})).toEqual({});
+    expect(validateApplicationFields({ nameEn: '', applicationName: '', applicationId: '' })).toEqual({});
+    expect(validateApplicationFields({ nameEn: 'North Wing 2.0', applicationName: 'לוגיסטיקה LOG_1-A', applicationId: '901' })).toEqual({});
+    expect(validateApplicationFields({ applicationName: 'חט"ל / מטה' })).toEqual({});
+    expect(validateApplicationFields({ applicationId: '999999999' })).toEqual({});
   });
 
   it('refuses a bad English name (characters or over 100)', () => {
-    expect(validateExportCodes({ nameEn: 'כנף' }).name_en).toBe(NAME_EN_ERROR);
-    expect(validateExportCodes({ nameEn: 'a'.repeat(101) }).name_en).toBe(NAME_EN_ERROR);
+    expect(validateApplicationFields({ nameEn: 'כנף' }).name_en).toBe(NAME_EN_ERROR);
+    expect(validateApplicationFields({ nameEn: 'a'.repeat(101) }).name_en).toBe(NAME_EN_ERROR);
   });
 
-  it('refuses a bad code name (characters, spaces or over 10)', () => {
-    expect(validateExportCodes({ codeName: 'LOG 1' }).code_name).toBe(CODE_NAME_ERROR);
-    expect(validateExportCodes({ codeName: 'ABCDEFGHIJK' }).code_name).toBe(CODE_NAME_ERROR);
+  it('refuses an application name with a character outside the list or longer than 40', () => {
+    expect(validateApplicationFields({ applicationName: 'שם*אסור' }).application_name).toBe(APPLICATION_NAME_ERROR);
+    expect(validateApplicationFields({ applicationName: 'a'.repeat(41) }).application_name).toBe(APPLICATION_NAME_ERROR);
   });
 
-  it('wants a positive number of at most nine digits for code_num', () => {
-    expect(validateExportCodes({ codeNum: '0' }).code_num).toBe(CODE_NUM_ERROR);
-    expect(validateExportCodes({ codeNum: '-5' }).code_num).toBe(CODE_NUM_ERROR);
-    expect(validateExportCodes({ codeNum: '12a' }).code_num).toBe(CODE_NUM_ERROR);
-    expect(validateExportCodes({ codeNum: '1000000000' }).code_num).toBe(CODE_NUM_ERROR);
+  it('wants a positive number of at most nine digits for application_id', () => {
+    expect(validateApplicationFields({ applicationId: '0' }).application_id).toBe(APPLICATION_ID_ERROR);
+    expect(validateApplicationFields({ applicationId: '-5' }).application_id).toBe(APPLICATION_ID_ERROR);
+    expect(validateApplicationFields({ applicationId: '12a' }).application_id).toBe(APPLICATION_ID_ERROR);
+    expect(validateApplicationFields({ applicationId: '1000000000' }).application_id).toBe(APPLICATION_ID_ERROR);
   });
 
-  it('reports each bad field under its own key', () => {
-    expect(Object.keys(validateExportCodes({ nameEn: 'א', codeName: 'א', codeNum: 'x' })).sort()).toEqual(['code_name', 'code_num', 'name_en']);
+  it('reports every problem at once, under the keys the server uses', () => {
+    expect(Object.keys(validateApplicationFields({ nameEn: 'א', applicationName: '*', applicationId: 'x' })).sort())
+      .toEqual(['application_id', 'application_name', 'name_en']);
   });
 });
 
 describe('the export-field input cleaners', () => {
   it('keep only what the server accepts, at the length it accepts', () => {
     expect(cleanNameEn('North Wing 2.0!@')).toBe('North Wing 2.0');
-    expect(cleanCodeName('log 1*2345678901')).toBe('log1234567');
-    expect(cleanCodeNum('12a34567890')).toBe('123456789');
+    expect(cleanApplicationName('לוג 1*' + 'a'.repeat(50))).toBe(('לוג 1' + 'a'.repeat(50)).slice(0, 40));
+    expect(cleanApplicationId('12a34567890')).toBe('123456789');
   });
 });
 
@@ -126,5 +129,20 @@ describe('isUnnamed', () => {
   it('is true while the name is still the letter', () => {
     expect(isUnnamed({ code: 'H', name: 'H' })).toBe(true);
     expect(isUnnamed({ code: 'H', name: 'חיל' })).toBe(false);
+  });
+});
+
+describe('applicationIdChanged', () => {
+  it('treats typing the row id into an empty default as unchanged', () => {
+    expect(applicationIdChanged('12', '', 12)).toBe(false);
+    expect(applicationIdChanged(' ', '', 12)).toBe(false);
+  });
+  it('sees clear-then-retype of the same value as unchanged', () => {
+    expect(applicationIdChanged('40', '40', 12)).toBe(false);
+  });
+  it('flags a real change', () => {
+    expect(applicationIdChanged('41', '40', 12)).toBe(true);
+    expect(applicationIdChanged('', '40', 12)).toBe(true);
+    expect(applicationIdChanged('13', '', 12)).toBe(true);
   });
 });

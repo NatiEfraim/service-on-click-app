@@ -66,7 +66,13 @@ export function OrgScreen() {
   }
 
   const unitColumns = [
-    { id: 'code', header: 'אות (מוצגת באפליקציה)', sortValue: (unit) => unit.code, cell: (unit) => <span className="code">{unit.code}</span> },
+    { id: 'code', header: 'אות', sortValue: (unit) => unit.code, cell: (unit) => <span className="code">{unit.code}</span> },
+    {
+      id: 'application',
+      header: 'באפליקציה',
+      sortValue: (unit) => unit.application_id,
+      cell: (unit) => <span>{unit.application_name} <span className="muted ltr">#{unit.application_id}</span></span>,
+    },
     {
       id: 'name',
       header: 'שם היחידה (פנימי)',

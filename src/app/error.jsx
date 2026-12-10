@@ -1,17 +1,18 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
+import { ServerErrorPage } from '@/components/ui/StatusPage';
+import { connectionFacts, isConnectionError } from '@/lib/statusFacts';
 
-export default function GlobalError({ reset }) {
+export default function GlobalError({ error, retry, reset }) {
+  // only a failed request is a cut connection; a rendering bug gets a plain heading instead of a false one
+  const connection = isConnectionError(error);
   return (
-    <div className="login-wrap">
-      <main className="login-card" role="alert">
-        <h1>משהו השתבש</h1>
-        <p className="login-hint">אירעה שגיאה בלתי צפויה בהצגת המסך. אפשר לנסות שוב.</p>
-        <Button variant="primary" onClick={reset}>
-          נסו שוב
-        </Button>
-      </main>
-    </div>
+    <ServerErrorPage
+      connection={connection}
+      title={connection ? undefined : 'משהו השתבש בהצגת המסך'}
+      lead={connection ? undefined : 'אירעה שגיאה בלתי צפויה. אפשר לנסות שוב, או לחזור למסך הראשי.'}
+      facts={connection ? connectionFacts(error) : []}
+      onRetry={retry ?? reset}
+    />
   );
 }

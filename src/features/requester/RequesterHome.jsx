@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import SupportBot from '@/features/support/SupportBot';
 import { Logo } from '@/components/layout/Logo';
 import { Button } from '@/components/ui/Button';
 import { Loading } from '@/components/ui/Feedback';
@@ -111,6 +112,7 @@ export function RequesterHome({ onSignOut, fallback }) {
           </div>
         </div>
       </header>
+      <SupportBot requester />
       <main className="page">
         <RequesterContent name={name} />
       </main>

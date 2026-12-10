@@ -2,6 +2,8 @@ import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { ICT_GATED_TYPES } from '@/lib/routeTypes';
 import { isTopicType } from '@/lib/topicTypes';
 
+export const ORG_LABEL = SHOW_DEPARTMENTS ? 'יחידות ומחלקות' : 'יחידות';
+
 export function canAct(me) {
   return me.is_super_admin || me.permissions.some((permission) => /^(admin|admin_ict|admin_infosec|approver|vice_approver|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_\d+$/.test(permission));
 }
@@ -50,7 +52,7 @@ export function buildNav(me) {
     const items = [];
     if (canOpenDomains(me)) items.push({ id: 'domains', href: '/manage/domains', label: 'תחומי שירות', description: me.is_super_admin ? 'מסלולי אישור, הגדרות, טופס ויעד טיפול' : 'ההגדרות והטופס של התחומים שבאחריותך', also: ['/manage/settings'] });
     if (can(me, 'users.manage')) items.push({ id: 'users', href: '/manage/users', label: 'משתמשים והרשאות', description: 'שיבוץ תפקידים ומחלקות' });
-    if (can(me, 'config.global')) items.push({ id: 'org', href: '/manage/org', label: SHOW_DEPARTMENTS ? 'יחידות ומחלקות' : 'יחידות', description: 'שמות פנימיים ומיפוי לאותיות' });
+    if (can(me, 'config.global')) items.push({ id: 'org', href: '/manage/org', label: ORG_LABEL, description: 'שמות פנימיים ומיפוי לאותיות' });
     if (me.is_super_admin) items.push({ id: 'hatch', href: '/manage/hatch', label: 'צוהר דיגיטלי', description: 'ייצוא וייבוא ידני מול האפליקציה' });
     if (items.length === 1) {
       const [only] = items;
@@ -82,4 +84,9 @@ export function requestsHref(me) {
   return me.is_handler_only || (!isCommander(me) && !me.is_super_admin && canAct(me))
     ? '/requests?view=mine&sort=stage_age_hours&dir=desc'
     : '/requests?view=open';
+}
+
+// Paths a requester-only user (no management role) may open: the requester home, whose views live in ?rq=.
+export function isRequesterPath(pathname) {
+  return pathname === '/' || pathname === '';
 }

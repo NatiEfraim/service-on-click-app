@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildNav, canAct, canOpenDomains, commandedTypeIds, homeKind, isActivePath, isCommander, requestsHref } from './nav';
+import { buildNav, canAct, canOpenDomains, commandedTypeIds, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref } from './nav';
 
 const NO_CAPABILITIES = {
   'audit.view': false,
@@ -212,5 +212,16 @@ describe('the service domains screen for a camp commander', () => {
 
   it('stays closed to a role that commands nothing and owns no route', () => {
     expect(canOpenDomains({ is_super_admin: false, permissions: ['vice_approver_1'], route_owner_booking_types: [] })).toBe(false);
+  });
+});
+
+describe('isRequesterPath', () => {
+  it('lets a requester-only user open the requester home', () => {
+    expect(isRequesterPath('/')).toBe(true);
+  });
+  it('sends every management route to the no-access page', () => {
+    for (const path of ['/sync', '/audit', '/reports', '/overview', '/dashboard', '/requests', '/queue', '/manage/hatch', '/manage/users', '/manage/org', '/manage/domains', '/manage/settings/1/2', '/manage/choices/1/2']) {
+      expect(isRequesterPath(path)).toBe(false);
+    }
   });
 });

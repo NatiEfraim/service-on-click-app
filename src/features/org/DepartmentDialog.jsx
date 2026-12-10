@@ -6,30 +6,34 @@ import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { orgApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
+import { useConfirm } from '@/providers/UiProvider';
 import {
-  cleanCodeName,
-  cleanCodeNum,
+  APPLICATION_ID_CONFIRM,
+  applicationIdChanged,
+  APPLICATION_NAME_MAX,
+  APPLICATION_SYNC_HINT,
+  cleanApplicationName,
   cleanNameEn,
-  CODE_NAME_MAX,
+  DEPARTMENT_NAME_STAYS_HINT,
   NAME_EN_MAX,
   NAME_MAX,
+  validateApplicationFields,
   validateDepartment,
-  validateExportCodes,
-  CODE_SYNC_HINT,
-  NAME_CODE_SYNC_HINT,
 } from './rules';
+import { ApplicationIdField } from './ApplicationIdField';
 import { useAfterOrgChange } from './useAfterOrgChange';
 
 export function DepartmentDialog({ unit, department, onClose }) {
   const afterChange = useAfterOrgChange();
   const formId = useId();
+  const confirm = useConfirm();
   const shared = department?.is_shared ?? false;
 
   const [name, setName] = useState(department?.name ?? '');
   const [nameEn, setNameEn] = useState(department?.name_en ?? '');
-  const [codeName, setCodeName] = useState(department?.code_name ?? '');
-  const [codeNum, setCodeNum] = useState(department && department.code_num !== department.id ? String(department.code_num) : '');
-  const [start] = useState({ name, nameEn, codeName, codeNum });
+  const [applicationName, setApplicationName] = useState(department?.application_name ?? '');
+  const [applicationId, setApplicationId] = useState(department && department.application_id !== department.id ? String(department.application_id) : '');
+  const [start] = useState({ name, nameEn, applicationName, applicationId });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
@@ -44,10 +48,10 @@ export function DepartmentDialog({ unit, department, onClose }) {
 
   const { a11y, error } = fieldErrors(formId, errors);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     setFormError('');
-    const found = { ...validateExportCodes({ nameEn, codeName, codeNum }) };
+    const found = { ...validateApplicationFields({ nameEn, applicationName, applicationId }) };
     if (!shared) {
       const siblings = unit.departments.filter((other) => other.id !== department?.id).map((other) => other.name);
       const problem = validateDepartment(name, siblings);
@@ -55,13 +59,14 @@ export function DepartmentDialog({ unit, department, onClose }) {
     }
     setErrors(found);
     if (Object.keys(found).length) return;
-    const body = { name_en: nameEn.trim(), code_name: codeName.trim(), code_num: codeNum.trim() };
+    if (department && applicationIdChanged(applicationId, start.applicationId, department.id) && !(await confirm(APPLICATION_ID_CONFIRM))) return;
+    const body = { name_en: nameEn.trim(), application_name: applicationName.trim(), application_id: applicationId.trim() };
     mutation.mutate(shared ? body : { ...body, name: name.trim() });
   }
 
   return (
     <FormDialog
-      dirty={name !== start.name || nameEn !== start.nameEn || codeName !== start.codeName || codeNum !== start.codeNum}
+      dirty={name !== start.name || nameEn !== start.nameEn || applicationName !== start.applicationName || applicationId !== start.applicationId}
       title={department ? 'עריכת מחלקה' : 'מחלקה חדשה'}
       onClose={onClose}
       busy={mutation.isPending}
@@ -93,39 +98,37 @@ export function DepartmentDialog({ unit, department, onClose }) {
               onChange={(event) => setNameEn(cleanNameEn(event.target.value))}
             />
           </Field>
-          <Field label="קוד שם (לא חובה)" error={error('code_name')}>
+          <Field
+            label="שם באפליקציה"
+            error={error('application_name')}
+            hint={applicationName.trim() === '' ? 'עד שיוגדר שם, המחלקה נשלחת לאפליקציה ללא שם.' : undefined}
+          >
             <input
               className="input"
-              dir="ltr"
-              style={{ textAlign: 'start' }}
-              value={codeName}
-              maxLength={CODE_NAME_MAX}
+              value={applicationName}
+              maxLength={APPLICATION_NAME_MAX}
               autoComplete="off"
-              placeholder="LOG"
-              {...a11y('code_name')}
-              onChange={(event) => setCodeName(cleanCodeName(event.target.value))}
+              placeholder="השם שיוצג באפליקציה"
+              {...a11y('application_name')}
+              onChange={(event) => setApplicationName(cleanApplicationName(event.target.value))}
             />
           </Field>
         </div>
         <div className="cols2">
-          <Field label="קוד מספרי (לא חובה)" error={error('code_num')} hint="ברירת המחדל: המזהה">
-            <input
-              className="input"
-              dir="ltr"
-              style={{ textAlign: 'start' }}
-              inputMode="numeric"
-              value={codeNum}
-              autoComplete="off"
-              placeholder={department ? String(department.id) : ''}
-              {...a11y('code_num')}
-              onChange={(event) => setCodeNum(cleanCodeNum(event.target.value))}
-            />
-          </Field>
+          <ApplicationIdField
+            value={applicationId}
+            onChange={setApplicationId}
+            rowId={department?.id}
+            hint="ברירת המחדל: מזהה המחלקה"
+            error={error('application_id')}
+            inputProps={a11y('application_id')}
+          />
         </div>
         {shared ? (
-          <p className="small muted" style={{ margin: 0 }}>מחלקה משותפת עם האפליקציה: השם העברי קבוע, והקוד המספרי ניתן לעריכה.</p>
+          <p className="small muted" style={{ margin: 0 }}>מחלקה משותפת עם האפליקציה: שם המחלקה קבוע; המזהה והשם באפליקציה ניתנים לעריכה.</p>
         ) : null}
-        <p className="small muted" style={{ margin: 0 }}>{shared ? CODE_SYNC_HINT : NAME_CODE_SYNC_HINT}</p>
+        <p className="small muted" style={{ margin: 0 }}>{DEPARTMENT_NAME_STAYS_HINT}</p>
+        <p className="small muted" style={{ margin: 0 }}>{APPLICATION_SYNC_HINT}</p>
         <FormError>{formError}</FormError>
       </form>
     </FormDialog>

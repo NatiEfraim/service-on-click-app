@@ -10,7 +10,7 @@ import { orgApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentDialog } from './DepartmentDialog';
-import { DEPARTMENTS_HINT, HAS_USERS_LOCKED, SHARED_BADGE, SHARED_LOCKED, SHARED_TIP } from './rules';
+import { DEPARTMENTS_HINT, HAS_USERS_LOCKED, NO_APPLICATION_NAME, SHARED_BADGE, SHARED_LOCKED, SHARED_TIP } from './rules';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
@@ -41,6 +41,16 @@ export function DepartmentsCard({ unit }) {
         <span className="org-name">
           <b>{department.name}</b>
           {department.is_shared ? <Chip tone="info" title={SHARED_TIP}>{SHARED_BADGE}</Chip> : null}
+        </span>
+      ),
+    },
+    {
+      id: 'application',
+      header: 'באפליקציה',
+      sortValue: (department) => department.application_id,
+      cell: (department) => (
+        <span>
+          {department.application_name ?? <Chip tone="warn">{NO_APPLICATION_NAME}</Chip>} <span className="muted ltr">#{department.application_id}</span>
         </span>
       ),
     },
