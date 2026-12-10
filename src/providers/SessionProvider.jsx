@@ -13,8 +13,6 @@ import { ApiError, retryAfterMs, setUnauthorizedHandler } from '@/lib/api/client
 import { authApi, startupApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 
-import SupportBot from '@/features/support/SupportBot';
-
 import { APP_NAME, DEV_LOGIN, LOGIN_URL } from '@/lib/config';
 import { isRequesterPath, canAct as userCanAct, can as userCan } from '@/lib/nav';
 import { useCountdown } from '@/lib/useCountdown';
@@ -99,7 +97,7 @@ export function SessionProvider({ children }) {
     else void catalogQuery.refetch();
   });
 
-  if (session) return <SessionContext.Provider value={session}>{children}<SupportBot me={me} /></SessionContext.Provider>;
+  if (session) return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 
   if (error) {
     if (throttled) {
