@@ -1,4 +1,3 @@
-
 export const NAME_MIN = 2;
 export const NAME_MAX = 40;
 export const CODE_MAX = 3;
@@ -31,82 +30,22 @@ export const NAME_EN_ERROR = 'השם באנגלית יכול להכיל אותי
 export const APPLICATION_NAME_ERROR = 'השם באפליקציה יכול להכיל עד 40 תווים: אותיות, ספרות, רווח והסימנים _ - . \' " /';
 export const APPLICATION_ID_ERROR = 'המזהה באפליקציה חייב להיות מספר חיובי';
 
-// Application confirmation and synchronization messages
-export const APPLICATION_ID_CONFIRM = {
-  title: 'שינוי המזהה באפליקציה',
-  body: 'שינוי המזהה באפליקציה עשוי להשפיע על שיוך היחידה או המחלקה בסנכרון. האם להמשיך?',
-  confirmLabel: 'שמירת השינוי',
-  cancelLabel: 'ביטול',
-};
-
-export const APPLICATION_SYNC_HINT =
-  'שינויים בשם ובמזהה באפליקציה יועברו בסנכרון הבא.';
-
-export const DEPARTMENT_NAME_STAYS_HINT =
-  'שינוי השם באפליקציה אינו משנה את שם המחלקה במערכת.';
-
-export const NO_APPLICATION_NAME = 'ללא שם באפליקציה';
-
 const NAME_EN = /^[A-Za-z0-9 _.\-]+$/;
-
-// The server's rule, character for character:
-// Hebrew letters and ׳ ״, English letters, digits, space, _ - . ' " /
+// The server's rule, character for character: Hebrew letters and ׳ ״, English letters, digits, space, _ - . ' " /
 const APPLICATION_NAME = /^[א-ת׳״A-Za-z0-9 _.\-'"/]+$/;
 
-export const cleanNameEn = (value) =>
-  value.replace(/[^A-Za-z0-9 _.\-]/g, '').slice(0, NAME_EN_MAX);
+export const cleanNameEn = (value) => value.replace(/[^A-Za-z0-9 _.\-]/g, '').slice(0, NAME_EN_MAX);
+export const cleanApplicationName = (value) => value.replace(/[^א-ת׳״A-Za-z0-9 _.\-'"/]/g, '').slice(0, APPLICATION_NAME_MAX);
+export const cleanApplicationId = (value) => value.replace(/\D/g, '').slice(0, APPLICATION_ID_MAX_DIGITS);
 
-export const cleanApplicationName = (value) =>
-  value.replace(/[^א-ת׳״A-Za-z0-9 _.\-'"/]/g, '').slice(0, APPLICATION_NAME_MAX);
-
-export const cleanApplicationId = (value) =>
-  value.replace(/\D/g, '').slice(0, APPLICATION_ID_MAX_DIGITS);
-
-// Checks whether the effective application ID has changed.
-// An empty application ID defaults to the department's own ID.
-export function applicationIdChanged(currentId, previousId, rowId) {
-  const normalize = (value) => {
-    const id = String(value ?? '').trim();
-    return Number(id === '' ? rowId : id);
-  };
-
-  return normalize(currentId) !== normalize(previousId);
-}
-
-export function validateApplicationFields({
-  nameEn = '',
-  applicationName = '',
-  applicationId = '',
-}) {
+export function validateApplicationFields({ nameEn = '', applicationName = '', applicationId = '' }) {
   const errors = {};
-
   const en = nameEn.trim();
-
-  if (en !== '' && (en.length > NAME_EN_MAX || !NAME_EN.test(en))) {
-    errors.name_en = NAME_EN_ERROR;
-  }
-
+  if (en !== '' && (en.length > NAME_EN_MAX || !NAME_EN.test(en))) errors.name_en = NAME_EN_ERROR;
   const name = applicationName.trim();
-
-  if (
-    name !== '' &&
-    (name.length > APPLICATION_NAME_MAX || !APPLICATION_NAME.test(name))
-  ) {
-    errors.application_name = APPLICATION_NAME_ERROR;
-  }
-
+  if (name !== '' && (name.length > APPLICATION_NAME_MAX || !APPLICATION_NAME.test(name))) errors.application_name = APPLICATION_NAME_ERROR;
   const id = String(applicationId).trim();
-
-  if (
-    id !== '' &&
-    (
-      !new RegExp(`^[0-9]{1,${APPLICATION_ID_MAX_DIGITS}}$`).test(id) ||
-      Number(id) < 1
-    )
-  ) {
-    errors.application_id = APPLICATION_ID_ERROR;
-  }
-
+  if (id !== '' && (!new RegExp(`^[0-9]{1,${APPLICATION_ID_MAX_DIGITS}}$`).test(id) || Number(id) < 1)) errors.application_id = APPLICATION_ID_ERROR;
   return errors;
 }
 
@@ -114,31 +53,20 @@ export function validateUnit(input, others) {
   const code = input.code.trim().toUpperCase();
   const errors = {};
 
-  if (!CODE.test(code)) {
-    errors.code = CODE_ERROR;
-  } else if (others.some((other) => other.code.toUpperCase() === code)) {
-    errors.code = `האות ${code} כבר משויכת ליחידה אחרת`;
-  }
+  if (!CODE.test(code)) errors.code = CODE_ERROR;
+  else if (others.some((other) => other.code.toUpperCase() === code)) errors.code = `האות ${code} כבר משויכת ליחידה אחרת`;
 
   const problem = nameError(input.name);
-
-  if (problem) {
-    errors.name = problem;
-  } else if (others.some((other) => same(other.name, input.name))) {
-    errors.name = 'כבר קיימת יחידה בשם זה';
-  }
+  if (problem) errors.name = problem;
+  else if (others.some((other) => same(other.name, input.name))) errors.name = 'כבר קיימת יחידה בשם זה';
 
   return errors;
 }
 
 export function validateDepartment(name, siblings) {
   const problem = nameError(name);
-
   if (problem) return problem;
-
-  return siblings.some((sibling) => same(sibling, name))
-    ? 'כבר קיימת ביחידה מחלקה בשם זה'
-    : null;
+  return siblings.some((sibling) => same(sibling, name)) ? 'כבר קיימת ביחידה מחלקה בשם זה' : null;
 }
 
 export const isUnnamed = (unit) => unit.name === unit.code;
@@ -147,13 +75,24 @@ export const SHARED_BADGE = 'משותפת';
 export const SHARED_TIP = 'מחלקה משותפת עם האפליקציה - השם והמצב קבועים';
 export const SHARED_LOCKED = 'מחלקה משותפת עם האפליקציה: לא ניתן לשנות את שמה או להשבית אותה';
 export const HAS_USERS_LOCKED = 'יש להעביר את המשתמשים למחלקה אחרת לפני ההשבתה';
+export const APPLICATION_SYNC_HINT = 'המזהה והשם באפליקציה נשלחים לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
+export const DEPARTMENT_NAME_STAYS_HINT = 'שם המחלקה נשאר במערכת ואינו נשלח לאפליקציה. לאפליקציה נשלחים רק המזהה והשם באפליקציה.';
+export const DEPARTMENTS_HINT = 'כל המחלקות נשלחות לאפליקציה בקובץ היחידות והמחלקות לפי המזהה והשם שלהן באפליקציה; מחלקה מושבתת מסומנת בו כמחוקה';
+export const NO_APPLICATION_NAME = 'ללא שם באפליקציה';
 
-export const CODE_SYNC_HINT = 'הקוד נשלח לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
-export const NAME_CODE_SYNC_HINT = 'שם המחלקה והקוד שלה נשלחים לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
-export const DEPARTMENTS_HINT = 'מחלקה משותפת מוכרת לאפליקציה; כל המחלקות הפעילות נשלחות בקובץ היחידות והמחלקות';
+export const APPLICATION_ID_CONFIRM = {
+  title: 'לשנות את המזהה באפליקציה?',
+  body: 'האפליקציה מזהה את היחידה או המחלקה לפי המספר הזה. אחרי השינוי היא תופיע באפליקציה תחת המספר החדש, וכל המשתמשים שלה יישלחו מחדש בקובץ המשתמשים הבא. הרשומה שכבר קיימת באפליקציה תחת המספר הקודם לא תימחק.',
+  confirmLabel: 'שינוי המזהה',
+  cancelLabel: 'ביטול',
+  tone: 'danger',
+};
+
+// The effective id changes only when it differs once an empty input falls back to the row's own id.
+export const applicationIdChanged = (input, start, rowId) =>
+  (input.trim() || String(rowId)) !== (start.trim() || String(rowId));
 
 export const UNIT_BASE_LOCKED = 'יחידת מפקדת המחנה היא הבסיס של המערכת ולא ניתן למחוק אותה';
 export const UNIT_HAS_USERS_LOCKED = 'יש להעביר את המשתמשים ליחידה אחרת לפני המחיקה';
 export const UNIT_HAS_DEPARTMENTS_LOCKED = 'יש להשבית את המחלקות הפעילות לפני מחיקת היחידה';
-
 export const BASE_UNIT_ID = 1;
