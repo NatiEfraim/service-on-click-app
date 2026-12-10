@@ -11,6 +11,7 @@ import { keys } from '@/lib/api/keys';
 import { Body } from './BookingBody';
 import { isBookingKey } from './useBookingDrawer';
 import { DrawerDecisionContext, placeInList, useDrawerList } from './drawerList';
+import { useRecentBookings } from './useRecentBookings';
 
 const SWAP_OUT_MS = 90;
 
@@ -27,6 +28,16 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
   });
 
   const ready = query.isSuccess ? query.data : null;
+  const recent = useRecentBookings();
+  const { record, forget } = recent;
+  const readySerial = ready?.serial_number ?? null;
+  useEffect(() => {
+    if (ready) record(ready);
+  }, [readySerial]); // eslint-disable-line react-hooks/exhaustive-deps -- once per opened request
+  const deniedHere = query.isError && Boolean(query.error?.denied);
+  useEffect(() => {
+    if (deniedHere) forget(bookingKey);
+  }, [deniedHere, bookingKey, forget]);
   const [shown, setShown] = useState(ready);
   const [leaving, setLeaving] = useState(false);
   const leftAt = useRef(0);

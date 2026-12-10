@@ -7,6 +7,7 @@ import { EmptyState, Loading } from '@/components/ui/Feedback';
 import { bookingsApi } from '@/lib/api/endpoints';
 import { BookingDrawer } from './BookingDrawer';
 import { useBookingDrawer } from './useBookingDrawer';
+import { useRecentBookings } from './useRecentBookings';
 
 function SerialLinkResolver({ serial, onClose, onGo }) {
   const lookup = useQuery({
@@ -20,6 +21,10 @@ function SerialLinkResolver({ serial, onClose, onGo }) {
   }, [uuid, onGo]);
 
   const missing = lookup.isError || (lookup.isSuccess && !uuid);
+  const { forget } = useRecentBookings();
+  useEffect(() => {
+    if (missing) forget(serial);
+  }, [missing, serial, forget]);
   return (
     <Drawer label={`קריאה ${serial}`} onClose={onClose} title="קריאה">
       {missing ? <EmptyState animate title="הקריאה לא נמצאה">ייתכן שהיא אינה שייכת לתחומים שלך.</EmptyState> : <Loading rows={6} />}

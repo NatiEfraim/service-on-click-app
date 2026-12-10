@@ -245,6 +245,7 @@ export function DomainDashboard() {
       ) : null}
 
       <SmoothSize>{full ? <FullAnalysis data={data} ordered={ordered} pct={pct} goIds={goIds} /> : null}</SmoothSize>
+
       </>
       ) : null}
 

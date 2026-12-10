@@ -95,7 +95,7 @@ export default function OfflineStatusPage({ connection = true, title, lead, fact
               <button type="button" className={s.play} onClick={phase === 'paused' ? pause : play}><Icon name={phase === 'over' ? 'sync' : 'right'} />{phase === 'over' ? 'עוד סיבוב' : phase === 'paused' ? 'ממשיכים לרוץ' : 'מתחילים לרוץ'}</button>
             </div>
           </div>}
-          <span className={s.distanceLabel} aria-hidden="true">{phase === 'running' ? 'KEEP GOING, LITTLE HELPER.' : 'SERVICE ON CLICK · OFFLINE CLUB'}</span>
+          {phase === 'running' ? null : <span className={s.distanceLabel} aria-hidden="true">SERVICE ON CLICK · OFFLINE CLUB</span>}
         </div>
 
         <footer className={s.gameFooter}><div id={controlsId} className={s.keyHints}><span><kbd>רווח</kbd> או <kbd>↑</kbd> לקפיצה</span><span><kbd>Esc</kbd> להשהיה</span></div><div className={s.gameButtons}><button type="button" onClick={jump} disabled={phase === 'paused'}><Icon name="up" />קפיצה</button><button type="button" onClick={pause} disabled={phase === 'idle' || phase === 'over'} aria-label={phase === 'paused' ? 'המשך המשחק' : 'השהיית המשחק'}>{phase === 'paused' ? '▶' : 'Ⅱ'}</button></div></footer>
@@ -104,7 +104,7 @@ export default function OfflineStatusPage({ connection = true, title, lead, fact
       <div className={s.underGame}><span>אפשר לשחק בזמן שממתינים ומנסים שוב.</span><span>השיא נשמר בדפדפן הזה בלבד<Icon name="shield" /></span></div>
       <div className={s.recovery}>{actions}</div>
       {note && <p className={s.disclaimer}>{note}</p>}
-      <footer className={s.sheetFooter}><span>שירות בקליק. גם כשמחכים לחיבור.</span><span dir="ltr">OFFLINE / LITTLE HELPER RUN</span></footer>
+      <footer className={s.sheetFooter}><span>שירות בקליק. גם כשמחכים לחיבור.</span><span dir="ltr">OFFLINE</span></footer>
     </section>
     <div hidden aria-hidden="true">{OBSTACLES.map((item) => <img key={item.src} src={item.src} alt="" />)}</div>
     <p className={s.announce} aria-live="polite">{phase === 'over' ? `המשחק הסתיים עם ${stats.score} נקודות. אפשר להתחיל סיבוב נוסף.` : phase === 'paused' ? 'המשחק בהשהיה.' : ''}</p>

@@ -414,9 +414,9 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 @media (prefers-reduced-motion: no-preference) {
   .type-picture { transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) ease; }
 
-  :where(a[href], button:enabled):focus-visible .type-picture,
+  :where(a[href], button:enabled):focus-visible:not([data-quiet-focus]) .type-picture,
   .dgroup:focus-visible > .dtile-ic .type-picture,
-  :where(.ticket:has(.ticket-open:focus-visible)) .type-picture {
+  :where(.ticket:has(.ticket-open:focus-visible:not([data-quiet-focus]))) .type-picture {
     transform: translateY(-2px) scale(1.06);
   }
 
@@ -461,20 +461,20 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 .ti-mv-arrow { transition: transform 320ms var(--ease-out); }
 .ti-mv-person { transition: transform 420ms var(--ti-spring) 80ms; }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-sw-arrow { transform: translateY(2px); }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-sw-bar { transform: scaleX(1); }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-pr-paper { transform: none; }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-pr-led { fill: #2FA85A; }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-em-mail { transform: rotate(-4deg); }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-em-flap { transform: scaleY(0); transition: transform 160ms ease-in; }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-em-flap-open { transform: none; transition: transform 200ms var(--ease-out) 150ms; }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-em-letter { transform: translateY(-6px); transition: transform 320ms var(--ti-spring) 280ms; }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-em-badge { transform: scale(1.18); }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-rn-line { stroke-dashoffset: 0; }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-rn-pen { transform: translate(-3px, -3px); }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-uo-plus { transform: rotate(90deg) scale(1.15); }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-mv-arrow { transform: translateX(2px); }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible) .ti-mv-person { transform: translateX(-2px); }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-sw-arrow { transform: translateY(2px); }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-sw-bar { transform: scaleX(1); }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-pr-paper { transform: none; }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-pr-led { fill: #2FA85A; }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-mail { transform: rotate(-4deg); }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-flap { transform: scaleY(0); transition: transform 160ms ease-in; }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-flap-open { transform: none; transition: transform 200ms var(--ease-out) 150ms; }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-letter { transform: translateY(-6px); transition: transform 320ms var(--ti-spring) 280ms; }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-badge { transform: scale(1.18); }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-rn-line { stroke-dashoffset: 0; }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-rn-pen { transform: translate(-3px, -3px); }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-uo-plus { transform: rotate(90deg) scale(1.15); }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-mv-arrow { transform: translateX(2px); }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-mv-person { transform: translateX(-2px); }
 }
 /* reduced motion: only the colour changes stay; nothing moves */
 @media (prefers-reduced-motion: reduce) {
@@ -681,3 +681,49 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 
 /* the browser-alerts switch in the user menu, between the details and "sign out" */
 .user-alerts { padding: 8px 10px; border-top: 1px solid var(--line-2); font-size: 13px; }
+
+/* Command palette (features/palette): opened from the keyboard many times a day, so it opens, closes and moves
+   between results with no motion at all. It sits high and grows downward, so typing never shifts the box. */
+.modal.instant, .scrim.instant { animation: none; }
+.modal.palette { width: min(640px, calc(100vw - 24px)); margin: 12vh auto auto; max-height: 76vh; scrollbar-gutter: auto; overflow: hidden; display: flex; flex-direction: column; }
+.modal.palette > header { padding: 14px 18px 4px; }
+.modal.palette > header h3 { font-size: 15px; color: var(--mute); font-weight: 600; }
+.modal.palette .mb { padding: 6px 12px 0; gap: 8px; min-height: 0; display: flex; flex-direction: column; }
+.modal .palette-input { width: 100%; max-width: none; }
+.modal .palette-input input { height: 44px; font-size: 16px; }
+.palette-list { overflow-y: auto; max-height: calc(76vh - 150px); padding-bottom: 6px; }
+.palette-group + .palette-group { margin-top: 6px; }
+.palette-head { padding: 8px 10px 4px; font-size: 12px; font-weight: 700; color: var(--mute); }
+.palette-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; }
+.palette-item[aria-selected="true"] { background: var(--accent-wash); }
+.palette-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--hover); color: var(--accent-mid); flex: none; }
+.palette-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.palette-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-foot { display: flex; gap: 16px; padding: 10px 18px 12px; border-top: 1px solid var(--line-2); }
+kbd {
+  display: inline-block; min-width: 18px; padding: 1px 5px; margin-inline: 1px; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 5px; background: var(--surface); color: var(--mute); font: 600 11px/1.4 var(--font); text-align: center; direction: ltr;
+}
+
+/* the "Ctrl K" hint in the top bar search: it opens the palette when clicked */
+.search .search-kbd { all: unset; position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); cursor: pointer; line-height: 1; }
+.search:focus-within .search-kbd { display: none; }
+.topbar .search input { padding-inline-end: 64px; }
+
+/* keyboard focus mark of the request lists (↑/↓, J/K): an outline, no transition, so it keeps up with a held key */
+.ticket.kbd-focus { outline: 2px solid var(--accent-mid); outline-offset: -2px; }
+
+/* saved views of the requests screen */
+.saved-views-bar { padding-block: 6px; }
+.saved-views { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.saved-views .view-pill[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent-soft); color: var(--accent); }
+.saved-views-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.saved-views-list li { display: flex; align-items: center; gap: 6px; padding: 6px 4px; border-bottom: 1px solid var(--line-2); }
+.saved-views-list li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* recently opened requests in the user menu */
+.user-recent { border-top: 1px solid var(--line-2); padding-top: 6px; margin-top: 2px; }
+.user-recent-head { padding: 2px 10px 4px; font-weight: 700; }
+.menu button.user-recent-item { font-weight: 400; }
+.user-recent-text { display: flex; flex-direction: column; min-width: 0; }
+.user-recent-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -26,6 +26,7 @@ import { STAGE_SHORT } from '@/lib/labels';
 import { CONTENT_FADE_MS, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { useSession } from '@/providers/SessionProvider';
+import { useTopicNcos } from './useTopicNcos';
 import { workflowFilterOptions, normalizeWorkflowFilters } from './workflow-filters';
 import { advancedCount, DEFAULT_FILTERS, parseFilters, SORTS, toApiParams, toSearchParams } from './filters';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
@@ -34,6 +35,10 @@ import { hasOwnRoute } from '@/lib/routeTypes';
 import { ListEnd } from '@/components/ui/ListEnd';
 import { useBookingPages } from '@/features/bookings/useBookingPages';
 import { useBulkActions } from '@/features/bookings/useBulkActions';
+import { SavedViews } from './SavedViews';
+import { hasOwnQueue } from '@/lib/nav';
+import { useListKeys } from '@/features/bookings/useListKeys';
+import { bookingKey } from '@/features/bookings/useBookingDrawer';
 
 const ASSIGNED_OPTIONS = [
   { value: '', label: 'כל הקריאות' },
@@ -83,6 +88,7 @@ export function RequestsScreen() {
   const { query, rows, total } = useBookingPages([...keys.bookingList(apiParams), 'infinite'], (page, signal) => bookingsApi.list({ ...apiParams, page }, signal));
   const filtersKey = JSON.stringify(apiParams);
   const bulk = useBulkActions(rows, filtersKey, { decideMany: action.decideMany });
+  const focusedKey = useListKeys(rows, filtersKey);
   const settled = !query.isPlaceholderData && query.data !== undefined;
 
   const card = useRef(null);
@@ -110,7 +116,7 @@ export function RequestsScreen() {
   const { hasNextPage, isFetchingNextPage } = query;
   useInfiniteScroll({ sentinel, scroller, query, ahead: LOAD_AHEAD_PX, remountKey: hasRows });
 
-  const handlers = useQuery({ queryKey: keys.handlers, queryFn: ({ signal }) => bookingsApi.handlers(signal), enabled: can('users.manage'), staleTime: 5 * 60_000 });
+  const ncos = useTopicNcos(can('users.manage'), filters.types, filters.handler);
 
   const overview = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), enabled: canAct, staleTime: 60_000 });
   const waiting = overview.data?.awaiting_me?.count;
@@ -118,7 +124,7 @@ export function RequestsScreen() {
   const views = [
     { id: 'all', label: 'הכל' },
     { id: 'open', label: 'פתוחות' },
-    ...(canAct ? [{ id: 'mine', label: 'ממתינות לי', count: waiting }] : []),
+    ...(hasOwnQueue(me) ? [{ id: 'mine', label: 'ממתינות לי', count: waiting }] : []),
     { id: 'overdue', label: 'חורגות מיעד' },
     { id: 'decide', label: 'דורשות הכרעה' },
   ];
@@ -165,6 +171,10 @@ export function RequestsScreen() {
           </div>
         </div>
 
+        <div className="toolbar saved-views-bar">
+          <SavedViews />
+        </div>
+
         <Reveal open={advancedOpen} className="adv-wrap" innerClassName="adv requests-filters">
           <Field label="תחום">
             <Select autoWidth className="input" value={filters.types} onChange={(event) => update({ types: event.target.value })} all="כל התחומים" options={managedTypes} />
@@ -180,9 +190,9 @@ export function RequestsScreen() {
               <Select autoWidth className="input" value={filters.assigned} onChange={(event) => update({ assigned: event.target.value })} options={ASSIGNED_OPTIONS} />
             </Field>
           ) : null}
-          {handlers.data?.length ? (
+          {ncos?.length ? (
             <Field label='מש"ק תחום'>
-              <Select autoWidth className="input" value={filters.handler} onChange={(event) => update({ handler: event.target.value })} all='כל משקי התחום' options={handlers.data} optionValue={(person) => person.uuid} optionLabel={(person) => person.full_name} />
+              <Select autoWidth className="input" value={filters.handler} onChange={(event) => update({ handler: event.target.value })} all='כל משקי התחום' options={ncos} optionValue={(person) => person.uuid} optionLabel={(person) => person.full_name} />
             </Field>
           ) : null}
           {me.is_super_admin ? (
@@ -219,7 +229,7 @@ export function RequestsScreen() {
             <div ref={scroller} className="queue-scroll">
               <div className="tickets" aria-busy={query.isFetching || undefined}>
                 {rows.map((row) => (
-                  <Ticket key={row.serial_number} booking={row} onAction={action.start} outcome={action.outcomes[row.serial_number]} showSelectedIdentity={false} select={bulk.select(row)} />
+                  <Ticket key={row.serial_number} booking={row} onAction={action.start} outcome={action.outcomes[row.serial_number]} showSelectedIdentity={false} select={bulk.select(row)} focused={focusedKey === bookingKey(row)} />
                 ))}
               </div>
               <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage}>{`הוצגו כל ${total} הקריאות.`}</ListEnd>

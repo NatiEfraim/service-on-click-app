@@ -12,6 +12,11 @@ export function isCommander(me) {
   return Boolean(me.is_admin || me.is_ict_admin || me.is_infosec_admin);
 }
 
+/** Who has a "waiting for me" list: the requests screen's mine tab and the palette's quick action. */
+export function hasOwnQueue(me) {
+  return canAct(me) || Boolean(me.is_handler_only);
+}
+
 export function can(me, capability) {
   return me.capabilities[capability] === true;
 }

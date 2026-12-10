@@ -12,6 +12,7 @@ import { APP_NAME } from '@/lib/config';
 import { useSession } from '@/providers/SessionProvider';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { PaletteHost } from '@/features/palette/PaletteHost';
 import { GlobalSearch } from './GlobalSearch';
 import { Logo } from './Logo';
 import { ManageMenu } from './ManageMenu';
@@ -109,6 +110,7 @@ export function TopBar() {
     </header>
     <ViewAsBanner onEdit={() => setChoosingView(true)} />
     {choosingView ? <ViewAsDialog onClose={() => setChoosingView(false)} /> : null}
+    <PaletteHost />
     </>
   );
 }

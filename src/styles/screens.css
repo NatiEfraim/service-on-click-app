@@ -1030,3 +1030,19 @@ tr[data-preview-row] > td > * { transition: opacity 200ms var(--ease-out); }
 }/* the bulk decision's countdown before the first send: the time left, then the way back */
 .bulk-countdown { flex: 1; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bulk-countdown b { color: var(--ink); }
+
+/* Request timeline: stages on one horizontal line (RouteViz StageTimeline). */
+.stage-line { list-style: none; margin: 16px 0 0; padding: 12px 0 4px; display: flex; overflow-x: auto; border-top: 1px solid var(--line-2); }
+.stage-step { flex: 1 1 0; min-width: 120px; position: relative; display: grid; gap: 2px; justify-items: center; text-align: center; padding: 18px 6px 0; font-size: 12px; cursor: default; }
+.stage-step::before { content: ""; position: absolute; top: 5px; inset-inline: 0; height: 2px; background: var(--accent); }
+.stage-step:first-child::before { inset-inline-start: 50%; }
+.stage-step:last-child::before { inset-inline-end: 50%; }
+.stage-dot { position: absolute; top: 0; inset-inline-start: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); z-index: 1; }
+.stage-step.current .stage-dot { background: var(--accent); }
+.stage-name { font-weight: 600; font-size: 13px; }
+.stage-meta { color: var(--mute); }
+.stage-took { font-variant-numeric: tabular-nums; font-weight: 600; }
+.stage-step.slow .stage-dot { border-color: var(--bad, #dc2626); }
+.stage-step.slow.current .stage-dot { background: var(--bad, #dc2626); }
+.stage-step.slow .stage-took { color: var(--bad, #dc2626); }
+

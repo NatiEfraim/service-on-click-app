@@ -1,13 +1,13 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useOutsideClose } from '@/components/ui/useOutsideClose';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { Icon } from '@/components/ui/Icon';
 import { StatusChip } from '@/components/ui/Chips';
-import { bookingsApi } from '@/lib/api/endpoints';
-import { keys } from '@/lib/api/keys';
+import { openPalette, PALETTE_SHORTCUT } from '@/features/palette/openPalette';
+import { useBookingSearch } from '@/features/bookings/useBookingSearch';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 
 export function GlobalSearch() {
@@ -24,30 +24,10 @@ export function GlobalSearch() {
     return () => window.clearTimeout(timer);
   }, [value]);
 
-  const results = useQuery({
-    queryKey: keys.bookingSearch(query),
-    queryFn: ({ signal }) => bookingsApi.list({ q: query, per_page: 6 }, signal),
-    enabled: query.length >= 2,
-  });
+  const results = useBookingSearch(query);
 
-  useEffect(() => {
-    const onKey = (event) => {
-      const target = event.target;
-      if (event.key === '/' && !target?.closest('input, textarea, select, [contenteditable]')) {
-        event.preventDefault();
-        input.current?.focus();
-      }
-    };
-    const onPointer = (event) => {
-      if (wrap.current && !wrap.current.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onPointer);
-    };
-  }, []);
+  // "/" and Ctrl+K open the command palette (PaletteHost); clicking outside closes this list
+  useOutsideClose(open, () => setOpen(false), [wrap]);
 
   const showAll = (q) => {
     setOpen(false);
@@ -87,6 +67,9 @@ export function GlobalSearch() {
           if (event.key === 'Enter' && value.trim()) showAll(value.trim());
         }}
       />
+      <button type="button" className="search-kbd" tabIndex={-1} aria-label={'חיפוש מהיר: ' + PALETTE_SHORTCUT} data-tip="חיפוש מהיר בכל המערכת" onClick={() => openPalette()}>
+        <kbd>{PALETTE_SHORTCUT}</kbd>
+      </button>
       {open && query.length >= 2 ? (
         <div className="search-results">
           {results.isPending ? (
