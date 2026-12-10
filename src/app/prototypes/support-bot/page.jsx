@@ -1,6 +1,6 @@
 import SupportDemo from './SupportDemo';
 
-export const metadata = { title: 'קליק · דוגמת עוזר תמיכה מובנה' };
+export const metadata = { title: 'קליקי · דוגמת עוזר תמיכה מובנה' };
 
 export default function Page() {
   return <SupportDemo />;
