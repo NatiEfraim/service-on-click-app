@@ -75,22 +75,9 @@ export const SHARED_BADGE = 'משותפת';
 export const SHARED_TIP = 'מחלקה משותפת עם האפליקציה - השם והמצב קבועים';
 export const SHARED_LOCKED = 'מחלקה משותפת עם האפליקציה: לא ניתן לשנות את שמה או להשבית אותה';
 export const HAS_USERS_LOCKED = 'יש להעביר את המשתמשים למחלקה אחרת לפני ההשבתה';
-export const APPLICATION_SYNC_HINT = 'המזהה והשם באפליקציה נשלחים לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
-export const DEPARTMENT_NAME_STAYS_HINT = 'שם המחלקה נשאר במערכת ואינו נשלח לאפליקציה. לאפליקציה נשלחים רק המזהה והשם באפליקציה.';
-export const DEPARTMENTS_HINT = 'כל המחלקות נשלחות לאפליקציה בקובץ היחידות והמחלקות לפי המזהה והשם שלהן באפליקציה; מחלקה מושבתת מסומנת בו כמחוקה';
-export const NO_APPLICATION_NAME = 'ללא שם באפליקציה';
-
-export const APPLICATION_ID_CONFIRM = {
-  title: 'לשנות את המזהה באפליקציה?',
-  body: 'האפליקציה מזהה את היחידה או המחלקה לפי המספר הזה. אחרי השינוי היא תופיע באפליקציה תחת המספר החדש, וכל המשתמשים שלה יישלחו מחדש בקובץ המשתמשים הבא. הרשומה שכבר קיימת באפליקציה תחת המספר הקודם לא תימחק.',
-  confirmLabel: 'שינוי המזהה',
-  cancelLabel: 'ביטול',
-  tone: 'danger',
-};
-
-// The effective id changes only when it differs once an empty input falls back to the row's own id.
-export const applicationIdChanged = (input, start, rowId) =>
-  (input.trim() || String(rowId)) !== (start.trim() || String(rowId));
+export const CODE_SYNC_HINT = 'הקוד נשלח לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
+export const NAME_CODE_SYNC_HINT = 'שם המחלקה והקוד שלה נשלחים לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
+export const DEPARTMENTS_HINT = 'מחלקה משותפת מוכרת לאפליקציה; כל המחלקות הפעילות נשלחות בקובץ היחידות והמחלקות';
 
 export const UNIT_BASE_LOCKED = 'יחידת מפקדת המחנה היא הבסיס של המערכת ולא ניתן למחוק אותה';
 export const UNIT_HAS_USERS_LOCKED = 'יש להעביר את המשתמשים ליחידה אחרת לפני המחיקה';

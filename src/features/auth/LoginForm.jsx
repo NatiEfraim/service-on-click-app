@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Countdown } from '@/components/ui/Countdown';
 import { Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { Logo } from '@/components/layout/Logo';
@@ -12,6 +13,7 @@ import { authApi } from '@/lib/api/endpoints';
 import { APP_NAME, DEV_LOGIN, LOGIN_URL } from '@/lib/config';
 import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
 import { safeNext } from '@/lib/safe-next';
+import { useCountdown } from '@/lib/useCountdown';
 import { useAdfsLogin } from './useAdfsLogin';
 
 export function LoginForm() {
@@ -20,11 +22,12 @@ export function LoginForm() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const { state: adfsState, error: adfsError } = useAdfsLogin(() => {
+  const { state: adfsState, error: adfsError, until: adfsUntil, retry: retryAdfs } = useAdfsLogin(() => {
     window.location.assign(safeNext(new URLSearchParams(window.location.search).get('next'), window.location.origin));
   });
+  const secondsLeft = useCountdown(adfsState === 'throttled' ? adfsUntil : null);
 
-  if (adfsState === 'signing-in' || (adfsState === 'waiting' && !DEV_LOGIN)) {
+  if (adfsState === 'signing-in' || (!DEV_LOGIN && (adfsState === 'checking' || adfsState === 'waiting'))) {
     return <StartupLoading />;
   }
 
@@ -89,8 +92,35 @@ export function LoginForm() {
         ) : (
           <div style={{ display: 'grid', gap: 14 }}>
             <h1>התחברות</h1>
+            {adfsState === 'throttled' && (
+              <>
+                <Countdown seconds={secondsLeft} />
+                <Notice tone="warn">היו יותר מדי ניסיונות התחברות בזמן קצר, והשרת ביקש להמתין. ההתחברות תתבצע אוטומטית בסוף הספירה - אין צורך לרענן את הדף.</Notice>
+              </>
+            )}
+            {adfsState === 'paused' && (
+              <Notice
+                tone="warn"
+                action={
+                  <Button size="sm" variant="primary" onClick={retryAdfs}>
+                    התחברות
+                  </Button>
+                }
+              >
+                החיבור הסתיים מיד לאחר ההתחברות, ולכן לא נשלחה התחברות נוספת באופן אוטומטי. ייתכן שהתחברתם ממקום אחר (לכל משתמש יש חיבור פעיל אחד).
+              </Notice>
+            )}
             {(adfsState === 'failed' || adfsError) && (
-              <Notice tone="warn">{adfsError || 'ההתחברות נכשלה. נסו שוב.'}</Notice>
+              <Notice
+                tone="warn"
+                action={
+                  <Button size="sm" onClick={retryAdfs}>
+                    נסו שוב
+                  </Button>
+                }
+              >
+                {adfsError || 'ההתחברות נכשלה. נסו שוב.'}
+              </Notice>
             )}
             {adfsState === 'off' && LOGIN_URL && (
               <>

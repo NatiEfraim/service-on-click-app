@@ -10,7 +10,7 @@ import { Chip, NeedsDecision, SourceTag, StatusChip } from '@/components/ui/Chip
 import { Notice } from '@/components/ui/Feedback';
 import { auditSentence } from '@/lib/audit-sentence';
 import { describeValues, uploadAttachments } from '@/lib/booking-values';
-import { fmtDateTime, fmtHours } from '@/lib/format';
+import { fmtDate, fmtDateTime, fmtHours } from '@/lib/format';
 import { targetHoursOr } from '@/lib/targets';
 import { actionTone, actionVariant, STAGE_SHORT } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
@@ -151,8 +151,8 @@ export function Body({ booking }) {
           <div className="body">
             <dl className="kv">
               <RequesterRows name={owner} personalId={booking.owner_personal_id} phone={booking.booking_owner?.phone} />
-              <dt>נפתחה</dt>
-              <dd>{fmtDateTime(booking.opened_at)}</dd>
+              <dt>נפתחה בתאריך</dt>
+              <dd>{fmtDate(booking.opened_at)}</dd>
               <dt>שינוי סטטוס אחרון</dt>
               <dd>
                 {fmtDateTime(booking.status_changed_at)} <SourceTag source={booking.status_source} />

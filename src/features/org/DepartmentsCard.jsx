@@ -89,7 +89,7 @@ export function DepartmentsCard({ unit }) {
               variant={department.is_active ? 'danger' : 'default'}
               loading={busyId === department.id}
               disabled={(change.isPending && busyId !== department.id) || department.is_shared || hasUsers}
-              data-tip={stateTip ?? (department.is_active ? 'השבתה והעברה לארכיון. המחלקה תוסר מקובץ היחידות בסנכרון הבא.' : undefined)}
+              data-tip={stateTip ?? (department.is_active ? 'השבתה והעברה לארכיון. המחלקה תסומן כמחוקה בקובץ היחידות בסנכרון הבא.' : undefined)}
               aria-label={`${department.is_active ? 'השבתת' : 'הפעלת'} המחלקה ${department.name}`}
               onClick={() => {
                 setActionError('');
