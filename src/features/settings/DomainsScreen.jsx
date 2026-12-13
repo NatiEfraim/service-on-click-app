@@ -1,17 +1,20 @@
 'use client';
 
+import Link from 'next/link';
 import { Select } from '@/components/ui/Select';
 import { useSearchParams } from 'next/navigation';
 
 import { EmptyState } from '@/components/ui/Feedback';
 import { PageHead } from '@/components/ui/PageHead';
+import { ORG_LABEL } from '@/lib/nav';
+import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { useSession } from '@/providers/SessionProvider';
 import './settings.css';
 import { DomainCard } from './DomainCard';
 import { DomainsOpenTotal } from './DomainsOpenTotal';
-import { commandedTypeIds } from '@/lib/nav';
-import { topicOf } from '@/lib/topicTypes';
+import { unitDepartments } from '@/lib/departments';
+import { domainTypeIds } from './domainTypes';
 
 export function DomainsScreen() {
   const search = useSearchParams();
@@ -20,12 +23,17 @@ export function DomainsScreen() {
 
   const requested = Number(search.get('unit'));
   const unitId = me.is_super_admin && catalog.units.some((unit) => unit.id === requested) ? requested : (me.user.unit_id ?? catalog.units[0]?.id ?? 0);
-  const ownIds = me.is_super_admin ? catalog.booking_types.map((type) => type.id) : [...new Set([...(me.route_owner_booking_types ?? []), ...commandedTypeIds(me)])];
-  const SYSTEM_RANK = { infosec: 1, ict: 2 };
-  const catalogAt = (id) => catalog.booking_types.findIndex((type) => type.id === id);
-  const typeIds = ownIds.toSorted((a, b) => (SYSTEM_RANK[topicOf(a)] ?? 0) - (SYSTEM_RANK[topicOf(b)] ?? 0) || catalogAt(a) - catalogAt(b));
+  const unit = catalog.units.find((row) => row.id === unitId) ?? null;
 
-  const setUnit = (id) => setParams({ unit: String(id) });
+  const departments = me.is_super_admin && SHOW_DEPARTMENTS ? unitDepartments(catalog, unitId) : [];
+  const requestedDepartment = Number(search.get('department'));
+  const department = departments.find((row) => row.id === requestedDepartment) ?? null;
+  const departmentId = department?.id ?? null;
+
+  const typeIds = domainTypeIds(me, catalog, unit, department);
+
+  const setUnit = (id) => setParams({ unit: String(id), department: null });
+  const setDepartment = (id) => setParams({ department: id ? String(id) : null });
 
   if (!unitId) return <EmptyState title="לא נמצאה יחידה" />;
 
@@ -34,21 +42,35 @@ export function DomainsScreen() {
       <PageHead hideTitle title="תחומי שירות" />
       {typeIds.length > 0 || me.is_super_admin ? (
         <div className="st-domains-toolbar">
-          {typeIds.length > 0 ? <DomainsOpenTotal unitId={unitId} typeIds={typeIds} /> : null}
+          {typeIds.length > 0 ? <DomainsOpenTotal unitId={unitId} departmentId={departmentId} typeIds={typeIds} /> : null}
           {me.is_super_admin ? (
-            <label className="st-unit">
-              יחידה
-              <Select className="input" value={unitId} onChange={(event) => setUnit(Number(event.target.value))} options={catalog.units} optionLabel={(unit) => unit.name} />
-            </label>
+            <>
+              <label className="st-unit">
+                יחידה
+                <Select className="input" value={unitId} onChange={(event) => setUnit(Number(event.target.value))} options={catalog.units} optionLabel={(row) => row.name} />
+              </label>
+              {departments.length ? (
+                <label className="st-unit">
+                  מחלקה
+                  <Select className="input" value={departmentId ?? ''} onChange={(event) => setDepartment(Number(event.target.value) || null)} all="כל היחידה" options={departments} optionLabel={(row) => row.name} />
+                </label>
+              ) : null}
+            </>
           ) : null}
         </div>
       ) : null}
       {typeIds.length === 0 ? (
-        <EmptyState title="אין תחומים בניהולך" />
+        me.is_super_admin ? (
+          <EmptyState title={department ? 'למחלקה זו לא שויכו סוגי קריאות' : 'ליחידה זו לא שויכו סוגי קריאות'}>
+            את סוגי הקריאות משייכים במסך <Link href="/manage/org">{ORG_LABEL}</Link>.
+          </EmptyState>
+        ) : (
+          <EmptyState title="אין תחומים בניהולך" />
+        )
       ) : (
         <div className="st-domains">
           {typeIds.map((id, index) => (
-            <DomainCard key={`${unitId}-${id}`} unitId={unitId} bookingTypeId={id} index={index} />
+            <DomainCard key={`${unitId}-${departmentId ?? 'all'}-${id}`} unitId={unitId} departmentId={departmentId} bookingTypeId={id} index={index} />
           ))}
         </div>
       )}

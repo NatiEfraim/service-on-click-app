@@ -22,7 +22,8 @@ import { useSmoothHeight } from '@/components/ui/SmoothSize';
 import { useStatusAction } from '@/features/bookings/useStatusAction';
 import { bookingsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-import { STAGE_SHORT } from '@/lib/labels';
+import { unitDepartments } from '@/lib/departments';
+import { SHOW_DEPARTMENTS, STAGE_SHORT } from '@/lib/labels';
 import { CONTENT_FADE_MS, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { useSession } from '@/providers/SessionProvider';
@@ -130,6 +131,7 @@ export function RequestsScreen() {
   ];
 
   const managedTypes = catalog.booking_types.filter((type) => me.managed_booking_types.includes(type.id));
+  const pickedUnitDepartments = me.is_super_admin && SHOW_DEPARTMENTS && filters.units && !filters.units.includes(',') ? unitDepartments(catalog, filters.units) : [];
   const filterOptions = workflowFilterOptions(me, catalog, filters.types);
   const actsOnRoutes = (me.route_booking_types ?? []).length > 0;
   const showAssigned = actsOnRoutes && (!filters.types || filters.types.split(',').some((id) => hasOwnRoute(id)));
@@ -197,7 +199,12 @@ export function RequestsScreen() {
           ) : null}
           {me.is_super_admin ? (
             <Field label="יחידה">
-              <Select autoWidth className="input" value={filters.units} onChange={(event) => update({ units: event.target.value })} all="כל היחידות" options={catalog.units} optionLabel={(unit) => unit.name} />
+              <Select autoWidth className="input" value={filters.units} onChange={(event) => update({ units: event.target.value, departments: '' })} all="כל היחידות" options={catalog.units} optionLabel={(unit) => unit.name} />
+            </Field>
+          ) : null}
+          {pickedUnitDepartments.length ? (
+            <Field label="מחלקה">
+              <Select autoWidth className="input" value={filters.departments} onChange={(event) => update({ departments: event.target.value })} all="כל המחלקות" options={pickedUnitDepartments} optionLabel={(department) => department.name} />
             </Field>
           ) : null}
           <Field as="div" label="תאריך פתיחה">

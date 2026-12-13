@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { http } from './client';
-import { authApi, peopleApi } from './endpoints';
+import { authApi, peopleApi, settingsApi } from './endpoints';
 
 async function sentBy(call) {
   let sent = null;
@@ -16,6 +16,28 @@ async function sentBy(call) {
   }
   return sent;
 }
+
+async function askedFor(call) {
+  let asked = null;
+  const adapter = http.defaults.adapter;
+  http.defaults.adapter = async (config) => {
+    asked = { method: config.method, url: config.url, params: config.params };
+    return { data: { data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  try {
+    await call();
+  } finally {
+    http.defaults.adapter = adapter;
+  }
+  return asked;
+}
+
+describe('settingsApi.get', () => {
+  it('asks for the unit\'s card as before, and for one department\'s card with department_id', async () => {
+    expect(await askedFor(() => settingsApi.get(1, 8))).toEqual({ method: 'get', url: '/bookings-approver-management/settings/1/8', params: undefined });
+    expect(await askedFor(() => settingsApi.get(1, 8, undefined, 2))).toEqual({ method: 'get', url: '/bookings-approver-management/settings/1/8', params: { department_id: 2 } });
+  });
+});
 
 describe('authApi', () => {
   it('logs in locally with the personal number only', async () => {

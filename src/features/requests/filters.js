@@ -5,6 +5,7 @@ export const DEFAULT_FILTERS = {
   stage: '',
   statuses: '',
   units: '',
+  departments: '',
   handler: '',
   assigned: '',
   from: '',
@@ -26,7 +27,7 @@ export const SORTS = [
 
 const VIEWS = ['open', 'mine', 'overdue', 'decide', 'all'];
 const SORT_KEYS = SORTS.map((s) => s.sort);
-const TEXT_KEYS = ['q', 'types', 'stage', 'statuses', 'units', 'handler', 'assigned', 'from', 'to', 'ids'];
+const TEXT_KEYS = ['q', 'types', 'stage', 'statuses', 'units', 'departments', 'handler', 'assigned', 'from', 'to', 'ids'];
 
 export function parseFilters(params) {
   const filters = { ...DEFAULT_FILTERS };
@@ -67,6 +68,7 @@ export function toApiParams(filters, perPage = 25) {
     stage: filters.stage === 'topic_handler' ? 'vice_approver,approver' : filters.stage,
     statuses: filters.statuses,
     units: filters.units,
+    departments: filters.departments,
     handler: filters.handler,
     assigned_to: filters.assigned,
     from: filters.from,
@@ -84,7 +86,7 @@ export function toApiParams(filters, perPage = 25) {
 }
 
 export function advancedCount(filters) {
-  return (['types', 'stage', 'statuses', 'units', 'from', 'to', 'handler', 'assigned']).filter((key) => filters[key]).length;
+  return (['types', 'stage', 'statuses', 'units', 'departments', 'from', 'to', 'handler', 'assigned']).filter((key) => filters[key]).length;
 }
 
 export function legacyQueueTarget(search = {}) {

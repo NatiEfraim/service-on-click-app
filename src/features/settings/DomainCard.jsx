@@ -30,9 +30,9 @@ function ShortNames({ names }) {
   );
 }
 
-export function DomainCard({ unitId, bookingTypeId, index }) {
+export function DomainCard({ unitId, departmentId = null, bookingTypeId, index }) {
   const { catalog, typeName, me } = useSession();
-  const query = useSettingsQuery(unitId, bookingTypeId);
+  const query = useSettingsQuery(unitId, bookingTypeId, true, departmentId);
   const name = typeName(bookingTypeId);
   const administersChoices = me.is_super_admin
     || ['admin_', 'admin_ict_', 'infosec_officer_'].some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`));
@@ -63,7 +63,7 @@ export function DomainCard({ unitId, bookingTypeId, index }) {
                 ניהול בחירות
               </Link>
             ) : null}
-            <Link className="btn sm ghost" href={`/requests?view=open&types=${bookingTypeId}${me.is_super_admin ? `&units=${unitId}` : ''}`}>
+            <Link className="btn sm ghost" href={`/requests?view=open&types=${bookingTypeId}${me.is_super_admin ? `&units=${unitId}` : ''}${departmentId ? `&departments=${departmentId}` : ''}`}>
               {query.data.open_count} פתוחות
             </Link>
           </span>

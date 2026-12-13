@@ -7,16 +7,16 @@ import { keys } from '@/lib/api/keys';
 
 export const SETTINGS_STALE_MS = 60_000;
 
-export function settingsQueryOptions(unitId, bookingTypeId) {
+export function settingsQueryOptions(unitId, bookingTypeId, departmentId = null) {
   return {
-    queryKey: keys.settings(unitId, bookingTypeId),
-    queryFn: ({ signal }) => settingsApi.get(unitId, bookingTypeId, signal),
+    queryKey: keys.settings(unitId, bookingTypeId, departmentId),
+    queryFn: ({ signal }) => settingsApi.get(unitId, bookingTypeId, signal, departmentId),
     staleTime: SETTINGS_STALE_MS,
   };
 }
 
-export function useSettingsQuery(unitId, bookingTypeId, enabled = true) {
-  return useQuery({ ...settingsQueryOptions(unitId, bookingTypeId), enabled });
+export function useSettingsQuery(unitId, bookingTypeId, enabled = true, departmentId = null) {
+  return useQuery({ ...settingsQueryOptions(unitId, bookingTypeId, departmentId), enabled });
 }
 
 export async function reloadSettings(client, unitId, bookingTypeId) {

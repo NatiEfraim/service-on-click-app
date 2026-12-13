@@ -58,7 +58,7 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
     if (!forDepartment && removed.length) {
       const ok = await confirm({
         title: 'להסיר סוגי קריאות מהיחידה?',
-        body: `אנשי היחידה לא יוכלו לפתוח יותר קריאות מסוג זה (${removed.map((row) => row.display_name || row.name).join(', ')}).`,
+        body: `אנשי היחידה לא יוכלו לפתוח יותר קריאות מסוג זה (${removed.map((row) => row.display_name || row.name).join(', ')}), והסוג יוסר גם מכל המחלקות של היחידה.`,
         confirmLabel: 'הסרה ושמירה',
         cancelLabel: 'ביטול',
         tone: 'danger',
@@ -81,8 +81,8 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
       <div className="org-dialog">
         <p className="small muted" style={{ margin: 0 }}>
           {forDepartment
-            ? 'שיוך תצוגתי - אינו מגביל עדיין את אנשי המחלקה. לבחירה עומדים רק הסוגים המשויכים ליחידה.'
-            : 'השיוך קובע אילו סוגי קריאות אנשי היחידה יכולים לפתוח בפורטל, והוא חל מיד עם השמירה.'}
+            ? 'לבחירה עומדים רק הסוגים המשויכים ליחידה. סוגי מפקדת המחנה שמשויכים למחלקה נשלחים לאפליקציה, ושם אנשי המחלקה יראו רק אותם. בפורטל השיוך עדיין אינו מגביל את אנשי המחלקה.'
+            : 'השיוך קובע אילו סוגי קריאות אנשי היחידה יכולים לפתוח בפורטל, והוא חל מיד עם השמירה. סוג שנוסף ליחידה נוסף גם לכל המחלקות שלה, וסוג שהוסר ממנה מוסר גם מהן. סוגי מפקדת המחנה נשלחים גם לאפליקציה.'}
         </p>
         {query.isPending ? (
           <Loading rows={4} />
