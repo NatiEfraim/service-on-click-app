@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dmyToIso, fmtAgo, fmtHours, fmtLongHours, initials, parseServerDate, toDayString } from './format';
+import { dmyToIso, fmtAgo, fmtDate, fmtHours, fmtLongHours, initials, parseServerDate, toDayString } from './format';
 
 describe('parseServerDate', () => {
   it('reads the audit log timestamp (no zone) as UTC, not local time', () => {
@@ -15,6 +15,21 @@ describe('parseServerDate', () => {
   it('treats a bare date as a calendar day in local time', () => {
     const day = parseServerDate('2026-12-05');
     expect([day.getFullYear(), day.getMonth() + 1, day.getDate(), day.getHours()]).toEqual([2026, 12, 5, 0]);
+  });
+
+  it('reads the day/month/year the server sends for my bookings, day first', () => {
+    const day = parseServerDate('05/12/2026');
+    expect([day.getFullYear(), day.getMonth() + 1, day.getDate(), day.getHours()]).toEqual([2026, 12, 5, 0]);
+  });
+});
+
+describe('fmtDate', () => {
+  it('writes DD/MM/YY whatever shape the server sent', () => {
+    expect(fmtDate('2026-12-13T07:19:00.000000Z')).toBe('13/12/26');
+    expect(fmtDate('13/12/2026')).toBe('13/12/26');
+    expect(fmtDate('05/12/2026')).toBe('05/12/26');
+    expect(fmtDate('2026-12-05')).toBe('05/12/26');
+    expect(fmtDate(null)).toBe('—');
   });
 });
 

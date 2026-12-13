@@ -10,7 +10,6 @@ const STATION_ROLES = {
   vice_approver: ['vice_approver'],
   approver: ['approver'],
   barber: ['approver'],
-  realization: ['approver'],
 };
 
 export function peopleWithRoles(managers, roles) {
