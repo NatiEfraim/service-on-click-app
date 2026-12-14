@@ -6,7 +6,7 @@ import { DatePicker } from '@/components/ui/DateRangePicker';
 import { FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
-import { editableInitialValue } from '@/lib/booking-values';
+import { editableInitialValue, orderTimeFields } from '@/lib/booking-values';
 import { toApiError } from '@/lib/api/client';
 import { bookingsApi } from '@/lib/api/endpoints';
 import { invalidateWork } from '@/lib/api/keys';
@@ -71,7 +71,7 @@ export function EditValuesDialog({ booking, onClose }) {
       <p className="muted" style={{ margin: 0 }}>
         ניתן לעדכן שדות תאריך ושעה עד האישור הסופי. העדכון נשלח גם לאפליקציה.
       </p>
-      {booking.editable_fields.map((field) =>
+      {orderTimeFields(booking.editable_fields).map((field) =>
         field.field_type_id === FIELD_TYPE_TIME ? (
           <label key={field.form_field_id} className="field">
             <span>{field.field_display_name}</span>
