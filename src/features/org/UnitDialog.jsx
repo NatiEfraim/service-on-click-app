@@ -67,7 +67,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
       delete unitErrors.name;
       if (!chosen) unitErrors.vatican_id = 'יש לבחור יחידה מתוך רשימת Vatican';
     }
-    const found = { ...unitErrors, ...validateApplicationFields({ nameEn, applicationName: '', applicationId }) };
+    const found = { ...unitErrors, ...validateApplicationFields({ nameEn, applicationName: '', applicationId, rowId: unit?.id }) };
     setErrors(found);
     if (Object.keys(found).length) return;
     if (unit && applicationIdChanged(applicationId, start.applicationId, unit.id) && !(await confirm(APPLICATION_ID_CONFIRM))) return;

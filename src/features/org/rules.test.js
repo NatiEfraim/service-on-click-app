@@ -3,6 +3,7 @@ import {
   applicationIdChanged,
   cleanCode,
   APPLICATION_ID_ERROR,
+  APPLICATION_ID_NO_DEFAULT_HINT,
   APPLICATION_NAME_ERROR,
   cleanApplicationId,
   cleanApplicationName,
@@ -13,6 +14,7 @@ import {
   NAME_EN_ERROR,
   NAME_LENGTH_ERROR,
   nameError,
+  rowIdIsDefault,
   validateDepartment,
   validateApplicationFields,
   validateUnit,
@@ -92,7 +94,7 @@ describe('validateApplicationFields', () => {
     expect(validateApplicationFields({ nameEn: '', applicationName: '', applicationId: '' })).toEqual({});
     expect(validateApplicationFields({ nameEn: 'North Wing 2.0', applicationName: 'לוגיסטיקה LOG_1-A', applicationId: '901' })).toEqual({});
     expect(validateApplicationFields({ applicationName: 'חט"ל / מטה' })).toEqual({});
-    expect(validateApplicationFields({ applicationId: '999999999' })).toEqual({});
+    expect(validateApplicationFields({ applicationId: '9999' })).toEqual({});
   });
 
   it('refuses a bad English name (characters or over 100)', () => {
@@ -105,11 +107,31 @@ describe('validateApplicationFields', () => {
     expect(validateApplicationFields({ applicationName: 'a'.repeat(41) }).application_name).toBe(APPLICATION_NAME_ERROR);
   });
 
-  it('wants a positive number of at most nine digits for application_id', () => {
+  it('wants a whole number from 1 to 9999 for application_id', () => {
+    expect(validateApplicationFields({ applicationId: '1' })).toEqual({});
+    expect(validateApplicationFields({ applicationId: '9999' })).toEqual({});
+    expect(validateApplicationFields({ applicationId: 9999 })).toEqual({});
     expect(validateApplicationFields({ applicationId: '0' }).application_id).toBe(APPLICATION_ID_ERROR);
     expect(validateApplicationFields({ applicationId: '-5' }).application_id).toBe(APPLICATION_ID_ERROR);
     expect(validateApplicationFields({ applicationId: '12a' }).application_id).toBe(APPLICATION_ID_ERROR);
-    expect(validateApplicationFields({ applicationId: '1000000000' }).application_id).toBe(APPLICATION_ID_ERROR);
+    expect(validateApplicationFields({ applicationId: '1.5' }).application_id).toBe(APPLICATION_ID_ERROR);
+    expect(validateApplicationFields({ applicationId: '10000' }).application_id).toBe(APPLICATION_ID_ERROR);
+    expect(validateApplicationFields({ applicationId: '999999999' }).application_id).toBe(APPLICATION_ID_ERROR);
+    expect(APPLICATION_ID_ERROR).toBe('המזהה באפליקציה חייב להיות מספר שלם בין 1 ל-9999');
+  });
+
+  it('refuses a leading zero, as the server does', () => {
+    expect(validateApplicationFields({ applicationId: '0009' }).application_id).toBe(APPLICATION_ID_ERROR);
+  });
+
+  it('takes an empty application id as the row id only while that id is in range', () => {
+    expect(validateApplicationFields({ applicationId: '', rowId: 12 })).toEqual({});
+    expect(validateApplicationFields({ applicationId: '', rowId: 9999 })).toEqual({});
+    expect(validateApplicationFields({ applicationId: ' ', rowId: 12000 }).application_id).toBe(APPLICATION_ID_ERROR);
+    expect(validateApplicationFields({ applicationId: '', rowId: 12000 }).application_id).toBe(APPLICATION_ID_ERROR);
+    expect(validateApplicationFields({ applicationId: '5', rowId: 12000 })).toEqual({});
+    expect(validateApplicationFields({ applicationId: '' })).toEqual({});
+    expect(validateApplicationFields({ applicationId: '', rowId: undefined })).toEqual({});
   });
 
   it('reports every problem at once, under the keys the server uses', () => {
@@ -122,7 +144,29 @@ describe('the export-field input cleaners', () => {
   it('keep only what the server accepts, at the length it accepts', () => {
     expect(cleanNameEn('North Wing 2.0!@')).toBe('North Wing 2.0');
     expect(cleanApplicationName('לוג 1*' + 'a'.repeat(50))).toBe(('לוג 1' + 'a'.repeat(50)).slice(0, 40));
-    expect(cleanApplicationId('12a34567890')).toBe('123456789');
+    expect(cleanApplicationId('12a34567890')).toBe('1234');
+  });
+
+  it('drop the leading zeros of an application id but keep a lone 0 for the range error', () => {
+    expect(cleanApplicationId('0009')).toBe('9');
+    expect(cleanApplicationId('05')).toBe('5');
+    expect(cleanApplicationId('000012345')).toBe('1234');
+    expect(cleanApplicationId('0')).toBe('0');
+    expect(cleanApplicationId('00')).toBe('0');
+    expect(cleanApplicationId('10')).toBe('10');
+    expect(cleanApplicationId('')).toBe('');
+  });
+});
+
+describe('rowIdIsDefault', () => {
+  it('lets the row id stand in for an empty input only while it is a valid application id', () => {
+    expect(rowIdIsDefault(undefined)).toBe(true);
+    expect(rowIdIsDefault(null)).toBe(true);
+    expect(rowIdIsDefault(1)).toBe(true);
+    expect(rowIdIsDefault(9999)).toBe(true);
+    expect(rowIdIsDefault(10000)).toBe(false);
+    expect(rowIdIsDefault(12000)).toBe(false);
+    expect(APPLICATION_ID_NO_DEFAULT_HINT).toBe('המזהה של היחידה גבוה מ-9999, לכן יש להזין מזהה באפליקציה בין 1 ל-9999');
   });
 });
 
