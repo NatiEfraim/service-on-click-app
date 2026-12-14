@@ -231,3 +231,112 @@ select.input.smooth-select { box-sizing: border-box; }
 /* The selected label must not consume the icon's space while width animates. */
 select.input.smooth-select::picker-icon { margin-inline-start: auto; }
 select.input.requests-sort-select { font-size: 14px; gap: 10px; }
+/* SearchSelect (components/ui/SearchSelect.jsx): a long list with a search box inside its popup.
+   The button copies the native select look above; the popup copies ::picker(select). */
+.search-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding-block: 8px;
+  padding-inline: 14px 8px;
+  border-color: color-mix(in srgb, var(--accent) 20%, var(--line));
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  box-shadow: 0 2px 3px rgb(61 49 74 / 3%), inset 0 1px 0 rgb(255 255 255 / 90%);
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.search-select:hover:not(:disabled) { border-color: var(--accent-mid); background: var(--surface-2); }
+.search-select:focus-visible { outline: 2px solid var(--accent-teal); outline-offset: 3px; border-color: var(--accent); }
+.search-select:disabled { cursor: not-allowed; opacity: .65; box-shadow: none; }
+.search-select[aria-invalid="true"] { border-color: var(--bad); }
+.search-select[aria-expanded="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash), 0 4px 12px rgb(61 49 74 / 9%);
+}
+.search-select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-select-value.muted { color: var(--mute); font-weight: 500; }
+.search-select-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 7px;
+  background: var(--accent-wash);
+  color: var(--accent-mid);
+  font-size: 12px;
+  transition: rotate 220ms ease, background-color 160ms ease, color 160ms ease;
+}
+.search-select[aria-expanded="true"] .search-select-icon { rotate: 180deg; background: var(--accent); color: white; }
+
+.search-select-pop {
+  /* top / left / width are set by SearchSelect from the button rectangle. */
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent-mid) 25%, var(--line));
+  border-radius: 15px;
+  background: linear-gradient(155deg, #fff 65%, var(--surface-2));
+  box-shadow: 0 20px 48px -12px rgb(43 36 51 / 28%), 0 4px 12px rgb(43 36 51 / 7%);
+  color: var(--ink);
+  direction: rtl;
+}
+.search-select-pop:popover-open { display: grid; gap: 6px; }
+/* fades and drops in like the native select's list, and fades out on close (MENU_EXIT_MS in SearchSelect.jsx) */
+.search-select-pop {
+  opacity: 0;
+  translate: 0 -4px;
+  transition: opacity 150ms ease, translate 150ms var(--ease-out), display 150ms allow-discrete, overlay 150ms allow-discrete;
+}
+.search-select-pop:popover-open { opacity: 1; translate: 0 0; }
+@starting-style {
+  .search-select-pop:popover-open { opacity: 0; translate: 0 -4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-select-pop { transition: none; translate: none; }
+}
+/* Until SearchSelect has placed it under its button (one frame), the open list stays invisible. */
+.search-select-pop:not([data-placed]) { visibility: hidden; }
+.search.search-select-search { width: 100%; max-width: none; }
+.search-select-list {
+  display: grid;
+  gap: 2px;
+  max-block-size: min(300px, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-soft) transparent;
+}
+.search-select-option {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 38px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+.search-select-option.is-active { background: var(--surface-2); color: var(--ink); }
+.search-select-option[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 650;
+}
+.search-select-empty { margin: 0; padding: 14px 12px; color: var(--ink-2); font-size: 14px; text-align: center; }

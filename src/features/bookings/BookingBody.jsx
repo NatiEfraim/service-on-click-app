@@ -5,6 +5,7 @@ import { RequesterRows } from '@/components/booking/RequesterRows';
 import { DepartmentChip } from '@/components/booking/DepartmentChip';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { Rail, StageTimeline } from '@/components/booking/RouteViz';
+import { actorOf } from './stageTimes';
 import { Button } from '@/components/ui/Button';
 import { Chip, NeedsDecision, SourceTag, StatusChip } from '@/components/ui/Chips';
 import { Notice } from '@/components/ui/Feedback';
@@ -51,10 +52,6 @@ function FadingTag({ value, children }) {
       {value != null && <span key={value} className="booking-tag-in">{children}</span>}
     </span>
   );
-}
-
-function actorOf(entry) {
-  return entry.actor_name || entry.actor_id || (entry.source === 'system' ? 'המערכת' : '');
 }
 
 export function Body({ booking }) {

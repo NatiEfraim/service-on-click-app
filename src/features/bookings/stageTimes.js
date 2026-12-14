@@ -9,7 +9,8 @@ export const SLOW_STAGE_HOURS = DEFAULT_TARGET_HOURS;
 
 export const isSlowStage = (hours, limit = SLOW_STAGE_HOURS) => Number.isFinite(hours) && hours > limit;
 
-const actorOf = (entry) => entry.actor_name || entry.actor_id || (entry.source === 'system' ? 'המערכת' : '');
+// Who did it: a name, or 'המערכת'. Never the internal user id in place of a missing name ('' = unknown).
+export const actorOf = (entry) => entry.actor_name || (entry.source === 'system' ? 'המערכת' : '');
 
 /**
  * Turns the status history (oldest first, as booking.history comes) into stages: each status held from its

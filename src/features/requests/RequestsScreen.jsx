@@ -119,7 +119,7 @@ export function RequestsScreen() {
 
   const ncos = useTopicNcos(can('users.manage'), filters.types, filters.handler);
 
-  const overview = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), enabled: canAct, staleTime: 60_000 });
+  const overview = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), enabled: canAct || hasOwnQueue(me), staleTime: 60_000 });
   const waiting = overview.data?.awaiting_me?.count;
 
   const views = [
