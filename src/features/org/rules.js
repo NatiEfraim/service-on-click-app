@@ -76,7 +76,7 @@ export const SHARED_TIP = 'מחלקה משותפת עם האפליקציה - ה�
 export const SHARED_LOCKED = 'מחלקה משותפת עם האפליקציה: לא ניתן לשנות את שמה או להשבית אותה';
 export const HAS_USERS_LOCKED = 'יש להעביר את המשתמשים למחלקה אחרת לפני ההשבתה';
 export const APPLICATION_SYNC_HINT = 'המזהה והשם באפליקציה נשלחים לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
-export const DEPARTMENT_NAME_STAYS_HINT = 'שם המחלקה נשאר במערכת ואינו נשלח לאפליקציה. לאפליקציה נשלחים רק המזהה והשם באפליקציה.';
+export const DEPARTMENT_NAME_STAYS_HINT = 'לאפליקציה נשלחים שם המחלקה והמזהה באפליקציה.';
 export const DEPARTMENTS_HINT = 'כל המחלקות נשלחות לאפליקציה בקובץ היחידות והמחלקות לפי המזהה והשם שלהן באפליקציה; מחלקה מושבתת מסומנת בו כמחוקה';
 export const NO_APPLICATION_NAME = 'ללא שם באפליקציה';
 

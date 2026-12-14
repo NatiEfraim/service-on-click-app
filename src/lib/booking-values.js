@@ -75,9 +75,26 @@ function plainText(value) {
   return EMPTY;
 }
 
+// start date, start time, end date, end time: whatever order the form keeps them in, they are shown in this one
+function timeRank(node) {
+  const label = String(node?.field_display_name || node?.field_name || '');
+  const half = label.includes('התחלה') ? 0 : label.includes('סיום') ? 2 : null;
+  const part = label.includes('תאריך') ? 0 : /שע(ה|ת)/.test(label) ? 1 : null;
+  return half === null || part === null ? null : half + part;
+}
+
+export function orderTimeFields(nodes) {
+  const list = [...(nodes ?? [])];
+  const slots = list.map((node, index) => [index, timeRank(node)]).filter(([, rank]) => rank !== null);
+  const sorted = slots.map(([index, rank]) => [list[index], rank]).sort((a, b) => a[1] - b[1]);
+  const out = [...list];
+  slots.forEach(([index], at) => (out[index] = sorted[at][0]));
+  return out;
+}
+
 export function describeValues(nodes, depth = 0) {
   const lines = [];
-  for (const node of nodes ?? []) {
+  for (const node of orderTimeFields(nodes)) {
     if (isUploadNode(node)) continue;
     const label = node.field_display_name || node.field_name;
     const children = Array.isArray(node.form_fields) ? node.form_fields : null;

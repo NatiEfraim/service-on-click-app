@@ -10,7 +10,7 @@ export const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
 
 export const EASE_BACK = 'cubic-bezier(.34, 1.56, .64, 1)';
 
-export const DIALOG_EXIT_MS = 150;
+export const DIALOG_EXIT_MS = 180;
 
 export const EASE_DRAWER = 'cubic-bezier(0.32, 0.72, 0, 1)';
 export const DRAWER_EXIT_MS = 240;

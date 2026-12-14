@@ -171,3 +171,13 @@ describe('uploadAttachments', () => {
     ]);
   });
 });
+
+import { orderTimeFields } from './booking-values';
+
+describe('orderTimeFields', () => {
+  it('shows start date, start time, end date, end time and leaves other fields in place', () => {
+    const names = ['יעד', 'תאריך סיום', 'שעת סיום', 'תאריך התחלה', 'שעת התחלה', 'הערות'];
+    const nodes = names.map((field_display_name) => ({ field_display_name }));
+    expect(orderTimeFields(nodes).map((node) => node.field_display_name)).toEqual(['יעד', 'תאריך התחלה', 'שעת התחלה', 'תאריך סיום', 'שעת סיום', 'הערות']);
+  });
+});

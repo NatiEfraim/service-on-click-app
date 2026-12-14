@@ -230,10 +230,10 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
   position: fixed; z-index: 71; inset: 0; margin: auto; height: fit-content; width: min(560px, calc(100vw - 24px)); max-height: 88vh; overflow-y: auto;
   /* the bar's room is kept even before it shows, so the content does not jump narrower when a group opens and it appears */
   scrollbar-gutter: stable;
-  background: var(--surface); border-radius: var(--r); box-shadow: 0 24px 60px rgba(43, 36, 51, .25); animation: modal-in 200ms var(--ease-out);
+  background: var(--surface); border-radius: var(--r); box-shadow: 0 24px 60px rgba(43, 36, 51, .25); animation: modal-in 260ms var(--ease-out);
 }
-/* opens the way it closes: a slight scale with the fade (the transform keeps the centring) */
-@keyframes modal-in { from { opacity: 0; scale: 0.97; } }
+/* opens the way it closes: a fade with a short rise, no scale (a scale reads as the dialog growing and jumping) */
+@keyframes modal-in { from { opacity: 0; translate: 0 8px; } }
 .modal.wide { width: min(840px, calc(100vw - 24px)); }
 .modal header { padding: 20px 22px 6px; }
 .modal header h3 { margin: 0; font-size: 20px; font-weight: 700; }

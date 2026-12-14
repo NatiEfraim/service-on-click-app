@@ -54,6 +54,7 @@ const OTHERS = [
 describe('validateUnit', () => {
   it('accepts a new letter and name', () => {
     expect(validateUnit({ code: 'T', name: 'בדיקה' }, OTHERS)).toEqual({});
+    expect(validateUnit({ code: 't', name: 'בדיקה' }, OTHERS)).toEqual({});
     expect(validateUnit({ code: 'tx', name: 'בדיקה' }, OTHERS)).toEqual({});
   });
 
