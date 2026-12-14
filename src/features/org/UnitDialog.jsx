@@ -42,7 +42,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
   const [formError, setFormError] = useState('');
 
   const mutation = useSaveMutation({
-    mutationFn: (input) => (unit ? orgApi.updateUnit(unit.id, { ...input, code: unit.code }) : orgApi.createUnit(input)),
+    mutationFn: (input) => (unit ? orgApi.updateUnit(unit.id, input) : orgApi.createUnit(input)),
     success: (result) => result.message || 'היחידה נשמרה.',
     reload: afterChange,
     onSaved: (result) => {
@@ -89,7 +89,6 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
               style={{ textAlign: 'start' }}
               value={code}
               maxLength={CODE_MAX}
-              readOnly={unit !== null}
               autoComplete="off"
               {...a11y('code')}
               onChange={(event) => setCode(cleanCode(event.target.value))}
@@ -144,7 +143,9 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
           </Field>
         </div>
         <p className="small muted" style={{ margin: 0 }}>
-          {unit ? 'שם היחידה נשאר במערכת הפנימית, והאות אינה ניתנת לשינוי. האפליקציה מזהה את היחידה לפי המזהה באפליקציה ומציגה את השם באפליקציה.' : 'לאפליקציה יישלחו רק המזהה והשם באפליקציה - כברירת מחדל מזהה היחידה והאות שלה. שם היחידה נשאר כאן, והאות אינה ניתנת לשינוי אחרי היצירה.'}
+          {unit
+            ? 'האות ושם היחידה הם של המערכת הפנימית ואפשר לשנות את שניהם. האפליקציה מזהה את היחידה לפי המזהה באפליקציה ומציגה את השם באפליקציה; כל עוד לא הוגדר לה שם באפליקציה, היא מוצגת שם באות של היחידה.'
+            : 'לאפליקציה יישלחו רק המזהה והשם באפליקציה - כברירת מחדל מזהה היחידה והאות שלה. האות ושם היחידה נשארים כאן.'}
         </p>
         <p className="small muted" style={{ margin: 0 }}>{APPLICATION_SYNC_HINT}</p>
         <FormError>{formError}</FormError>

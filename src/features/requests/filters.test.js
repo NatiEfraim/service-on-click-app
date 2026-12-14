@@ -13,6 +13,14 @@ describe('parseFilters', () => {
     expect(filters).toMatchObject({ view: 'overdue', types: '3', stage: 'approver', page: 2 });
   });
 
+  it('reads the department a service-areas card links with, and sends it to the list as given', () => {
+    const filters = parse('view=open&types=8&units=1&departments=2');
+    expect(filters).toMatchObject({ types: '8', units: '1', departments: '2' });
+    expect(toApiParams(filters)).toMatchObject({ types: '8', units: '1', departments: '2', open_only: true });
+    expect(advancedCount(filters)).toBe(3);
+    expect(parse(toSearchParams(filters).toString())).toEqual(filters);
+  });
+
   it('ignores anything unknown or malformed instead of breaking the screen', () => {
     const filters = parse('view=nonsense&sort=drop_table&dir=sideways&page=-4');
     expect(filters.view).toBe('open');

@@ -32,8 +32,8 @@ describe('peopleWithRoles', () => {
 describe('stationsForType', () => {
   it('gives the plain route to a type without a barber or a control officer', () => {
     const stations = stationsForType(1, catalog, managers);
-    expect(stations.map((s) => s.id)).toEqual(['vice_approver', 'approver', 'realization']);
-    expect(stations.map((s) => s.people)).toEqual([['גיל'], ['דנה', 'נעם'], ['דנה', 'נעם']]);
+    expect(stations.map((s) => s.id)).toEqual(['vice_approver', 'approver']);
+    expect(stations.map((s) => s.people)).toEqual([['גיל'], ['דנה', 'נעם']]);
   });
 
   it('gives the barber type only the barber step, held by the approver', () => {
@@ -44,18 +44,18 @@ describe('stationsForType', () => {
 
   it('adds the control officer where his statuses can be reached, and flags the station nobody holds', () => {
     const stations = stationsForType(8, catalog, managers);
-    expect(stations.map((s) => s.id)).toEqual(['control_officer', 'vice_approver', 'approver', 'realization']);
+    expect(stations.map((s) => s.id)).toEqual(['control_officer', 'vice_approver', 'approver']);
     expect(stations[0].people).toEqual([]);
     expect(hasEmptyStation(stations)).toBe(true);
     expect(hasEmptyStation(stationsForType(1, catalog, managers))).toBe(false);
   });
 
   it('leaves out opening and closing, which nobody holds', () => {
-    expect(stationsForType(1, catalog, []).every((s) => ['vice_approver', 'approver', 'realization'].includes(s.id))).toBe(true);
+    expect(stationsForType(1, catalog, []).every((s) => ['vice_approver', 'approver'].includes(s.id))).toBe(true);
   });
 
   it('copes with a type the catalog does not know', () => {
-    expect(stationsForType(99, catalog, managers).map((s) => s.id)).toEqual(['vice_approver', 'approver', 'realization']);
+    expect(stationsForType(99, catalog, managers).map((s) => s.id)).toEqual(['vice_approver', 'approver']);
   });
 });
 

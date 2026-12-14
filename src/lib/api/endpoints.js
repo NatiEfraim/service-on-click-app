@@ -71,8 +71,8 @@ export const insightsApi = {
 export const settingsApi = {
   barberDays: (signal) => getData(`${APPROVER}/barber-bookings/dates`, undefined, signal),
   barberDayBookings: (date, signal) => getData(`${APPROVER}/barber-bookings/order-bookings`, { date }, signal),
-  get: (unitId, bookingTypeId, signal) =>
-    getData(`${APPROVER}/settings/${unitId}/${bookingTypeId}`, undefined, signal),
+  get: (unitId, bookingTypeId, signal, departmentId = null) =>
+    getData(`${APPROVER}/settings/${unitId}/${bookingTypeId}`, departmentId ? { department_id: departmentId } : undefined, signal),
   restrictionImpact: (referenceId, dates) =>
     send('post', `${APPROVER}/settings/references/${referenceId}/impact`, { dates }),
   saveSystemReferences: (bookingTypeId, details) =>
@@ -117,7 +117,8 @@ export const peopleApi = {
   lookupVatican: async (personalNumber, signal) =>
     validateVaticanPerson(await getData('/users/lookup-vatican', { personal_number: personalNumber }, signal), personalNumber),
   users: async (identifier = '', page = 1, signal) => {
-    const id = identifier.trim().replace(/\s+/g, '');
+    // One space between the words: the server matches word by word, and drops the spaces itself when it does not.
+    const id = identifier.trim().replace(/\s+/g, ' ');
     return getData(`/users${id ? `/${encodeURIComponent(id)}` : ''}`, { page: page > 1 ? page : undefined }, signal);
   },
   createUser: (body) => send('post', '/users', body),

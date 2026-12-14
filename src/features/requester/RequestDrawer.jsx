@@ -32,7 +32,7 @@ function valueText(value) {
 
 const when = (value, dateOnly = false) => {
   if (!value) return '—';
-  if (/^d{1,2}[/.]d{1,2}[/.]d{2,4}$/.test(String(value).trim())) {
+  if (/^\d{1,2}[/.]\d{1,2}[/.]\d{2,4}$/.test(String(value).trim())) {
     const day = parseDay(value);
     return day ? fmtDate(day) : String(value);
   }

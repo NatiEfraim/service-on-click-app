@@ -15,7 +15,7 @@ export const keys = {
   reports: (params) => ['reports', params],
   targets: ['targets'],
 
-  settings: (unitId, bookingTypeId) => ['settings', unitId, bookingTypeId],
+  settings: (unitId, bookingTypeId, departmentId = null) => ['settings', unitId, bookingTypeId, ...(departmentId ? [departmentId] : [])],
   settingsAll: ['settings'],
   selectFields: (unitId, bookingTypeId) => ['selects', 'fields', unitId, bookingTypeId],
   selectOptions: (formFieldId) => ['selects', 'options', formFieldId],

@@ -7,6 +7,7 @@
 .st-domains-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block-end: 8px; }
 .st-unit { display: flex; align-items: center; gap: 8px; }
 .st-domains-toolbar .st-unit { margin-inline-start: auto; }
+.st-domains-toolbar .st-unit + .st-unit { margin-inline-start: 0; }
 /* three equal cards per row; every card in the grid gets the same height, the footer stays at the bottom */
 .st-domains { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 /* backwards, not both: once the entrance ends, the card's transform is free for the hover lift */

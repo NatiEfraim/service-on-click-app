@@ -34,7 +34,7 @@ export function UsersScreen() {
   const settled = useMemo(() => parseSearch(settledText), [settledText]);
 
   const holders = useRoleHolders(tab === 'holders');
-  const everyone = usePeopleInfinite(settled.identifier, tab === 'all' && settled.kind !== 'invalid');
+  const everyone = usePeopleInfinite(settled.query, tab === 'all' && settled.kind !== 'invalid');
 
   const shownHolders = useMemo(() => (holders.data ? (me.is_super_admin ? holders.data : campHoldersOnly(holders.data, managerScope(me))) : null), [holders.data, me]);
   const holderRows = useMemo(() => (shownHolders ?? []).filter((person) => matchesSearch(person, typed)), [shownHolders, typed]);
