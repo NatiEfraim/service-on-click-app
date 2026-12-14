@@ -2,49 +2,12 @@
 
 import { useLayoutEffect, useId, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
+import { ClickyGreeting } from './ClickyGreeting';
 import { supportKnowledge, supportSummary } from './knowledge';
 import s from './support.module.css';
 
 function BotAvatar({ large = false }) {
   return <span className={`${s.avatar}${large ? ` ${s.avatarLarge}` : ''}`} aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M32 14V8" stroke="#51405e" strokeWidth="2.5" /><circle cx="32" cy="7" r="3" fill="#dfbb79" stroke="#51405e" strokeWidth="1.5" /><rect x="10" y="16" width="44" height="35" rx="15" fill="#e7daef" stroke="#51405e" strokeWidth="2" /><rect x="15" y="22" width="34" height="22" rx="9" fill="#fff9e9" /><g className={s.eyes}><ellipse cx="25" cy="31" rx="2.7" ry="4" fill="#51405e" /><ellipse cx="40" cy="31" rx="2.7" ry="4" fill="#51405e" /></g><path d="M28 38q4 4 9 0" stroke="#51405e" strokeWidth="2" strokeLinecap="round" /><path d="M6 29v10m52-10v10M23 52l-3 5m24-5 3 5" stroke="#51405e" strokeWidth="3" strokeLinecap="round" /><circle cx="20" cy="37" r="3" fill="#e6b1a1" /><circle cx="45" cy="37" r="3" fill="#e6b1a1" /></svg></span>;
-}
-
-function GreetingAvatar() {
-  const root = useRef(null);
-  const animations = useRef([]);
-  useLayoutEffect(() => () => animations.current.forEach((animation) => animation.cancel()), []);
-  function greet() {
-    // Repeated presses keep the current greeting flowing instead of snapping back.
-    if (animations.current.some((animation) => animation.playState === 'running')) return;
-    animations.current.forEach((animation) => animation.cancel());
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const node = root.current;
-    const styles = getComputedStyle(node);
-    const out = styles.getPropertyValue('--ease-out').trim() || 'cubic-bezier(0.23, 1, 0.32, 1)';
-    const flowing = styles.getPropertyValue('--ease-in-out').trim() || 'cubic-bezier(0.77, 0, 0.175, 1)';
-    animations.current = [
-      node.querySelector('[data-greeting-body]').animate([
-        { transform: 'translate(0, 0) rotate(0deg)', easing: out },
-        { transform: 'translate(-1px, -12px) rotate(-2deg)', offset: .18, easing: flowing },
-        { transform: 'translate(0, -13px) rotate(1deg)', offset: .4, easing: flowing },
-        { transform: 'translate(-1px, -12px) rotate(-1deg)', offset: .64, easing: flowing },
-        { transform: 'translate(0, -12px) rotate(0deg)', offset: .8, easing: flowing },
-        { transform: 'translate(0, 0) rotate(0deg)' },
-      ], { duration: 3200, easing: 'linear' }),
-      node.querySelector('[data-greeting-hand]').animate([
-        { opacity: 0, transform: 'translateY(17px) rotate(-45deg)' },
-        { opacity: 0, transform: 'translateY(17px) rotate(-45deg)', offset: .14, easing: out },
-        { opacity: 1, transform: 'translateY(0) rotate(-18deg)', offset: .28, easing: flowing },
-        { opacity: 1, transform: 'translateY(0) rotate(22deg)', offset: .4, easing: flowing },
-        { opacity: 1, transform: 'translateY(0) rotate(-18deg)', offset: .52, easing: flowing },
-        { opacity: 1, transform: 'translateY(0) rotate(22deg)', offset: .64, easing: flowing },
-        { opacity: 1, transform: 'translateY(0) rotate(-12deg)', offset: .76, easing: flowing },
-        { opacity: 0, transform: 'translateY(17px) rotate(-45deg)', offset: .9 },
-        { opacity: 0, transform: 'translateY(17px) rotate(-45deg)' },
-      ], { duration: 3200, easing: 'linear' }),
-    ];
-  }
-  return <button ref={root} type="button" className={s.greetingAvatar} onClick={greet} aria-label="קליקי מנופף לשלום"><span className={s.avatarWindow}><span data-greeting-body className={s.greetingBody}><BotAvatar /><svg data-greeting-hand className={s.greetingHand} viewBox="0 0 26 34" fill="none" aria-hidden="true"><path d="M10 30 5 20Q3 16 6 15L10 19 8 6Q8 3 11 4L14 15 14 3Q15 0 17 3L18 15 21 7Q23 5 24 8L22 23Q21 30 16 31Z" fill="#e7daef" stroke="#51405e" strokeWidth="1.6" strokeLinejoin="round" /></svg></span></span></button>;
 }
 
 function Crossfade({ active, before, after, className = '' }) {
@@ -123,7 +86,7 @@ function SupportConversation({ knowledge, defaultOpen }) {
 
   return <div className={s.widget} dir="rtl">
     <section id={titleId + '-panel'} className={s.chat} data-open={open} inert={!open} aria-hidden={!open} role="dialog" aria-modal="false" aria-labelledby={titleId} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); close(); } }}>
-      <header className={s.chatHeader}><GreetingAvatar /><div><h2 id={titleId}>קליקי כאן לעזור</h2><span>מדריך התמיכה שלכם</span></div><button type="button" title="שיחה חדשה" aria-label="התחלת שיחה חדשה" onClick={reset}><Icon name="sync" /></button><button type="button" aria-label="סגירת העוזר" onClick={close}><Icon name="x" /></button></header>
+      <header className={s.chatHeader}><ClickyGreeting /><div><h2 id={titleId}>קליקי כאן לעזור</h2><span>מדריך התמיכה שלכם</span></div><button type="button" title="שיחה חדשה" aria-label="התחלת שיחה חדשה" onClick={reset}><Icon name="sync" /></button><button type="button" aria-label="סגירת העוזר" onClick={close}><Icon name="x" /></button></header>
       <div ref={scroll} className={s.transcript} role="log" aria-label="שיחת התמיכה" aria-live="polite" aria-relevant="additions">{messages.map((message, i) => message.kind === 'user' ? <div key={i} className={s.userMessage}>{message.text}</div> : <div key={i} className={s.botRow}><span className={s.miniAvatar}><BotAvatar /></span><div className={s.botMessage}>{reply(message, i === messages.length - 1)}</div></div>)}</div>
       <form className={s.search} onSubmit={search}><Icon name="search" /><input ref={input} aria-label="חיפוש במדריך העזרה" placeholder="חפשו שאלה: הרשאות, קריאה, חיבור..." value={query} maxLength={180} onChange={(event) => setQuery(event.target.value)} /><button type="submit" disabled={!query.trim()} aria-label="חיפוש תשובה"><Icon name="left" /></button></form>
       <footer className={s.chatFooter}><span>השיחה נשארת בלשונית הזו בלבד.</span><button type="button" onClick={home}>כל הנושאים<Icon name="layers" /></button></footer>

@@ -57,11 +57,12 @@
 .search input { font-size: 15px; }
 .search input::placeholder { font-size: 13px; }
 .chatHeader > button.greetingAvatar { position: relative; width: 43px; height: 43px; border-radius: 15px; background: #e9dcf0; overflow: visible; }
-.avatarWindow { position: absolute; inset: 0; overflow: visible; border-radius: 15px; }
-.greetingBody { display: block; position: absolute; inset: 0; width: 43px; height: 43px; }
-.chatHeader .greetingBody .avatar { width: 43px; height: 43px; background: transparent; }
-.chatHeader .greetingBody .avatar svg { width: 43px; height: 43px; }
-.chatHeader .greetingHand { position: absolute; width: 22px; height: 29px; right: -8px; top: 12px; opacity: 0; transform-origin: 55% 90%; }
+/* Clicky (ClickyGreeting): the tile shows his head; below its bottom edge he is clipped, above it he can rise freely */
+.clickyWindow { position: absolute; inset: 0; clip-path: inset(-120px -70px 0 -70px); }
+.clickyFig { position: absolute; left: 50%; bottom: -39.5px; width: 54px; margin-left: -27px; transform-origin: 50% 100%; z-index: 1; }
+.clickyFig svg { display: block; width: 54px; height: auto; overflow: visible; }
+.clickyEyes { transform-box: view-box; transform-origin: 50px 46px; animation: blink 6s infinite; }
+@media (prefers-reduced-motion: reduce) { .clickyEyes { animation: none; } }
 .widget .greetingAvatar:active:not(:disabled) { transform: none; }
 @media (hover: hover) and (pointer: fine) { .chatHeader > button.greetingAvatar:hover { background: #e9dcf0; } }
 .greetingAvatar:focus-visible { outline: 2px solid #f0d298; outline-offset: 4px; }
@@ -69,5 +70,3 @@
 /* Allow the greeting to cross the panel edge; the transcript still owns its scroll clip. */
 .chat { overflow: visible; }
 .chatHeader { border-top-left-radius: inherit; border-top-right-radius: inherit; }
-.greetingBody { transform-origin: 50% 85%; z-index: 1; }
-.chatHeader .greetingBody .avatar svg, .chatHeader .greetingHand { overflow: visible; }
