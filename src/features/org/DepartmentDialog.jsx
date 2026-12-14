@@ -10,7 +10,6 @@ import { useConfirm } from '@/providers/UiProvider';
 import {
   APPLICATION_ID_CONFIRM,
   applicationIdChanged,
-  APPLICATION_NAME_MAX,
   APPLICATION_SYNC_HINT,
   cleanApplicationName,
   cleanNameEn,
@@ -31,9 +30,8 @@ export function DepartmentDialog({ unit, department, onClose }) {
 
   const [name, setName] = useState(department?.name ?? '');
   const [nameEn, setNameEn] = useState(department?.name_en ?? '');
-  const [applicationName, setApplicationName] = useState(department?.application_name ?? '');
   const [applicationId, setApplicationId] = useState(department && department.application_id !== department.id ? String(department.application_id) : '');
-  const [start] = useState({ name, nameEn, applicationName, applicationId });
+  const [start] = useState({ name, nameEn, applicationId });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
@@ -51,7 +49,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
   async function submit(event) {
     event.preventDefault();
     setFormError('');
-    const found = { ...validateApplicationFields({ nameEn, applicationName, applicationId }) };
+    const found = { ...validateApplicationFields({ nameEn, applicationId }) };
     if (!shared) {
       const siblings = unit.departments.filter((other) => other.id !== department?.id).map((other) => other.name);
       const problem = validateDepartment(name, siblings);
@@ -60,24 +58,26 @@ export function DepartmentDialog({ unit, department, onClose }) {
     setErrors(found);
     if (Object.keys(found).length) return;
     if (department && applicationIdChanged(applicationId, start.applicationId, department.id) && !(await confirm(APPLICATION_ID_CONFIRM))) return;
-    const body = { name_en: nameEn.trim(), application_name: applicationName.trim(), application_id: applicationId.trim() };
-    mutation.mutate(shared ? body : { ...body, name: name.trim() });
+    const body = { name_en: nameEn.trim(), application_id: applicationId.trim() };
+    // The application gets the department's own name; a shared department's name is the application's and stays.
+    mutation.mutate(shared ? body : { ...body, name: name.trim(), application_name: cleanApplicationName(name).trim() });
   }
 
   return (
     <FormDialog
-      dirty={name !== start.name || nameEn !== start.nameEn || applicationName !== start.applicationName || applicationId !== start.applicationId}
+      dirty={name !== start.name || nameEn !== start.nameEn || applicationId !== start.applicationId}
       title={department ? 'עריכת מחלקה' : 'מחלקה חדשה'}
       onClose={onClose}
       busy={mutation.isPending}
       formId={formId}
     >
-      <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
+      <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 16 }}>
         <Field label="שם המחלקה" error={error('name')}>
           <input
             className="input"
             value={name}
             maxLength={NAME_MAX}
+            placeholder="למשל: לוגיסטיקה"
             readOnly={shared}
             autoComplete="off"
             {...a11y('name')}
@@ -98,23 +98,6 @@ export function DepartmentDialog({ unit, department, onClose }) {
               onChange={(event) => setNameEn(cleanNameEn(event.target.value))}
             />
           </Field>
-          <Field
-            label="שם באפליקציה"
-            error={error('application_name')}
-            hint={applicationName.trim() === '' ? 'עד שיוגדר שם, המחלקה נשלחת לאפליקציה ללא שם.' : undefined}
-          >
-            <input
-              className="input"
-              value={applicationName}
-              maxLength={APPLICATION_NAME_MAX}
-              autoComplete="off"
-              placeholder="השם שיוצג באפליקציה"
-              {...a11y('application_name')}
-              onChange={(event) => setApplicationName(cleanApplicationName(event.target.value))}
-            />
-          </Field>
-        </div>
-        <div className="cols2">
           <ApplicationIdField
             value={applicationId}
             onChange={setApplicationId}
@@ -125,10 +108,11 @@ export function DepartmentDialog({ unit, department, onClose }) {
           />
         </div>
         {shared ? (
-          <p className="small muted" style={{ margin: 0 }}>מחלקה משותפת עם האפליקציה: שם המחלקה קבוע; המזהה והשם באפליקציה ניתנים לעריכה.</p>
+          <p className="small muted" style={{ margin: 0 }}>מחלקה משותפת עם האפליקציה: שם המחלקה קבוע; המזהה באפליקציה ניתן לעריכה.</p>
         ) : null}
-        <p className="small muted" style={{ margin: 0 }}>{DEPARTMENT_NAME_STAYS_HINT}</p>
-        <p className="small muted" style={{ margin: 0 }}>{APPLICATION_SYNC_HINT}</p>
+        <p className="small muted" style={{ margin: 0, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+          {DEPARTMENT_NAME_STAYS_HINT} {APPLICATION_SYNC_HINT}
+        </p>
         <FormError>{formError}</FormError>
       </form>
     </FormDialog>
