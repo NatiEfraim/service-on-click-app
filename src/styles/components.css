@@ -561,6 +561,19 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 .rd-char { display: inline-block; }
 .rd-old { position: absolute; inset: 0; text-align: center; pointer-events: none; }
 
+/* Countdown (components/ui/Countdown) */
+.countdown { position: relative; isolation: isolate; display: grid; place-items: center; justify-self: center; width: 148px; aspect-ratio: 1; }
+.countdown::before { content: ""; position: absolute; inset: 15px; z-index: -1; border-radius: 50%; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.countdown svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.countdown circle { fill: none; stroke-width: 7; }
+.countdown-track { stroke: var(--accent-wash); }
+.countdown-arc { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 100 100; transition: stroke-dashoffset 1s linear, opacity var(--dur-base) ease; animation: countdown-draw 700ms var(--ease-out) backwards; }
+@keyframes countdown-draw { from { stroke-dashoffset: 100; } }
+.countdown-face { display: grid; justify-items: center; gap: 6px; line-height: 1; }
+.countdown-time { font-size: 34px; font-weight: 700; letter-spacing: .02em; color: var(--ink); }
+.countdown-cap { font-size: 12px; color: var(--mute); }
+@media (prefers-reduced-motion: reduce) { .countdown-arc { animation: none; } }
+
 /* FitText (components/ui/FitText): the whole text in even lines; its size is set by the component */
 .fit-text { display: block; min-width: 0; max-width: 100%; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
 

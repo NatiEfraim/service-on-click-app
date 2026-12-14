@@ -2,7 +2,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import SupportBot from '@/features/support/SupportBot';
 import { Logo } from '@/components/layout/Logo';
 import { Button } from '@/components/ui/Button';
 import { Loading } from '@/components/ui/Feedback';
@@ -13,6 +12,9 @@ import { initials } from '@/lib/format';
 import { RequesterContent, useRequesterView } from './RequesterContent';
 import { useCatalog } from './useRequester';
 import './requester.css';
+// The support bot (Clicky) is turned off for now; its code stays in src/features/support. To bring it back, restore
+// this import and the <SupportBot requester /> line below.
+// import SupportBot from '@/features/support/SupportBot';
 import { TypePicture } from '@/components/booking/TypePicture';
 
 function TypeSearch({ topics, onPick }) {
@@ -112,10 +114,10 @@ export function RequesterHome({ onSignOut, fallback }) {
           </div>
         </div>
       </header>
-      <SupportBot requester />
       <main className="page">
         <RequesterContent name={name} />
       </main>
+      {/* <SupportBot requester /> */}
     </>
   );
 }

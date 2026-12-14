@@ -1,6 +1,6 @@
 import { AxiosError } from 'axios';
 import { describe, expect, it } from 'vitest';
-import { ApiError, cleanParams, toApiError } from './client';
+import { ApiError, cleanParams, retryAfterMs, toApiError } from './client';
 
 function failure(status, data) {
   const config = { url: '/x', headers: {} };
@@ -56,6 +56,22 @@ describe('toApiError', () => {
   it('passes an ApiError through unchanged', () => {
     const original = new ApiError(409, 'x');
     expect(toApiError(original)).toBe(original);
+  });
+
+  it('reads the Retry-After of a 429', () => {
+    const error = failure(429, 'בקשות מרובות לשרת. נא לנסות שוב מאוחר יותר');
+    error.response.headers = { 'retry-after': '42' };
+    expect(toApiError(error).retryAfter).toBe(42);
+  });
+});
+
+describe('retryAfterMs', () => {
+  it('waits what the 429 asked, at least a second, a minute when it said nothing, ten minutes at most', () => {
+    expect(retryAfterMs(30)).toBe(30_000);
+    expect(retryAfterMs(0)).toBe(1_000);
+    expect(retryAfterMs(null)).toBe(60_000);
+    expect(retryAfterMs(Number.NaN)).toBe(60_000);
+    expect(retryAfterMs(86_400)).toBe(600_000);
   });
 });
 

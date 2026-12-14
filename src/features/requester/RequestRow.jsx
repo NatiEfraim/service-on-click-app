@@ -3,6 +3,7 @@
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { StatusChip } from '@/components/ui/Chips';
 import { isHoldStatus } from '@/lib/booking-workflow';
+import { fmtDate } from '@/lib/format';
 import { domainColor, STAGE_SHORT } from '@/lib/labels';
 import { DEFAULT_WARN_RATIO, targetHoursOr } from '@/lib/targets';
 import { Celebration } from './Celebration';
@@ -78,7 +79,7 @@ export function RequestRow({ row, img, changed, selected, celebrating, arriving 
           {isHoldStatus(row.statusId) ? <StatusChip statusId={row.statusId} label={row.statusName} /> : null}
         </span>
         <span className="t2">
-          <span>נפתחה {row.createdAt}</span>
+          <span>נפתחה בתאריך {fmtDate(row.createdAt)}</span>
           <span>·</span>
           <MiniSteps route={route} />
           <span>{closed ? row.statusName : route.stations.some((station) => station.id === 'handler') ? route.stations[route.here]?.label : STAGE_SHORT[route.stage]}</span>

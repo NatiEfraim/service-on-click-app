@@ -3,18 +3,20 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
+import { Button } from '@/components/ui/Button';
+import { Countdown } from '@/components/ui/Countdown';
 import { StartupLoading } from '@/components/ui/StartupLoading';
 import { ForbiddenPage, ServerErrorPage } from '@/components/ui/StatusPage';
 import { connectionFacts, isConnectionError } from '@/lib/statusFacts';
 import { RequesterHome } from '@/features/requester/RequesterHome';
-import { ApiError, setUnauthorizedHandler } from '@/lib/api/client';
+import { ApiError, retryAfterMs, setUnauthorizedHandler } from '@/lib/api/client';
 import { authApi, startupApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 
-import SupportBot from '@/features/support/SupportBot';
-
-import { DEV_LOGIN, LOGIN_URL } from '@/lib/config';
+import { APP_NAME, DEV_LOGIN, LOGIN_URL } from '@/lib/config';
 import { isRequesterPath, canAct as userCanAct, can as userCan } from '@/lib/nav';
+import { useCountdown } from '@/lib/useCountdown';
+// import SupportBot from '@/features/support/SupportBot';
 
 const SessionContext = createContext(null);
 
@@ -89,9 +91,42 @@ export function SessionProvider({ children }) {
 
   const error = meQuery.error ?? catalogQuery.error;
 
-  if (session) return <SessionContext.Provider value={session}>{children}<SupportBot me={me} /></SessionContext.Provider>;
+  const throttled = error instanceof ApiError && error.throttled;
+  const failedAt = meQuery.error ? meQuery.errorUpdatedAt : catalogQuery.errorUpdatedAt;
+  const secondsLeft = useCountdown(throttled ? failedAt + retryAfterMs(error.retryAfter) : null, () => {
+    if (meQuery.error) void meQuery.refetch();
+    else void catalogQuery.refetch();
+  });
+
+  // The support bot (Clicky) is turned off for now; its code stays in src/features/support. To bring it back, restore
+  // the import at the top and render it after {children}:
+  //   return <SessionContext.Provider value={session}>{children}<SupportBot me={me} /></SessionContext.Provider>;
+  if (session) return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 
   if (error) {
+    if (throttled) {
+      return (
+        <div className="login-wrap">
+          <div className="login-card waiting" role="alert">
+            <div className="login-brand">
+              <div>
+                <b>{APP_NAME}</b>
+                <span>ניהול ובקרה</span>
+              </div>
+            </div>
+            <Countdown seconds={secondsLeft} />
+            <h1>יותר מדי בקשות בזמן קצר</h1>
+            <p className="login-hint">השרת ביקש להמתין רגע. המערכת תיטען מחדש אוטומטית בסוף הספירה - אין צורך לרענן את הדף.</p>
+            <div className="login-actions">
+              <Button icon="logout" onClick={() => void signOut()}>
+                התנתקות
+              </Button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     const denied = error instanceof ApiError && error.denied;
     if (!denied) {
       const connection = isConnectionError(error);

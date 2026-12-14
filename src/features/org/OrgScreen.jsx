@@ -50,7 +50,7 @@ export function OrgScreen() {
     setActionError('');
     const ok = await confirm({
       title: `למחוק את היחידה ${unit.name}?`,
-      body: 'היחידה תועבר לארכיון ולא תוצג יותר במערכת. את האות שלה לא ניתן יהיה להקצות מחדש.',
+      body: 'היחידה תועבר לארכיון ולא תוצג יותר במערכת, ותסומן כמחוקה בקובץ היחידות בסנכרון הבא. את האות שלה לא ניתן יהיה להקצות מחדש.',
       confirmLabel: 'מחיקה',
       cancelLabel: 'ביטול',
       tone: 'danger',
