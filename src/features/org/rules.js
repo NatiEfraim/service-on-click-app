@@ -86,6 +86,17 @@ export const DEPARTMENT_NAME_STAYS_HINT = 'לאפליקציה נשלחים שם 
 export const DEPARTMENTS_HINT = 'כל המחלקות נשלחות לאפליקציה בקובץ היחידות והמחלקות לפי המזהה והשם שלהן באפליקציה; מחלקה מושבתת מסומנת בו כמחוקה';
 export const NO_APPLICATION_NAME = 'ללא שם באפליקציה';
 
+export const VATICAN_LINKED_HINT = 'הקישור ל-Vatican קבוע ולא ניתן לשינוי';
+export const VATICAN_LINK_HINT = 'היחידה עדיין לא מקושרת ל-Vatican. אחרי הקישור לא ניתן לשנות אותו';
+export const NO_VATICAN_LINK = { vatican_id: '', name: 'ללא קישור' };
+
+export const vaticanLinkConfirm = (code, vaticanName) => ({
+  title: 'לקשר את היחידה ל-Vatican?',
+  body: `היחידה ${code} תקושר ליחידה ${vaticanName} ב-Vatican. אחרי השמירה לא ניתן לשנות או לבטל את הקישור.`,
+  confirmLabel: 'קישור ושמירה',
+  cancelLabel: 'ביטול',
+});
+
 export const APPLICATION_ID_CONFIRM = {
   title: 'לשנות את המזהה באפליקציה?',
   body: 'האפליקציה מזהה את היחידה או המחלקה לפי המספר הזה. אחרי השינוי היא תופיע באפליקציה תחת המספר החדש, וכל המשתמשים שלה יישלחו מחדש בקובץ המשתמשים הבא. הרשומה שכבר קיימת באפליקציה תחת המספר הקודם לא תימחק.',

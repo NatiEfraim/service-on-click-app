@@ -14,10 +14,12 @@ import {
   NAME_EN_ERROR,
   NAME_LENGTH_ERROR,
   nameError,
+  NO_VATICAN_LINK,
   rowIdIsDefault,
   validateDepartment,
   validateApplicationFields,
   validateUnit,
+  vaticanLinkConfirm,
 } from './rules';
 
 describe('nameError', () => {
@@ -174,6 +176,19 @@ describe('isUnnamed', () => {
   it('is true while the name is still the letter', () => {
     expect(isUnnamed({ code: 'H', name: 'H' })).toBe(true);
     expect(isUnnamed({ code: 'H', name: 'חיל' })).toBe(false);
+  });
+});
+
+describe('linking a unit to Vatican', () => {
+  it('asks before a link that cannot be changed, naming both units', () => {
+    const asked = vaticanLinkConfirm('H', 'חט"ל 99');
+    expect(asked.title).toBe('לקשר את היחידה ל-Vatican?');
+    expect(asked.body).toBe('היחידה H תקושר ליחידה חט"ל 99 ב-Vatican. אחרי השמירה לא ניתן לשנות או לבטל את הקישור.');
+    expect(asked.confirmLabel).toBe('קישור ושמירה');
+  });
+
+  it('offers "no link" as an empty choice, which sends nothing', () => {
+    expect(NO_VATICAN_LINK).toEqual({ vatican_id: '', name: 'ללא קישור' });
   });
 });
 

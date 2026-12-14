@@ -20,8 +20,12 @@ import {
   isUnnamed,
   NAME_EN_MAX,
   NAME_MAX,
+  NO_VATICAN_LINK,
   validateApplicationFields,
   validateUnit,
+  VATICAN_LINK_HINT,
+  VATICAN_LINKED_HINT,
+  vaticanLinkConfirm,
 } from './rules';
 import { ApplicationIdField } from './ApplicationIdField';
 import { useAfterOrgChange } from './useAfterOrgChange';
@@ -34,8 +38,9 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
 
   const [code, setCode] = useState(unit?.code ?? '');
   const [name, setName] = useState(unit && !isUnnamed(unit) ? unit.name : '');
+  const linked = Boolean(unit?.vatican_id);
   const [vaticanId, setVaticanId] = useState('');
-  const vatican = useQuery({ queryKey: ['org', 'vatican-units'], queryFn: ({ signal }) => orgApi.vaticanUnits(signal), enabled: !unit });
+  const vatican = useQuery({ queryKey: ['org', 'vatican-units'], queryFn: ({ signal }) => orgApi.vaticanUnits(signal), enabled: !linked });
   const vaticanChoices = (vatican.data ?? []).filter((choice) => !choice.used);
   const chosen = vaticanChoices.find((choice) => choice.vatican_id === vaticanId) ?? null;
   const [nameEn, setNameEn] = useState(unit?.name_en ?? '');
@@ -71,9 +76,11 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
     setErrors(found);
     if (Object.keys(found).length) return;
     if (unit && applicationIdChanged(applicationId, start.applicationId, unit.id) && !(await confirm(APPLICATION_ID_CONFIRM))) return;
+    if (unit && chosen && !(await confirm(vaticanLinkConfirm(code.trim().toUpperCase(), chosen.name)))) return;
     mutation.mutate({
       code: code.trim().toUpperCase(),
-      ...(unit ? { name: name.trim() } : { vatican_id: chosen.vatican_id, application_name: cleanApplicationName(chosen.name).trim() }),
+      ...(unit ? { name: name.trim() } : { application_name: cleanApplicationName(chosen.name).trim() }),
+      ...(chosen ? { vatican_id: chosen.vatican_id } : {}),
       name_en: nameEn.trim(),
       application_id: applicationId.trim(),
     });
@@ -88,15 +95,19 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
       formId={formId}
     >
       <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 16 }}>
-        {unit ? null : (
-          <Field as="div" label="יחידה ב-Vatican" error={error('vatican_id')}>
+        {linked ? (
+          <Field label="יחידה ב-Vatican" hint={VATICAN_LINKED_HINT}>
+            <input className="input" value={unit.vatican_name || unit.vatican_id} readOnly />
+          </Field>
+        ) : (
+          <Field as="div" label={unit ? 'יחידה ב-Vatican (לא חובה)' : 'יחידה ב-Vatican'} error={error('vatican_id')} hint={unit ? VATICAN_LINK_HINT : undefined}>
             <SearchSelect
               value={vaticanId}
               disabled={vatican.isPending || vatican.isError || vaticanChoices.length === 0}
               placeholder={vatican.isPending ? 'טוען את רשימת היחידות…' : 'בחרו יחידה'}
               searchPlaceholder="חיפוש לפי שם יחידה"
               emptyText="לא נמצאו יחידות"
-              options={vaticanChoices}
+              options={unit && vatican.isSuccess ? [NO_VATICAN_LINK, ...vaticanChoices] : vaticanChoices}
               optionValue={(choice) => choice.vatican_id}
               optionLabel={(choice) => choice.name}
               {...a11y('vatican_id')}
@@ -104,8 +115,8 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
             />
           </Field>
         )}
-        {!unit && vatican.isError ? <FormError>{vatican.error?.message || 'לא ניתן לטעון את רשימת היחידות מ-Vatican.'}</FormError> : null}
-        {!unit && vatican.isSuccess && vaticanChoices.length === 0 ? (
+        {!linked && vatican.isError ? <FormError>{vatican.error?.message || 'לא ניתן לטעון את רשימת היחידות מ-Vatican.'}</FormError> : null}
+        {!linked && vatican.isSuccess && vaticanChoices.length === 0 ? (
           <p className="small muted" style={{ margin: 0 }}>
             {vatican.data.length === 0
               ? 'רשימת היחידות מ-Vatican עדיין ריקה. היא מתעדכנת כל לילה ב-00:00.'

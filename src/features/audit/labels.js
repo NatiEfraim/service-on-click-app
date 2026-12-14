@@ -64,6 +64,8 @@ const FIELD_LABEL = {
   target_hours: 'יעד בשעות',
   is_editable: 'ניתן לעריכה',
   position: 'מיקום',
+  vatican_id: 'מזהה ב-Vatican',
+  vatican_name: 'יחידה ב-Vatican',
 };
 export const fieldLabel = (key) => FIELD_LABEL[key] ?? key;
 
