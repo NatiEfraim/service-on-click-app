@@ -20,8 +20,12 @@ import {
   isUnnamed,
   NAME_EN_MAX,
   NAME_MAX,
+  NO_VATICAN_LINK,
   validateApplicationFields,
   validateUnit,
+  VATICAN_LINK_HINT,
+  VATICAN_LINKED_HINT,
+  vaticanLinkConfirm,
 } from './rules';
 import { ApplicationIdField } from './ApplicationIdField';
 import { useAfterOrgChange } from './useAfterOrgChange';
@@ -34,13 +38,12 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
 
   const [code, setCode] = useState(unit?.code ?? '');
   const [name, setName] = useState(unit && !isUnnamed(unit) ? unit.name : '');
-  // A new unit is picked from Vatican's list (refreshed nightly); its name is Vatican's, never typed.
+  const linked = Boolean(unit?.vatican_id);
   const [vaticanId, setVaticanId] = useState('');
-  const vatican = useQuery({ queryKey: ['org', 'vatican-units'], queryFn: ({ signal }) => orgApi.vaticanUnits(signal), enabled: !unit });
+  const vatican = useQuery({ queryKey: ['org', 'vatican-units'], queryFn: ({ signal }) => orgApi.vaticanUnits(signal), enabled: !linked });
   const vaticanChoices = (vatican.data ?? []).filter((choice) => !choice.used);
   const chosen = vaticanChoices.find((choice) => choice.vatican_id === vaticanId) ?? null;
   const [nameEn, setNameEn] = useState(unit?.name_en ?? '');
-  // Empty in the input means "the default": the row id, and the unit's letter.
   const [applicationId, setApplicationId] = useState(unit && unit.application_id !== unit.id ? String(unit.application_id) : '');
   const [start] = useState({ code, name, nameEn, applicationId });
   const [errors, setErrors] = useState({});
@@ -65,19 +68,19 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
     setFormError('');
     const others = units.filter((other) => other.id !== unit?.id);
     const unitErrors = validateUnit({ code, name: unit ? name : chosen?.name ?? '' }, others);
-    // Vatican's name is not held to the typed-name characters: only whether one was picked (and its letter).
     if (!unit) {
       delete unitErrors.name;
       if (!chosen) unitErrors.vatican_id = 'יש לבחור יחידה מתוך רשימת Vatican';
     }
-    const found = { ...unitErrors, ...validateApplicationFields({ nameEn, applicationName: '', applicationId }) };
+    const found = { ...unitErrors, ...validateApplicationFields({ nameEn, applicationName: '', applicationId, rowId: unit?.id }) };
     setErrors(found);
     if (Object.keys(found).length) return;
     if (unit && applicationIdChanged(applicationId, start.applicationId, unit.id) && !(await confirm(APPLICATION_ID_CONFIRM))) return;
+    if (unit && chosen && !(await confirm(vaticanLinkConfirm(code.trim().toUpperCase(), chosen.name)))) return;
     mutation.mutate({
       code: code.trim().toUpperCase(),
-      // A new unit goes to the application under its Vatican name (the app's name rule: 40 characters, basic signs).
-      ...(unit ? { name: name.trim() } : { vatican_id: chosen.vatican_id, application_name: cleanApplicationName(chosen.name).trim() }),
+      ...(unit ? { name: name.trim() } : { application_name: cleanApplicationName(chosen.name).trim() }),
+      ...(chosen ? { vatican_id: chosen.vatican_id } : {}),
       name_en: nameEn.trim(),
       application_id: applicationId.trim(),
     });
@@ -92,15 +95,19 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
       formId={formId}
     >
       <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 16 }}>
-        {unit ? null : (
-          <Field as="div" label="יחידה ב-Vatican" error={error('vatican_id')}>
+        {linked ? (
+          <Field label="יחידה ב-Vatican" hint={VATICAN_LINKED_HINT}>
+            <input className="input" value={unit.vatican_name || unit.vatican_id} readOnly />
+          </Field>
+        ) : (
+          <Field as="div" label={unit ? 'יחידה ב-Vatican (לא חובה)' : 'יחידה ב-Vatican'} error={error('vatican_id')} hint={unit ? VATICAN_LINK_HINT : undefined}>
             <SearchSelect
               value={vaticanId}
               disabled={vatican.isPending || vatican.isError || vaticanChoices.length === 0}
               placeholder={vatican.isPending ? 'טוען את רשימת היחידות…' : 'בחרו יחידה'}
               searchPlaceholder="חיפוש לפי שם יחידה"
               emptyText="לא נמצאו יחידות"
-              options={vaticanChoices}
+              options={unit && vatican.isSuccess ? [NO_VATICAN_LINK, ...vaticanChoices] : vaticanChoices}
               optionValue={(choice) => choice.vatican_id}
               optionLabel={(choice) => choice.name}
               {...a11y('vatican_id')}
@@ -108,8 +115,8 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
             />
           </Field>
         )}
-        {!unit && vatican.isError ? <FormError>{vatican.error?.message || 'לא ניתן לטעון את רשימת היחידות מ-Vatican.'}</FormError> : null}
-        {!unit && vatican.isSuccess && vaticanChoices.length === 0 ? (
+        {!linked && vatican.isError ? <FormError>{vatican.error?.message || 'לא ניתן לטעון את רשימת היחידות מ-Vatican.'}</FormError> : null}
+        {!linked && vatican.isSuccess && vaticanChoices.length === 0 ? (
           <p className="small muted" style={{ margin: 0 }}>
             {vatican.data.length === 0
               ? 'רשימת היחידות מ-Vatican עדיין ריקה. היא מתעדכנת כל לילה ב-00:00.'
@@ -117,7 +124,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
           </p>
         ) : null}
         <div className="cols2">
-          <Field label="אות היחידה" error={error('code')} hint={unit ? 'לא ניתנת לשינוי' : 'עד 3 אותיות באנגלית'}>
+          <Field label="אות היחידה" error={error('code')} hint="עד 3 אותיות באנגלית">
             <input
               className="input org-code"
               dir="ltr"
@@ -178,8 +185,8 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
             />
           ) : null}
         </div>
-        <p className="small muted" style={{ margin: 0 }}>
-          {unit ? 'שם היחידה נשאר במערכת הפנימית, והאות אינה ניתנת לשינוי. האפליקציה מזהה את היחידה לפי המזהה באפליקציה ומציגה את השם באפליקציה.' : 'לאפליקציה יישלחו רק המזהה והשם באפליקציה - כברירת מחדל מזהה היחידה והאות שלה. שם היחידה נשאר כאן, והאות אינה ניתנת לשינוי אחרי היצירה.'}
+        <p className="small muted" style={{ margin: 0, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+          {unit ? 'האות ושם היחידה ניתנים לשינוי. ' : ''}לאפליקציה נשלחים שם היחידה והמזהה באפליקציה. {APPLICATION_SYNC_HINT}
         </p>
         <FormError>{formError}</FormError>
       </form>

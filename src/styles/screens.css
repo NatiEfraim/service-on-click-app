@@ -556,8 +556,8 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .audit-peek-domains { display: flex; flex-wrap: wrap; gap: 6px; }
 .audit-peek-domain { display: inline-flex; align-items: center; gap: 6px; padding-block: 3px; padding-inline-start: 4px; padding-inline-end: 16px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line-2); }
 .audit-booking { display: inline-flex; align-items: center; gap: 6px; }
-/* the serial keeps the room of the longest one ("קריאה 9999999"), so the eyes line up in a column whatever the length */
-.audit-booking-serial { display: inline-block; min-width: 13ch; font-variant-numeric: tabular-nums; }
+/* the serial keeps the room of the longest one ("קריאה 999999999"), so the eyes line up in a column whatever the length */
+.audit-booking-serial { display: inline-block; min-width: 15ch; font-variant-numeric: tabular-nums; }
 
 /* Sync with the app: a status strip, what needs attention, recent files and decisions waiting to be sent. */
 .sync-strip { display: grid; gap: 14px; padding: 16px 18px; }

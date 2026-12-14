@@ -24,28 +24,34 @@ export function cleanCode(value) {
 
 export const NAME_EN_MAX = 100;
 export const APPLICATION_NAME_MAX = 40;
-export const APPLICATION_ID_MAX_DIGITS = 9;
+export const APPLICATION_ID_MAX = 9999;
+export const APPLICATION_ID_MAX_DIGITS = String(APPLICATION_ID_MAX).length;
 
 export const NAME_EN_ERROR = 'השם באנגלית יכול להכיל אותיות באנגלית, ספרות, רווח והסימנים _ . - בלבד, עד 100 תווים';
 export const APPLICATION_NAME_ERROR = 'השם באפליקציה יכול להכיל עד 40 תווים: אותיות, ספרות, רווח והסימנים _ - . \' " /';
-export const APPLICATION_ID_ERROR = 'המזהה באפליקציה חייב להיות מספר חיובי';
+export const APPLICATION_ID_ERROR = `המזהה באפליקציה חייב להיות מספר שלם בין 1 ל-${APPLICATION_ID_MAX}`;
+export const APPLICATION_ID_NO_DEFAULT_HINT = `המזהה של היחידה גבוה מ-${APPLICATION_ID_MAX}, לכן יש להזין מזהה באפליקציה בין 1 ל-${APPLICATION_ID_MAX}`;
 
 const NAME_EN = /^[A-Za-z0-9 _.\-]+$/;
-// The server's rule, character for character: Hebrew letters and ׳ ״, English letters, digits, space, _ - . ' " /
 const APPLICATION_NAME = /^[א-ת׳״A-Za-z0-9 _.\-'"/]+$/;
+const APPLICATION_ID = /^[1-9][0-9]*$/;
 
 export const cleanNameEn = (value) => value.replace(/[^A-Za-z0-9 _.\-]/g, '').slice(0, NAME_EN_MAX);
 export const cleanApplicationName = (value) => value.replace(/[^א-ת׳״A-Za-z0-9 _.\-'"/]/g, '').slice(0, APPLICATION_NAME_MAX);
-export const cleanApplicationId = (value) => value.replace(/\D/g, '').slice(0, APPLICATION_ID_MAX_DIGITS);
+export const cleanApplicationId = (value) => value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, APPLICATION_ID_MAX_DIGITS);
 
-export function validateApplicationFields({ nameEn = '', applicationName = '', applicationId = '' }) {
+const isApplicationId = (value) => APPLICATION_ID.test(String(value)) && Number(value) <= APPLICATION_ID_MAX;
+
+export const rowIdIsDefault = (rowId) => rowId == null || isApplicationId(rowId);
+
+export function validateApplicationFields({ nameEn = '', applicationName = '', applicationId = '', rowId = null }) {
   const errors = {};
   const en = nameEn.trim();
   if (en !== '' && (en.length > NAME_EN_MAX || !NAME_EN.test(en))) errors.name_en = NAME_EN_ERROR;
   const name = applicationName.trim();
   if (name !== '' && (name.length > APPLICATION_NAME_MAX || !APPLICATION_NAME.test(name))) errors.application_name = APPLICATION_NAME_ERROR;
   const id = String(applicationId).trim();
-  if (id !== '' && (!new RegExp(`^[0-9]{1,${APPLICATION_ID_MAX_DIGITS}}$`).test(id) || Number(id) < 1)) errors.application_id = APPLICATION_ID_ERROR;
+  if (id === '' ? !rowIdIsDefault(rowId) : !isApplicationId(id)) errors.application_id = APPLICATION_ID_ERROR;
   return errors;
 }
 
@@ -79,6 +85,17 @@ export const APPLICATION_SYNC_HINT = 'המזהה והשם באפליקציה נ�
 export const DEPARTMENT_NAME_STAYS_HINT = 'לאפליקציה נשלחים שם המחלקה והמזהה באפליקציה.';
 export const DEPARTMENTS_HINT = 'כל המחלקות נשלחות לאפליקציה בקובץ היחידות והמחלקות לפי המזהה והשם שלהן באפליקציה; מחלקה מושבתת מסומנת בו כמחוקה';
 export const NO_APPLICATION_NAME = 'ללא שם באפליקציה';
+
+export const VATICAN_LINKED_HINT = 'הקישור ל-Vatican קבוע ולא ניתן לשינוי';
+export const VATICAN_LINK_HINT = 'היחידה עדיין לא מקושרת ל-Vatican. אחרי הקישור לא ניתן לשנות אותו';
+export const NO_VATICAN_LINK = { vatican_id: '', name: 'ללא קישור' };
+
+export const vaticanLinkConfirm = (code, vaticanName) => ({
+  title: 'לקשר את היחידה ל-Vatican?',
+  body: `היחידה ${code} תקושר ליחידה ${vaticanName} ב-Vatican. אחרי השמירה לא ניתן לשנות או לבטל את הקישור.`,
+  confirmLabel: 'קישור ושמירה',
+  cancelLabel: 'ביטול',
+});
 
 export const APPLICATION_ID_CONFIRM = {
   title: 'לשנות את המזהה באפליקציה?',

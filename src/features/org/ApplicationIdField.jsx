@@ -1,12 +1,12 @@
 'use client';
 
 import { Field } from '@/components/ui/Field';
-import { cleanApplicationId } from './rules';
+import { APPLICATION_ID_NO_DEFAULT_HINT, cleanApplicationId, rowIdIsDefault } from './rules';
 
-// The "מזהה באפליקציה" input shared by the unit and department dialogs. Empty means "the default: the row id".
 export function ApplicationIdField({ value, onChange, rowId, hint, error, inputProps }) {
+  const hasDefault = rowIdIsDefault(rowId);
   return (
-    <Field label="מזהה באפליקציה (לא חובה)" error={error} hint={hint}>
+    <Field label={hasDefault ? 'מזהה באפליקציה (לא חובה)' : 'מזהה באפליקציה'} error={error} hint={hasDefault ? hint : APPLICATION_ID_NO_DEFAULT_HINT}>
       <input
         className="input"
         dir="ltr"
@@ -14,7 +14,7 @@ export function ApplicationIdField({ value, onChange, rowId, hint, error, inputP
         inputMode="numeric"
         value={value}
         autoComplete="off"
-        placeholder={rowId ? String(rowId) : ''}
+        placeholder={rowId && hasDefault ? String(rowId) : ''}
         {...inputProps}
         onChange={(event) => onChange(cleanApplicationId(event.target.value))}
       />

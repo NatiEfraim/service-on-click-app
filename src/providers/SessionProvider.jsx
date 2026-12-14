@@ -16,7 +16,6 @@ import { keys } from '@/lib/api/keys';
 import { APP_NAME, DEV_LOGIN, LOGIN_URL } from '@/lib/config';
 import { isRequesterPath, canAct as userCanAct, can as userCan } from '@/lib/nav';
 import { useCountdown } from '@/lib/useCountdown';
-// import SupportBot from '@/features/support/SupportBot';
 
 const SessionContext = createContext(null);
 
@@ -98,9 +97,6 @@ export function SessionProvider({ children }) {
     else void catalogQuery.refetch();
   });
 
-  // The support bot (Clicky) is turned off for now; its code stays in src/features/support. To bring it back, restore
-  // the import at the top and render it after {children}:
-  //   return <SessionContext.Provider value={session}>{children}<SupportBot me={me} /></SessionContext.Provider>;
   if (session) return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 
   if (error) {

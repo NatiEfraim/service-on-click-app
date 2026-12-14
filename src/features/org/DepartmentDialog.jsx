@@ -49,7 +49,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
   async function submit(event) {
     event.preventDefault();
     setFormError('');
-    const found = { ...validateApplicationFields({ nameEn, applicationId }) };
+    const found = { ...validateApplicationFields({ nameEn, applicationId, rowId: department?.id }) };
     if (!shared) {
       const siblings = unit.departments.filter((other) => other.id !== department?.id).map((other) => other.name);
       const problem = validateDepartment(name, siblings);
@@ -59,7 +59,6 @@ export function DepartmentDialog({ unit, department, onClose }) {
     if (Object.keys(found).length) return;
     if (department && applicationIdChanged(applicationId, start.applicationId, department.id) && !(await confirm(APPLICATION_ID_CONFIRM))) return;
     const body = { name_en: nameEn.trim(), application_id: applicationId.trim() };
-    // The application gets the department's own name; a shared department's name is the application's and stays.
     mutation.mutate(shared ? body : { ...body, name: name.trim(), application_name: cleanApplicationName(name).trim() });
   }
 
