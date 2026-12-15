@@ -3,6 +3,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { DataTable } from '@/components/ui/DataTable';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { EmptyState, ErrorNotice, Loading, Notice } from '@/components/ui/Feedback';
 import { PageHead } from '@/components/ui/PageHead';
@@ -26,6 +27,18 @@ const MIN_TABLE_HEIGHT = 320;
 // serial, domain, status, requester, personal number, unit, created, status changed (fixed, so later pages cannot re-size them)
 const COLUMN_WIDTHS = ['10%', '11%', '11%', '15%', '10%', '13%', '15%', '15%'];
 const EMPTY = { booking_type_id: '', status_id: '', from_created_at: '', to_created_at: '' };
+const CENTER = { textAlign: 'center' };
+const orDash = (value) => value ?? '—';
+const REPORT_COLUMNS = [
+  { id: 'serial', header: 'מספר קריאה', cell: (row) => <b>{row.serial_number}</b> },
+  { id: 'type', header: 'תחום', cell: (row) => row.booking_type_label },
+  { id: 'status', header: 'סטטוס', cell: (row) => row.status_label },
+  { id: 'owner', header: 'שם המבקש', cell: (row) => orDash(row.owner_name) },
+  { id: 'personal', header: 'מספר אישי', style: CENTER, cell: (row) => <span className="ltr">{orDash(row.owner_personal_number)}</span> },
+  { id: 'unit', header: 'יחידה', cell: (row) => orDash(row.unit_name) },
+  { id: 'created', header: 'נוצרה', cell: (row) => (row.created_at ? fmtDateTime(row.created_at) : '—') },
+  { id: 'changed', header: 'סטטוס עודכן', cell: (row) => (row.status_changed_at ? fmtDateTime(row.status_changed_at) : '—') },
+];
 
 function exportMessage(error) {
   if (!(error instanceof ApiError)) return 'ההורדה נכשלה. נסו שוב.';
@@ -100,40 +113,18 @@ export function BookingsReportScreen() {
         ) : (
           <div className={`fit-fill${query.isPlaceholderData ? ' is-stale' : ''}`}>
             {preview.node}
-            <div ref={scroller} className="queue-scroll audit-scroll">
-              <table className="t report-table">
-                <colgroup>
-                  {COLUMN_WIDTHS.map((width, index) => <col key={index} style={{ width }} />)}
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>מספר קריאה</th>
-                    <th>תחום</th>
-                    <th>סטטוס</th>
-                    <th>שם המבקש</th>
-                    <th style={{ textAlign: 'center' }}>מספר אישי</th>
-                    <th>יחידה</th>
-                    <th>נוצרה</th>
-                    <th>סטטוס עודכן</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.uuid ?? row.serial_number} {...preview.rowAttrs(bookingKey(row))} className={`clk${preview.rowClass(bookingKey(row))}`} tabIndex={0} onClick={() => drawer.open(bookingKey(row))} onKeyDown={(event) => event.key === 'Enter' && drawer.open(bookingKey(row))}>
-                      <td><b>{row.serial_number}</b></td>
-                      <td>{row.booking_type_label}</td>
-                      <td>{row.status_label}</td>
-                      <td>{row.owner_name ?? '—'}</td>
-                      <td style={{ textAlign: 'center' }}><span className="ltr">{row.owner_personal_number ?? '—'}</span></td>
-                      <td>{row.unit_name ?? '—'}</td>
-                      <td>{row.created_at ? fmtDateTime(row.created_at) : '—'}</td>
-                      <td>{row.status_changed_at ? fmtDateTime(row.status_changed_at) : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={query.hasNextPage} />
-            </div>
+            <DataTable
+              scroll
+              scrollRef={scroller}
+              className="audit-scroll"
+              tableClassName="report-table"
+              colWidths={COLUMN_WIDTHS}
+              rows={rows}
+              rowKey={(row) => row.uuid ?? row.serial_number}
+              rowProps={(row) => ({ ...preview.rowAttrs(bookingKey(row)), className: `clk${preview.rowClass(bookingKey(row))}`, tabIndex: 0, onClick: () => drawer.open(bookingKey(row)), onKeyDown: (event) => event.key === 'Enter' && drawer.open(bookingKey(row)) })}
+              columns={REPORT_COLUMNS}
+              footer={<ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={query.hasNextPage} />}
+            />
           </div>
         )}
       </section>

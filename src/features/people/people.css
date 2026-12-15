@@ -9,6 +9,7 @@
 .ppl-roles { display: flex; gap: 6px; flex-wrap: wrap; }
 .ppl-roles .chip { white-space: normal; }
 .ppl-act { text-align: end; white-space: nowrap; }
+.ppl-act .btn + .btn { margin-inline-start: 6px; }
 .ppl-count { font-size: 13px; color: var(--mute); }
 
 /* ---------- permissions dialog */
@@ -28,19 +29,6 @@
 }
 
 .ppl-matrix-wrap { border: 1px solid var(--line); border-radius: var(--r-sm); overflow-x: auto; }
-.ppl-matrix { margin: 0; }
-.ppl-matrix .ppl-c { text-align: center; }
-.ppl-matrix thead th.ppl-c { min-width: 96px; }
-.ppl-matrix tbody th { text-align: start; font-weight: 600; font-size: 14px; color: var(--ink); background: none; padding: 6px 14px; border-bottom: 1px solid var(--line-2); white-space: normal; }
-.ppl-matrix tbody tr:last-child th { border-bottom: 0; }
-.ppl-matrix tbody td { padding: 3px 8px; }
-.ppl-matrix tbody tr:hover > * { background: var(--hover); }
-.ppl-domain { display: inline-flex; gap: 8px; align-items: center; }
-.ppl-cell { display: grid; place-items: center; min-height: 40px; border-radius: 6px; cursor: pointer; }
-.ppl-cell input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: inherit; }
-.ppl-cell.locked { cursor: not-allowed; }
-.ppl-cell.locked input { opacity: .5; }
-.ppl-na { color: var(--mute); }
 .ppl-summary { margin: 0; font-size: 13px; color: var(--mute); }
 .ppl-summary.has { color: var(--accent-ink); font-weight: 600; }
 
@@ -57,7 +45,6 @@
    (they would rewrap mid-glide and the window would jump) */
 .modal .ppl-matrix-wrap { overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; transition: max-height var(--dur-resize) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .modal .ppl-matrix-wrap { transition: none; } }
-.modal:has(.ppl-matrix) .ppl-matrix thead th { position: sticky; top: 0; z-index: 2; }
 
 /* ---------- the permissions grid (PermissionsCards): three main categories (CategoryGroup, components/booking) that
    open into domain cards ----------

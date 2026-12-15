@@ -1,10 +1,10 @@
-export const CLEARANCE_GRANT_TYPE_ID = 14;
+const CLEARANCE_GRANT_TYPE_ID = 14;
 
 export const ICT_ROUTE_TYPES = [20, 21, 22, 23, 24, 25, 26];
 
 export const ICT_GATED_TYPES = [24, 26];
 
-export const ROUTE_TYPES = [CLEARANCE_GRANT_TYPE_ID, ...ICT_ROUTE_TYPES];
+const ROUTE_TYPES = [CLEARANCE_GRANT_TYPE_ID, ...ICT_ROUTE_TYPES];
 
 export function hasOwnRoute(bookingTypeId, catalog) {
   const id = Number(bookingTypeId);
@@ -14,11 +14,11 @@ export function hasOwnRoute(bookingTypeId, catalog) {
 
 export const isRouteStatus = (statusId) => Number(statusId) >= 101;
 
-export const CLEARANCE_STAGE_ORDER = ['interview_assignment', 'interview_scheduled', 'interviewed', 'awaiting_clearance'];
+const CLEARANCE_STAGE_ORDER = ['interview_assignment', 'interview_scheduled', 'interviewed', 'awaiting_clearance'];
 
-export const SERVICE_DESK_STAGE_ORDER = ['service_desk_queue', 'service_desk_handling'];
+const SERVICE_DESK_STAGE_ORDER = ['service_desk_queue', 'service_desk_handling'];
 
-export const GATED_DESK_STAGE_ORDER = ['infosec_approval', ...SERVICE_DESK_STAGE_ORDER];
+const GATED_DESK_STAGE_ORDER = ['infosec_approval', ...SERVICE_DESK_STAGE_ORDER];
 
 export const ROUTE_STAGE_ORDER = [...CLEARANCE_STAGE_ORDER, 'infosec_approval', ...SERVICE_DESK_STAGE_ORDER];
 

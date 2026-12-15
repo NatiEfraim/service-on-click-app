@@ -1,6 +1,6 @@
 export const isDatesReference = (reference) => reference.name.startsWith('restriction_dates_');
 
-export const REF_KEY_LABEL = {
+const REF_KEY_LABEL = {
   contact_phone: 'טלפון',
   start_time: 'משעה',
   end_time: 'עד שעה',

@@ -22,7 +22,7 @@ export function splitValueErrors(apiError) {
   return { byField, message: Object.keys(byField).length ? '' : apiError?.message ?? '' };
 }
 
-export function handlerValueText(field, value) {
+function handlerValueText(field, value) {
   if (value === null || value === undefined || value === '') return '—';
   return fieldKind(field.field_type?.name).inputType === 'date' ? fmtDate(String(value)) : String(value);
 }

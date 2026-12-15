@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useState, useContext } from 'react';
+import { DataTable } from '@/components/ui/DataTable';
 import { RequesterRows } from '@/components/booking/RequesterRows';
 import { DepartmentChip } from '@/components/booking/DepartmentChip';
 import { DomainBadge } from '@/components/booking/DomainBadge';
@@ -157,7 +158,7 @@ export function Body({ booking }) {
               </dd>
               {booking.vice_approver ? (
                 <>
-                  <dt>מש"ק תחום</dt>
+                  <dt>{'מש"ק תחום'}</dt>
                   <dd>
                     {booking.vice_approver.full_name ?? booking.vice_approver.personal_id}
                     {booking.vice_approver.phone ? <> · <span className="ltr">{booking.vice_approver.phone}</span></> : null}
@@ -232,25 +233,17 @@ export function Body({ booking }) {
           <header>
             <h2>היסטוריית שינויים בקריאה</h2>
           </header>
-          <div className="tbl-wrap">
-            <table className="t">
-              <tbody>
-                {booking.audit.length ? (
-                  booking.audit.map((row, index) => (
-                    <tr key={`${row.correlation_id ?? row.occurred_at}-${index}`}>
-                      <td className="small">{fmtDateTime(row.occurred_at)}</td>
-                      <td>{auditSentence(row, { typeName, unitName, departmentName, statusName: statusLabel }, { serial: booking.serial_number, bookingTypeId: booking.booking_type_id })}</td>
-                      <td>{row.result === 'success' ? null : <Chip tone={row.result === 'denied' ? 'warn' : 'bad'}>{row.result === 'denied' ? 'נדחה' : 'נכשל'}</Chip>}</td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td className="muted">אין רשומות</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            head={false}
+            rows={booking.audit.map((row, index) => ({ row, key: `${row.correlation_id ?? row.occurred_at}-${index}` }))}
+            rowKey={(entry) => entry.key}
+            emptyRow={<span className="muted">אין רשומות</span>}
+            columns={[
+              { id: 'when', className: 'small', cell: ({ row }) => fmtDateTime(row.occurred_at) },
+              { id: 'what', cell: ({ row }) => auditSentence(row, { typeName, unitName, departmentName, statusName: statusLabel }, { serial: booking.serial_number, bookingTypeId: booking.booking_type_id }) },
+              { id: 'result', cell: ({ row }) => (row.result === 'success' ? null : <Chip tone={row.result === 'denied' ? 'warn' : 'bad'}>{row.result === 'denied' ? 'נדחה' : 'נכשל'}</Chip>) },
+            ]}
+          />
         </section>
       ) : null}
 

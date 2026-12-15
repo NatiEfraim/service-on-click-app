@@ -357,16 +357,6 @@ export function auditCategory(row) {
   return row.action.split('.')[0] || 'audit';
 }
 
-export const AUDIT_CATEGORIES = [
-  { id: '', label: 'הכל' },
-  { id: 'booking.', label: 'קריאות' },
-  { id: 'config.', label: 'הגדרות וטופס' },
-  { id: 'user.', label: 'הרשאות' },
-  { id: 'org.', label: 'ארגון' },
-  { id: 'sync.', label: 'סנכרון' },
-  { id: 'person.', label: 'איתור פרטים' },
-];
-
 export function auditReason(row, names) {
   const reason = row.reason?.trim();
   if (!reason) return null;

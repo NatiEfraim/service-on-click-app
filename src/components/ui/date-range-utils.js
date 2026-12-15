@@ -14,7 +14,7 @@ export const show = (iso) => {
   return `${d}/${m}/${y}`;
 };
 
-export const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
 export function presets() {
   const today = new Date();

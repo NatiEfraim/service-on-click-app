@@ -31,9 +31,14 @@ export function useLeaveGuard(dirty) {
     if (!dirtyRef.current) return true;
     if (asking.current) return false;
     asking.current = true;
-    const ok = await confirm(LEAVE_QUESTION);
-    asking.current = false;
-    return ok;
+    try {
+      return await confirm(LEAVE_QUESTION);
+    } catch {
+      // the question could not be asked: stay, and let the next try ask again
+      return false;
+    } finally {
+      asking.current = false;
+    }
   }, [confirm]);
 
   useEffect(() => {

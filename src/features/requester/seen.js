@@ -32,7 +32,7 @@ function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 
-export const statusKey = (row) => String(row.status ?? row.statusId ?? '');
+const statusKey = (row) => String(row.status ?? row.statusId ?? '');
 
 export function useSeen() {
   return useSyncExternalStore(subscribe, read, () => null);

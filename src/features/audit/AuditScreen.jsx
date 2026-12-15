@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { DataTable } from '@/components/ui/DataTable';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { ExpandRow } from '@/components/ui/ExpandRow';
 import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
@@ -70,18 +71,53 @@ export function AuditScreen() {
     : null;
   const preview = useRowPreview(peekRowId);
   usePublishDrawerList([...new Set(rows.map((row) => row.booking_uuid ?? (row.booking_serial ? String(row.booking_serial) : null)).filter(Boolean))], { hasMore: query.hasNextPage, loadMore: query.fetchNextPage });
-  const rowCells = (row) => {
-    const result = RESULT[row.result] ?? { label: row.result, tone: '' };
-    const source = sourceTag(row.source);
-    return [
-      fmtDateTime(row.occurred_at),
-      row.actor_type === 'system' ? 'המערכת' : row.actor_name ?? '—',
-      actionLabel(row.action),
-      <AuditTarget key="target" row={row} onPeek={setPeekId} />,
-      source ? <span className={`tag ${source.tone}`}>{source.label}</span> : '—',
-      <span key="result" className={`chip ${result.tone}`}>{result.label}</span>,
-    ];
-  };
+  const columns = [
+    { id: 'when', header: 'מתי', cellStyle: { whiteSpace: 'nowrap' }, cell: (row) => fmtDateTime(row.occurred_at) },
+    { id: 'who', header: 'מי', cell: (row) => (row.actor_type === 'system' ? 'המערכת' : row.actor_name ?? '—') },
+    { id: 'action', header: 'פעולה', cell: (row) => actionLabel(row.action) },
+    { id: 'target', header: 'על מה', cell: (row) => <AuditTarget row={row} onPeek={setPeekId} /> },
+    {
+      id: 'source',
+      header: 'מקור',
+      cell: (row) => {
+        const source = sourceTag(row.source);
+        return source ? <span className={`tag ${source.tone}`}>{source.label}</span> : '—';
+      },
+    },
+    {
+      id: 'result',
+      header: 'תוצאה',
+      cell: (row) => {
+        const result = RESULT[row.result] ?? { label: row.result, tone: '' };
+        return <span className={`chip ${result.tone}`}>{result.label}</span>;
+      },
+    },
+  ];
+  // the before / after of one record; a list field shows what left and what joined
+  const listCell = (change, items, tone, sign) => (
+    <span className="audit-items">
+      {items.length ? items.map((item) => <span key={item} className={`chip ${tone}`}>{sign} {show(change.key, [item])}</span>) : <span className="hint">—</span>}
+    </span>
+  );
+  const diffColumns = [
+    { id: 'field', header: 'שדה', cell: (change) => fieldLabel(change.key) },
+    {
+      id: 'before',
+      header: 'לפני',
+      cell: (change) => {
+        const lists = listChange(change);
+        return lists ? listCell(change, lists.removed, 'bad', '−') : show(change.key, change.before);
+      },
+    },
+    {
+      id: 'after',
+      header: 'אחרי',
+      cell: (change) => {
+        const lists = listChange(change);
+        return lists ? listCell(change, lists.added, 'ok', '+') : <b>{show(change.key, change.after)}</b>;
+      },
+    },
+  ];
   const total = lists.reduce((sum, list) => sum + (list.data?.pages[0]?.meta.total ?? 0), 0);
 
   const card = useRef(null);
@@ -129,77 +165,34 @@ export function AuditScreen() {
         ) : (
           <div className={`fit-fill${query.isPlaceholderData ? ' is-stale' : ''}`}>
           {preview.node}
-          <div ref={scroller} className="queue-scroll audit-scroll">
-            <table className="t">
-              <thead>
-                <tr>
-                  <th>מתי</th>
-                  <th>מי</th>
-                  <th>פעולה</th>
-                  <th>על מה</th>
-                  <th>מקור</th>
-                  <th>תוצאה</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const isOpen = open === row.id;
-                  const changes = changedFields(row.before, row.after);
-                  return (
-                    <Fragment key={row.id}>
-                      <tr {...preview.rowAttrs(row.id)} className={`clk${isOpen ? ' audit-open' : ''}${preview.rowClass(row.id)}`} aria-expanded={isOpen} tabIndex={0} onClick={() => setOpen(isOpen ? null : row.id)} onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), setOpen(isOpen ? null : row.id))}>
-                        {rowCells(row).map((cell, index) => <td key={index} style={index === 0 ? { whiteSpace: 'nowrap' } : undefined}>{cell}</td>)}
-                      </tr>
-                      <ExpandRow open={isOpen} colSpan={6}>
-                        <div className="audit-detail-body">
-                            <AuditPeople row={row} />
-                            {row.reason ? <p><b>{row.result === 'success' ? 'הערה' : 'סיבה'}:</b> {row.reason}</p> : null}
-                            {changes.length ? (
-                              <table className="t audit-diff">
-                                <thead>
-                                  <tr><th>שדה</th><th>לפני</th><th>אחרי</th></tr>
-                                </thead>
-                                <tbody>
-                                  {changes.map((change) => {
-                                    const lists = listChange(change);
-                                    return lists ? (
-                                      <tr key={change.key}>
-                                        <td>{fieldLabel(change.key)}</td>
-                                        <td>
-                                          <span className="audit-items">
-                                            {lists.removed.length
-                                              ? lists.removed.map((item) => <span key={item} className="chip bad">− {show(change.key, [item])}</span>)
-                                              : <span className="hint">—</span>}
-                                          </span>
-                                        </td>
-                                        <td>
-                                          <span className="audit-items">
-                                            {lists.added.length
-                                              ? lists.added.map((item) => <span key={item} className="chip ok">+ {show(change.key, [item])}</span>)
-                                              : <span className="hint">—</span>}
-                                          </span>
-                                        </td>
-                                      </tr>
-                                    ) : (
-                                      <tr key={change.key}>
-                                        <td>{fieldLabel(change.key)}</td>
-                                        <td>{show(change.key, change.before)}</td>
-                                        <td><b>{show(change.key, change.after)}</b></td>
-                                      </tr>
-                                    );
-                                  })}
-                                </tbody>
-                              </table>
-                            ) : !row.reason ? <p className="hint">אין פרטים נוספים לפעולה זו.</p> : null}
-                        </div>
-                      </ExpandRow>
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-            <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={query.hasNextPage} />
-          </div>
+          <DataTable
+            scroll
+            scrollRef={scroller}
+            className="audit-scroll"
+            rows={rows}
+            rowKey={(row) => row.id}
+            rowProps={(row) => {
+              const isOpen = open === row.id;
+              const toggle = () => setOpen(isOpen ? null : row.id);
+              return { ...preview.rowAttrs(row.id), className: `clk${isOpen ? ' audit-open' : ''}${preview.rowClass(row.id)}`, 'aria-expanded': isOpen, tabIndex: 0, onClick: toggle, onKeyDown: (event) => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), toggle()) };
+            }}
+            after={(row) => {
+              const changes = changedFields(row.before, row.after);
+              return (
+                <ExpandRow open={open === row.id} colSpan={6}>
+                  <div className="audit-detail-body">
+                    <AuditPeople row={row} />
+                    {row.reason ? <p><b>{row.result === 'success' ? 'הערה' : 'סיבה'}:</b> {row.reason}</p> : null}
+                    {changes.length ? (
+                      <DataTable wrap={false} tableClassName="audit-diff" rows={changes} rowKey={(change) => change.key} columns={diffColumns} />
+                    ) : !row.reason ? <p className="hint">אין פרטים נוספים לפעולה זו.</p> : null}
+                  </div>
+                </ExpandRow>
+              );
+            }}
+            columns={columns}
+            footer={<ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={query.hasNextPage} />}
+          />
           </div>
         )}
       </section>

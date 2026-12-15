@@ -48,7 +48,9 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
   useEffect(() => {
     if (countdown === null) return undefined;
     if (countdown === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the countdown reaching zero starts the send
       setCountdown(null);
+      // eslint-disable-next-line react-hooks/immutability -- run is a hoisted function declared below
       void run(bookings);
       return undefined;
     }

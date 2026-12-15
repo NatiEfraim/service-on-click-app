@@ -101,7 +101,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
             value={applicationId}
             onChange={setApplicationId}
             rowId={department?.id}
-            hint="ברירת המחדל: מזהה המחלקה"
+            noun="המחלקה"
             error={error('application_id')}
             inputProps={a11y('application_id')}
           />

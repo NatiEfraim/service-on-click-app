@@ -50,7 +50,7 @@ function useMonthSlide(daysRef, month) {
     exit.onfinish = () => old.remove();
   });
 
-  useEffect(() => stop, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => stop, []);
 }
 
 export function DatePicker({ value, onChange, label = 'תאריך', placeholder = 'בחירת תאריך', clearable = true, min, max, isDateDisabled }) {

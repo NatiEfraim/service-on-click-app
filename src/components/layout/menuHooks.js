@@ -13,13 +13,13 @@ export function useDropdown() {
   return { open, setOpen, toggle: () => setOpen((value) => !value), ref, hover, presence };
 }
 
-export function useDismiss(open, close) {
+function useDismiss(open, close) {
   const ref = useRef(null);
   useOutsideClose(open, close, [ref]);
   return ref;
 }
 
-export function useHoverOpen(setOpen) {
+function useHoverOpen(setOpen) {
   const leaveTimer = useRef(null);
   useEffect(() => () => window.clearTimeout(leaveTimer.current), []);
   const hoverable = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;

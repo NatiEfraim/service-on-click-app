@@ -25,14 +25,10 @@ import { isDatesReference } from './refs';
 import { StatementTab } from './StatementTab';
 import { TargetTab } from './TargetTab';
 import { useSettingsQuery } from './useSettings';
+import { toId } from './constants';
 import './settings.css';
 
 const BARBER_BOOKING_TYPE_ID = 5;
-
-const toId = (raw) => {
-  const value = Number(raw);
-  return Number.isInteger(value) && value > 0 ? value : 0;
-};
 
 export function SettingsScreen() {
   const params = useParams();

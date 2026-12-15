@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardBody } from '@/components/ui/Card';
+import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
@@ -39,40 +40,38 @@ export function BottlenecksPanel({ types, days }) {
     <div className="grid g-2 mt">
       <Card title="עומס על בעלי תפקידים" hint="קריאות פתוחות לכל בעל תפקיד בשלב">
         {pools.length ? (
-          <div className="tbl-wrap">
-            <table className="t">
-              <thead>
-                <tr>
-                  <th>תחום</th>
-                  <th>שלב / תפקיד</th>
-                  <th className="num">פתוחות</th>
-                  <th className="num">בעלי תפקיד</th>
-                  <th>לכל בעל תפקיד</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pools.map((pool) => (
-                  <tr key={`${pool.booking_type_id}-${pool.stage}`}>
-                    <td>
-                      <b>{pool.label}</b>
-                    </td>
-                    <td className="small">
-                      {pool.stage_label}
-                      <div className="muted">{pool.role}</div>
-                    </td>
-                    <td className="num">{pool.open}</td>
-                    <td className="num">{pool.holders || <span className="bad-t">אין</span>}</td>
-                    <td>
-                      <div className="mbar" style={{ minWidth: 90 }}>
-                        <span className={`fill${pool.holders === 0 ? ' over' : ''}`} style={{ width: `${Math.max(4, (pool.per_holder / widest) * 100)}%` }} />
-                      </div>
-                      <span className="small muted">{pool.holders ? pool.per_holder : pool.open} לאדם</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            rows={pools}
+            rowKey={(pool) => `${pool.booking_type_id}-${pool.stage}`}
+            columns={[
+              { id: 'type', header: 'תחום', cell: (pool) => <b>{pool.label}</b> },
+              {
+                id: 'stage',
+                header: 'שלב / תפקיד',
+                cellClassName: 'small',
+                cell: (pool) => (
+                  <>
+                    {pool.stage_label}
+                    <div className="muted">{pool.role}</div>
+                  </>
+                ),
+              },
+              { id: 'open', header: 'פתוחות', className: 'num', cell: (pool) => pool.open },
+              { id: 'holders', header: 'בעלי תפקיד', className: 'num', cell: (pool) => pool.holders || <span className="bad-t">אין</span> },
+              {
+                id: 'per',
+                header: 'לכל בעל תפקיד',
+                cell: (pool) => (
+                  <>
+                    <div className="mbar" style={{ minWidth: 90 }}>
+                      <span className={`fill${pool.holders === 0 ? ' over' : ''}`} style={{ width: `${Math.max(4, (pool.per_holder / widest) * 100)}%` }} />
+                    </div>
+                    <span className="small muted">{pool.holders ? pool.per_holder : pool.open} לאדם</span>
+                  </>
+                ),
+              },
+            ]}
+          />
         ) : (
           <EmptyState animate title="אין קריאות פתוחות" />
         )}
@@ -80,28 +79,15 @@ export function BottlenecksPanel({ types, days }) {
 
       <Card title="מי טיפל בקריאות" hint={query.data.window_days >= ALL_WINDOW_DAYS ? 'כל התקופה' : `${query.data.window_days} הימים האחרונים`}>
         {handlers.length ? (
-          <div className="tbl-wrap">
-            <table className="t">
-              <thead>
-                <tr>
-                  <th>שם</th>
-                  <th className="num">מעברי סטטוס</th>
-                  <th className="num">זמן חציוני</th>
-                </tr>
-              </thead>
-              <tbody>
-                {handlers.map((handler) => (
-                  <tr key={handler.name}>
-                    <td>
-                      <b>{handler.name}</b>
-                    </td>
-                    <td className="num">{handler.transitions}</td>
-                    <td className="num">{fmtHours(handler.median_hours)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            rows={handlers}
+            rowKey={(handler) => handler.name}
+            columns={[
+              { id: 'name', header: 'שם', cell: (handler) => <b>{handler.name}</b> },
+              { id: 'transitions', header: 'מעברי סטטוס', className: 'num', cell: (handler) => handler.transitions },
+              { id: 'median', header: 'זמן חציוני', className: 'num', cell: (handler) => fmtHours(handler.median_hours) },
+            ]}
+          />
         ) : (
           <EmptyState animate title="אין נתוני טיפול בחלון הזמן" />
         )}

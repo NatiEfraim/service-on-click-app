@@ -2,8 +2,6 @@ const DASH = '—';
 
 const dateTime = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 const dateOnly = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' });
-const dateLong = new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
-const timeOnly = new Intl.DateTimeFormat('he-IL', { hour: '2-digit', minute: '2-digit' });
 
 export function parseServerDate(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T00:00:00`);
@@ -28,16 +26,6 @@ export function fmtDateTime(value) {
 export function fmtDate(value) {
   const date = toDate(value);
   return date ? dateOnly.format(date) : DASH;
-}
-
-export function fmtDayHeading(value) {
-  const date = toDate(value);
-  return date ? dateLong.format(date) : DASH;
-}
-
-export function fmtTime(value) {
-  const date = toDate(value);
-  return date ? timeOnly.format(date) : DASH;
 }
 
 export function fmtHours(hours) {

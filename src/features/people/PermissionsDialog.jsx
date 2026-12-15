@@ -3,11 +3,11 @@
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Select } from '@/components/ui/Select';
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { EmptyState, ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
-import { ApiError, toApiError } from '@/lib/api/client';
+import { ApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { isMobilePhone, isMobileSyncedType, MOBILE_GRANT_WARNING } from '@/lib/mobileSync';
@@ -33,28 +33,8 @@ import { invalidatePeople, usePerson } from './queries';
 import { PermissionsCards } from './PermissionsPicker';
 import { SAVED_PART_LABEL } from './constants';
 import { Reveal } from '@/components/ui/Reveal';
-
-class SaveFailure extends Error {
-  constructor(
-    apiError,
-    saved,
-  ) {
-    super(apiError.message);
-    this.apiError = apiError;
-    this.saved = saved;
-  }
-}
-
-function successMessage(saved) {
-  const roles = saved.includes('roles') || saved.includes('admin');
-  const org = saved.includes('unit') || saved.includes('department');
-  if (roles && org) return 'הפרטים עודכנו. שינוי ההרשאות נרשם בהיסטוריית השינויים.';
-  if (roles) return 'ההרשאות עודכנו ונרשמו בהיסטוריית השינויים.';
-  if (saved.includes('unit')) return 'שיוך היחידה עודכן.';
-  return 'שיוך המחלקה עודכן.';
-}
-
-const ROOM_SLACK_PX = 6;
+import { SaveFailure, savePermissionsPlan, successMessage } from './savePermissions';
+import { useMatrixFit } from './useMatrixFit';
 
 export function PermissionsDialog({ target, onClose }) {
   const client = useQueryClient();
@@ -178,48 +158,7 @@ export function PermissionsDialog({ target, onClose }) {
   }
 
   const mutation = useMutation({
-    mutationFn: async (plan) => {
-      const saved = [];
-      try {
-        const unitFirst = plan.unit && plan.unit.departmentId !== null;
-        const unitLast = plan.unit && plan.unit.departmentId === null;
-        const withGrant = !plan.unit && plan.officer && plan.department !== undefined && plan.department !== null && plan.approver.length > 0;
-
-        if (unitFirst) {
-          await peopleApi.setUnit(target.uuid, plan.unit.unitId, plan.unit.departmentId);
-          saved.push('unit');
-        }
-        if (!plan.unit && plan.department !== undefined && plan.department !== null && !withGrant) {
-          await peopleApi.setDepartment(target.uuid, plan.department);
-          saved.push('department');
-        }
-        if (plan.approver.length) {
-          await peopleApi.assignApprover({
-            uuid: target.uuid,
-            reason: plan.reason,
-            role_assignments: plan.approver,
-            ...(withGrant ? { department_id: plan.department } : {}),
-          });
-          saved.push('roles');
-          if (withGrant) saved.push('department');
-        }
-        if (plan.admin.length) {
-          await peopleApi.assignAdmin({ uuid: target.uuid, reason: plan.reason, role_assignments: plan.admin });
-          saved.push('admin');
-        }
-        if (unitLast) {
-          await peopleApi.setUnit(target.uuid, plan.unit.unitId, plan.unit.departmentId);
-          saved.push('unit');
-        }
-        if (!plan.unit && plan.department === null) {
-          await peopleApi.setDepartment(target.uuid, null);
-          saved.push('department');
-        }
-      } catch (e) {
-        throw new SaveFailure(toApiError(e, 'השמירה נכשלה.'), saved);
-      }
-      return saved;
-    },
+    mutationFn: (plan) => savePermissionsPlan(target.uuid, plan),
     onSuccess: async (saved) => {
       toast(successMessage(saved), 'ok');
       onClose();
@@ -287,39 +226,7 @@ export function PermissionsDialog({ target, onClose }) {
   const busy = mutation.isPending;
   const { a11y: reasonA11y, error: reasonFieldError } = fieldErrors(ids, { reason: reasonProblem });
 
-  const matrixWrap = useRef(null);
-  useLayoutEffect(() => {
-    const wrap = matrixWrap.current;
-    const modal = wrap?.closest('.modal');
-    if (!wrap || !modal) return undefined;
-    let frame = 0;
-    const fit = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const part = (selector) => modal.querySelector(selector)?.offsetHeight ?? 0;
-        const reveal = modal.querySelector('.ppl-reason-reveal');
-        const revealNow = reveal?.offsetHeight ?? 0;
-        const revealTarget = reveal?.classList.contains('open') ? reveal.firstElementChild?.scrollHeight ?? 0 : 0;
-        const others = part(':scope > header') + part('.mb') - wrap.offsetHeight - revealNow + revealTarget + part(':scope > footer');
-        const room = Math.floor(window.innerHeight * 0.88 - others) - ROOM_SLACK_PX;
-        const next = `${Math.max(160, room)}px`;
-        if (wrap.style.maxHeight !== next) wrap.style.maxHeight = next;
-      });
-    };
-    fit();
-    window.addEventListener('resize', fit);
-    const observer = new ResizeObserver(fit);
-    for (const part of modal.querySelectorAll(':scope > header, :scope > footer, .ppl-head, .ppl-summary, .ppl-reason-reveal')) observer.observe(part);
-    const flips = new MutationObserver(fit);
-    const reveal = modal.querySelector('.ppl-reason-reveal');
-    if (reveal) flips.observe(reveal, { attributes: true, attributeFilter: ['class'] });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', fit);
-      observer.disconnect();
-      flips.disconnect();
-    };
-  }, [Boolean(matrix)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const matrixWrap = useMatrixFit(Boolean(matrix));
 
   return (
     <FormDialog

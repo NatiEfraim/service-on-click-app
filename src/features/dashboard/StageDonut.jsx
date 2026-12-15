@@ -26,12 +26,11 @@ export function StageDonut({ stages, bookingTypeId, onPick }) {
 
   if (!total) return <EmptyState title="אין קריאות פתוחות בתחום זה" />;
 
-  let angle = 0;
-  const slices = rows.map((row) => {
-    const start = angle;
-    angle += (row.count / total) * Math.PI * 2;
-    return { ...row, start, end: angle };
-  });
+  const slices = [];
+  for (const row of rows) {
+    const start = slices.length ? slices[slices.length - 1].end : 0;
+    slices.push({ ...row, start, end: start + (row.count / total) * Math.PI * 2 });
+  }
   const sliceProps = (slice) => ({
     className: 'donut-slice',
     tabIndex: 0,

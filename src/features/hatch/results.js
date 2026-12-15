@@ -79,7 +79,7 @@ export const importSucceeded = (data) => Boolean(data?.ok && data?.ran);
 // Files handed over from the browser (POST digital-hatch/upload). The server checks everything again; these checks
 // only spare the user a long upload that would be turned away.
 const MB = 1024 * 1024;
-export const UPLOAD_LIMITS = { file: 50 * MB, total: 200 * MB, count: 50 };
+const UPLOAD_LIMITS = { file: 50 * MB, total: 200 * MB, count: 50 };
 const UPLOAD_RULES = {
   bookings: { accept: '.json', prefix: 'SrvOnClick_b2r_export_bookings_', hint: 'קובצי JSON של הזמנות' },
   application_log: { accept: '.json', prefix: 'SrvOnClick_b2r_application_logs_', hint: 'קובצי JSON של לוג פעולות' },

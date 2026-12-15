@@ -80,24 +80,3 @@ export function Tabs({ tabs, value, onChange, label }) {
     </div>
   );
 }
-
-export function Pager({ page, lastPage, total, noun = 'קריאות', onPage, prevLabel = 'הקודם', nextLabel = 'הבא', hasNext }) {
-  const canNext = hasNext ?? (lastPage !== undefined && page < lastPage);
-  return (
-    <div className="pager">
-      {total !== undefined ? (
-        <span>
-          {total} {noun}
-        </span>
-      ) : null}
-      <span className="grow" />
-      <Button size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-        {prevLabel}
-      </Button>
-      <span>{lastPage ? `עמוד ${page} מתוך ${lastPage}` : `עמוד ${page}`}</span>
-      <Button size="sm" disabled={!canNext} onClick={() => onPage(page + 1)}>
-        {nextLabel}
-      </Button>
-    </div>
-  );
-}

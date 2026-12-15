@@ -1,21 +1,27 @@
 'use client';
 
 import { useState } from 'react';
+import { AnimatedText } from '@/components/ui/AnimatedText';
 import { Button } from '@/components/ui/Button';
 import { Card, CardNotice } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chips';
 import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/Feedback';
+import { SmoothSize } from '@/components/ui/SmoothSize';
+import { useSwapOut } from '@/components/ui/useSwapOut';
 import { orgApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentDialog } from './DepartmentDialog';
-import { DEPARTMENTS_HINT, HAS_USERS_LOCKED, NO_APPLICATION_NAME, SHARED_BADGE, SHARED_LOCKED, SHARED_TIP } from './rules';
+import { UnitBadge } from './UnitBadge';
+import { DEPARTMENTS_HINT, HAS_USERS_LOCKED, NO_APPLICATION_NAME, SHARED_LOCKED } from './rules';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
 export function DepartmentsCard({ unit }) {
   const afterChange = useAfterOrgChange();
+  // picking another unit: the old unit's departments fade out, then the new ones fade in while the card's height glides
+  const { shown, shownKey, out } = useSwapOut(unit, (value) => value.id);
   const [dialog, setDialog] = useState(null);
   const [typesFor, setTypesFor] = useState(null);
   const [actionError, setActionError] = useState('');
@@ -40,7 +46,6 @@ export function DepartmentsCard({ unit }) {
       cell: (department) => (
         <span className="org-name">
           <b>{department.name}</b>
-          {department.is_shared ? <Chip tone="info" title={SHARED_TIP}>{SHARED_BADGE}</Chip> : null}
         </span>
       ),
     },
@@ -87,6 +92,7 @@ export function DepartmentsCard({ unit }) {
             <Button
               size="sm"
               variant={department.is_active ? 'danger' : 'default'}
+              icon={department.is_active ? 'trash' : undefined}
               loading={busyId === department.id}
               disabled={(change.isPending && busyId !== department.id) || department.is_shared || hasUsers}
               data-tip={stateTip ?? (department.is_active ? 'השבתה והעברה לארכיון. המחלקה תסומן כמחוקה בקובץ היחידות בסנכרון הבא.' : undefined)}
@@ -96,7 +102,7 @@ export function DepartmentsCard({ unit }) {
                 change.mutate({ department, archive: department.is_active });
               }}
             >
-              {department.is_active ? 'השבתה' : 'הפעלה'}
+              {department.is_active ? null : 'הפעלה'}
             </Button>
           </>
         );
@@ -109,20 +115,30 @@ export function DepartmentsCard({ unit }) {
       <Card
         spaced
         aria-label={`מחלקות ביחידה ${unit.name}`}
-        title={`מחלקות ביחידה ${unit.name}`}
+        title={
+          <span className="org-dept-title">
+            <span>מחלקות ביחידה</span>
+            <UnitBadge key={shownKey} code={shown.code} selected className={`swap-fade${out ? ' out' : ''}`} />
+            <AnimatedText>{shown.name}</AnimatedText>
+          </span>
+        }
         hint={DEPARTMENTS_HINT}
         tools={
           <Button size="sm" variant="primary" icon="plus" aria-label="מחלקה חדשה" data-tip="מחלקה חדשה" onClick={() => setDialog({ department: null })} />
         }
       >
         <CardNotice>{actionError}</CardNotice>
-        <DataTable
-          label={`מחלקות ביחידה ${unit.name}`}
-          columns={columns}
-          rows={unit.departments ?? []}
-          rowKey={(department) => department.id}
-          empty={<EmptyState title="אין מחלקות ביחידה זו">אפשר להוסיף מחלקה חדשה.</EmptyState>}
-        />
+        <SmoothSize>
+          <div key={shownKey} className={`swap-fade${out ? ' out' : ''}`} inert={out || undefined}>
+            <DataTable
+              label={`מחלקות ביחידה ${shown.name}`}
+              columns={columns}
+              rows={shown.departments ?? []}
+              rowKey={(department) => department.id}
+              empty={<EmptyState title="אין מחלקות ביחידה זו">אפשר להוסיף מחלקה חדשה.</EmptyState>}
+            />
+          </div>
+        </SmoothSize>
       </Card>
 
       {dialog ? <DepartmentDialog unit={unit} department={dialog.department} onClose={() => setDialog(null)} /> : null}

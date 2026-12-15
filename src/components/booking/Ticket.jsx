@@ -28,9 +28,11 @@ import { FitText } from '@/components/ui/FitText';
 
 function useCoveredBox(ref, selected) {
   const [box, setBox] = useState(null);
-  useLayoutEffect(() => {
+  const [wasSelected, setWasSelected] = useState(selected);
+  if (wasSelected !== selected) {
+    setWasSelected(selected);
     if (!selected) setBox(null);
-  }, [selected]);
+  }
   useWindowMeasure(Boolean(selected), () => {
     const row = ref.current;
     const drawer = document.querySelector('.drawer[role="dialog"]');

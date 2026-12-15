@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { usePresence } from '@/components/ui/usePresence';
@@ -30,10 +30,10 @@ export function Rail({ booking, catalog, history }) {
 }
 
 export function ApprovalTrack(props) {
-  const frozen = useRef(null);
-  if (props.branch) frozen.current = props;
+  const [frozen, setFrozen] = useState(null);
+  if (props.branch && frozen !== props) setFrozen(props);
   const { closing } = usePresence(Boolean(props.branch), BRANCH_EXIT_MS);
-  const { stations, here, mode, label, branch = null, children } = closing && frozen.current ? frozen.current : props;
+  const { stations, here, mode, label, branch = null, children } = closing && frozen ? frozen : props;
   const stepWidth = 100 / stations.length;
 
   return (
@@ -99,14 +99,6 @@ export function MiniRoute({ booking, catalog }) {
   );
 }
 
-export function AgeColumnsHeader() {
-  return (
-    <div className="age-columns-header">
-      <span className="age-columns"><span style={{ gridColumn: '1 / -1', fontSize: 12 }}>בשעות</span><span>בשלב</span><span>סה״כ</span></span>
-      <span className="sr">הזמנים מוצגים בשעות</span>
-    </div>
-  );
-}
 // About to miss the target (past the warning share of it, not over yet): how long is left, in hours or minutes
 const soonLabel = (left) => (left >= 1 ? `חורגת בעוד ${Math.round(left)} ש׳` : `חורגת בעוד ${Math.max(1, Math.round(left * 60))} דק׳`);
 
@@ -181,6 +173,7 @@ function useNow(running) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!running) return undefined;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh the clock the moment ticking resumes, as before
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(id);

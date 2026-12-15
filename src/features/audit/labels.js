@@ -1,4 +1,4 @@
-export const ACTION_LABEL = {
+const ACTION_LABEL = {
   'booking.status_change': 'שינוי סטטוס קריאה',
   'booking.values.update': 'תיקון ערכי קריאה',
   'booking.create': 'פתיחת קריאה',

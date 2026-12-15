@@ -2,34 +2,28 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Denied, EmptyState, ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
+import { Denied, EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
 import { PageHead } from '@/components/ui/PageHead';
 import { SideNav } from '@/components/ui/SideNav';
 import { REQUESTER_KEY } from '@/features/requester/useRequester';
-import { selectsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { fieldPath } from './options';
 import { isTopicType } from '@/lib/topicTypes';
-import { useSaveMutation } from '@/lib/useSaveMutation';
-import { useConfirm } from '@/providers/UiProvider';
 import { useSession } from '@/providers/SessionProvider';
 import { FieldLabelDialog } from './FieldLabelDialog';
-import { PdfDocField } from './PdfDocField';
+import { FieldChoices } from './FieldChoices';
+import { FormTemplateFile, GuidelinesFile } from './ChoicesDocs';
 import { useSettingsQuery } from './useSettings';
+import { toId } from './constants';
 import './settings.css';
 
 const ADMINISTERS = ['admin_', 'admin_ict_', 'infosec_officer_'];
-
-const toId = (raw) => {
-  const value = Number(raw);
-  return Number.isInteger(value) && value > 0 ? value : 0;
-};
 
 function useReloadChoices(bookingTypeId) {
   const client = useQueryClient();
@@ -41,150 +35,6 @@ function useReloadChoices(bookingTypeId) {
         client.invalidateQueries({ queryKey: [...REQUESTER_KEY, 'form', bookingTypeId] }),
       ]),
     [client, bookingTypeId],
-  );
-}
-
-function OptionRows({ options, depth = 0, onRemove, removingId, busy }) {
-  return options.map((option) => (
-    <li key={option.option_id} style={depth ? { marginInlineStart: depth * 18 } : undefined}>
-      <div className="ch-opt">
-        <span className="name">{option.option_name}</span>
-        <Button
-          size="sm"
-          variant="danger"
-          icon="trash"
-          data-tip="הסרה מהטופס"
-          aria-label={`הסרת האפשרות ${option.option_name}`}
-          loading={removingId === option.option_id}
-          disabled={busy && removingId !== option.option_id}
-          onClick={() => onRemove(option)}
-        />
-      </div>
-      {option.option_fields?.length ? (
-        <ul className="ch-opts">
-          <OptionRows options={option.option_fields} depth={depth + 1} onRemove={onRemove} removingId={removingId} busy={busy} />
-        </ul>
-      ) : null}
-    </li>
-  ));
-}
-
-function FieldChoices({ isSuper, field, reload }) {
-  const confirm = useConfirm();
-  const [name, setName] = useState('');
-  const [formError, setFormError] = useState('');
-
-  const query = useQuery({
-    queryKey: keys.selectOptions(field.id),
-    queryFn: ({ signal }) => selectsApi.options(isSuper, field.id, signal),
-  });
-  const options = query.data ?? [];
-
-  const add = useSaveMutation({
-    mutationFn: (optionName) => selectsApi.saveOption(isSuper, field.id, { option_name: optionName }),
-    success: (result) => result.message || 'האפשרות נוספה.',
-    reload,
-    onSaved: () => {
-      setName('');
-      setFormError('');
-    },
-    onFailed: (error) => setFormError(error.message || 'השמירה נכשלה.'),
-  });
-
-  const removal = useSaveMutation({
-    mutationFn: (option) => selectsApi.removeOption(isSuper, field.id, option.option_id),
-    success: (result) => result.message || 'האפשרות הוסרה מהטופס. אם נבחרה בקריאות קיימות, היא נשמרת בהן.',
-    reload,
-    onSaved: () => setFormError(''),
-    onFailed: (error) => setFormError(error.message || 'ההסרה נכשלה.'),
-  });
-
-  async function askRemove(option) {
-    const ok = await confirm({
-      title: 'הסרת אפשרות',
-      body: `להסיר את "${option.option_name}"? אם היא נבחרה בקריאות קיימות היא תוסר מהטופס בלבד והערכים שנשמרו יישארו; אחרת היא תימחק.`,
-      confirmLabel: 'הסרה',
-      tone: 'danger',
-    });
-    if (ok) removal.mutate(option);
-  }
-
-  function submitAdd(event) {
-    event.preventDefault();
-    setFormError('');
-    const clean = name.trim();
-    if (!clean || add.isPending) return;
-    add.mutate(clean);
-  }
-
-  return (
-    <>
-      <form className="ch-add" onSubmit={submitAdd}>
-        <input
-          className="input"
-          value={name}
-          maxLength={50}
-          placeholder="אפשרות חדשה"
-          aria-label={`אפשרות חדשה בשדה ${field.label}`}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Button type="submit" size="sm" variant="primary" icon="plus" loading={add.isPending} disabled={!name.trim()}>
-          הוספה
-        </Button>
-      </form>
-      <FormError>{formError}</FormError>
-      {query.isPending ? (
-        <Loading rows={4} />
-      ) : query.isError ? (
-        <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
-      ) : options.length ? (
-        <ul className="ch-opts">
-          <OptionRows
-            options={options}
-            onRemove={(option) => void askRemove(option)}
-            removingId={removal.isPending ? removal.variables?.option_id ?? null : null}
-            busy={removal.isPending}
-          />
-        </ul>
-      ) : (
-        <EmptyState title="אין אפשרויות בשדה זה">הוסיפו אפשרות ראשונה.</EmptyState>
-      )}
-    </>
-  );
-}
-
-function GuidelinesFile({ isSuper, helpUrl }) {
-  return (
-    <PdfDocField
-      title="קובץ ההנחיות"
-      hint="הקובץ שהפונים רואים בחלון ההנחיות שליד ההצהרה. PDF, עד 10MB; הקובץ החדש מחליף את הקודם לכל היחידות."
-      uploadLabel="העלאת קובץ הנחיות (PDF)"
-      modalTitle="הנחיות ביטחון המידע"
-      currentUrl={helpUrl}
-      upload={(file) => selectsApi.uploadGuidelines(isSuper, file)}
-      successText="קובץ ההנחיות הועלה בהצלחה."
-    />
-  );
-}
-
-function FormTemplateFile({ isSuper, bookingTypeId, note, currentUrl, onUploaded }) {
-  return (
-    <PdfDocField
-      title="הטופס למילוי"
-      hint="הקובץ שהפונים מורידים, ממלאים בכתב יד וסורקים חזרה כצרופה. PDF, עד 10MB; הקובץ החדש מחליף את הקודם."
-      uploadLabel="העלאת הטופס למילוי (PDF)"
-      modalTitle="הטופס למילוי"
-      currentUrl={currentUrl}
-      upload={(file) => selectsApi.uploadFormTemplate(isSuper, bookingTypeId, file)}
-      successText="הטופס להורדה הועלה בהצלחה."
-      onUploaded={onUploaded}
-    >
-      {note.length ? (
-        <ul className="small muted ch-doc-note">
-          {note.map((line) => <li key={line}>{line}</li>)}
-        </ul>
-      ) : null}
-    </PdfDocField>
   );
 }
 

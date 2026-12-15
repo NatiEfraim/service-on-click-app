@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useEffect, useRef, useSyncExternalStore } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 // Set by the booking drawer: called after a decision so the drawer can move on to the next booking in the list.
 export const DrawerDecisionContext = createContext(null);
@@ -24,7 +24,9 @@ export function useDrawerList() {
 export function usePublishDrawerList(bookingKeys, { total = null, hasMore = false, loadMore } = {}) {
   const owner = useRef({});
   const loadMoreRef = useRef(loadMore);
-  loadMoreRef.current = loadMore;
+  useLayoutEffect(() => {
+    loadMoreRef.current = loadMore;
+  });
   const signature = bookingKeys.filter(Boolean).join(',');
 
   useEffect(() => {

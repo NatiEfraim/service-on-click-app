@@ -104,6 +104,7 @@ export function TooltipHost() {
       return undefined;
     }
     if (!hint.anchor.isConnected) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- drop a hint whose anchor left the DOM (DOM check, so it runs after commit)
       setHint(null);
       return undefined;
     }

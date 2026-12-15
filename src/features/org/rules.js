@@ -1,4 +1,4 @@
-export const NAME_MIN = 2;
+const NAME_MIN = 2;
 export const NAME_MAX = 40;
 export const CODE_MAX = 3;
 
@@ -23,9 +23,9 @@ export function cleanCode(value) {
 }
 
 export const NAME_EN_MAX = 100;
-export const APPLICATION_NAME_MAX = 40;
-export const APPLICATION_ID_MAX = 9999;
-export const APPLICATION_ID_MAX_DIGITS = String(APPLICATION_ID_MAX).length;
+const APPLICATION_NAME_MAX = 40;
+const APPLICATION_ID_MAX = 9999;
+const APPLICATION_ID_MAX_DIGITS = String(APPLICATION_ID_MAX).length;
 
 export const NAME_EN_ERROR = 'השם באנגלית יכול להכיל אותיות באנגלית, ספרות, רווח והסימנים _ . - בלבד, עד 100 תווים';
 export const APPLICATION_NAME_ERROR = 'השם באפליקציה יכול להכיל עד 40 תווים: אותיות, ספרות, רווח והסימנים _ - . \' " /';
@@ -77,8 +77,6 @@ export function validateDepartment(name, siblings) {
 
 export const isUnnamed = (unit) => unit.name === unit.code;
 
-export const SHARED_BADGE = 'משותפת';
-export const SHARED_TIP = 'מחלקה משותפת עם האפליקציה - השם והמצב קבועים';
 export const SHARED_LOCKED = 'מחלקה משותפת עם האפליקציה: לא ניתן לשנות את שמה או להשבית אותה';
 export const HAS_USERS_LOCKED = 'יש להעביר את המשתמשים למחלקה אחרת לפני ההשבתה';
 export const APPLICATION_SYNC_HINT = 'המזהה והשם באפליקציה נשלחים לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';

@@ -11,45 +11,17 @@ import { Icon } from '@/components/ui/Icon';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { requesterApi } from '@/lib/api/endpoints';
 import { DocumentModal, useDocumentPopup } from '@/components/ui/DocumentModal';
-import { validateValue } from '@/lib/form-fields';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { ChoiceField } from './ChoiceField';
 import { MultiChoiceField } from './MultiChoiceField';
-import { ATTACH_ACCEPT, autofillValue, choicePath, cleanInput, fetchForm, inputRuleOf, MAX_FILE_BYTES, MAX_FILES, shownFields, submitRequest, todayIso } from './requesterData';
+import { RankSelect } from './RankSelect';
+import { ATTACH_ACCEPT, autofillValue, cleanInput, fetchForm, inputRuleOf, MAX_FILE_BYTES, MAX_FILES, shownFields, submitRequest, todayIso } from './requesterData';
 import { markSeen } from './seen';
 import { REQUESTER_KEY } from './useRequester';
 import { TypePicture } from '@/components/booking/TypePicture';
+import { fieldError, flatten, spanOf } from './requestFormFields';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
-
-function fieldError(field, raw, typed) {
-  if (field.kind === 'multi') {
-    const picked = Array.isArray(raw) ? raw : [];
-    return picked.length || !field.required ? '' : field.rules.required ?? 'שדה חובה';
-  }
-  const value = String(raw ?? '').trim();
-  if (field.kind === 'declaration') return value === '1' || !field.required ? '' : field.rules.messages.accepted ?? field.rules.required ?? 'יש לאשר את ההצהרה';
-  if (field.kind === 'select') {
-    if (!value) return field.required ? field.rules.required ?? 'שדה חובה' : '';
-    const chosen = choicePath(field.options, value).at(-1);
-    if (chosen?.children.length) return 'יש לבחור תת-אפשרות';
-    if (chosen?.isInput) {
-      const text = String(typed ?? '').trim();
-      if (!text) return `יש להזין ערך עבור "${chosen.name}"`;
-      if (chosen.inputType === 'number' && Number.isNaN(Number(text))) return 'יש להזין מספר';
-    }
-    return '';
-  }
-  return validateValue(field.rules, value, { required: field.required, kind: field.inputType }) ?? '';
-}
-
-const flatten = (fields, depth = 0) => fields.flatMap((field) => [{ ...field, depth }, ...flatten(field.children, depth + 1)]);
-
-function spanOf(field, columns) {
-  if (field.depth || field.kind === 'declaration') return columns;
-  if (columns === 4) return Math.min(field.colSpan, 4);
-  return field.kind === 'textarea' || field.kind === 'multi' ? 2 : 1;
-}
 
 const LOOKUP_DELAY_MS = 500;
 const PERSONAL_NUMBER = /^\d{5,9}$/;
@@ -86,12 +58,14 @@ export function RequestForm({ found, onHome, onDone }) {
   const rankField = fields.find((field) => field.autofillKey === 'rank') ?? null;
   const [rankMissing, setRankMissing] = useState(false);
 
-  useEffect(() => {
+  const [filesAllowedBefore, setFilesAllowedBefore] = useState(allowsFiles);
+  if (filesAllowedBefore !== allowsFiles) {
+    setFilesAllowedBefore(allowsFiles);
     if (!allowsFiles) {
       setFiles([]);
       setFileNote('');
     }
-  }, [allowsFiles]);
+  }
 
   const runLookup = async (personalNumber) => {
     if (!lookupField || !PERSONAL_NUMBER.test(personalNumber) || personalNumber === lookedUp.current) return;
@@ -231,7 +205,6 @@ export function RequestForm({ found, onHome, onDone }) {
       {head}
       <section ref={card} className="card fit-card rq-form-card">
         <div className="rq-form-head">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <span className="ic"><TypePicture typeId={type.id} src={type.img} /></span>
           <div>
             <h1>{type.name}</h1>
@@ -248,6 +221,7 @@ export function RequestForm({ found, onHome, onDone }) {
           <>
             <div className="fit-fill scroll-y rq-form-scroll">
             <div className="rq-fields" data-flash={attempts % 2} style={{ '--rq-cols': columns }}>
+              {/* eslint-disable-next-line react-hooks/refs -- false positive: lookedUp is read only in the onChange/onBlur handlers */}
               {fields.map((field) => {
                 const error = serverErrors[field.id] || (touched ? errors[field.id] : '');
                 const isLookup = lookupField !== null && field.id === lookupField.id;
@@ -267,7 +241,7 @@ export function RequestForm({ found, onHome, onDone }) {
                   ...(lengthCap ? { maxLength: lengthCap } : {}),
                   ...(rule?.digits ? { inputMode: 'numeric' } : {}),
                   ...(rule?.digits || rule?.ltr ? { dir: 'ltr' } : {}),
-                  ...(isLocked ? { readOnly: true, 'aria-readonly': true } : {}),
+                  ...(isLocked ? { disabled: true } : {}),
                 };
                 return (
                   <div
@@ -330,6 +304,8 @@ export function RequestForm({ found, onHome, onDone }) {
                         onChange={(value) => set(field.id, value)}
                         onTyped={(value) => setTyped((previous) => ({ ...previous, [field.id]: value }))}
                       />
+                    ) : field.autofillKey === 'rank' && !isLocked ? (
+                      <RankSelect id={props.id} value={values[field.id] ?? ''} onChange={(name) => set(field.id, name)} aria-invalid={props['aria-invalid']} aria-required={props['aria-required']} aria-labelledby={`${props.id}-label`} />
                     ) : field.inputType === 'date' ? (
                       <DatePicker
                         value={values[field.id] ?? ''}

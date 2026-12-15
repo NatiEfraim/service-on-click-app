@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attachmentLabel } from './Attachments';
+import { attachmentLabel } from './FileGlyph';
 
 describe('attachmentLabel', () => {
   it('keeps a real file name', () => {

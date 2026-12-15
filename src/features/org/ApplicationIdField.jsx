@@ -3,8 +3,12 @@
 import { Field } from '@/components/ui/Field';
 import { APPLICATION_ID_NO_DEFAULT_HINT, cleanApplicationId, rowIdIsDefault } from './rules';
 
-export function ApplicationIdField({ value, onChange, rowId, hint, error, inputProps }) {
+// noun: who owns the id, e.g. 'המחלקה' / 'היחידה'. An empty input falls back to that row's internal number.
+export function ApplicationIdField({ value, onChange, rowId, noun, error, inputProps }) {
   const hasDefault = rowIdIsDefault(rowId);
+  const hint = rowId
+    ? `אם ריק, יילקח המספר הפנימי של ${noun} (${rowId})`
+    : `אם ריק, יילקח המספר שהמערכת תיתן ל${noun.replace(/^ה/, '')}`;
   return (
     <Field label={hasDefault ? 'מזהה באפליקציה (לא חובה)' : 'מזהה באפליקציה'} error={error} hint={hasDefault ? hint : APPLICATION_ID_NO_DEFAULT_HINT}>
       <input

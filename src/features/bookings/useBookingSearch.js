@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { bookingsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 
-export const BOOKING_SEARCH_MIN = 2;
+const BOOKING_SEARCH_MIN = 2;
 
 /** Requests matching a serial number, personal number or name: the top bar's search and the command palette. */
 export function useBookingSearch(query, { enabled = true, perPage = 6 } = {}) {

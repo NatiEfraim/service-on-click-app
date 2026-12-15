@@ -1,6 +1,6 @@
 // Pure helpers for small per-user lists kept in localStorage (recently viewed requests, saved views).
 
-export const RECENT_MAX = 5;
+const RECENT_MAX = 5;
 export const VIEW_NAME_MAX = 40;
 
 /** The storage key of one list for one user; null without a user (nothing is stored then). */

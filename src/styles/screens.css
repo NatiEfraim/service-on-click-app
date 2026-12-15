@@ -51,7 +51,7 @@
 
 /* ---------- tickets: the call card list, the list unit used everywhere */
 /* the queue list scrolls inside its card, below the toolbar (bar side and look: the scroll bars section in tokens.css) */
-.queue-scroll { /* max-height set by QueueScreen to end at the window's bottom */ overflow-y: auto; overscroll-behavior: contain; }
+.queue-scroll { overflow-y: auto; overscroll-behavior: contain; }
 /* a card capped at the window's bottom (max-height set by RequestsScreen): its list fills what is left and scrolls */
 .fit-card { display: flex; flex-direction: column; overflow: hidden; }
 .fit-card > * { flex: none; }
@@ -60,6 +60,9 @@
 /* a fill inside a fill (e.g. a list plus its pager) passes the room on */
 .fit-fill > .fit-fill { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .fit-fill > .pager { flex: none; }
+/* DataTable scroll: the header stays while the rows scroll; straight in a fit-card it takes the room left */
+.tbl-scroll thead th { position: sticky; top: 0; z-index: 1; }
+.fit-card > .tbl-scroll { flex: 1 1 auto; min-height: 0; }
 /* clip: a decided row slides fully out without widening the page */
 .tickets { display: grid; overflow-x: clip; }
 .ticket {
@@ -248,7 +251,6 @@ svg.chart text { fill: var(--mute); font-size: 13px; font-family: var(--font); }
 .home-card > :not(.card-head) { flex: 1; min-height: 0; }
 .home-card .card-head { padding: 10px 16px; }
 .home-card .vbars { height: auto; padding: 10px 16px 8px; }
-.home .home-bars { flex: 1 1 50%; }
 /* switching the top chart: fade the old one out (.out), the new one mounts and fades in; 130ms = CHART_FADE_MS */
 .chart-fade { display: flex; flex-direction: column; animation: chart-in var(--dur-base) var(--ease-out); transition: opacity var(--dur-base) var(--ease-out); }
 .chart-fade.out { opacity: 0; }
@@ -259,9 +261,6 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .chart-fade > .vbars, .chart-fade > .donut-wrap { flex: 1; min-height: 0; }
 @keyframes chart-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .chart-fade { animation: none; transition: none; } }
-.home-bars > div:not(.card-head):not(.legend) { display: flex; flex-direction: column; padding: 4px 0 !important; }
-.home-bars .hbar { flex: 1; padding-block: 0; min-height: 0; }
-.home-bars .legend { flex: none; padding-block: 6px 8px; }
 /* stacked: the page scrolls, so tiles get a fixed height (size containment would otherwise collapse them) */
 @media (max-width: 1000px) { .home-top { grid-template-columns: 1fr; } .home { height: auto; } .home .tiles { height: auto; } .home-top .tiles > .dtile { height: 160px; } }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
@@ -380,7 +379,6 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .thumb.missing { cursor: default; opacity: .7; }
 
 /* ---------- settings of a booking type */
-.split-pane { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; }
 .setting { display: grid; grid-template-columns: minmax(200px, 1fr) auto; gap: 16px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line-2); }
 .setting:last-child { border-bottom: 0; }
 .setting .vals { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; justify-content: flex-end; }
@@ -390,8 +388,6 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .setting .what span { font-size: 13px; color: var(--mute); }
 .fields { display: grid; }
 .frow { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 18px; border-bottom: 1px solid var(--line-2); background: var(--surface); }
-.frow.archived { opacity: .55; }
-.frow.dragging { box-shadow: var(--shadow-lg); background: var(--surface-2); position: relative; z-index: 2; }
 .frow .t1 { font-weight: 700; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .frow .t2 { font-size: 13px; color: var(--mute); }
 .frow .grip { all: unset; cursor: grab; color: var(--mute); display: grid; place-items: center; padding: 4px; border-radius: 6px; touch-action: none; }
@@ -411,7 +407,6 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .steps span { display: block; font-size: 13px; color: var(--mute); }
 .steps li.none span { color: var(--warn); }
 @media (max-width: 980px) {
-  .split-pane { grid-template-columns: 1fr; }
   .setting { grid-template-columns: 1fr; }
   .setting .vals { justify-content: flex-start; }
   .hbar { grid-template-columns: 110px 1fr 30px; }
@@ -421,34 +416,8 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 }
 
 /* ---------- audit */
-.feed-day { font-size: 13px; font-weight: 700; color: var(--ink-2); padding: 14px 18px 6px; background: var(--th-bg); border-bottom: 1px solid var(--line-2); }
-.ev { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; padding: 11px 18px; border-bottom: 1px solid var(--line-2); cursor: pointer; }
-.ev:hover { background: var(--hover); }
-.ev .ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--line-2); color: var(--ink-2); }
-.ev .ic.booking { background: var(--accent-wash); color: var(--accent); }
-.ev .ic.config { background: var(--hold-w); color: var(--hold); }
-.ev .ic.user, .ev .ic.org { background: var(--info-w); color: var(--info); }
-.ev .ic.denied { background: var(--warn-w); color: var(--warn); }
-.ev .ic.failed { background: var(--bad-w); color: var(--bad); }
-.ev .s { font-size: 15px; }
-.ev .m { font-size: 13px; color: var(--mute); margin-top: 2px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.ev .when { font-size: 13px; color: var(--mute); white-space: nowrap; }
-.diff { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.diff pre { margin: 0; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 6px; font-size: 12px; white-space: pre-wrap; word-break: break-word; direction: ltr; text-align: left; }
 
 /* ---------- report generator */
-.stepn { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; margin-inline-end: 8px; vertical-align: 1px; }
-.rep-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; align-items: end; }
-.colpick { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.colchip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink-2); }
-.colchip input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
-.colchip:has(input:checked) { border-color: var(--accent); background: var(--accent-wash); color: var(--accent-ink); }
-.colchip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.rf-dates { border: 0; margin: 0; padding: 0; min-width: 0; grid-column: span 2; }
-.rf-dates legend { font-size: 13px; color: var(--ink-2); font-weight: 600; padding: 0; margin-bottom: 5px; }
-.rf-dates > div { display: flex; gap: 6px; align-items: center; }
-.rf-dates input { min-width: 0; width: 100%; }
-@media (max-width: 560px) { .rf-dates { grid-column: auto; } .rf-dates > div { flex-wrap: wrap; } }
 
 /* ---------- login */
 .login-wrap { flex: 1 0 auto; display: grid; place-items: center; padding: 24px 16px; }
@@ -478,8 +447,6 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
   .ticket .side.with-actions .acts { width: 100%; }
 }
 
-.requester-hold-message { margin: 5px 0 0; color: var(--hold); font-size: 13px; font-weight: 600; }
-
 .ticket .side.closed-status { justify-content: end; }
 .ticket .side.closed-status > .chip { grid-column: 2; justify-self: center; max-width: 100%; text-align: center; }
 
@@ -498,14 +465,12 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
   .toolbar:has(> .requests-sort-control), .toolbar:has(> .requests-sort-control):not(:has(> .age-columns-header)) { display: flex; flex-wrap: wrap; row-gap: 10px; }
   .toolbar:has(> .requests-sort-control) > .requests-sort-control { margin-inline-start: auto; }
 }
-.requests-clear.btn { width: 32px; height: 32px; padding: 6px; justify-content: center; }
 
 .barber-status-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
 
 /* Digital hatch (super admin): one card per operation, its last result under the button. */
 .hatch-section { font-size: 16px; margin: 24px 0 12px; }
-.hatch-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; }
 .hatch-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
 .hatch-form .field { min-width: 200px; }
 .hatch-result { display: grid; gap: 8px; padding-top: 14px; transition: opacity 200ms ease; }
@@ -531,8 +496,7 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .audit-diff th { background: var(--th-bg); }
 .audit-scroll .audit-diff tbody tr + tr td { border-top: 1px solid var(--line-2); }
 .audit-diff td:first-child { color: var(--ink-2); width: 160px; }
-/* the table scrolls inside the card under a header that stays; a clicked row shows no focus frame (keyboard focus still does) */
-.audit-scroll thead th { position: sticky; top: 0; z-index: 1; }
+/* a clicked row shows no focus frame (keyboard focus still does) */
 .t tbody tr.clk:focus:not(:focus-visible) { outline: none; }
 .t tbody tr.clk:focus-visible { outline: none; }
 .t tbody tr.clk:focus-visible td { background: var(--hover); }

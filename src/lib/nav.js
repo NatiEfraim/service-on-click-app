@@ -21,7 +21,7 @@ export function can(me, capability) {
   return me.capabilities[capability] === true;
 }
 
-export function ownsRoutes(me) {
+function ownsRoutes(me) {
   return (me.route_owner_booking_types ?? []).length > 0;
 }
 

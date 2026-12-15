@@ -77,7 +77,7 @@ export const ROLE_NAME = {
   user: 'משתמש',
 };
 
-export const SOURCE_LABEL = {
+const SOURCE_LABEL = {
   external: { label: 'אפליקציה', tone: 'ext' },
   internal: { label: 'פנימית', tone: 'int' },
   web: { label: 'אתר', tone: 'int' },
@@ -148,12 +148,10 @@ export function actionVariant(action) {
 
 export const OPTION_FIELD_TYPES = [5, 8, 14, 20];
 export const CHOICE_LIST_FIELD_TYPES = [5, 8, 20];
-export const EDITABLE_FIELD_TYPES = [3, 4];
-export const FIELD_TYPE_DATE = 3;
 export const FIELD_TYPE_TIME = 4;
 
 export const COMMENT_MAX = 100;
-export const COMMENT_PATTERN = /^[א-ת ]+$/u;
+const COMMENT_PATTERN = /^[א-ת ]+$/u;
 
 export function commentError(comment, required) {
   const text = comment.trim();

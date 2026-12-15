@@ -1,7 +1,7 @@
 // Pure logic of the command palette: what it can reach for this user, and how typed text ranks it.
 import { buildNav, hasOwnQueue } from '@/lib/nav';
 
-export const GROUPS = [
+const GROUPS = [
   { id: 'open', label: 'פתיחה לפי מספר' },
   { id: 'recent', label: 'נצפו לאחרונה' },
   { id: 'requests', label: 'קריאות' },
@@ -10,7 +10,7 @@ export const GROUPS = [
   { id: 'screens', label: 'מסכים' },
 ];
 
-export const GROUP_LIMIT = 6;
+const GROUP_LIMIT = 6;
 
 // Hebrew vowel marks and cantillation, so "קְרִיאָה" finds "קריאה"
 const MARKS = /[֑-ׇ]/g;

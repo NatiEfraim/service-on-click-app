@@ -7,7 +7,7 @@ import { ClearFilters } from '@/components/ui/ClearFilters';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { Field } from '@/components/ui/Field';
 import { Select } from '@/components/ui/Select';
-import { EmptyState, ErrorNotice, Loading, Notice } from '@/components/ui/Feedback';
+import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { CategoryGroup, groupBySection, sectionOf } from '@/components/booking/CategoryGroup';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { Icon } from '@/components/ui/Icon';
@@ -15,15 +15,14 @@ import { Seg } from '@/components/ui/Controls';
 import { SearchField } from '@/components/ui/SearchField';
 import { SmoothSize } from '@/components/ui/SmoothSize';
 import { usePresence } from '@/components/ui/usePresence';
-import { OPEN_STATUS_IDS } from '@/lib/api/endpoints';
-import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { EASE_IN_OUT, prefersReducedMotion } from '@/lib/motion';
 import { useDebounced } from '@/lib/useDebounced';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { RequestDrawer } from './RequestDrawer';
 import { RequestRow } from './RequestRow';
 import { RowBridge } from './RowBridge';
 import { celebrationKey, isChanged, markCelebrated, markSeen, useSeen, wasCelebrated } from './seen';
-import { counterOf, requestCategories, stageOf } from './requesterData';
+import { requestCategories, stageOf } from './requesterData';
 import { STAGE_SHORT } from '@/lib/labels';
 import { ROUTE_STAGE_ORDER } from '@/lib/routeTypes';
 import { useCatalog, useMyRequests } from './useRequester';
@@ -32,44 +31,12 @@ import { domainIconSrc } from '@/lib/labels';
 import { CategoryArtwork, playCategoryArtwork } from '@/components/booking/CategoryArtwork';
 import { Reveal } from '@/components/ui/Reveal';
 import { useToggleSet } from '@/lib/useToggleSet';
-
-const BUCKETS = [
-  { id: 'open', label: 'קריאות פתוחות' },
-  { id: 'action', label: 'נדרשת פעולה ממך' },
-  { id: 'handling', label: 'בטיפול אצל גורם' },
-  { id: 'done', label: 'הושלמו' },
-];
-const inBucket = (row, bucket) => (bucket === 'open' ? ['action', 'handling'].includes(counterOf(row)) : counterOf(row) === bucket);
+import { BUCKETS, dayOf, inBucket, isOpen, matches, SORTS, statusNameOf } from './myRequestsList';
+import { SentNotice } from './SentNotice';
 
 const MARK_ALL_EXIT_MS = 220;
 
 const PANEL_ROWS = 5;
-
-const isOpen = (row) => OPEN_STATUS_IDS.includes(row.statusId);
-
-const matches = (row, query) => {
-  const text = `${row.serial ?? ''} ${row.typeName ?? ''}`.toLocaleLowerCase('he');
-  return query.toLocaleLowerCase('he').split(/\s+/).filter(Boolean).every((term) => text.includes(term));
-};
-
-function dayOf(value) {
-  const text = String(value ?? '');
-  const dmy = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})/.exec(text);
-  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
-  const iso = /^(\d{4}-\d{2}-\d{2})/.exec(text);
-  return iso ? iso[1] : '';
-}
-
-const byOpened = (a, b) => dayOf(a.createdAt).localeCompare(dayOf(b.createdAt)) || String(a.serial).localeCompare(String(b.serial), undefined, { numeric: true });
-
-const SORTS = [
-  { value: 'new', label: 'החדשות קודם', compare: (a, b) => byOpened(b, a) },
-  { value: 'old', label: 'הישנות קודם', compare: byOpened },
-  { value: 'type', label: 'לפי תחום', compare: (a, b) => (a.typeName ?? '').localeCompare(b.typeName ?? '', 'he') || byOpened(b, a) },
-  { value: 'status', label: 'לפי סטטוס', compare: (a, b) => (statusNameOf(a) ?? '').localeCompare(statusNameOf(b) ?? '', 'he') || byOpened(b, a) },
-];
-
-const statusNameOf = (row) => row.statusName;
 
 function HomeGlide({ paused = false, children }) {
   return <SmoothSize easing={EASE_IN_OUT} duration={320} paused={paused}>{children}</SmoothSize>;
@@ -87,52 +54,6 @@ function SwapBox({ out, children }) {
 
 function HomeScrollBody({ children }) {
   return <div className="fit-fill scroll-y rq-mine-scroll">{children}</div>;
-}
-
-function SentNotice({ sent, closing, onDismiss, onClosed }) {
-  const slot = useRef(null);
-  const animation = useRef(null);
-
-  useEffect(() => () => {
-    animation.current?.cancel();
-    animation.current = null;
-  }, []);
-
-  const dismiss = async () => {
-    const element = slot.current;
-    if (!element || animation.current) return;
-
-    const reduced = prefersReducedMotion();
-    const fadeDuration = reduced ? 180 : 220;
-    const fade = element.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: fadeDuration,
-      easing: EASE_OUT,
-      fill: 'forwards',
-    });
-    animation.current = fade;
-    onDismiss();
-
-    try {
-      await fade.finished;
-      const collapse = element.animate(
-        [{ height: `${element.getBoundingClientRect().height}px` }, { height: '0px' }],
-        { duration: reduced ? 180 : 280, easing: EASE_IN_OUT, fill: 'forwards' },
-      );
-      animation.current = collapse;
-      await collapse.finished;
-      onClosed();
-    } catch (error) {
-      if (error.name !== 'AbortError') throw error;
-    }
-  };
-
-  return (
-    <div ref={slot} className="rq-sent-slot" inert={closing}>
-      <Notice tone="ok" className="rq-sent" action={<Button size="sm" variant="ghost" icon="x" aria-label="סגירה" onClick={dismiss} />}>
-        הקריאה נשלחה בהצלחה. מספר הקריאה: <b className="serial">{sent}</b>
-      </Notice>
-    </div>
-  );
 }
 
 export function MyRequestsPanel({ full = false, extraCategories = null, category, onCategory, bucket: rawBucket = null, onBucket = () => {}, sent = null, onSentSeen = () => {}, onAll, openId = null, onOpened = () => {} }) {
@@ -215,6 +136,7 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   useEffect(() => {
     if (!openId || !requests.isSuccess) return;
     const row = ownedRows.find((candidate) => candidate.id === openId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- open the linked request once the list has loaded
     if (row) open(row);
     onOpened();
   }, [openId, requests.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps

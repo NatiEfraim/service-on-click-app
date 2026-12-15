@@ -14,6 +14,7 @@ import { useSession } from '@/providers/SessionProvider';
 import { NewUserDialog } from './NewUserDialog';
 import { PeopleTable } from './PeopleTable';
 import { PermissionsDialog } from './PermissionsDialog';
+import { UserDetailsDialog } from './UserDetailsDialog';
 import { campHoldersOnly, campUsersOnly, managerScope, PAGE_SIZE } from './people';
 import { usePeopleInfinite, useRoleHolders } from './queries';
 import { LOAD_AHEAD_PX } from '@/features/queue/constants';
@@ -28,6 +29,7 @@ export function UsersScreen() {
   const [text, setText] = useState('');
   const [creating, setCreating] = useState(false);
   const [permissionsFor, setPermissionsFor] = useState(null);
+  const [detailsFor, setDetailsFor] = useState(null);
 
   const typed = useMemo(() => parseSearch(text), [text]);
   const settledText = useDebounced(text, 300);
@@ -50,7 +52,9 @@ export function UsersScreen() {
   const { hasNextPage, isFetchingNextPage } = everyone;
   useInfiniteScroll({ sentinel, scroller, query: everyone, ahead: LOAD_AHEAD_PX, enabled: tab === 'all' });
 
-  const openPermissions = (row) => setPermissionsFor({ uuid: row.uuid, name: row.name, personalNumber: row.personalNumber, personalId: row.personalId });
+  const targetOf = (row) => ({ uuid: row.uuid, name: row.name, personalNumber: row.personalNumber, personalId: row.personalId });
+  const openPermissions = (row) => setPermissionsFor(targetOf(row));
+  const openDetails = (row) => setDetailsFor(targetOf(row));
 
   const count = tab === 'holders' ? (holders.isSuccess ? `${holderRows.length} ${holderRows.length === 1 ? 'בעל תפקיד' : 'בעלי תפקידים'}` : '') : everyone.isSuccess ? `${allRows.length}${hasNextPage ? '+' : ''} משתמשים` : '';
 
@@ -90,9 +94,7 @@ export function UsersScreen() {
               <ErrorNotice error={holders.error} onRetry={() => void holders.refetch()} />
             </div>
           ) : holderRows.length ? (
-            <div className="queue-scroll">
-              <PeopleTable rows={holderRows} onOpen={openPermissions} />
-            </div>
+            <PeopleTable scroll rows={holderRows} onOpen={openPermissions} onDetails={openDetails} />
           ) : text.trim() ? (
             <EmptyState title="לא נמצאו בעלי תפקידים">
               {typed.message ?? 'אפשר לחפש גם בכל המשתמשים.'}
@@ -120,12 +122,18 @@ export function UsersScreen() {
         ) : (
           <div className={`fit-fill${everyone.isPlaceholderData ? ' is-stale' : ''}`}>
             {allRows.length ? (
-              <div ref={scroller} className="queue-scroll">
-                <PeopleTable rows={allRows} onOpen={openPermissions} />
-                <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage}>
-                  {allRows.length > PAGE_SIZE ? `הוצגו כל ${allRows.length} המשתמשים.` : null}
-                </ListEnd>
-              </div>
+              <PeopleTable
+                scroll
+                scrollRef={scroller}
+                rows={allRows}
+                onOpen={openPermissions}
+                onDetails={openDetails}
+                footer={
+                  <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage}>
+                    {allRows.length > PAGE_SIZE ? `הוצגו כל ${allRows.length} המשתמשים.` : null}
+                  </ListEnd>
+                }
+              />
             ) : (
               <EmptyState title="לא נמצאו משתמשים">אפשר לנסות שם אחר או מספר אישי אחר.</EmptyState>
             )}
@@ -143,6 +151,7 @@ export function UsersScreen() {
           }}
         />
       ) : null}
+      {detailsFor ? <UserDetailsDialog key={detailsFor.uuid} target={detailsFor} onClose={() => setDetailsFor(null)} /> : null}
       {permissionsFor ? <PermissionsDialog key={permissionsFor.uuid} target={permissionsFor} onClose={() => setPermissionsFor(null)} /> : null}
     </div>
   );

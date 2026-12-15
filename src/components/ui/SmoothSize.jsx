@@ -14,9 +14,8 @@ export function SmoothSize({ children, as: Tag = 'div', easing = EASE_OUT, durat
   const inner = useRef(null);
   const check = useRef(null);
   const glide = useRef({ easing, duration, paused });
-  glide.current = { easing, duration, paused };
-
   useLayoutEffect(() => {
+    glide.current = { easing, duration, paused };
     check.current?.();
   });
 

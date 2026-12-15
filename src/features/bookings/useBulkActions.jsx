@@ -82,9 +82,9 @@ export function useBulkActions(rows, resetKey, { decideMany } = {}) {
 
 function BulkBar({ count, allPicked, onToggleAll, actions, onAction, onClear }) {
   const presence = usePresence(count > 0, ACTIONS_EXIT_MS);
-  const shown = useRef({ actions, count });
-  if (count > 0) shown.current = { actions, count };
-  const { actions: visible, count: visibleCount } = shown.current;
+  const [shown, setShown] = useState({ actions, count });
+  if (count > 0 && (shown.actions !== actions || shown.count !== count)) setShown({ actions, count });
+  const { actions: visible, count: visibleCount } = count > 0 ? { actions, count } : shown;
 
   return (
     <SmoothSize className="bulk-bar-wrap">

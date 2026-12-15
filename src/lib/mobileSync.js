@@ -13,7 +13,7 @@ export function cleanPhone(value) {
 
 export const isMobilePhone = (value) => MOBILE_PHONE.test(cleanPhone(value));
 
-export function reachesMobileApp(person) {
+function reachesMobileApp(person) {
   if (person?.isSuperAdmin) return true;
   return (person?.grants ?? []).some((grant) => grant.bookingTypeIds === null || grant.bookingTypeIds.some(isMobileSyncedType));
 }

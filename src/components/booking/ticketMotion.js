@@ -42,7 +42,7 @@ export function useLeave(ref, outcome) {
   }, [ref, outcome]);
 }
 
-export function playArrive(el) {
+function playArrive(el) {
   if (prefersReducedMotion()) {
     const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ROW_ARRIVE_MS, easing: EASE_OUT });
     return () => fade.cancel();

@@ -10,14 +10,15 @@ import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { toApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
-import { MOBILE_PHONE_HINT } from '@/lib/mobileSync';
 import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
 import { useDebounced } from '@/lib/useDebounced';
 
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
-import { digitsOnly, fieldOfServerError, FULL_NAME_MAX, PERSONAL_NUMBER_MAX, PHONE_LENGTH, toNewUserBody, validateNewUser } from './newUser';
+import { digitsOnly, fieldOfServerError, FULL_NAME_MAX, PERSONAL_NUMBER_MAX, toNewUserBody, validateNewUser } from './newUser';
 import { invalidatePeople } from './queries';
+import { PhoneField } from './PhoneField';
+import { RankField } from './RankField';
 import { lookupState } from './vaticanLookup';
 import { userDetails } from './userDetails';
 
@@ -33,6 +34,7 @@ export function NewUserDialog({ onClose, onCreated }) {
   const [phone, setPhone] = useState('');
   const [chosenUnit, setChosenUnit] = useState(me.user.unit_id ?? catalog.units[0]?.id ?? 0);
   const [departmentId, setDepartmentId] = useState('');
+  const [rankId, setRankId] = useState('');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
@@ -54,14 +56,27 @@ export function NewUserDialog({ onClose, onCreated }) {
   const lookupError = settled && lookup.isError && !notFound
     ? lookup.error.status === 503 ? 'לא ניתן לגשת ל־Vatican כרגע, נסו שוב בעוד כמה דקות.' : lookup.error.message
     : '';
+  // Vatican's rank is kept as is; without one, a rank picked here is set right after the user is created.
+  const vaticanRank = person?.rank?.name?.trim() || null;
 
   const unitId = me.is_super_admin ? chosenUnit : me.user.unit_id;
   const departments = catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
 
   const mutation = useMutation({
-    mutationFn: (body) => peopleApi.createUser(body),
+    mutationFn: async ({ body, rank }) => {
+      const result = await peopleApi.createUser(body);
+      if (rank && result.data?.uuid) {
+        try {
+          await peopleApi.setDetails(result.data.uuid, { rank_id: rank });
+        } catch (e) {
+          return { ...result, rankError: toApiError(e, 'שמירת הדרגה נכשלה.').message };
+        }
+      }
+      return result;
+    },
     onSuccess: async (result) => {
-      toast(result.message || 'המשתמש נוצר.', 'ok');
+      if (result.rankError) toast(`המשתמש נוצר, אך הדרגה לא נשמרה (${result.rankError}). אפשר לבחור אותה בפרטי המשתמש.`, 'bad');
+      else toast(result.message || 'המשתמש נוצר.', 'ok');
       onCreated(result.data);
       onClose();
       await invalidatePeople(client);
@@ -91,19 +106,20 @@ export function NewUserDialog({ onClose, onCreated }) {
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length) return;
-    mutation.mutate(
-      toNewUserBody(input, {
+    mutation.mutate({
+      body: toNewUserBody(input, {
         unitId: me.is_super_admin ? chosenUnit : undefined,
         departmentId: departmentId ? Number(departmentId) : null,
       }),
-    );
+      rank: !vaticanRank && rankId !== '' ? Number(rankId) : null,
+    });
   }
 
   const { a11y, error: fieldError } = fieldErrors(formId, errors);
 
   return (
     <FormDialog
-      dirty={[firstName, surname, personalNumber, phone, departmentId].some((value) => String(value).trim() !== '')}
+      dirty={[firstName, surname, personalNumber, phone, departmentId, rankId].some((value) => String(value).trim() !== '')}
       title="משתמש חדש"
       onClose={onClose}
       busy={mutation.isPending}
@@ -119,7 +135,7 @@ export function NewUserDialog({ onClose, onCreated }) {
               disabled={mutation.isPending} aria-describedby={formId + '-lookup-status'}
               onChange={(event) => {
                 setPersonalNumber(digitsOnly(event.target.value, PERSONAL_NUMBER_MAX));
-                setFirstName(''); setSurname(''); setPhone(''); setDepartmentId('');
+                setFirstName(''); setSurname(''); setPhone(''); setDepartmentId(''); setRankId('');
                 setChosenUnit(me.user.unit_id ?? catalog.units[0]?.id ?? 0);
                 setErrors({}); setFormError('');
               }} {...a11y('personalNumber')} />
@@ -162,23 +178,8 @@ export function NewUserDialog({ onClose, onCreated }) {
         {fieldError('fullName')}
 
         <div className="cols2">
-          <div>
-            <Field label="טלפון נייד (רשות)">
-              <input
-                className="input"
-                type="tel"
-                value={details.phone}
-                readOnly={details.phoneLocked}
-                inputMode="numeric"
-                maxLength={PHONE_LENGTH}
-                autoComplete="off"
-                onChange={(event) => setPhone(digitsOnly(event.target.value, PHONE_LENGTH))}
-                {...a11y('phone')}
-              />
-            </Field>
-            <span className="small muted">{MOBILE_PHONE_HINT}</span>
-            {fieldError('phone')}
-          </div>
+          <PhoneField value={details.phone} readOnly={details.phoneLocked} onChange={setPhone} a11y={a11y('phone')} error={fieldError('phone')} />
+          {ready ? <RankField vaticanRank={vaticanRank} value={rankId} onChange={setRankId} a11y={a11y('rankId')} /> : null}
         </div>
 
         <div className="cols2">

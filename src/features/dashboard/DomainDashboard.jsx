@@ -18,8 +18,7 @@ import { useStatusAction } from '@/features/bookings/useStatusAction';
 import { TargetDialog } from '@/features/targets/TargetDialog';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-
-import { fmtAgo, fmtDateTime, fmtLongHours } from '@/lib/format';
+import { fmtLongHours } from '@/lib/format';
 import { DEFAULT_TARGET_HOURS } from '@/lib/targets';
 import { isTopicType } from '@/lib/topicTypes';
 import { hasOwnRoute, routeHandlerStages, routeStages } from '@/lib/routeTypes';
@@ -28,13 +27,15 @@ import { homeKind, isCommander } from '@/lib/nav';
 import { useArrivals } from '@/lib/useArrivals';
 import { useHeldHeight } from '@/lib/useHeldHeight';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
-import { useSession } from '@/providers/SessionProvider';import { indexStages, Pipeline, TrendChart, worstStage } from './charts';
+import { useSession } from '@/providers/SessionProvider';
+import { indexStages, Pipeline, TrendChart, worstStage } from './charts';
 import { ALL_WINDOW_DAYS, APPROVAL_STAGES, DEFAULT_WINDOW_DAYS, pipelineStagesFor, STAT_COLOR, WINDOWS } from './constants';
 import { BarberStatusSummary } from './BarberStatusSummary';
 import { StageBars } from './StageBars';
 import { FullAnalysis } from './FullAnalysis';
 import { StatusBars } from './StatusBars';
 import { bookingKey } from '@/features/bookings/useBookingDrawer';
+import { LastActivity } from './LastActivity';
 
 const THIRD_PARTY_STAGES = [
   { id: 'supplier_files', label: 'קבצים מהלקוח' },
@@ -43,37 +44,7 @@ const THIRD_PARTY_STAGES = [
 ];
 const THIRD_PARTY_STATUSES = [8, 9, 10];
 
-const ACTIVITY_ROLES = [
-  { id: 'approver', label: 'מפקד תחום' },
-  { id: 'vice_approver', label: 'מש"ק תחום' },
-];
-
 const ROUTE_STAGE_ICONS = ['users', 'calendar', 'check', 'shield'];
-
-function actionText(action, statusLabel) {
-  if (action.action === 'booking.status_change' && action.status_id) return `העביר את קריאה ${action.serial} ל"${statusLabel(action.status_id)}"`;
-  if (action.action === 'booking.values.update') return `עדכן פרטים בקריאה ${action.serial}`;
-  return `פעל בקריאה ${action.serial}`;
-}
-
-function LastActivity({ activity, statusLabel }) {
-  return (
-    <ul className="last-activity" style={{ listStyle: 'none', margin: '6px 0 0', padding: 0, display: 'grid', gap: 2, fontSize: 13, color: 'var(--ink-2)' }}>
-      {ACTIVITY_ROLES.map(({ id, label }) => {
-        const { last_view: view, last_action: action } = activity[id] ?? {};
-        return (
-          <li key={id}>
-            <strong style={{ color: 'var(--ink)' }}>{label}</strong>
-            {' · '}
-            {view ? <span title={fmtDateTime(view.at)}>{view.name} צפה {fmtAgo(view.at)}</span> : 'עדיין לא צפה בתחום'}
-            {' · '}
-            {action ? <span title={fmtDateTime(action.at)}>פעולה אחרונה: {action.name} {actionText(action, statusLabel)}, {fmtAgo(action.at)}</span> : 'אין פעולות בתחום'}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 function parseTypes(raw) {
   return (raw ?? '')

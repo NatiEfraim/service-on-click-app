@@ -154,7 +154,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
               value={applicationId}
               onChange={setApplicationId}
               rowId={undefined}
-              hint="ברירת המחדל: מזהה היחידה"
+              noun="היחידה"
               error={error('application_id')}
               inputProps={a11y('application_id')}
             />
@@ -179,7 +179,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
               value={applicationId}
               onChange={setApplicationId}
               rowId={unit.id}
-              hint="ברירת המחדל: מזהה היחידה"
+              noun="היחידה"
               error={error('application_id')}
               inputProps={a11y('application_id')}
             />

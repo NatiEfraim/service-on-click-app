@@ -5,7 +5,7 @@ import { bookingsApi, peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { loadAllPages } from '@/features/people/people';
 
-export const NCO_ROLE = 'vice_approver';
+const NCO_ROLE = 'vice_approver';
 
 // "11" or "11,12" (the domain filter) -> [11, 12]; '' -> [] (all domains)
 export const typeIds = (types) =>

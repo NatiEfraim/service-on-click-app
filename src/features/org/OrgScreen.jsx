@@ -16,6 +16,7 @@ import { useConfirm } from '@/providers/UiProvider';
 
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentsCard } from './DepartmentsCard';
+import { UnitBadge } from './UnitBadge';
 import { BASE_UNIT_ID, isUnnamed, UNIT_BASE_LOCKED, UNIT_HAS_DEPARTMENTS_LOCKED, UNIT_HAS_USERS_LOCKED } from './rules';
 import { UnitDialog } from './UnitDialog';
 import { useAfterOrgChange } from './useAfterOrgChange';
@@ -66,7 +67,7 @@ export function OrgScreen() {
   }
 
   const unitColumns = [
-    { id: 'code', header: 'אות', sortValue: (unit) => unit.code, cell: (unit) => <span className="code">{unit.code}</span> },
+    { id: 'code', header: 'אות', sortValue: (unit) => unit.code, cell: (unit) => <UnitBadge code={unit.code} selected={SHOW_DEPARTMENTS && unit.id === selected?.id} /> },
     {
       id: 'application',
       header: 'באפליקציה',
@@ -161,7 +162,7 @@ export function OrgScreen() {
             columns={unitColumns}
             rows={units}
             rowKey={(unit) => unit.id}
-            rowProps={SHOW_DEPARTMENTS ? (unit) => ({ className: 'clk', onClick: () => pick(unit.id) }) : undefined}
+            rowProps={SHOW_DEPARTMENTS ? (unit) => ({ className: unit.id === selected?.id ? 'clk org-row-on' : 'clk', onClick: () => pick(unit.id) }) : undefined}
           />
         ) : (
           <EmptyState title="אין יחידות">אפשר להוסיף יחידה חדשה.</EmptyState>

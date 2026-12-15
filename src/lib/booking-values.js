@@ -28,7 +28,7 @@ export function optionText(options) {
 
 const UPLOAD_FIELD_TYPES = new Set(['file', 'image']);
 
-export function isUploadNode(node) {
+function isUploadNode(node) {
   return UPLOAD_FIELD_TYPES.has(node.field_type?.name) || (Array.isArray(node.value) && node.value.length > 0 && node.value.every((item) => typeof item === 'object' && item !== null && 'type' in item && ['file', 'image'].includes(String((item).type))));
 }
 
@@ -112,7 +112,7 @@ export function describeValues(nodes, depth = 0) {
   return lines;
 }
 
-export function findValueNode(nodes, formFieldId) {
+function findValueNode(nodes, formFieldId) {
   for (const node of nodes ?? []) {
     if (node.form_field_id === formFieldId) return node;
     const inChild = findValueNode(node.form_fields, formFieldId);

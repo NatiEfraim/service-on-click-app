@@ -24,6 +24,8 @@ export const keys = {
   users: (query, page) => ['users', query, page],
   usersAll: ['users'],
   person: (uuid) => ['users', 'person', uuid],
+  userRanks: ['user-ranks'],
+  requesterRanks: ['requester-ranks'],
   approvers: (query) => ['approvers', query],
   handlers: ['handlers'],
   approversAll: ['approvers'],

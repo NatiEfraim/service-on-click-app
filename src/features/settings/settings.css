@@ -1,7 +1,6 @@
 /* Settings screens (prefix `st-`, logical properties for RTL) */
 
 .st-title { display: flex; align-items: center; gap: 12px; }
-.st-sub-link { font-weight: 600; }
 
 /* ----- domains page */
 .st-domains-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block-end: 8px; }
@@ -25,14 +24,11 @@
 .st-domains .card-head .hint { display: block; margin-top: 2px; }
 .st-domains .card-head .tools { flex: none; }
 .st-card-msg { padding: 18px; color: var(--mute); display: grid; gap: 10px; justify-items: start; }
-.st-card-skel { padding: 6px 18px 18px; }
 
 /* ----- the tabs card */
 .st-tabs-card { overflow: hidden; }
 .st-panel { min-width: 0; }
 .st-panel-body { padding: 16px 18px; display: grid; gap: 14px; }
-.st-note { display: flex; gap: 8px; align-items: flex-start; color: var(--ink-2); font-size: 14px; }
-.st-note .ico { color: var(--mute); margin-top: 2px; }
 .st-readonly-bar { padding: 10px 18px; border-bottom: 1px solid var(--line-2); background: var(--surface-2); }
 
 /* ----- the switch */
@@ -57,7 +53,6 @@
 .st-item .frow .st-actions { justify-self: end; }
 .frow .t1 .st-name { overflow-wrap: anywhere; }
 .frow.child .t1 { font-weight: 600; }
-.frow .st-link { font-size: 13px; }
 .st-empty-cell { display: block; width: 1px; }
 
 /* the form as the requester sees it */
@@ -93,10 +88,6 @@
 .st-day button:disabled { opacity: .5; cursor: default; }
 .st-day button:not(:disabled):hover { background: rgba(69, 123, 157, .18); }
 .st-day button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.st-add-row { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
-.st-serials { display: flex; flex-wrap: wrap; gap: 4px 10px; max-height: 120px; overflow: auto; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-sm); }
-.st-impact { display: grid; gap: 10px; }
-.st-impact p { margin: 0; }
 
 /* ----- options */
 .st-opt-split { display: grid; grid-template-columns: 270px minmax(0, 1fr); align-items: start; }
@@ -109,7 +100,6 @@
 .st-extras { display: grid; gap: 6px; justify-items: start; }
 .st-extra-row { display: flex; gap: 6px; align-items: center; width: 100%; }
 .st-extra-row .input { flex: 1; }
-.st-opt-add { padding: 12px 18px; border-bottom: 1px solid var(--line-2); background: var(--surface-2); }
 .st-opt { display: flex; align-items: center; gap: 8px; padding: 7px 18px; padding-inline-start: calc(18px + var(--depth, 0) * 26px); border-bottom: 1px solid var(--line-2); }
 .st-opt:last-child { border-bottom: 0; }
 .st-opt .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }

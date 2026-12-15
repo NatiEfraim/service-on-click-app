@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { SerialTitle } from '@/components/booking/SerialTitle';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DrawerStepper } from './DrawerStepper';
 import { Drawer } from '@/components/ui/Drawer';
 import { ErrorNotice, Loading } from '@/components/ui/Feedback';
@@ -44,6 +44,7 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
   const switching = shown !== null && !isBookingKey(shown, bookingKey);
   useEffect(() => {
     if (!switching) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- drawer swap state machine, timed against SWAP_OUT_MS
       if (ready && ready !== shown && (shown === null || ready.serial_number === shown.serial_number)) setShown(ready);
       setLeaving(false);
       return undefined;
@@ -64,7 +65,10 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
   // read before the list refreshes and drops the decided row. Opened from anywhere else, it stays put.
   const list = useDrawerList();
   const placeRef = useRef(null);
-  placeRef.current = placeInList(list, bookingKey);
+  const place = placeInList(list, bookingKey);
+  useLayoutEffect(() => {
+    placeRef.current = place;
+  });
   const afterDecision = useCallback(
     ({ hold } = {}) => {
       const next = placeRef.current?.next;
@@ -80,6 +84,7 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
 
   const lostAccess = query.isError && Boolean(query.error?.denied) && isBookingKey(shown, bookingKey);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- close once when access is lost, as before
     if (lostAccess) onDecision();
   }, [lostAccess]); // eslint-disable-line react-hooks/exhaustive-deps
 

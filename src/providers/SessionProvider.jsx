@@ -27,7 +27,7 @@ export function useSession() {
 
 let redirecting = false;
 
-export function redirectToLogin() {
+function redirectToLogin() {
   if (typeof window === 'undefined' || window.location.pathname.startsWith('/login') || redirecting) return;
   redirecting = true;
   if (!DEV_LOGIN && LOGIN_URL) {
@@ -132,10 +132,8 @@ export function SessionProvider({ children }) {
           title={connection ? undefined : 'לא ניתן להתחבר למערכת'}
           lead={connection ? undefined : 'הכניסה למערכת נכשלה. אפשר לנסות שוב, או להתנתק ולהתחבר מחדש.'}
           facts={connection ? connectionFacts(error) : [{ label: 'הודעת השרת', value: error?.message || null }]}
-          onRetry={() => {
-            void meQuery.refetch();
-            void catalogQuery.refetch();
-          }}
+          // only what failed: the catalog waits for /me (enabled: meQuery.isSuccess) and follows it on its own
+          onRetry={() => void (meQuery.isError ? meQuery.refetch() : catalogQuery.refetch())}
           onSignOut={signOut}
         />
       );

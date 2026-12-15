@@ -31,6 +31,8 @@ export const requesterApi = {
   form: (bookingTypeId, signal) => getPage(`/requester/form/${bookingTypeId}`, undefined, signal),
   personLookup: (bookingTypeId, personalNumber, signal) => getData('/requester/person-lookup', { booking_type_id: bookingTypeId, personal_number: personalNumber }, signal),
   counters: (signal) => getData('/requester/counters', undefined, signal),
+  /** The active ranks to pick from: [{ id, name }]. */
+  ranks: (signal) => getData('/requester/ranks', undefined, signal),
   create: async (bookingTypeId, formData) => (await http.post(`/bookings/${bookingTypeId}`, formData)).data?.data,
   myBookings: async (page, statusIds, signal, serialNumber = '') => {
     const response = await http.get('/bookings/my-bookings', { params: { page, status_id: statusIds?.length ? statusIds : undefined, serial_number: serialNumber || undefined }, signal });
@@ -62,7 +64,6 @@ export const insightsApi = {
   barberDashboard: (signal) => getData(`${APPROVER}/dashboard/barber-booking`, undefined, signal),
   domainDashboard: (params, signal) => getData(`${APPROVER}/domain-dashboard`, params, signal),
   bottlenecks: (params, signal) => getData(`${APPROVER}/bottlenecks`, params, signal),
-  reports: (params, signal) => getData(`${ADMIN}/reports`, params, signal),
   targets: (signal) => getData(`${ADMIN}/targets`, undefined, signal),
   setTarget: (body) =>
     send('put', `${ADMIN}/targets`, body),
@@ -87,8 +88,6 @@ export const settingsApi = {
 };
 
 export const selectsApi = {
-  fields: (isSuper, unitId, typeRoute, signal) =>
-    getData(`${isSuper ? SUPER : ADMIN}/index-selects/${unitId}/${typeRoute}`, undefined, signal),
   options: (isSuper, formFieldId, signal) => getData(`${isSuper ? SUPER : ADMIN}/get-select-options/${formFieldId}`, undefined, signal),
   saveOption: (isSuper, formFieldId, body) => send('put', `${isSuper ? SUPER : ADMIN}/update-option/${formFieldId}`, body),
   removeOption: (isSuper, formFieldId, optionId) =>
@@ -132,6 +131,10 @@ export const peopleApi = {
   assignAdmin: (body) => send('post', `${SUPER}/assign-admin-role`, body),
   setDepartment: (userUuid, departmentId) =>
     send('put', `${ADMIN}/users/${userUuid}/department`, { department_id: departmentId }),
+  /** The phone, and the rank while Vatican gives none (is_rank_from_vatican false). Only the keys sent change. */
+  setDetails: (userUuid, body) => send('put', `${ADMIN}/users/${userUuid}/details`, body),
+  /** The active ranks: [{ id, name }]. */
+  ranks: (signal) => getData(`${ADMIN}/users/ranks`, undefined, signal),
   setUnit: (userUuid, unitId, departmentId) =>
     send('put', `${SUPER}/users/${userUuid}/unit`, { unit_id: unitId, department_id: departmentId }),
 };
@@ -146,7 +149,6 @@ export const orgApi = {
   createUnit: (body) => send('post', `${SUPER}/org/units`, body),
   updateUnit: (id, body) => send('put', `${SUPER}/org/units/${id}`, body),
   archiveUnit: (id) => send('delete', `${SUPER}/org/units/${id}`),
-  departments: (unitId, signal) => getData(`${SUPER}/org/units/${unitId}/departments`, undefined, signal),
   createDepartment: (unitId, body) => send('post', `${SUPER}/org/units/${unitId}/departments`, body),
   updateDepartment: (id, body) => send('put', `${SUPER}/org/departments/${id}`, body),
   archiveDepartment: (id) => send('delete', `${SUPER}/org/departments/${id}`),

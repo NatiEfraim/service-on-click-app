@@ -92,6 +92,7 @@ export function HomeScreen() {
     else setFading(true);
   }
   const shownStages = chartType === null ? {} : chartStageCounts(chartType, byTypeStage[chartType] ?? {});
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref read by the fade timer; written after the loading returns
   pendingType.current = shownType;
   const shownTotal = Object.values(shownStages).reduce((sum, n) => sum + (n ?? 0), 0);
 

@@ -6,7 +6,7 @@ const ROLE_ORDER = ['commander', 'admin', 'admin_ict', 'admin_infosec', 'approve
 
 const NOT_A_GRANT = new Set(['user', 'super_admin']);
 
-export const COMMANDER_FLAGS = [
+const COMMANDER_FLAGS = [
   { role: 'admin', flag: 'is_admin' },
   { role: 'admin_ict', flag: 'is_admin_ict' },
   { role: 'admin_infosec', flag: 'is_admin_infosec' },

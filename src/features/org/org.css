@@ -33,3 +33,18 @@
 .rank-off td { color: var(--mute); }
 .rank-off .rank-title { color: var(--mute); }
 @media (prefers-reduced-motion: reduce) { .rank-people .mbar .fill { transition: none; } }
+
+
+/* the unit shown in the departments card: accent wash + an accent bar on the inline-start edge (RTL: right) + a solid letter badge.
+   Hover on other rows stays --hover with no bar; the name button keeps its own focus ring. */
+.org-badge { transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out); }
+.org-badge.on { background: var(--accent); color: #fff; }
+.t tbody tr.clk > td { transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out); }
+.t tbody tr.clk.org-row-on > td { background: var(--accent-wash); }
+.t tbody tr.clk.org-row-on:hover > td { background: color-mix(in srgb, var(--accent-soft) 55%, var(--accent-wash)); }
+/* inset shadow, not a border, so the row does not shift; negative x = right edge, the inline-start edge in RTL */
+.t tbody tr.org-row-on > td:first-child { box-shadow: inset -3px 0 0 var(--accent); }
+.t tbody tr.org-row-on .org-pick { color: var(--accent-ink); }
+.org-dept-title { display: inline-flex; align-items: center; gap: 8px; }
+.org-dept-title .code { height: 24px; min-width: 26px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .org-badge, .t tbody tr.clk > td { transition: none; } }

@@ -1,11 +1,11 @@
-export const FIELD_NAME_MIN = 2;
+const FIELD_NAME_MIN = 2;
 export const FIELD_NAME_MAX = 50;
-export const OPTION_NAME_MAX = 50;
+const OPTION_NAME_MAX = 50;
 
 const FIELD_NAME_PATTERN = /^[\p{Script=Hebrew}a-zA-Z0-9\s"'\-(),./]+$/u;
 const OPTION_NAME_PATTERN = /^[a-zA-Z0-9א-ת\s"',.\-()]+$/u;
 
-export const nameKey = (name) => name.trim().toLocaleLowerCase('he');
+const nameKey = (name) => name.trim().toLocaleLowerCase('he');
 
 export function fieldNameError(name, others) {
   const text = name.trim();

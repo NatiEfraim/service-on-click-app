@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { EASE_IN, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 
 function RollingChar({ char, direction }) {
@@ -39,15 +39,15 @@ function RollingChar({ char, direction }) {
 
 export function RollingDigits({ value, className = '', ...rest }) {
   const text = String(value);
-  const previous = useRef(text);
-  const direction = useRef(1);
-  if (previous.current !== text) {
-    direction.current = text.localeCompare(previous.current, undefined, { numeric: true }) >= 0 ? 1 : -1;
-    previous.current = text;
+  const [previous, setPrevious] = useState(text);
+  const [direction, setDirection] = useState(1);
+  if (previous !== text) {
+    setDirection(text.localeCompare(previous, undefined, { numeric: true }) >= 0 ? 1 : -1);
+    setPrevious(text);
   }
   return (
     <span className={`rd${className ? ` ${className}` : ''}`} aria-label={text} {...rest}>
-      {[...text].map((char, index) => (/\d/.test(char) ? <RollingChar key={index} char={char} direction={direction.current} /> : <span key={index} className="rd-sep" aria-hidden="true">{char}</span>))}
+      {[...text].map((char, index) => (/\d/.test(char) ? <RollingChar key={index} char={char} direction={direction} /> : <span key={index} className="rd-sep" aria-hidden="true">{char}</span>))}
     </span>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chips';
 import { Seg } from '@/components/ui/Controls';
@@ -11,6 +11,7 @@ import { PageHead } from '@/components/ui/PageHead';
 import { SearchField } from '@/components/ui/SearchField';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
+import { useFitToWindow } from '@/lib/useFitToWindow';
 import './org.css';
 
 // The ranks come from Vatican every night (vatican:sync-ranks); view only.
@@ -24,6 +25,9 @@ const plain = (text) => String(text ?? '').replace(/["'״׳]/g, '').trim();
 export function RanksScreen() {
   const ranks = useQuery({ queryKey: keys.ranks, queryFn: ({ signal }) => orgApi.ranks(signal) });
   const [filter, setFilter] = useState('all');
+  // the card always reaches the window's bottom and the table scrolls inside it: switching filters never resizes the page
+  const card = useRef(null);
+  useFitToWindow(card, 320, true, { fill: true });
   const [query, setQuery] = useState('');
   const all = useMemo(() => ranks.data ?? [], [ranks.data]);
   const most = Math.max(1, ...all.map((rank) => rank.users_count));
@@ -75,7 +79,8 @@ export function RanksScreen() {
       <PageHead hideTitle title="דרגות" />
 
       <Card
-        className="rank-card"
+        ref={card}
+        className="rank-card fit-card"
         title="דרגות"
         hint="מגיע מ-Vatican ומתעדכן כל לילה ב-00:05. לצפייה בלבד."
         tools={<SearchField width={220} value={query} placeholder="חיפוש דרגה" aria-label="חיפוש דרגה לפי שם" onChange={setQuery} />}
@@ -96,11 +101,12 @@ export function RanksScreen() {
             <DataTable
               label="דרגות"
               className="rank-t"
+              scroll
               columns={columns}
               rows={rows}
               rowKey={(rank) => rank.id}
               rowProps={(rank) => (rank.is_active ? {} : { className: 'rank-off' })}
-              empty={<EmptyState title="לא נמצאו דרגות">אפשר לנקות את החיפוש או לבחור "הכל".</EmptyState>}
+              empty={<EmptyState title="לא נמצאו דרגות">{'אפשר לנקות את החיפוש או לבחור "הכל".'}</EmptyState>}
             />
           </>
         ) : (

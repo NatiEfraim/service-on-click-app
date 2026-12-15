@@ -79,7 +79,7 @@
 /* the brand and the menu keep their size; the tools give way first (the search shrinks down to 120px) */
 .brand, .tabs-nav { flex: none; }
 .top-tools { margin-inline-start: auto; display: flex; align-items: center; gap: 12px; flex: 0 1 auto; min-width: 0; }
-/* a handler's domains (QueueScreen head): icon + name each, the picked one filled */
+/* a handler's domains: icon + name each, the picked one filled */
 /* one row; if the domains outgrow it, the row scrolls sideways rather than breaking onto a second line */
 .domain-filter { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding: 2px; scrollbar-width: none; }
 .domain-filter::-webkit-scrollbar { display: none; }
@@ -139,7 +139,6 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
 .page-head.has-center { flex-wrap: nowrap; align-items: center; }
 .page-head-center { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
 .back { margin-bottom: 6px; padding-inline: 4px; }
-.narrow { max-width: 1120px; margin-inline: auto; }
 .grid { display: grid; gap: 20px; }
 .grid > * { min-width: 0; }
 .mt { margin-top: 20px; }

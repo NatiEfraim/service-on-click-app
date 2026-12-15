@@ -8,7 +8,7 @@ const FINISHED_STATUSES = [5, 11, 105];
 
 export const isFinishedStatus = (statusId) => FINISHED_STATUSES.includes(Number(statusId));
 
-export function routeStations(steps) {
+function routeStations(steps) {
   const received = { id: 'received', label: 'הוגשה' };
   if (!steps.length) return [received, { id: 'closed', label: 'סגירה' }];
   return [received, ...steps.slice(0, -1).map((step) => ({ id: step.stage ?? step.key, label: step.label })), { id: 'closed', label: steps[steps.length - 1].label }];

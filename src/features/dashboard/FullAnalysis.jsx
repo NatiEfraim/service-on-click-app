@@ -2,6 +2,7 @@
 
 import { Card, CardBody } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chips';
+import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/Feedback';
 import { fmtHours, fmtLongHours } from '@/lib/format';
 import { DEFAULT_TARGET_HOURS } from '@/lib/targets';
@@ -50,58 +51,32 @@ export function FullAnalysis({ data, ordered, pct, goIds }) {
       </Card>
 
       <Card spaced title="צווארי בקבוק: זמן בכל שלב" hint={'הפס מציג את החציון; "חורגות" = קריאות שממתינות בשלב ועברו את יעד הטיפול'}>
-        <div className="tbl-wrap">
-          <table className="t">
-            <thead>
-              <tr>
-                <th>שלב</th>
-                <th>סוג המתנה</th>
-                <th className="num">ממתינות</th>
-                <th className="num">חורגות</th>
-                <th>חציון בשלב</th>
-                <th className="num">חציון</th>
-                <th className="num">90% עד</th>
-                <th className="num">הוותיקה</th>
-                <th className="num">חלק מהזמן</th>
-                <th>מצב</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ordered.length ? (
-                ordered.map((stage) => (
-                  <tr key={stage.stage} className={stage.open_count ? 'clk' : ''} onClick={() => stage.open_count && goIds(stage.open_booking_ids)}>
-                    <td>
-                      <b>{STAGE_SHORT[stage.stage]}</b>
-                    </td>
-                    <td className="small muted">{WAIT_LABEL[stage.wait_kind] ?? ''}</td>
-                    <td className="num">
-                      <b>{stage.open_count}</b>
-                    </td>
-                    <td className="num">{stage.breached_open ? <b style={{ color: 'var(--bad)' }}>{stage.breached_open}</b> : (stage.breached_open ?? '—')}</td>
-                    <td>
-                      <div className="mbar">
-                        <span className="fill" style={{ width: pct(stage.median_hours) }} />
-                      </div>
-                    </td>
-                    <td className="num">{fmtHours(stage.median_hours)}</td>
-                    <td className="num">{fmtHours(stage.p90_hours)}</td>
-                    <td className="num">{fmtHours(stage.oldest_open_hours)}</td>
-                    <td className="num">{stage.share_of_lead_time == null ? '—' : `${Math.round(stage.share_of_lead_time * 100)}%`}</td>
-                    <td>
-                      <Chip tone={SEVERITY[stage.severity].tone}>{SEVERITY[stage.severity].label}</Chip>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={10}>
-                    <EmptyState title="אין נתונים בחלון" />
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={ordered}
+          rowKey={(stage) => stage.stage}
+          rowProps={(stage) => ({ className: stage.open_count ? 'clk' : '', onClick: () => stage.open_count && goIds(stage.open_booking_ids) })}
+          emptyRow={<EmptyState title="אין נתונים בחלון" />}
+          columns={[
+            { id: 'stage', header: 'שלב', cell: (stage) => <b>{STAGE_SHORT[stage.stage]}</b> },
+            { id: 'wait', header: 'סוג המתנה', cellClassName: 'small muted', cell: (stage) => WAIT_LABEL[stage.wait_kind] ?? '' },
+            { id: 'open', header: 'ממתינות', className: 'num', cell: (stage) => <b>{stage.open_count}</b> },
+            { id: 'breached', header: 'חורגות', className: 'num', cell: (stage) => (stage.breached_open ? <b style={{ color: 'var(--bad)' }}>{stage.breached_open}</b> : (stage.breached_open ?? '—')) },
+            {
+              id: 'bar',
+              header: 'חציון בשלב',
+              cell: (stage) => (
+                <div className="mbar">
+                  <span className="fill" style={{ width: pct(stage.median_hours) }} />
+                </div>
+              ),
+            },
+            { id: 'median', header: 'חציון', className: 'num', cell: (stage) => fmtHours(stage.median_hours) },
+            { id: 'p90', header: '90% עד', className: 'num', cell: (stage) => fmtHours(stage.p90_hours) },
+            { id: 'oldest', header: 'הוותיקה', className: 'num', cell: (stage) => fmtHours(stage.oldest_open_hours) },
+            { id: 'share', header: 'חלק מהזמן', className: 'num', cell: (stage) => (stage.share_of_lead_time == null ? '—' : `${Math.round(stage.share_of_lead_time * 100)}%`) },
+            { id: 'severity', header: 'מצב', cell: (stage) => <Chip tone={SEVERITY[stage.severity].tone}>{SEVERITY[stage.severity].label}</Chip> },
+          ]}
+        />
         <div className="card-foot">{data.definitions}</div>
       </Card>
 

@@ -20,8 +20,8 @@ export const ARTWORK = {
         <g data-scene-part="pickup" style={{ transformBox: 'view-box', transformOrigin: '0 0' }}>
           <g transform="translate(12.2 24.6)">
             <path d="M1 8 H10.5 V5 Q10.5 4 11.5 4 H16.5 L19.5 8.3 H22 Q23.5 8.6 23.5 10.4 V13.6 H1 Z" fill="#8E9AA6" stroke="#26232B" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M12.3 5.5 H16 L18 8.2 H12.3 Z" fill="#D9F1F7" stroke="#26232B" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1" />
-            <path d="M1 8 H10.5 M21.6 10.4 H23" stroke="#26232B" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.1" />
+            <path d="M12.3 5.5 H16 L18 8.2 H12.3 Z" fill="#D9F1F7" stroke="#26232B" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1" />
+            <path d="M1 8 H10.5 M21.6 10.4 H23" stroke="#26232B" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.1" />
             <circle cx="5.5" cy="14" r="2.4" fill="#33404C" stroke="#26232B" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
             <circle cx="18.8" cy="14" r="2.4" fill="#33404C" stroke="#26232B" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           </g>

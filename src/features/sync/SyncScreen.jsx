@@ -1,8 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { DataTable } from '@/components/ui/DataTable';
 import Link from 'next/link';
-import { Fragment, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -197,31 +198,26 @@ export function SyncScreen() {
           {files.length === 0 ? (
             <div className="card-body"><EmptyState title="עדיין לא נשלחו קבצים." /></div>
           ) : (
-            <div className="tbl-wrap sync-files">
-              <table className="t">
-                <thead>
-                  <tr><th>מתי</th><th>סוג</th><th className="num">רשומות</th><th>מצב</th></tr>
-                </thead>
-                <tbody>
-                  {files.map((file) => {
-                    const isOpen = openFile === file.id;
-                    return (
-                      <Fragment key={file.id}>
-                        <tr className={`clk${isOpen ? ' audit-open' : ''}`} aria-expanded={isOpen} tabIndex={0} onClick={() => setOpenFile(isOpen ? null : file.id)} onKeyDown={(event) => event.key === 'Enter' && setOpenFile(isOpen ? null : file.id)}>
-                          <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(file.completed_at ?? file.created_at)}</td>
-                          <td>{KIND_LABEL[file.kind] ?? file.kind}</td>
-                          <td className="num">{file.record_count ?? '—'}</td>
-                          <td><span className={`chip ${stateOf(file.state).tone}`}>{stateOf(file.state).label}</span></td>
-                        </tr>
-                        <ExpandRow open={isOpen} colSpan={4}>
-                          <FileRecords file={file} />
-                        </ExpandRow>
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              className="sync-files"
+              rows={files}
+              rowKey={(file) => file.id}
+              rowProps={(file) => {
+                const isOpen = openFile === file.id;
+                return { className: `clk${isOpen ? ' audit-open' : ''}`, 'aria-expanded': isOpen, tabIndex: 0, onClick: () => setOpenFile(isOpen ? null : file.id), onKeyDown: (event) => event.key === 'Enter' && setOpenFile(isOpen ? null : file.id) };
+              }}
+              after={(file) => (
+                <ExpandRow open={openFile === file.id} colSpan={4}>
+                  <FileRecords file={file} />
+                </ExpandRow>
+              )}
+              columns={[
+                { id: 'when', header: 'מתי', cellStyle: { whiteSpace: 'nowrap' }, cell: (file) => fmtDateTime(file.completed_at ?? file.created_at) },
+                { id: 'kind', header: 'סוג', cell: (file) => KIND_LABEL[file.kind] ?? file.kind },
+                { id: 'count', header: 'רשומות', className: 'num', cell: (file) => file.record_count ?? '—' },
+                { id: 'state', header: 'מצב', cell: (file) => <span className={`chip ${stateOf(file.state).tone}`}>{stateOf(file.state).label}</span> },
+              ]}
+            />
           )}
         </Card>
 
@@ -229,18 +225,17 @@ export function SyncScreen() {
           {pending.length === 0 ? (
             <div className="card-body sync-clear"><Icon name="check" /> כל ההחלטות נשלחו.</div>
           ) : (
-            <div className="tbl-wrap sync-files sync-pending">
-              <table className="t">
-                <thead>
-                  <tr><th>קריאה</th><th>החלטה</th><th>מתי</th></tr>
-                </thead>
-                <tbody>
-                  {pending.map((row) => (
-                    <PendingDecisionRow key={row.booking_serial} row={row} selected={drawer.matches({ uuid: row.booking_uuid, serial_number: row.booking_serial })} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              className="sync-files sync-pending"
+              rows={pending}
+              rowKey={(row) => row.booking_serial}
+              renderRow={(row) => <PendingDecisionRow row={row} selected={drawer.matches({ uuid: row.booking_uuid, serial_number: row.booking_serial })} />}
+              columns={[
+                { id: 'serial', header: 'קריאה' },
+                { id: 'decision', header: 'החלטה' },
+                { id: 'when', header: 'מתי' },
+              ]}
+            />
           )}
         </Card>
       </div>

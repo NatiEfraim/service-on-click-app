@@ -30,7 +30,6 @@
 .actions > a:active, .actions > button:active { transform: translateY(2px); }
 .copy > .help { font-size: 12px; line-height: 1.6; padding: 11px 13px; margin-top: 15px; border: 1px solid #e5ddeb; border-radius: 10px; background: #f5eff8; max-width: 430px; }
 .bottom { position: absolute; inset: auto 0 0; z-index: 3; display: flex; align-items: center; justify-content: flex-end; gap: 15px; padding: 16px 25px; pointer-events: none; background: linear-gradient(transparent, #fffcf7e6 80%); }
-.playHint { display: flex; align-items: center; gap: 8px; color: #8c7e94; font-size: 12px; }.playHint > span { font-size: 20px; }
 .motionControls { display: flex; gap: 8px; pointer-events: auto; }
 .motionControls > button { display: flex; align-items: center; gap: 6px; font-size: 11px; border: 1px solid #e4dce8; background: #fffdf8ec; backdrop-filter: blur(8px); color: var(--accent); border-radius: 30px; padding: 8px 12px; cursor: pointer; }.motionControls svg { width: 13px; height: 13px; }.motionControls > button[aria-pressed="true"] { background: #e9e1ef; }
 .note { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #938697; font-size: 10px; margin: 12px 5px 16px; }.note > :last-child { font-family: ui-monospace, monospace; letter-spacing: 1.2px; font-size: 9px; }
@@ -38,6 +37,6 @@
 @media (max-width: 700px) {
   .page { padding: 12px 10px 0; }.stage { height: max(760px, calc(100svh - 110px)); border-radius: 14px; }.header { padding: 18px; }.headerNote { display: none; }.brand { font-size: 15px; }.brand img { width: 28px; height: 28px; }.status { font-size: 8px; }
   .center { inset: 100px 0 160px; padding-inline: 12px; }.copy { width: min(440px, 85vw); padding: 12px 9px 18px; }.code { font-size: 112px; letter-spacing: -7px; }.copy h1 { font-size: 35px; }.copy > p { font-size: 13px; }.eyebrow { font-size: 10px; }.actions { gap: 8px; margin-top: 18px; }.actions > a, .actions > button { padding: 10px 11px; font-size: 11px; }
-  .bottom { padding: 14px; align-items: flex-end; }.playHint { max-width: 120px; font-size: 10px; }.motionControls { gap: 5px; }.motionControls > button { font-size: 10px; padding: 7px 9px; }.note { font-size: 9px; }.note > :last-child { font-size: 7px; letter-spacing: .7px; }
+  .bottom { padding: 14px; align-items: flex-end; }.motionControls { gap: 5px; }.motionControls > button { font-size: 10px; padding: 7px 9px; }.note { font-size: 9px; }.note > :last-child { font-size: 7px; letter-spacing: .7px; }
 }
-@media (prefers-reduced-motion: reduce) { .page *, .page *::before, .page *::after { animation: none !important; transition: none !important; }.actions > a:hover, .actions > button:hover, .actions > a:active, .actions > button:active { transform: none; }.playHint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .page *, .page *::before, .page *::after { animation: none !important; transition: none !important; }.actions > a:hover, .actions > button:hover, .actions > a:active, .actions > button:active { transform: none; } }

@@ -5,7 +5,7 @@ import { useCallback } from 'react';
 import { settingsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 
-export const SETTINGS_STALE_MS = 60_000;
+const SETTINGS_STALE_MS = 60_000;
 
 export function settingsQueryOptions(unitId, bookingTypeId, departmentId = null) {
   return {

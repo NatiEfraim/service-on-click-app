@@ -66,7 +66,7 @@ function iconPng(src, size = 128) {
 
 // one new request: its number and domain in the title and the domain's icon; several at once: the general wording
 // The domains whose open requests grew between two overviews (by_type: booking type id -> count), most first
-export function grownDomains(before, after, typeName) {
+function grownDomains(before, after, typeName) {
   return Object.entries(after ?? {})
     .map(([id, count]) => [Number(id), Number(count) - Number(before?.[id] ?? 0)])
     .filter(([, grew]) => grew > 0)
@@ -75,7 +75,7 @@ export function grownDomains(before, after, typeName) {
 }
 
 // "3 קריאות חדשות ממתינות לך: א, ב ועוד 2"
-export function severalTitle(added, domains) {
+function severalTitle(added, domains) {
   const named = domains.length > 3 ? `${domains.slice(0, 2).join(', ')} ועוד ${domains.length - 2}` : domains.join(', ');
   const head = `${added} קריאות חדשות ממתינות לך`;
   return named ? `${head}: ${named}` : head;

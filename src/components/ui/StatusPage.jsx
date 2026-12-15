@@ -1,67 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useId } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { APP_NAME } from '@/lib/config';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { Icon } from './Icon';
-import { StatusIllustration, WORLD_SCENES } from './status/StatusIllustration';
 import { FloatingStatusScene } from './status/FloatingStatusScene';
 import OfflineStatusPage from './status/OfflineStatusPage';
 
-// Status sheet (403 / 404 / 500): the selected "Tiny Worlds" design, with real context and recovery actions.
-// facts: [{ label, value, tone? ('bad'|'warn') }]; rows without a value are dropped, never filled in.
-// standalone: outside the app frame, with only the logo above the sheet.
-export function StatusPage({ code, statusCode = 500, title, lead, facts = [], actions, note, role, standalone = false }) {
-  const titleId = useId();
-  const scene = WORLD_SCENES[statusCode];
-  const rows = facts.filter((fact) => fact && fact.value != null && fact.value !== '');
-  const sheet = (
-    <section className="status-sheet" role={role} aria-labelledby={titleId} data-status={statusCode}>
-      <header className="status-sheet-brand"><img src="/icons/srvonclick-loading.svg" width="27" height="27" alt="" />{APP_NAME}<span>כאן כדי לעזור.</span></header>
-      <div className="status-chapter"><span dir="ltr">TINY WORLDS / {statusCode}</span><span><i />{scene.tag}</span></div>
-      <div className="status-layout">
-      <div className="status-txt">
-        <span className="status-eyebrow"><i />{scene.eyebrow}</span>
-        {code ? <span className="status-code">{code}</span> : null}
-        <h1 id={titleId}>{title || scene.title}</h1>
-        {lead ? <p className="status-lead">{lead}</p> : null}
-        {rows.length ? (
-          <ul className="status-facts">
-            {rows.map((fact) => (
-              <li key={fact.label}>
-                <span>{fact.label}</span>
-                <b>
-                  {fact.tone ? <i className={`status-dot ${fact.tone}`} aria-hidden="true" /> : null}
-                  {fact.value}
-                </b>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {actions ? <div className="status-actions">{actions}</div> : null}
-        {note ? <p className="status-note">{note}</p> : null}
-      </div>
-      <StatusIllustration key={statusCode} code={statusCode} />
-      </div>
-      <footer className="status-sheet-foot"><span>שירות בקליק. גם ברגעים הקטנים.</span><span dir="ltr">{statusCode} · TINY WORLDS</span></footer>
-    </section>
-  );
-  if (!standalone) return <div className="status-wrap in-frame">{sheet}</div>;
-  return (
-    <main className="status-wrap">
-      <div className="status-brand">
-        <img src="/icons/srvonclick-loading.svg" width="34" height="34" alt="" aria-hidden="true" />
-        {APP_NAME}
-      </div>
-      {sheet}
-    </main>
-  );
-}
-
-export function HomeLink({ primary = true, children = 'חזרה למסך הראשי' }) {
+function HomeLink({ primary = true, children = 'חזרה למסך הראשי' }) {
   return (
     <Link className={primary ? 'btn primary' : 'btn'} href="/">
       <Icon name="home" />{children}<Icon name="left" />
@@ -70,7 +18,7 @@ export function HomeLink({ primary = true, children = 'חזרה למסך הרא�
 }
 
 // Back one step in history; with nothing to go back to (a fresh tab), go home.
-export function BackButton() {
+function BackButton() {
   const router = useRouter();
   return (
     <Button
