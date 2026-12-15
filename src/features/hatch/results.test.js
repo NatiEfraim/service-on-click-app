@@ -5,6 +5,11 @@ const texts = (lines) => lines.map((line) => line.text);
 const tones = (lines) => lines.map((line) => line.tone);
 
 describe('exportLines', () => {
+  it('explains when bucket status exports are disabled inside the result', () => {
+    const lines = exportLines({ enabled: true, channel: 'bucket', result: { enabled: false } }, 'הזמנות', 'bookings');
+    expect(texts(lines).join(' ')).toContain('EXPORT_JSON_ENABLED=false');
+    expect(tones(lines)).not.toContain('ok');
+  });
   it('reports a send with its channel, count, file and marked rows', () => {
     const lines = exportLines({ enabled: true, channel: 'ftp', result: { destination: 'FTP folder /x/', built: { written: true, records: 4, in_file: 31, file: 'f.json' }, file: 'f.json', marked: 4, errors: [] } }, 'הגדרות', 'records');
     expect(texts(lines)[0]).toBe('מסלול: ייצוא דרך FTP');

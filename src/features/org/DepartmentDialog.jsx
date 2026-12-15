@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
@@ -26,6 +26,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
   const afterChange = useAfterOrgChange();
   const formId = useId();
   const confirm = useConfirm();
+  const submitting = useRef(false);
   const shared = department?.is_shared ?? false;
 
   const [name, setName] = useState(department?.name ?? '');
@@ -48,6 +49,18 @@ export function DepartmentDialog({ unit, department, onClose }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (submitting.current || mutation.isPending) return;
+    submitting.current = true;
+    try {
+      await submitOnce(event);
+    } finally {
+      submitting.current = false;
+    }
+  }
+
+  async function submitOnce(event) {
+    event.preventDefault();
+    if (mutation.isPending) return;
     setFormError('');
     const found = { ...validateApplicationFields({ nameEn, applicationId, rowId: department?.id }) };
     if (!shared) {

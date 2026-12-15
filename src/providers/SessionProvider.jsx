@@ -16,6 +16,7 @@ import { keys } from '@/lib/api/keys';
 import { APP_NAME, DEV_LOGIN, LOGIN_URL } from '@/lib/config';
 import { isRequesterPath, canAct as userCanAct, can as userCan } from '@/lib/nav';
 import { useCountdown } from '@/lib/useCountdown';
+import { endViewAs } from '@/lib/viewAs';
 
 const SessionContext = createContext(null);
 
@@ -37,6 +38,8 @@ function redirectToLogin() {
   const next = window.location.pathname + window.location.search;
   const params = new URLSearchParams({ expired: '1' });
   if (next && next !== '/') params.set('next', next);
+  // A new document discards session-scoped UI and query state on expiry.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign(`/login?${params.toString()}`);
 }
 
@@ -63,6 +66,8 @@ export function SessionProvider({ children }) {
   }, [client]);
 
   const signOut = useCallback(async () => {
+    // Logout must use the real session, even if its previous preview permission was revoked.
+    endViewAs({ reload: false });
     try {
       await authApi.logout();
     } catch {

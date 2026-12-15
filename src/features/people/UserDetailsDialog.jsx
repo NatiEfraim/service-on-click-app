@@ -53,7 +53,7 @@ export function UserDetailsDialog({ target, onClose }) {
 
   function submit(event) {
     event.preventDefault();
-    if (!user || mutation.isPending) return;
+    if (!user || person.isError || person.isPending || mutation.isPending) return;
     const badPhone = phoneError(phone);
     setErrors(badPhone ? { phone: badPhone } : {});
     setFormError('');
@@ -77,7 +77,7 @@ export function UserDetailsDialog({ target, onClose }) {
       dirty={phoneChanged || rankChanged}
       busy={mutation.isPending}
       submitLabel="שמירה"
-      submitDisabled={!user}
+      submitDisabled={!user || person.isError || person.isPending}
       formId={formId}
     >
       {person.isPending ? (

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { createRunner, OBSTACLES } from './runner';
@@ -71,7 +72,7 @@ export default function OfflineStatusPage({ connection = true, title, lead, fact
 
   return <main className={s.page}>
     <section className={s.sheet} aria-labelledby={titleId}>
-      <header className={s.header}><Brand {...(brandHref === null ? {} : { href: brandHref })} className={s.brand}><img src="/icons/srvonclick-loading.svg" width="32" height="32" alt="" />שירות בקליק</Brand><span className={s.offlinePill}><span />{connection ? 'החיבור אינו זמין' : 'תקלה זמנית'}<Icon name="alert" /></span></header>
+      <header className={s.header}><Brand {...(brandHref === null ? {} : { href: brandHref })} className={s.brand}><Image unoptimized src="/icons/srvonclick-loading.svg" width="32" height="32" alt="" />שירות בקליק</Brand><span className={s.offlinePill}><span />{connection ? 'החיבור אינו זמין' : 'תקלה זמנית'}<Icon name="alert" /></span></header>
       <div className={s.intro} role="alert">
         <span className={s.eyebrow}>{connection ? 'המערכת אינה זמינה כרגע' : 'שגיאה 500 · תקלה זמנית'}</span>
         <h1 id={titleId}>{title || (connection ? 'לא הצלחנו להתחבר למערכת.' : 'אירעה תקלה זמנית.')}<br /><span>בינתיים, אפשר לקפוץ.</span></h1>
@@ -86,7 +87,7 @@ export default function OfflineStatusPage({ connection = true, title, lead, fact
           <Landscape />
           <div ref={ground} className={s.ground} aria-hidden="true" />
           <div ref={player} className={s.player} aria-hidden="true"><Courier /></div>
-          {Array.from({ length: 4 }, (_, i) => <div key={i} className={s.obstacle} data-obstacle={i} aria-hidden="true"><img src={OBSTACLES[i].src} width="60" height="60" alt="" draggable="false" /></div>)}
+          {Array.from({ length: 4 }, (_, i) => <div key={i} className={s.obstacle} data-obstacle={i} aria-hidden="true"><Image unoptimized src={OBSTACLES[i].src} width="60" height="60" alt="" draggable="false" /></div>)}
           {phase !== 'running' && <div className={s.overlay}>
             <div className={s.overlayPanel}>
               <span className={s.overlayIcon}><Icon name={phase === 'over' ? 'sync' : phase === 'paused' ? 'info' : 'pulse'} /></span>
@@ -106,7 +107,7 @@ export default function OfflineStatusPage({ connection = true, title, lead, fact
       {note && <p className={s.disclaimer}>{note}</p>}
       <footer className={s.sheetFooter}><span>שירות בקליק. גם כשמחכים לחיבור.</span><span dir="ltr">OFFLINE</span></footer>
     </section>
-    <div hidden aria-hidden="true">{OBSTACLES.map((item) => <img key={item.src} src={item.src} alt="" />)}</div>
+    <div hidden aria-hidden="true">{OBSTACLES.map((item) => <Image unoptimized key={item.src} src={item.src} width={60} height={60} loading="eager" alt="" />)}</div>
     <p className={s.announce} aria-live="polite">{phase === 'over' ? `המשחק הסתיים עם ${stats.score} נקודות. אפשר להתחיל סיבוב נוסף.` : phase === 'paused' ? 'המשחק בהשהיה.' : ''}</p>
   </main>;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { orgApi } from '@/lib/api/endpoints';
@@ -16,6 +16,7 @@ const SECTION_OF_DOMAIN = { camp: 'service', infosec: 'infosec', ict: 'ict' };
 
 export function BookingTypesDialog({ unit, department = null, onClose }) {
   const confirm = useConfirm();
+  const submitting = useRef(false);
   const afterChange = useAfterOrgChange();
   const forDepartment = department !== null;
 
@@ -53,6 +54,17 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
   });
 
   async function submit() {
+    if (submitting.current || mutation.isPending) return;
+    submitting.current = true;
+    try {
+      await submitOnce();
+    } finally {
+      submitting.current = false;
+    }
+  }
+
+  async function submitOnce() {
+    if (query.isPending || query.isError || mutation.isPending) return;
     setFormError('');
     const removed = rows.filter((row) => row.assigned && !checkedOf(row));
     if (!forDepartment && removed.length) {

@@ -28,3 +28,8 @@ export function warningExplanation(value, unit, percent) {
   if (!remaining) return 'ההתראה תופיע בהגעה ליעד עצמו.';
   return `תופיע התראה מוקדמת ${durationText(remaining)} לפני היעד, לאחר ${durationText(elapsed)} מפתיחת הקריאה.`;
 }
+
+// Removing a target must not depend on an unfinished warning field.
+export function targetWarningRatio(targetHours, percent, fallback) {
+  return targetHours === null ? fallback : Number(percent) / 100;
+}

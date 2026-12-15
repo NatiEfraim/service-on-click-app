@@ -240,7 +240,7 @@ export async function submitRequest(typeId, values, files, typed = {}) {
     }
   }
   for (const [fieldId, value] of Object.entries(typed)) {
-    if (value !== undefined && value !== null && String(value).trim() !== '') body.append(`option_values[${fieldId}]`, value);
+    if (Object.hasOwn(values, fieldId) && values[fieldId] !== '' && values[fieldId] != null && value !== undefined && value !== null && String(value).trim() !== '') body.append(`option_values[${fieldId}]`, value);
   }
   for (const file of files) body.append('files[]', file);
   return requesterApi.create(typeId, body);

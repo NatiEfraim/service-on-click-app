@@ -33,6 +33,18 @@ function makeMe(over = {}) {
 const labels = (me) => buildNav(me).map((entry) => entry.id);
 
 describe('buildNav', () => {
+  it('does not grant real account privileges to a borrowed handler view', () => {
+    const me = makeMe({
+      roles: ['super_admin', 'admin'],
+      permissions: ['vice_approver_1'],
+      is_handler_only: true,
+      view_as: { role: 'vice_approver', types: [1] },
+    });
+    expect(labels(me)).toEqual(['start', 'requests']);
+    expect(canOpenDomains(me)).toBe(false);
+    expect(requestsHref(me)).toContain('view=mine');
+  });
+
   it('gives the super admin every screen (the queue only if they also act on a type)', () => {
     const me = makeMe({ is_super_admin: true, caps: ['audit.view', 'sync.view', 'sync.operate', 'config.global', 'users.manage', 'dashboard.view', 'reports.view', 'targets.manage'] });
     expect(labels(me)).toEqual(['start', 'home', 'requests', 'reports', 'manage', 'audit', 'sync']);

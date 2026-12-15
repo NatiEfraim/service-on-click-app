@@ -1,5 +1,27 @@
-import { describe, expect, it } from 'vitest';
-import { viewAsChoices, viewAsHeader, viewAsRoleLabel, viewAsStart } from './viewAs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { endViewAs, readViewAs, viewAsChoices, viewAsHeader, viewAsRoleLabel, viewAsStart } from './viewAs';
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('ending a view', () => {
+  it('clears the borrowed scope without navigating when signing out', () => {
+    const values = new Map([['soc:view-as', JSON.stringify({ role: 'approver', types: [1] })]]);
+    const assign = vi.fn();
+    vi.stubGlobal('window', {
+      sessionStorage: { getItem: (key) => values.get(key), removeItem: (key) => values.delete(key) },
+      location: { assign },
+    });
+    expect(readViewAs()).not.toBeNull();
+    endViewAs({ reload: false });
+    expect(readViewAs()).toBeNull();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('does not block logout when sessionStorage becomes unavailable', () => {
+    vi.stubGlobal('window', { get sessionStorage() { throw new Error('SecurityError'); } });
+    expect(() => endViewAs({ reload: false })).not.toThrow();
+  });
+});
 
 const CAMP = [1, 2, 3, 4, 5, 8, 10, 11, 13];
 const ICT = [20, 21, 22, 23, 24, 25, 26];

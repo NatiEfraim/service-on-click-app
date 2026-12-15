@@ -3,6 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { userRoles } from './userRoles';
 
 describe('userRoles', () => {
+  it('uses scoped permissions instead of real account roles during view-as', () => {
+    expect(userRoles({
+      is_super_admin: false,
+      roles: ['super_admin', 'admin'],
+      permissions: ['vice_approver_1'],
+      view_as: { role: 'vice_approver', types: [1] },
+    })).toEqual([{ label: 'מש"ק תחום', typeIds: [1] }]);
+  });
+
   it('puts the highest role first and counts the two רמ"ד תו"ב roles as one, with both categories', () => {
     const me = {
       is_super_admin: false,

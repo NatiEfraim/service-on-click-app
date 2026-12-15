@@ -77,7 +77,7 @@ export function DomainDashboard() {
 
   const data = query.data;
   const single = data.booking_type_ids.length === 1 ? data.booking_type_ids[0] : null;
-  const typesParam = single ? `&types=${data.booking_type_ids.join(',')}` : '';
+  const typesParam = data.booking_type_ids.length ? `&types=${data.booking_type_ids.join(',')}` : '';
   const info = indexStages(data.stages);
   const ordered = STAGE_ORDER.map((id) => info[id]).filter((s) => Boolean(s));
   const worst = worstStage(data.stages);  const scale = Math.max(1, ...ordered.map((s) => s.p90_hours ?? 0)) * 1.15;

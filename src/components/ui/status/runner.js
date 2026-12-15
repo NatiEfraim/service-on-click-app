@@ -29,7 +29,7 @@ export function createRunner({ scene, player, ground, slots, onScore, onPhase })
   function paint() {
     player.style.transform = `translate3d(0,${-jumpHeight}px,0)`;
     player.dataset.airborne = jumpHeight > 1 ? 'true' : 'false';
-    if (!reduce.matches) ground.style.transform = `translate3d(${-distance % 160}px,0,0)`;
+    ground.style.transform = reduce.matches ? 'none' : `translate3d(${-distance % 160}px,0,0)`;
     for (const slot of slots) slot.style.visibility = 'hidden';
     for (const obstacle of obstacles) {
       obstacle.slot.style.visibility = 'visible';
@@ -114,9 +114,11 @@ export function createRunner({ scene, player, ground, slots, onScore, onPhase })
     scene.focus({ preventScroll: true }); jump();
   }
   function hidden() { if (document.hidden) pause(); }
+  function changeMotion() { paint(); }
   scene.addEventListener('keydown', key);
   scene.addEventListener('pointerdown', press);
   document.addEventListener('visibilitychange', hidden);
+  reduce.addEventListener('change', changeMotion);
   scene.dataset.phase = 'idle'; paint();
 
   return {
@@ -125,6 +127,7 @@ export function createRunner({ scene, player, ground, slots, onScore, onPhase })
       destroyed = true; stop(); resize.disconnect();
       scene.removeEventListener('keydown', key); scene.removeEventListener('pointerdown', press);
       document.removeEventListener('visibilitychange', hidden);
+      reduce.removeEventListener('change', changeMotion);
     },
     // Dimensions shared by the drawing so the feet, collision floor and scenery cannot drift apart.
     floor: FLOOR,

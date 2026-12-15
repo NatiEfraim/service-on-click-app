@@ -7,6 +7,7 @@ import { Icon } from './Icon';
 import { usePresence } from './usePresence';
 import { toIso, fromIso, show, presets, monthGrid } from './date-range-utils';
 import { useOutsideClose } from './useOutsideClose';
+import { useOverlay } from './overlay';
 import { useWindowMeasure } from './useWindowMeasure';
 import { EASE_IN_OUT, prefersReducedMotion } from '@/lib/motion';
 
@@ -74,6 +75,7 @@ export function DateRangePicker({ value, onChange, label = 'תאריך', placeho
   const [place, setPlace] = useState(null);
   const daysRef = useRef(null);
   useMonthSlide(daysRef, month);
+  useOverlay(popRef, { enabled: open && Boolean(place), onEscape: () => setOpen(false) });
 
   useOutsideClose(open, () => setOpen(false), [ref, popRef]);
 
@@ -136,6 +138,7 @@ export function DateRangePicker({ value, onChange, label = 'תאריך', placeho
           role="dialog"
           aria-label={label ? `בחירת ${label}` : 'בחירת תאריך'}
           data-closing={presence.closing || undefined}
+          inert={presence.closing || undefined}
           style={{ position: 'fixed', top: place.top, right: place.right, left: 'auto' }}
         >
           {single || multiple ? null : (

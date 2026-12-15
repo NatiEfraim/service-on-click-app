@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateTargetInput, acceptsWarningInput, warningExplanation } from './validation';
+import { validateTargetInput, acceptsWarningInput, warningExplanation, targetWarningRatio } from './validation';
 describe('handling target form', () => {
   it('accepts arbitrary valid warning percentages', () => {
     for (const percent of ['1', '23', '64', '99']) expect(validateTargetInput('999', 'h', percent)).toBeNull();
@@ -21,4 +21,9 @@ it('explains the actual warning threshold and time remaining', () => {
   expect(warningExplanation('2', 'd', '50')).toBe('תופיע התראה מוקדמת יום לפני היעד, לאחר יום מפתיחת הקריאה.');
   expect(warningExplanation('10', 'h', '80')).toContain('2 שעות לפני היעד');
   expect(warningExplanation('', 'h', '50')).toBe('');
+});
+
+it('uses a valid fallback warning ratio when removing a target', () => {
+  for (const percent of ['', '0', '80']) expect(targetWarningRatio(null, percent, 0.8)).toBe(0.8);
+  expect(targetWarningRatio(24, '23', 0.8)).toBe(0.23);
 });

@@ -12,6 +12,7 @@ export function fieldError(field, raw, typed) {
   if (field.kind === 'select') {
     if (!value) return field.required ? field.rules.required ?? 'שדה חובה' : '';
     const chosen = choicePath(field.options, value).at(-1);
+    if (!chosen) return 'יש לבחור אפשרות מהרשימה';
     if (chosen?.children.length) return 'יש לבחור תת-אפשרות';
     if (chosen?.isInput) {
       const text = String(typed ?? '').trim();

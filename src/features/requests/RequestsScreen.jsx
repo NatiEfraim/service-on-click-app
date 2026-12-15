@@ -113,7 +113,7 @@ export function RequestsScreen() {
     if (!list || key !== filtersKey || before === 0 || rows.length <= before || prefersReducedMotion()) return;
     const fades = [...list.children].slice(before).map((el) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CONTENT_FADE_MS, easing: EASE_OUT }));
     return () => fades.forEach((fade) => fade.cancel());
-  }, [rows.length]);
+  }, [rows.length, filtersKey]);
   const { hasNextPage, isFetchingNextPage } = query;
   useInfiniteScroll({ sentinel, scroller, query, ahead: LOAD_AHEAD_PX, remountKey: hasRows });
 

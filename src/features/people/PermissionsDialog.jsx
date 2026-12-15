@@ -185,7 +185,7 @@ export function PermissionsDialog({ target, onClose }) {
   });
 
   function submit() {
-    if (!matrix) return;
+    if (!matrix || loadError || loading || mutation.isPending) return;
     setFormError('');
     setAlreadySaved('');
     const permissionsChange = changes.length > 0;
@@ -235,7 +235,7 @@ export function PermissionsDialog({ target, onClose }) {
       wide
       onClose={onClose}
       busy={busy}
-      submitDisabled={!matrix}
+      submitDisabled={!matrix || Boolean(loadError) || loading}
       onSubmit={submit}
     >
       {loadError ? (

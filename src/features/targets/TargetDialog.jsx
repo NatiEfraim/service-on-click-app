@@ -13,7 +13,7 @@ import { invalidateWork, keys } from '@/lib/api/keys';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
 import { DEFAULT_TARGET_HOURS, DEFAULT_WARN_RATIO } from '@/lib/targets';
-import { validateTargetInput, acceptsWarningInput, warningExplanation } from './validation';
+import { validateTargetInput, acceptsWarningInput, warningExplanation, targetWarningRatio } from './validation';
 
 export function TargetDialog({ bookingTypeId, current, onClose }) {
   const client = useQueryClient();
@@ -29,7 +29,7 @@ export function TargetDialog({ bookingTypeId, current, onClose }) {
   const [error, setError] = useState('');
 
   const mutation = useMutation({
-    mutationFn: (targetHours) => insightsApi.setTarget({ booking_type_id: bookingTypeId, target_hours: targetHours, warn_ratio: Number(warnPercent) / 100 }),
+    mutationFn: (targetHours) => insightsApi.setTarget({ booking_type_id: bookingTypeId, target_hours: targetHours, warn_ratio: targetWarningRatio(targetHours, warnPercent, DEFAULT_WARN_RATIO) }),
     onSuccess: async () => {
       toast('יעד הטיפול נשמר ונרשם בהיסטוריית השינויים.', 'ok');
       await Promise.all([invalidateWork(client), client.invalidateQueries({ queryKey: keys.targets }), client.invalidateQueries({ queryKey: keys.settingsAll })]);
@@ -39,6 +39,7 @@ export function TargetDialog({ bookingTypeId, current, onClose }) {
   });
 
   function submit() {
+    if (mutation.isPending) return;
     const trimmed = value.trim();
     if (trimmed === '') {
       setError('');

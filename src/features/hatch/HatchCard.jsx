@@ -43,14 +43,14 @@ export function HatchCard({ title, hint, button, run, read, withForce = true, ch
   }
   const [shown, setShown] = useState(null);
   const mutation = useMutation({
-    mutationFn: () => (uploading ? hatchApi.upload(uploadKind, files) : run({ channel, ...(filtersApply ? filters : {}), ...(forceApplies ? { force: force ? 1 : 0 } : {}) })),
-    onSuccess: (data) => {
+    mutationFn: (request) => (request.uploading ? hatchApi.upload(uploadKind, request.files) : run(request.body)),
+    onSuccess: (data, request) => {
       const extra = next?.(data);
-      if (uploading) {
+      if (request.uploading) {
         setFiles([]);
         setTurnedAway([]);
       }
-      setShown((prev) => ({ seq: (prev?.seq ?? 0) + 1, lines: [...(uploading ? uploadLines(data) : read(data)), ...(extra ? [extra] : [])], failure: null }));
+      setShown((prev) => ({ seq: (prev?.seq ?? 0) + 1, lines: [...(request.uploading ? uploadLines(data) : read(data)), ...(extra ? [extra] : [])], failure: null }));
     },
     onError: (error) => setShown((prev) => ({ seq: (prev?.seq ?? 0) + 1, lines: [], failure: uploadFailure(error) })),
   });
@@ -109,7 +109,7 @@ export function HatchCard({ title, hint, button, run, read, withForce = true, ch
             </Checkbox>
             </Reveal>
           ) : null}
-          <Button variant="primary" loading={mutation.isPending} disabled={uploading && (!files.length || Boolean(setProblem))} onClick={() => mutation.mutate()}>
+          <Button variant="primary" loading={mutation.isPending} disabled={uploading && (!files.length || Boolean(setProblem))} onClick={() => mutation.mutate({ uploading, files, body: { channel, ...(filtersApply ? filters : {}), ...(forceApplies ? { force: force ? 1 : 0 } : {}) } })}>
             {uploading ? `העלאה וייבוא${files.length ? ` של ${files.length} קבצים` : ''}` : button}
           </Button>
         </div>

@@ -35,7 +35,7 @@ function restoreFocus(element) {
   element.focus({ preventScroll: true });
 }
 
-export function useOverlay(containerRef, { onEscape, initialFocus } = {}) {
+export function useOverlay(containerRef, { onEscape, initialFocus, enabled = true } = {}) {
   const id = useId();
   const escapeRef = useRef(onEscape);
   useEffect(() => {
@@ -43,6 +43,7 @@ export function useOverlay(containerRef, { onEscape, initialFocus } = {}) {
   });
 
   useEffect(() => {
+    if (!enabled) return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -50,7 +51,9 @@ export function useOverlay(containerRef, { onEscape, initialFocus } = {}) {
     stack.push(id);
 
     const frame = requestAnimationFrame(() => {
-      const target = initialFocus?.current ?? container.querySelector('textarea, input:not([type=checkbox]):not([type=radio]), select') ?? container.querySelector(FOCUSABLE) ?? container;
+      if (stack[stack.length - 1] !== id) return;
+      const items = Array.from(container.querySelectorAll(FOCUSABLE)).filter(isFocusable);
+      const target = initialFocus?.current ?? items.find((el) => el.matches('textarea, input:not([type=checkbox]):not([type=radio]), select')) ?? items[0] ?? container;
       if (target === container && !container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
       target.focus({ preventScroll: true });
     });
@@ -59,16 +62,16 @@ export function useOverlay(containerRef, { onEscape, initialFocus } = {}) {
       if (stack[stack.length - 1] !== id) return;
 
       if (event.key === 'Escape') {
-        if (escapeRef.current) {
-          event.stopPropagation();
-          event.preventDefault();
-          escapeRef.current();
-        }
+        // Native popovers dismiss themselves on Escape, before their parent dialog should close.
+        if (container.querySelector('[popover]:popover-open')) return;
+        event.stopPropagation();
+        event.preventDefault();
+        escapeRef.current?.();
         return;
       }
 
       if (event.key === 'Tab') {
-        const items = Array.from(container.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null || el === document.activeElement);
+        const items = Array.from(container.querySelectorAll(FOCUSABLE)).filter(isFocusable);
         if (!items.length) {
           event.preventDefault();
           return;
@@ -76,7 +79,7 @@ export function useOverlay(containerRef, { onEscape, initialFocus } = {}) {
         const first = items[0];
         const last = items[items.length - 1];
         const active = document.activeElement;
-        if (event.shiftKey && (active === first || !container.contains(active))) {
+        if (event.shiftKey && (active === first || active === container || !container.contains(active))) {
           event.preventDefault();
           last.focus();
         } else if (!event.shiftKey && (active === last || !container.contains(active))) {
@@ -91,11 +94,16 @@ export function useOverlay(containerRef, { onEscape, initialFocus } = {}) {
       cancelAnimationFrame(frame);
       document.removeEventListener('keydown', onKeyDown, true);
       const index = stack.lastIndexOf(id);
+      const wasTop = index === stack.length - 1;
       if (index >= 0) stack.splice(index, 1);
-      if (previouslyFocused && document.contains(previouslyFocused)) restoreFocus(previouslyFocused);
+      if (wasTop && previouslyFocused && document.contains(previouslyFocused)) restoreFocus(previouslyFocused);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mounts once per open
-  }, [id]);
+  }, [id, enabled]);
+}
+
+function isFocusable(element) {
+  return element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[inert], [hidden], [aria-hidden="true"]') && element.getClientRects().length > 0;
 }
 
 /** True while any dialog, drawer or other trapped overlay is open (keyboard shortcuts stay off then). */

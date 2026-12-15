@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ExpandRow } from '@/components/ui/ExpandRow';
-import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
+import { EmptyState, ErrorNotice, Loading, Notice } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
 import { PageHead } from '@/components/ui/PageHead';
 import { StatTile } from '@/components/ui/Stat';
@@ -23,6 +23,7 @@ import { DRAWER_EXIT_MS } from '@/lib/motion';
 import { useToast } from '@/providers/UiProvider';
 import { BookingLink } from './BookingLink';
 import { FileRecords } from './FileRecords';
+import { conflictBooking, syncProblemCount } from './state';
 import { useWindowMeasure } from '@/components/ui/useWindowMeasure';
 
 const KIND_LABEL = { booking_status: 'סטטוסים של קריאות', booking_values: 'תיקוני ערכים', system_config: 'הגדרות מערכת' };
@@ -117,7 +118,7 @@ export function SyncScreen() {
   const { health, files, conflicts, pending_decisions: pending, can_operate: canOperate } = query.data;
   const stuckFiles = files.filter((file) => file.state === 'failed' || file.state === 'blocked');
   const openConflicts = conflicts.filter((conflict) => conflict.state === 'open');
-  const problems = stuckFiles.length + openConflicts.length;
+  const problems = syncProblemCount(health);
   const overall = !health.export_enabled ? 'off' : problems ? 'bad' : health.pending_decisions > 0 ? 'warn' : 'ok';
   const OVERALL = {
     ok: 'הסנכרון תקין: כל ההחלטות נשלחו לאפליקציה.',
@@ -158,6 +159,7 @@ export function SyncScreen() {
           </div>
         ) : (
           <div className="card-body sync-problems">
+            {problems > stuckFiles.length + openConflicts.length ? <Notice tone="warn">יש תקלות נוספות שאינן נכללות ברשומות האחרונות שהשרת מחזיר.</Notice> : null}
             {openConflicts.map((conflict) => (
               <div key={`c${conflict.id}`} className="sync-problem">
                 <span className="chip bad">התנגשות</span>
@@ -242,7 +244,7 @@ export function SyncScreen() {
 
       {resolving ? (
         <ResolveConflictDialog
-          booking={{ status_label: resolving.conflict.internal_label, sync: { open_conflict: resolving.conflict, ext_status_label: resolving.conflict.external_label } }}
+          booking={conflictBooking(resolving.conflict)}
           resolution={resolving.resolution}
           onClose={() => setResolving(null)}
         />

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
@@ -35,6 +35,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
   const afterChange = useAfterOrgChange();
   const formId = useId();
   const confirm = useConfirm();
+  const submitting = useRef(false);
 
   const [code, setCode] = useState(unit?.code ?? '');
   const [name, setName] = useState(unit && !isUnnamed(unit) ? unit.name : '');
@@ -65,6 +66,18 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (submitting.current || mutation.isPending) return;
+    submitting.current = true;
+    try {
+      await submitOnce(event);
+    } finally {
+      submitting.current = false;
+    }
+  }
+
+  async function submitOnce(event) {
+    event.preventDefault();
+    if (mutation.isPending) return;
     setFormError('');
     const others = units.filter((other) => other.id !== unit?.id);
     const unitErrors = validateUnit({ code, name: unit ? name : chosen?.name ?? '' }, others);

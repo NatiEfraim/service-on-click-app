@@ -15,9 +15,9 @@ export function MultiChoiceField({ id, labelId, field, value, onChange, invalid,
   };
 
   return (
-    <div id={id} className="rq-multi" role="group" aria-labelledby={labelId} aria-invalid={invalid || undefined}>
+    <div id={id} className="rq-multi" role="group" aria-labelledby={labelId}>
       {leaves.map((leaf) => (
-        <Checkbox key={leaf.id} checked={picked.has(String(leaf.id))} disabled={disabled} onChange={() => toggle(String(leaf.id))}>
+        <Checkbox key={leaf.id} checked={picked.has(String(leaf.id))} aria-invalid={invalid || undefined} disabled={disabled} onChange={() => toggle(String(leaf.id))}>
           {leaf.label}
         </Checkbox>
       ))}

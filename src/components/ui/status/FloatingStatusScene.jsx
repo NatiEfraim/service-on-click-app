@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { APP_NAME } from '@/lib/config';
@@ -39,12 +40,12 @@ export function FloatingStatusScene({ statusCode = 403, lead, roleLabel, unitLab
   return <Root className={`${s.page}${standalone ? '' : ` ${s.inFrame}`}`}>
     <section className={s.stage} ref={stage} aria-labelledby={titleId}>
       <header className={s.header}>
-        <Link href="/" className={s.brand}><img src="/icons/srvonclick-loading.svg" width="33" height="33" alt="" />{APP_NAME}</Link>
+        <Link href="/" className={s.brand}><Image unoptimized src="/icons/srvonclick-loading.svg" width="33" height="33" alt="" />{APP_NAME}</Link>
         <span className={s.headerNote}>מערכת ניהול ובקרה</span>
         <span className={s.status}><i />{forbidden ? 'ACCESS DENIED' : 'PAGE NOT FOUND'}</span>
       </header>
 
-      <div className={s.falling} aria-hidden="true">{FLOATING_ICONS.map((src, i) => <span key={i} className={s.token} data-falling-icon={i}><img src={src} alt="" draggable="false" width="64" height="64" /></span>)}</div>
+      <div className={s.falling} aria-hidden="true">{FLOATING_ICONS.map((src, i) => <span key={i} className={s.token} data-falling-icon={i}><Image unoptimized src={src} alt="" draggable="false" width="64" height="64" /></span>)}</div>
 
       <div className={s.center}>
         <div className={s.copy} ref={copy}>

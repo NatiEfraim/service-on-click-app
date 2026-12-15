@@ -93,7 +93,7 @@ export function UserMenu({ alerts = null, onViewAs = null }) {
               חזרה לתצוגה שלי
             </button>
           ) : null}
-          <button type="button" className="mi" onClick={() => { endViewAs({ reload: false }); void signOut(); }}>
+          <button type="button" className="mi" onClick={() => void signOut()}>
             <Icon name="logout" />
             התנתקות
           </button>

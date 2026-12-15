@@ -6,6 +6,7 @@ import { Button } from './Button';
 import { RollingDigits } from './RollingDigits';
 import { usePresence } from './usePresence';
 import { timeParts, timeValue } from './time-picker-utils';
+import { useOverlay } from './overlay';
 
 const pad = (value) => String(value).padStart(2, '0');
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -41,6 +42,7 @@ export function TimePicker({ value, onChange, label = 'שעה', disabled = false
   const focused = useRef(false);
   const id = useId();
   const close = (restore = false) => { setOpen(false); if (restore) trigger.current?.focus(); };
+  useOverlay(popup, { enabled: open && Boolean(place), onEscape: () => close(true) });
 
   useEffect(() => {
     if (!open) return;

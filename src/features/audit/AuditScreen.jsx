@@ -47,7 +47,7 @@ export function AuditScreen() {
   const lists = q ? [bySerial, byActor] : [bySerial];
   const query = {
     isPending: lists.some((list) => list.isPending),
-    isError: lists.every((list) => list.isError),
+    isError: lists.some((list) => list.isError),
     error: bySerial.error ?? byActor.error,
     isSuccess: lists.some((list) => list.isSuccess),
     isPlaceholderData: lists.some((list) => list.isPlaceholderData),
@@ -133,6 +133,7 @@ export function AuditScreen() {
   return (
     <div>
       <PageHead title="היסטוריית שינויים" hideTitle />
+      {query.isError && rows.length > 0 ? <ErrorNotice error={query.error} onRetry={() => void query.refetch()} /> : null}
       <section ref={card} className="card fit-card">
         <div className="toolbar">
           <SearchField id="audit-search" width={220} value={searchText} placeholder="חיפוש" aria-label="חיפוש לפי מספר קריאה או מספר אישי" inputMode="numeric" onChange={setSearchText} />

@@ -145,7 +145,7 @@ export function OperationsTab({ unitId, bookingTypeId, settings, ownUnit, onDirt
             draft={draftOf(reference)}
             problems={problems[reference.id]}
             dirty={changed.includes(reference)}
-            readOnly={!canEdit}
+            readOnly={!canEdit || mutation.isPending}
             onChange={(key, value) => change(reference, key, value)}
           />
         ))

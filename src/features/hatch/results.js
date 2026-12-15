@@ -29,6 +29,7 @@ export function exportLines(data, noun, countKey) {
   if (data.queued) return [...channelLine(data, 'export'), { tone: 'info', text: QUEUED }];
   const result = data.result ?? {};
   const lines = channelLine(data, 'export');
+  if (result.enabled === false) return [...lines, { tone: 'info', text: SKIPPED.export_json_disabled }];
   if (result.busy) return [...lines, { tone: 'info', text: BUSY }];
   if (result.skipped) lines.push({ tone: 'info', text: SKIPPED[result.skipped] ?? `הפעולה דולגה (${result.skipped}).` });
 

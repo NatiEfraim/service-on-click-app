@@ -82,6 +82,7 @@ export function BookingsReportScreen() {
         </Notice>
       ) : null}
 
+      {query.isError && query.data ? <ErrorNotice error={query.error} onRetry={() => void query.refetch()} /> : null}
       <section ref={card} className="card fit-card">
         <div className="toolbar">
           <Select autoWidth value={filters.booking_type_id} aria-label="תחום" onChange={(event) => update({ booking_type_id: event.target.value })} all="כל התחומים" options={catalog.booking_types} />
@@ -96,7 +97,7 @@ export function BookingsReportScreen() {
           ) : null}
           <span className="report-export">
             <span className="hint report-count">{meta ? `${meta.total} קריאות` : ''}</span>
-            <Button size="sm" variant="primary" icon="download" loading={exporting.isPending} disabled={!meta || meta.total === 0} onClick={() => exporting.mutate()}>
+            <Button size="sm" variant="primary" icon="download" loading={exporting.isPending} disabled={query.isPlaceholderData || query.isError || !meta || meta.total === 0} onClick={() => exporting.mutate()}>
               {exporting.isPending ? 'מכין את הקובץ...' : 'ייצוא לאקסל'}
             </Button>
           </span>

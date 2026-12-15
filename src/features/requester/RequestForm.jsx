@@ -54,6 +54,9 @@ export function RequestForm({ found, onHome, onDone }) {
   const lookupField = fields.find((field) => field.lookupSource === 'person') ?? null;
   const [lookup, setLookup] = useState({ state: 'idle', message: '' });
   const lookedUp = useRef('');
+  const lookupVersion = useRef(0);
+  const submitting = useRef(false);
+  useEffect(() => () => { lookupVersion.current += 1; }, []);
   const lookupValue = lookupField ? String(values[lookupField.id] ?? '').trim() : '';
   const rankField = fields.find((field) => field.autofillKey === 'rank') ?? null;
   const [rankMissing, setRankMissing] = useState(false);
@@ -69,10 +72,12 @@ export function RequestForm({ found, onHome, onDone }) {
 
   const runLookup = async (personalNumber) => {
     if (!lookupField || !PERSONAL_NUMBER.test(personalNumber) || personalNumber === lookedUp.current) return;
+    const version = ++lookupVersion.current;
     lookedUp.current = personalNumber;
     setLookup({ state: 'busy', message: 'מאתר פרטים…' });
     try {
       const data = await requesterApi.personLookup(type.id, personalNumber);
+      if (version !== lookupVersion.current) return;
       if (data?.found && data.person) {
         const filled = fields
           .map((field) => ({ field, value: field.autofillKey ? autofillValue(field, data.person[field.autofillKey]) : null }))
@@ -89,6 +94,7 @@ export function RequestForm({ found, onHome, onDone }) {
         setLookup({ state: 'none', message: data?.message || 'לא נמצאו פרטים עבור המספר האישי שהוזן' });
       }
     } catch (error) {
+      if (version !== lookupVersion.current) return;
       lookedUp.current = '';
       setLocked(new Set());
       setRankMissing(false);
@@ -109,6 +115,7 @@ export function RequestForm({ found, onHome, onDone }) {
       onDone({ serial: booking?.serial_number ?? '', uuid: booking?.uuid ?? '' });
     },
     onError: (error) => {
+      submitting.current = false;
       const byField = {};
       for (const [key, messages] of Object.entries(error?.fieldErrors ?? {})) {
         const match = /^(?:option_)?values\.(\d+)/.exec(key);
@@ -138,7 +145,10 @@ export function RequestForm({ found, onHome, onDone }) {
       delete next[id];
       return next;
     });
-    if (lookupField && id === lookupField.id && String(value ?? '').trim() !== lookedUp.current) {
+    if (lookupField && id === lookupField.id) {
+      lookupVersion.current += 1;
+      lookedUp.current = '';
+      setValues((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => !allFields.some((field) => String(field.id) === key && field.autofillKey && field.id !== id))));
       setLookup({ state: 'idle', message: '' });
       setLocked(new Set());
       setRankMissing(false);
@@ -179,17 +189,20 @@ export function RequestForm({ found, onHome, onDone }) {
     event.preventDefault();
     setTouched(true);
     setAttempts((count) => count + 1);
-    if (valid && !send.isPending) send.mutate();
+    if (valid && form.isSuccess && fields.length && !submitting.current) {
+      submitting.current = true;
+      send.mutate();
+    }
   };
 
   const head = (
     <>
-      <button type="button" className="btn sm ghost back" onClick={onHome}>
+      <button type="button" className="btn sm ghost back" disabled={send.isPending} onClick={onHome}>
         <Icon name="right" />
         חזרה לדף הבית
       </button>
       <nav className="rq-crumbs" aria-label="מיקום">
-        <button type="button" className="rq-link" onClick={onHome}>דף הבית</button>
+        <button type="button" className="rq-link" disabled={send.isPending} onClick={onHome}>דף הבית</button>
         <span aria-hidden>›</span>
         <span>{topic.name}</span>
         <span aria-hidden>›</span>

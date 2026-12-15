@@ -83,6 +83,19 @@ describe('a multi-select', () => {
     }
   });
 
+  it('omits typed option values for hidden or cleared fields', async () => {
+    const create = vi.spyOn(requesterApi, 'create').mockResolvedValue({ uuid: 'u' });
+    try {
+      await submitRequest(SOFTWARE_INSTALL, { 1: '11', 2: '' }, [], { 1: 'current', 2: 'cleared', 3: 'hidden' });
+      const body = create.mock.calls[0][1];
+      expect(body.get('option_values[1]')).toBe('current');
+      expect(body.has('option_values[2]')).toBe(false);
+      expect(body.has('option_values[3]')).toBe(false);
+    } finally {
+      create.mockRestore();
+    }
+  });
+
   it('sends nothing for a field with no option ticked', async () => {
     const create = vi.spyOn(requesterApi, 'create').mockResolvedValue({ uuid: 'u' });
     try {
