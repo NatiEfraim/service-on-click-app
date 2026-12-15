@@ -127,7 +127,7 @@
 .input { padding: 8px 11px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-sm); min-width: 0; }
 .input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-wash); }
 .input[aria-invalid="true"] { border-color: var(--bad); }
-.input:disabled { background: var(--surface-2); color: var(--mute); }
+.input:disabled { background: var(--surface-2); color: var(--mute); cursor: not-allowed; }
 /* own chevron, so the arrow sits inside the box with room at the edge instead of the native one hugging it */
 select.input {
   appearance: none; -webkit-appearance: none; padding-inline-end: 32px;
