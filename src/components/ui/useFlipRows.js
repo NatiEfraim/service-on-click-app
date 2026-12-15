@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { EASE_OUT, ROW_SORT_MS, prefersReducedMotion } from '@/lib/motion';
 import { flipOffset } from './flip-rows';
 
-const STALE_MS = 2000;
+/* A capture not used by a sort commit within this time is dropped, so it can never glide a later, unrelated update. */
+const STALE_MS = 500;
 const MARGIN = 80;
 
 /* The box rows are seen through: the nearest scroller (.queue-scroll), else the window. */
@@ -34,7 +35,11 @@ export function useFlipRows(order) {
     if (!tbody || prefersReducedMotion()) return;
     const tops = new Map();
     for (const tr of tbody.rows) tops.set(tr, tr.getBoundingClientRect().top);
-    before.current = { tops, at: performance.now() };
+    const snap = { tops, at: performance.now() };
+    before.current = snap;
+    setTimeout(() => {
+      if (before.current === snap) before.current = null;
+    }, STALE_MS);
   }, []);
 
   useLayoutEffect(() => {
@@ -68,6 +73,15 @@ export function useFlipRows(order) {
       );
     }
   }, [order]);
+
+  useEffect(
+    () => () => {
+      for (const animation of running.current) animation.cancel();
+      running.current = [];
+      before.current = null;
+    },
+    [],
+  );
 
   return { bodyRef, capture };
 }
