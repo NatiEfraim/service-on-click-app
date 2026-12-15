@@ -1,12 +1,12 @@
 /* Users and permissions screen (prefix `ppl-`) */
 
 /* ---------- the list */
-.ppl-user { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.ppl-user { display: flex; gap: 10px; align-items: center; justify-content: center; min-width: 0; }
 .ppl-user b { display: block; overflow-wrap: anywhere; }
 .ppl-user b.nameless { color: var(--mute); font-weight: 600; }
-.ppl-ids { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 13px; color: var(--mute); }
+.ppl-ids { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; font-size: 13px; color: var(--mute); }
 .ppl-ids .serial { font-size: 13px; }
-.ppl-roles { display: flex; gap: 6px; flex-wrap: wrap; }
+.ppl-roles { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .ppl-roles .chip { white-space: normal; }
 .ppl-act { text-align: end; white-space: nowrap; }
 .ppl-act .btn + .btn { margin-inline-start: 6px; }

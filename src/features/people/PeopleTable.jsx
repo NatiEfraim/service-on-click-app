@@ -105,8 +105,8 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
     },
     {
       id: 'actions',
-      header: <span className="sr">פעולות</span>,
-      cellClassName: 'ppl-act',
+      header: 'פעולות',
+      className: 'ppl-act',
       cell: (row) => (
         <>
           <Button

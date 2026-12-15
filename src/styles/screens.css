@@ -560,7 +560,7 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
   position: fixed; z-index: 61; pointer-events: none;
   top: var(--decision-top); left: var(--decision-left); right: var(--drawer-width); height: var(--decision-height);
   padding-inline-start: var(--gap);
-  display: grid; grid-template-columns: var(--decision-columns); align-content: center; align-items: center; text-align: start; font-size: 14px;
+  display: grid; grid-template-columns: var(--decision-columns); align-content: center; align-items: center; text-align: center; font-size: 14px;
   background: var(--bg); border-start-end-radius: var(--r); border-end-end-radius: var(--r);
   will-change: clip-path;
   animation: sync-tab-in 300ms var(--ease-drawer) both;
@@ -591,7 +591,7 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 }
 .sync-files thead th { position: sticky; top: 0; z-index: 1; }
 .sync-records { display: flex; flex-wrap: wrap; gap: 6px; }
-.audit-items { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.audit-items { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .audit-diff th:nth-child(2), .audit-diff th:nth-child(3), .audit-diff td:nth-child(2), .audit-diff td:nth-child(3) { width: 40%; }
 /* the hatch page: sending and importing side by side, compact, so it fits the window without a page scroll */
 .hatch-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }

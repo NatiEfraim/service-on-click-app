@@ -190,12 +190,12 @@ details.card > summary::-webkit-details-marker { display: none; }
 /* ---------- tables */
 .tbl-wrap { overflow-x: auto; }
 table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
-.t th { text-align: start; font-weight: 600; color: var(--ink-2); font-size: 13px; padding: 10px 14px; background: var(--th-bg); border-bottom: 1px solid var(--line); white-space: nowrap; }
-.t td { padding: 11px 14px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+.t th { text-align: center; font-weight: 600; color: var(--ink-2); font-size: 13px; padding: 10px 14px; background: var(--th-bg); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.t td { text-align: center; padding: 11px 14px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
 .t tbody tr:last-child td { border-bottom: 0; }
 .t tbody tr.clk { cursor: pointer; }
 .t tbody tr.clk:hover td { background: var(--hover); }
-.t .num { text-align: end; }
+.t .num { text-align: center; }
 .mbar { position: relative; height: 8px; border-radius: 4px; background: var(--line-2); min-width: 140px; }
 .mbar .fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 4px; background: var(--s3); }
 .mbar .fill.over { background: var(--bad); }
@@ -340,8 +340,11 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 .side-nav .n { flex: none; color: var(--mute); font-weight: 400; font-size: 13px; }
 
 /* DataTable (components/ui): a sortable header is a quiet button; its arrow shows on hover and stays when sorted */
-.t th .th-sort { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; border-radius: var(--r-sm); color: inherit; transition: color 150ms var(--ease-out); }
+.t th .th-sort { all: unset; box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: center; gap: 4px; cursor: pointer; border-radius: var(--r-sm); color: inherit; transition: color 150ms var(--ease-out); }
 .t th.num .th-sort { flex-direction: row-reverse; }
+/* an invisible twin of the sort arrow on the other side, so the label itself (not label + arrow) sits on the column's
+   center, exactly over the centered cells under it */
+.t th .th-sort::before { content: ""; width: 14px; flex: none; }
 .t th .th-sort svg { width: 14px; height: 14px; opacity: 0; transition: opacity 150ms var(--ease-out); }
 .t th .th-sort:hover { color: var(--ink); }
 .t th .th-sort:hover svg { opacity: .45; }

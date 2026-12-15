@@ -1,7 +1,7 @@
 /* Units and departments screen (prefix `org-`) */
 .org-pick { all: unset; cursor: pointer; font-weight: 700; }
 .org-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.org-name { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.org-name { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .org-act { text-align: end; white-space: nowrap; }
 /* spacing by position, not by .btn: a disabled button with a tip is wrapped in .btn-tip, which .btn + .btn misses */
 .org-act > * + * { margin-inline-start: 6px; }
@@ -21,11 +21,11 @@
 .rank-t .t th { padding: 12px 20px; }
 .rank-t .t td { padding: 14px 20px; }
 .rank-t .t tbody tr:hover td { background: var(--hover); }
-.rank-name { display: grid; gap: 3px; }
-.rank-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 16px; color: var(--ink); }
+.rank-name { display: grid; justify-items: center; gap: 3px; }
+.rank-title { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 16px; color: var(--ink); }
 .rank-title .chip { font-weight: 600; }
 .rank-sub { font-size: 13px; color: var(--mute); }
-.rank-people { display: flex; align-items: center; gap: 12px; min-inline-size: 200px; }
+.rank-people { display: flex; align-items: center; justify-content: center; gap: 12px; inline-size: min(100%, 300px); min-inline-size: 200px; margin-inline: auto; }
 .rank-count { min-inline-size: 2ch; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
 .rank-people .mbar { display: block; flex: 1; min-width: 120px; max-inline-size: 260px; }
 .rank-people .mbar .fill { background: var(--accent-mid); transition: inline-size var(--dur-base) var(--ease-out); }

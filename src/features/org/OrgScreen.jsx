@@ -93,7 +93,7 @@ export function OrgScreen() {
     { id: 'users', header: 'משתמשים', className: 'num', sortValue: (unit) => unit.users, cell: (unit) => unit.users },
     {
       id: 'actions',
-      header: <span className="sr">פעולות</span>,
+      header: 'פעולות',
       className: 'org-act',
       cell: (unit) => {
         const lock = archiveLock(unit);

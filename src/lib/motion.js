@@ -26,4 +26,6 @@ export const ROW_LEAVE_MS = ROW_STAMP_MS + ROW_SLIDE_MS + ROW_COLLAPSE_MS;
 
 export const ROW_ARRIVE_MS = 180;
 
+export const ROW_SORT_MS = 300;
+
 export const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

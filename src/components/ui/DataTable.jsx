@@ -3,6 +3,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Icon } from './Icon';
 import { nextSort, sortRows } from './table-sort';
+import { useFlipRows } from './useFlipRows';
 
 /*
  * The one table of the app. Every option is off by default.
@@ -18,6 +19,7 @@ import { nextSort, sortRows } from './table-sort';
  * scroll: the wrapper becomes the scroller (.queue-scroll: bar on the right via tokens.css, stable gutter) with a
  *   sticky header. scrollRef reaches it (useInfiniteScroll's scroller). Height still comes from the screen:
  *   put it in a .fit-fill, or straight in a .fit-card measured by useFitToWindow.
+ * A sort change makes the rows glide to their new places (useFlipRows; reduced motion: instant).
  */
 export function DataTable({
   columns,
@@ -49,11 +51,13 @@ export function DataTable({
     const column = columns.find((candidate) => candidate.id === sort.id);
     return column?.sortValue ? sortRows(rows, column.sortValue, sort.dir) : rows;
   }, [rows, columns, sort, controlled]);
+  const { bodyRef, capture } = useFlipRows(sorted);
 
   if (!rows.length && emptyRow === undefined) return empty;
 
   const choose = (id) => {
     const next = nextSort(sort, id);
+    capture();
     if (controlled) onSortChange(next);
     else setOwnSort(next);
   };
@@ -97,7 +101,7 @@ export function DataTable({
           </tr>
         </thead>
       ) : null}
-      <tbody>
+      <tbody ref={bodyRef}>
         {!rows.length ? (
           <tr>
             <td colSpan={columns.length}>{emptyRow}</td>
