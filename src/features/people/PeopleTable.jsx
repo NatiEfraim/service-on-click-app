@@ -1,22 +1,56 @@
-'use client';
+"use client";
 
-import { Button } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chips';
-import { DataTable } from '@/components/ui/DataTable';
-import { initials } from '@/lib/format';
-import { SHOW_DEPARTMENTS } from '@/lib/labels';
-import { MOBILE_REACH_LABEL, MOBILE_REACH_TIP, mobileReachGap } from '@/lib/mobileSync';
-import { useSession } from '@/providers/SessionProvider';
-import { grantChip, holdsControlOfficer } from './permissions';
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chips";
+import { DataTable } from "@/components/ui/DataTable";
+import { SmoothSize } from "@/components/ui/SmoothSize";
+import { initials } from "@/lib/format";
+import { SHOW_DEPARTMENTS } from "@/lib/labels";
+import {
+  MOBILE_REACH_LABEL,
+  MOBILE_REACH_TIP,
+  mobileReachGap,
+} from "@/lib/mobileSync";
+import { useSession } from "@/providers/SessionProvider";
+import { grantChip, holdsControlOfficer } from "./permissions";
+import { useRoleChipMotion } from "./useRoleChipMotion";
 
 const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשות הוא רואה';
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
-const NO_DEPARTMENT = 'טרם שוייך למחלקה';
-const NO_UNIT = 'ללא שיוך ליחידה';
+const NO_DEPARTMENT = "טרם שוייך למחלקה";
+const NO_UNIT = "ללא שיוך ליחידה";
+
+// the role chips of one row, in the order they show; keys include the label so a changed grant re-enters
+function roleChipsOf(row, typeName) {
+  const reachGap = mobileReachGap(row);
+  return [
+    row.isSuperAdmin
+      ? { key: "super", tone: "info", label: "מנהל מערכת" }
+      : null,
+    ...row.grants.map((grant) => {
+      const chip = grantChip(grant, typeName);
+      return {
+        key: `${grant.role}:${grant.bookingTypeIds === null ? "all" : [...grant.bookingTypeIds].sort().join(",")}`,
+        tone: grant.role === "admin" ? "hold" : "acc",
+        label: chip.label,
+        title: chip.title,
+      };
+    }),
+    reachGap
+      ? {
+          key: `reach:${reachGap}`,
+          tone: "warn",
+          label: MOBILE_REACH_LABEL,
+          title: MOBILE_REACH_TIP[reachGap],
+        }
+      : null,
+  ].filter(Boolean);
+}
 
 function PersonDepartment({ department, officer }) {
-  const name = department ? department.name ?? 'מחלקה' : null;
-  if (!officer) return <span className="small muted">{name ?? NO_DEPARTMENT}</span>;
+  const name = department ? (department.name ?? "מחלקה") : null;
+  if (!officer)
+    return <span className="small muted">{name ?? NO_DEPARTMENT}</span>;
   return name ? (
     <Chip tone="acc" title={OFFICER_TIP}>
       {name}
@@ -31,21 +65,27 @@ function PersonDepartment({ department, officer }) {
 // tableProps go to DataTable as they are (scroll, scrollRef, footer)
 export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
   const { typeName } = useSession();
+  const motion = useRoleChipMotion(rows, (row) => roleChipsOf(row, typeName));
   const showAffiliation = rows.some((row) => row.affiliation !== null);
-  const showDepartment = SHOW_DEPARTMENTS && !showAffiliation && rows.some((row) => row.department !== undefined);
+  const showDepartment =
+    SHOW_DEPARTMENTS &&
+    !showAffiliation &&
+    rows.some((row) => row.department !== undefined);
 
-  const labelOf = (row) => row.name ?? `ת״ז ${row.personalId ?? ''}`.trim();
+  const labelOf = (row) => row.name ?? `ת״ז ${row.personalId ?? ""}`.trim();
   const columns = [
     {
-      id: 'user',
-      header: 'משתמש',
+      id: "user",
+      header: "משתמש",
       cell: (row) => (
         <div className="ppl-user">
           <span className="avatar" aria-hidden="true">
-            {initials(row.name) || '?'}
+            {initials(row.name) || "?"}
           </span>
           <div>
-            <b className={row.name ? undefined : 'nameless'}>{row.name ?? 'ללא שם'}</b>
+            <b className={row.name ? undefined : "nameless"}>
+              {row.name ?? "ללא שם"}
+            </b>
             <div className="ppl-ids">
               {row.personalNumber ? (
                 <span>
@@ -63,50 +103,69 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
       ),
     },
     showAffiliation && {
-      id: 'affiliation',
-      header: SHOW_DEPARTMENTS ? 'יחידה ומחלקה' : 'יחידה',
+      id: "affiliation",
+      header: SHOW_DEPARTMENTS ? "יחידה ומחלקה" : "יחידה",
       cell: (row) => (
         <>
           {row.affiliation?.unitName ?? NO_UNIT}
           {SHOW_DEPARTMENTS ? (
             <div>
-              <PersonDepartment department={row.department} officer={holdsControlOfficer(row.grants)} />
+              <PersonDepartment
+                department={row.department}
+                officer={holdsControlOfficer(row.grants)}
+              />
             </div>
           ) : null}
         </>
       ),
     },
-    showDepartment && { id: 'department', header: 'מחלקה', cell: (row) => <PersonDepartment department={row.department} officer={holdsControlOfficer(row.grants)} /> },
+    showDepartment && {
+      id: "department",
+      header: "מחלקה",
+      cell: (row) => (
+        <PersonDepartment
+          department={row.department}
+          officer={holdsControlOfficer(row.grants)}
+        />
+      ),
+    },
     {
-      id: 'roles',
-      header: 'תפקידים לפי תחום',
+      id: "roles",
+      header: "תפקידים לפי תחום",
       cell: (row) => {
-        const reachGap = mobileReachGap(row);
+        const chips = motion.chipsFor(row);
         return (
-          <div className="ppl-roles">
-            {row.isSuperAdmin ? <Chip tone="info">מנהל מערכת</Chip> : null}
-            {row.grants.map((grant) => {
-              const chip = grantChip(grant, typeName);
-              return (
-                <Chip key={grant.role} tone={grant.role === 'admin' ? 'hold' : 'acc'} title={chip.title}>
-                  {chip.label}
-                </Chip>
-              );
-            })}
-            {reachGap ? (
-              <Chip tone="warn" title={MOBILE_REACH_TIP[reachGap]}>
-                {MOBILE_REACH_LABEL}
-              </Chip>
-            ) : null}
-            {!row.isSuperAdmin && row.grants.length === 0 ? <span className="muted small">ללא תפקיד</span> : null}
-          </div>
+          <SmoothSize>
+            <div className="ppl-roles">
+              {chips.map((chip) => (
+                <span
+                  key={chip.key}
+                  className={
+                    chip.leaving
+                      ? "ppl-chip-out"
+                      : chip.entering
+                        ? "ppl-chip-in"
+                        : "ppl-chip"
+                  }
+                  aria-hidden={chip.leaving || undefined}
+                >
+                  <Chip tone={chip.tone} title={chip.title}>
+                    {chip.label}
+                  </Chip>
+                </span>
+              ))}
+              {chips.length === 0 ? (
+                <span className="muted small">ללא תפקיד</span>
+              ) : null}
+            </div>
+          </SmoothSize>
         );
       },
     },
     {
-      id: 'actions',
-      header: 'פעולות',
-      className: 'ppl-act',
+      id: "actions",
+      header: "פעולות",
+      className: "ppl-act",
       cell: (row) => (
         <>
           <Button
@@ -134,5 +193,16 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
     },
   ].filter(Boolean);
 
-  return <DataTable {...tableProps} columns={columns} rows={rows} rowKey={(row) => row.uuid} rowProps={(row) => ({ className: 'clk', onClick: () => onOpen(row) })} />;
+  return (
+    <DataTable
+      {...tableProps}
+      columns={columns}
+      rows={rows}
+      rowKey={(row) => row.uuid}
+      rowProps={(row) => ({
+        className: `clk ${motion.washClass(row)}`.trim(),
+        onClick: () => onOpen(row),
+      })}
+    />
+  );
 }

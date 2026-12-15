@@ -1,9 +1,10 @@
 'use client';
 
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { nextSort, sortRows } from './table-sort';
 import { useFlipRows } from './useFlipRows';
+import { useGutterHover } from './useGutterHover';
 
 /*
  * The one table of the app. Every option is off by default.
@@ -19,6 +20,8 @@ import { useFlipRows } from './useFlipRows';
  * scroll: the wrapper becomes the scroller (.queue-scroll: bar on the right via tokens.css, stable gutter) with a
  *   sticky header. scrollRef reaches it (useInfiniteScroll's scroller). Height still comes from the screen:
  *   put it in a .fit-fill, or straight in a .fit-card measured by useFitToWindow.
+ * bodyClassName: extra classes on <tbody> only (the header row is left alone).   bodyKey: a new value remounts
+ *   the <tbody> (a keyed swap like ui/useSwapOut + .swap-fade replays its fade-in on the body rows only).
  * A sort change makes the rows glide to their new places (useFlipRows; reduced motion: instant).
  */
 export function DataTable({
@@ -41,6 +44,8 @@ export function DataTable({
   wrap = true,
   sort: controlledSort,
   onSortChange,
+  bodyClassName,
+  bodyKey,
 }) {
   const controlled = typeof onSortChange === 'function';
   const [ownSort, setOwnSort] = useState(null);
@@ -52,6 +57,25 @@ export function DataTable({
     return column?.sortValue ? sortRows(rows, column.sortValue, sort.dir) : rows;
   }, [rows, columns, sort, controlled]);
   const { bodyRef, capture } = useFlipRows(sorted);
+  const gutterHover = useGutterHover(bodyRef);
+
+  // scroll: the header row's height, as --th-h on the scroller, so the bar's kept room (stable gutter) is painted
+  // in the header colour beside the header and white beside the rows (.tbl-scroll background in screens.css)
+  const headRef = useRef(null);
+  const drawn = rows.length > 0 || emptyRow !== undefined;
+  useLayoutEffect(() => {
+    const headRow = headRef.current;
+    const box = headRow?.closest('.tbl-scroll');
+    if (!scroll || !headRow || !box) return undefined;
+    const measure = () => box.style.setProperty('--th-h', `${headRow.getBoundingClientRect().height}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(headRow);
+    return () => {
+      observer.disconnect();
+      box.style.removeProperty('--th-h');
+    };
+  }, [scroll, head, drawn]);
 
   if (!rows.length && emptyRow === undefined) return empty;
 
@@ -74,7 +98,7 @@ export function DataTable({
         </colgroup>
       ) : null}
       {head ? (
-        <thead>
+        <thead ref={headRef}>
           <tr>
             {columns.map((column) => {
               const canSort = controlled ? Boolean(column.sortable) : Boolean(column.sortValue);
@@ -101,7 +125,7 @@ export function DataTable({
           </tr>
         </thead>
       ) : null}
-      <tbody ref={bodyRef}>
+      <tbody ref={bodyRef} key={bodyKey} className={bodyClassName || undefined}>
         {!rows.length ? (
           <tr>
             <td colSpan={columns.length}>{emptyRow}</td>
@@ -138,7 +162,7 @@ export function DataTable({
       </>
     );
   return (
-    <div ref={scroll ? scrollRef : undefined} className={wrapClass}>
+    <div ref={scroll ? scrollRef : undefined} className={wrapClass} {...(scroll ? gutterHover : {})}>
       {table}
       {footer}
     </div>

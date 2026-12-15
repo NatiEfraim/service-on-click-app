@@ -62,6 +62,18 @@
 .fit-fill > .pager { flex: none; }
 /* DataTable scroll: the header stays while the rows scroll; straight in a fit-card it takes the room left */
 .tbl-scroll thead th { position: sticky; top: 0; z-index: 1; }
+/* the bar's kept room (stable gutter) takes the table's colours: header colour + its line beside the header row, white beside
+   the rows. --th-h is the header row's height, set by DataTable; the background stays put while the rows scroll. */
+.tbl-scroll {
+  --th-h: 0px; --hl-top: 0px; --hl-h: 0px; --hl-c: transparent;
+  /* the hovered row's band (useGutterHover) sits under the header band, so a row scrolled behind the sticky header stays hidden */
+  background:
+    linear-gradient(var(--th-bg) 0 calc(var(--th-h) - 1px), var(--line) calc(var(--th-h) - 1px)) 0 0 / 100% var(--th-h) no-repeat,
+    linear-gradient(var(--hl-c), var(--hl-c)) 0 var(--hl-top) / 100% var(--hl-h) no-repeat,
+    var(--surface);
+  /* sized against the border box, so the bands reach into the scroll bar's room (the padding box stops before it) */
+  background-origin: border-box;
+}
 .fit-card > .tbl-scroll { flex: 1 1 auto; min-height: 0; }
 /* clip: a decided row slides fully out without widening the page */
 .tickets { display: grid; overflow-x: clip; }

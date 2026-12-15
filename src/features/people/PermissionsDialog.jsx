@@ -20,8 +20,6 @@ import {
   callerFrom,
   cellKey,
   controlOfficerTypesOf,
-  DEPARTMENT_MUST_BE_SHARED,
-  DEPARTMENT_REQUIRED,
   departmentRequiredRoles,
   needsDepartment,
   pendingChanges,
@@ -33,8 +31,11 @@ import { invalidatePeople, usePerson } from './queries';
 import { PermissionsCards } from './PermissionsPicker';
 import { SAVED_PART_LABEL } from './constants';
 import { Reveal } from '@/components/ui/Reveal';
+import { markSaved } from './recentlySaved';
 import { SaveFailure, savePermissionsPlan, successMessage } from './savePermissions';
 import { useMatrixFit } from './useMatrixFit';
+import { catalogDepartmentsOf, departmentAreaShown, departmentChoices, departmentProblem, OFFICER_DEPARTMENT_WARNING } from './departmentOptions';
+import { DepartmentField } from './DepartmentField';
 
 export function PermissionsDialog({ target, onClose }) {
   const client = useQueryClient();
@@ -78,6 +79,7 @@ export function PermissionsDialog({ target, onClose }) {
   const [reason, setReason] = useState('');
   const [reasonProblem, setReasonProblem] = useState('');
   const [formError, setFormError] = useState('');
+  const [departmentIssue, setDepartmentIssue] = useState('');
   const [alreadySaved, setAlreadySaved] = useState('');
 
   const personData = person.data ?? null;
@@ -120,36 +122,41 @@ export function PermissionsDialog({ target, onClose }) {
         return { id: department.id, name: department.name, is_shared: known?.is_shared, is_active: known?.is_active };
       });
     }
-    return catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
+    return catalogDepartmentsOf(catalog, unitId);
   };
 
-  const chosenDepartment = departmentEdit === null ? currentDepartment : departmentEdit === '' ? null : Number(departmentEdit);
+  const requiredRoles = useMemo(() => departmentRequiredRoles(approver.data), [approver.data]);
+  // live: follows the grants selected in the dialog, not only the saved ones
+  const officerAfterSave = matrix ? needsDepartment(matrix, edits, requiredRoles) : false;
+  const showDepartment = SHOW_DEPARTMENTS && departmentAreaShown({ officer: officerAfterSave, unitChanged });
+
+  // the officer grant was deselected: drop the local department edit (adjusting state during render)
+  if (!showDepartment && (departmentEdit !== null || departmentIssue)) {
+    setDepartmentEdit(null);
+    setDepartmentIssue('');
+  }
+
+  const liveEdit = showDepartment ? departmentEdit : null;
+  const chosenDepartment = liveEdit === null ? currentDepartment : liveEdit === '' ? null : Number(liveEdit);
   const departmentChanged = chosenDepartment !== currentDepartment;
   const orgChanged = unitChanged || departmentChanged;
   const changeCount = changes.length + (orgChanged ? 1 : 0);
 
-  const requiredRoles = useMemo(() => departmentRequiredRoles(approver.data), [approver.data]);
-  const officerAfterSave = matrix ? needsDepartment(matrix, edits, requiredRoles) : false;
-
   const departments = departmentsOf(chosenUnitId);
-  const knowsShared = departments.some((department) => department.is_shared !== undefined);
-  // every user belongs to a department; only a unit that has none leaves it empty
-  const departmentMissing = chosenDepartment === null && departments.length > 0;
-  const options = officerAfterSave && knowsShared ? departments.filter((department) => department.is_shared) : departments;
-  const currentOutside =
-    !unitChanged && currentDepartment !== null && !options.some((department) => department.id === currentDepartment)
-      ? {
-          id: currentDepartment,
-          name: personData?.department_name ?? approverUser?.department_name ?? adminUser?.department_name ?? departmentName(currentDepartment) ?? 'מחלקה',
-          why: departments.some((department) => department.id === currentDepartment) ? 'לא מוכרת לאפליקציה' : 'מושבתת',
-        }
-      : null;
+  const { options, knowsShared, currentOutside } = departmentChoices({
+    departments,
+    officer: officerAfterSave,
+    currentDepartment,
+    currentName: personData?.department_name ?? approverUser?.department_name ?? adminUser?.department_name ?? departmentName(currentDepartment),
+    unitChanged,
+  });
 
   const selectUnit = (value) => {
     setUnitEdit(value);
     const list = departmentsOf(Number(value));
     const keep = chosenDepartment !== null && list.some((department) => department.id === chosenDepartment);
     setDepartmentEdit(keep ? String(chosenDepartment) : '');
+    setDepartmentIssue('');
     setFormError('');
   };
 
@@ -161,6 +168,7 @@ export function PermissionsDialog({ target, onClose }) {
     mutationFn: (plan) => savePermissionsPlan(target.uuid, plan),
     onSuccess: async (saved) => {
       toast(successMessage(saved), 'ok');
+      markSaved(target.uuid);
       onClose();
       const own = target.uuid === me.user.uuid ? client.invalidateQueries({ queryKey: keys.me }) : Promise.resolve();
       await Promise.all([invalidatePeople(client), own]);
@@ -195,20 +203,13 @@ export function PermissionsDialog({ target, onClose }) {
       setFormError('לא בוצע שינוי.');
       return;
     }
-    if (departmentMissing) {
-      setFormError('יש לבחור מחלקה למשתמש.');
-      return;
-    }
-    if (officerAfterSave) {
-      if (chosenDepartment === null) {
-        setFormError(DEPARTMENT_REQUIRED);
-        return;
-      }
-      if (knowsShared && !options.some((department) => department.id === chosenDepartment)) {
-        setFormError(DEPARTMENT_MUST_BE_SHARED);
-        return;
-      }
-    }
+    // every user belongs to a department (only a unit that has none leaves it empty); an officer's must be shared
+    // only checked while the department area is shown; hidden, the saved department is left as it is
+    const issue = showDepartment
+      ? departmentProblem({ chosen: chosenDepartment, departments, options, knowsShared, officer: officerAfterSave })
+      : null;
+    setDepartmentIssue(issue ?? '');
+    if (issue) return;
     if (problem) return;
     mutation.mutate({
       unit: canEditUnit && orgChanged ? { unitId: chosenUnitId, departmentId: chosenDepartment } : null,
@@ -224,7 +225,7 @@ export function PermissionsDialog({ target, onClose }) {
   const unitLabel = personData ? (personData.unit_name ?? unitName(personData.unit_id)) : '';
   const ownRowClosed = !me.is_super_admin && target.uuid === me.user.uuid;
   const busy = mutation.isPending;
-  const { a11y: reasonA11y, error: reasonFieldError } = fieldErrors(ids, { reason: reasonProblem });
+  const { a11y: reasonA11y, error: reasonFieldError } = fieldErrors(ids, { reason: reasonProblem, department: departmentIssue });
 
   const matrixWrap = useMatrixFit(Boolean(matrix));
 
@@ -263,9 +264,7 @@ export function PermissionsDialog({ target, onClose }) {
                 ) : null}
               </span>
             </div>
-            {SHOW_DEPARTMENTS ? (
-            <>
-            {canEditUnit ? (
+            {SHOW_DEPARTMENTS && canEditUnit ? (
             <Field label="יחידה">
               <Select
                 className="input"
@@ -276,39 +275,33 @@ export function PermissionsDialog({ target, onClose }) {
               />
             </Field>
             ) : null}
-            <Field label={officerAfterSave ? 'מחלקה (חובה, משותפת לרמ"ד תו"ב)' : 'מחלקה'}>
-              <Select
-                className="input"
-                value={departmentEdit ?? (currentDepartment === null ? '' : String(currentDepartment))}
-                disabled={busy}
-                aria-required={departments.length > 0 ? 'true' : undefined}
-                onChange={(event) => {
-                  setDepartmentEdit(event.target.value);
-                  setFormError('');
-                }}
-              >
-                {departments.length === 0 ? (
-                  <option value="">ללא מחלקה</option>
-                ) : chosenDepartment === null ? (
-                  <option value="" disabled>
-                    יש לבחור מחלקה
-                  </option>
-                ) : null}
-                {currentOutside ? (
-                  <option value={currentOutside.id} disabled={officerAfterSave}>
-                    {currentOutside.name} ({currentOutside.why})
-                  </option>
-                ) : null}
-                {options.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            </>
-            ) : null}
           </div>
+
+          <Reveal open={showDepartment} className="ppl-dept-reveal" innerClassName="ppl-dept">
+            <div className="ppl-dept-head">
+              <b>
+                {officerAfterSave ? 'מחלקה לרמ"ד תו"ב' : 'מחלקה ביחידה החדשה'} <span className="ppl-dept-req">חובה</span>
+              </b>
+              {officerAfterSave ? <p>{OFFICER_DEPARTMENT_WARNING}</p> : null}
+            </div>
+            <DepartmentField
+              value={liveEdit ?? (currentDepartment === null ? '' : String(currentDepartment))}
+              chosen={chosenDepartment}
+              departments={departments}
+              options={options}
+              currentOutside={currentOutside}
+              officer={officerAfterSave}
+              label={officerAfterSave ? 'מחלקה משותפת' : 'מחלקה'}
+              disabled={busy || !showDepartment}
+              a11y={reasonA11y('department')}
+              error={reasonFieldError('department')}
+              onChange={(value) => {
+                setDepartmentEdit(value);
+                setDepartmentIssue('');
+                setFormError('');
+              }}
+            />
+          </Reveal>
 
           {ownRowClosed ? <Notice tone="warn">לא ניתן לשנות את ההרשאות של עצמך.</Notice> : null}
 

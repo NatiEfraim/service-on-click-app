@@ -9,6 +9,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { PageHead } from '@/components/ui/PageHead';
 import { SearchField } from '@/components/ui/SearchField';
+import { useSwapOut } from '@/components/ui/useSwapOut';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { useFitToWindow } from '@/lib/useFitToWindow';
@@ -36,6 +37,10 @@ export function RanksScreen() {
     const wanted = plain(query);
     return all.filter((rank) => FILTERS[filter](rank) && (!wanted || plain(rank.name).includes(wanted)));
   }, [all, filter, query]);
+  // a filter switch fades the old rows out, then the new ones in; search typing keeps the key, so it passes straight through
+  const view = useMemo(() => ({ filter, rows }), [filter, rows]);
+  const { shown, shownKey, out } = useSwapOut(view, (value) => value.filter);
+  const fade = `swap-fade${out ? ' out' : ''}`;
 
   const options = [
     { value: 'all', label: 'הכל', count: all.length },
@@ -103,7 +108,9 @@ export function RanksScreen() {
               className="rank-t"
               scroll
               columns={columns}
-              rows={rows}
+              rows={shown.rows}
+              bodyKey={shownKey}
+              bodyClassName={fade}
               rowKey={(rank) => rank.id}
               rowProps={(rank) => (rank.is_active ? {} : { className: 'rank-off' })}
               empty={<EmptyState title="לא נמצאו דרגות">{'אפשר לנקות את החיפוש או לבחור "הכל".'}</EmptyState>}
