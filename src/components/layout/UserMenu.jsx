@@ -7,6 +7,8 @@ import { Icon } from '@/components/ui/Icon';
 import { Switch } from '@/components/ui/Switch';
 import { endViewAs } from '@/lib/viewAs';
 import { useDropdown } from './menuHooks';
+import { AccessibilityToggle } from './AccessibilityToggle';
+import { accessibilityUserKey, useAccessibilityMode } from '@/lib/accessibilityMode';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { fmtAgo } from '@/lib/format';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
@@ -18,6 +20,7 @@ export function UserMenu({ alerts = null, onViewAs = null }) {
   const { open, toggle, ref, hover, presence } = useDropdown();
 
   const recent = useRecentBookings();
+  const a11y = useAccessibilityMode(accessibilityUserKey(me.user));
   const drawer = useBookingDrawer();
   const name = me.user.full_name ?? me.user.personal_number;
   const roles = userRoles(me);
@@ -81,6 +84,7 @@ export function UserMenu({ alerts = null, onViewAs = null }) {
               </Switch>
             </div>
           ) : null}
+          <AccessibilityToggle mode={a11y} />
           {onViewAs ? (
             <button type="button" className="mi" onClick={() => { toggle(); onViewAs(); }}>
               <Icon name="eye" />

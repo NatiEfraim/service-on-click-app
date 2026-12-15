@@ -15,6 +15,7 @@ import { isChanged, rememberFirstVisit, useSeen } from './seen';
 import { useCatalog, useCounters, useMyRequests } from './useRequester';
 import './requester.css';
 import { TypePicture } from '@/components/booking/TypePicture';
+import { TypeFinder } from './TypeFinder';
 import { Reveal } from '@/components/ui/Reveal';
 import { useToggleSet } from '@/lib/useToggleSet';
 
@@ -120,7 +121,7 @@ export function RequesterContent({ name, extraCategories = null }) {
         ) : catalog.isError ? (
           <ErrorNotice error={catalog.error} title="לא ניתן לפתוח את הטופס." onRetry={() => void catalog.refetch()} />
         ) : found ? (
-          <RequestForm found={found} onHome={() => go({})} onDone={({ serial, uuid }) => go({ rq: 'mine', sent: serial || null, open: uuid || null })} />
+          <RequestForm key={found.type.id} found={found} onHome={() => go({})} onDone={({ serial, uuid }) => go({ rq: 'mine', sent: serial || null, open: uuid || null })} />
         ) : (
           <EmptyState title="סוג הקריאה אינו זמין לך">
             ייתכן שאין לך הרשאה לפתוח אותו, או שהוא אינו פעיל ביחידה שלך.{' '}
@@ -169,7 +170,9 @@ export function RequesterContent({ name, extraCategories = null }) {
             ) : !topics.length ? (
               <section className="card"><EmptyState title="אין נושאים זמינים לך לפתיחת קריאה">ההרשאות לפתיחת קריאות נקבעות לפי התפקיד והיחידה שלך.</EmptyState></section>
             ) : (
-              topics.map((topic) => {
+              <TypeFinder topics={topics} onOpenType={openType}>
+              <div className="rq-topics-cards">
+              {topics.map((topic) => {
                 const open = !closed.includes(topic.id);
                 return (
                   <TopicCard
@@ -180,7 +183,9 @@ export function RequesterContent({ name, extraCategories = null }) {
                     onOpenType={openType}
                   />
                 );
-              })
+              })}
+              </div>
+              </TypeFinder>
             )}
           </div>
           <MyRequestsPanel extraCategories={extraCategories} category={search.get('cat')} onCategory={(cat) => setParams({ cat })} onAll={() => go({ rq: 'mine', cat: search.get('cat') })} />

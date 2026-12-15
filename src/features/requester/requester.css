@@ -556,3 +556,33 @@ button.rq-counter:focus-visible { outline: 2px solid var(--accent); outline-offs
    route station instead - and the row and the strip read as one surface */
 .rq-row.selected .rq-celebrate-row { animation: none; opacity: 0; transition: opacity 200ms var(--ease-out); }
 .rq-row.selected .rq-celebrate-row i { animation: none; }
+
+/* ---------- type search on the start screen (TypeFinder) */
+.rq-finder { grid-column: 1 / -1; display: grid; gap: 14px; min-width: 0; }
+.rq-finder-field.search { width: 100%; max-width: none; }
+.rq-topics-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; min-width: 0; }
+.rq-topics-cards > .rq-topic { min-width: 0; }
+.rq-finder-results { padding: 8px; }
+.rq-hit { animation: rq-hit-in 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 18ms); }
+@keyframes rq-hit-in { from { opacity: 0; transform: translateY(4px); } }
+.rq-hit.active { background: var(--accent-wash); }
+.rq-hit.active .go { color: var(--ink); transform: translateX(-3px); }
+.rq-hit-mark { background: color-mix(in srgb, var(--accent-teal) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+@media (prefers-reduced-motion: reduce) { .rq-hit { animation-name: fade; animation-delay: 0ms; } }
+
+/* summary before send: a read-only review of the filled form, grouped like the form, each group with its own "ערוך" */
+.rq-summary { display: grid; gap: 14px; padding: 20px; }
+.rq-summary-head { display: flex; gap: 12px; align-items: center; }
+.rq-summary-head .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); flex: none; }
+.rq-summary-head .ic :is(img, .category-artwork) { width: 24px; height: 24px; }
+.rq-summary-head h2 { margin: 0; font-size: 17px; outline: none; }
+.rq-summary-head p { margin: 2px 0 0; font-size: 13px; }
+.rq-summary-section { border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 16px; }
+.rq-summary-section header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.rq-summary-section h3 { margin: 0; font-size: 14px; color: var(--mute); font-weight: 700; }
+.rq-summary-section .rq-link:disabled { opacity: .5; cursor: default; }
+.rq-summary dl { margin: 0; display: grid; }
+.rq-summary-row { display: grid; grid-template-columns: minmax(140px, 30%) 1fr; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line-2); }
+.rq-summary-row:first-child { border-top: 0; }
+.rq-summary-row dt { color: var(--mute); font-size: 13px; }
+.rq-summary-row dd { margin: 0; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }

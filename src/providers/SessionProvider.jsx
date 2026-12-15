@@ -1,4 +1,6 @@
 'use client';
+import { clearRepeat } from '@/features/requester/repeatRequest';
+import { resetAccessibilityMode } from '@/lib/accessibilityMode';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
@@ -72,6 +74,8 @@ export function SessionProvider({ children }) {
       await authApi.logout();
     } catch {
     }
+    clearRepeat();
+    resetAccessibilityMode();
     client.clear();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign('/login');

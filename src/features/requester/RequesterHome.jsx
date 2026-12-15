@@ -13,16 +13,15 @@ import { RequesterContent, useRequesterView } from './RequesterContent';
 import { useCatalog } from './useRequester';
 import './requester.css';
 import { TypePicture } from '@/components/booking/TypePicture';
+import { matchTypes } from '@/lib/typeMatch';
+import { HighlightedName } from './TypeFinder';
+import { accessibilityUserKey, useAccessibilityMode } from '@/lib/accessibilityMode';
 
 function TypeSearch({ topics, onPick }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const term = text.trim();
-  const allTypes = useMemo(
-    () => topics.flatMap((topic) => topic.groups.flatMap((group) => group.types.map((type) => ({ ...type, path: `${topic.name} › ${group.name}` })))),
-    [topics],
-  );
-  const hits = useMemo(() => (term ? allTypes.filter((type) => `${type.name} ${type.path}`.includes(term)) : []), [term, allTypes]);
+  const hits = useMemo(() => matchTypes(topics, term).map((hit) => ({ ...hit.type, path: hit.path, range: hit.range })), [term, topics]);
   const pick = (id) => {
     setText('');
     setOpen(false);
@@ -48,7 +47,7 @@ function TypeSearch({ topics, onPick }) {
             <button key={type.id} type="button" onClick={() => pick(type.id)}>
               <span className="rq-hit-pic"><TypePicture typeId={type.id} src={type.img} /></span>
               <span>
-                <b>{type.name}</b>
+                <b><HighlightedName text={type.name} range={type.range} /></b>
                 <span className="small muted rq-hit-path">{type.path}</span>
               </span>
             </button>
@@ -70,6 +69,7 @@ export function RequesterHome({ onSignOut, fallback }) {
   const { user, name, role } = useRequesterUser();
   const { view, go, openType } = useRequesterView();
   const catalog = useCatalog();
+  const a11y = useAccessibilityMode(accessibilityUserKey(user.data));
 
   if (user.isError) return fallback;
   if (user.isPending) return <div className="login-wrap"><Loading rows={3} /></div>;
@@ -105,6 +105,9 @@ export function RequesterHome({ onSignOut, fallback }) {
                 <small>{role}</small>
               </span>
             </span>
+            <Button size="sm" icon="eye" variant={a11y.on ? 'primary' : 'default'} aria-pressed={a11y.on} data-tip="טקסט גדול, ניגודיות גבוהה, מיקוד בולט וללא אנימציות" onClick={() => a11y.setOn(!a11y.on)}>
+              תצוגת נגישות
+            </Button>
             <Button size="sm" icon="logout" onClick={() => void onSignOut()}>
               התנתקות
             </Button>

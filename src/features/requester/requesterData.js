@@ -311,6 +311,9 @@ export async function fetchRequestDetails(row, signal) {
     isCancelable: Boolean(booking.is_cancelable),
     requester: booking.user ? { name: booking.user.full_name ?? '', personalId: booking.user.personal_id ?? '', phone: booking.user.phone ?? '' } : null,
     values,
+    repeatFields: (booking.booking_values ?? [])
+      .filter((item) => item.section !== 'handler')
+      .map(({ form_field_id, field_name, value }) => ({ form_field_id, field_name, value })),
     files: legacyFiles.length ? legacyFiles : attachments,
     comments: (booking.comments ?? []).map((comment) => ({
       id: comment.id,

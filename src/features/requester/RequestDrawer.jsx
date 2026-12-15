@@ -1,5 +1,8 @@
 'use client';
 
+import { canRepeatRequest, rememberRepeat } from './repeatRequest';
+import { useSetSearchParams } from '@/lib/useSetSearchParams';
+import { Button } from '@/components/ui/Button';
 import { useQuery } from '@tanstack/react-query';
 import { RequesterRows } from '@/components/booking/RequesterRows';
 import { SerialTitle } from '@/components/booking/SerialTitle';
@@ -99,8 +102,15 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
     retry: false,
   });
   const details = query.data;
+  const setParams = useSetSearchParams();
   const catalog = useCatalog();
-  const typeImg = (catalog.data?.topics ?? []).flatMap((topic) => topic.groups.flatMap((group) => group.types)).find((type) => type.id === row.bookingTypeId)?.img ?? null;
+  const typeImg = (catalog.data?.topics ?? []).flatMap((topic) => topic.groups.flatMap((group) => group.types)).find((type) => Number(type.id) === Number(row.bookingTypeId))?.img ?? null;
+  const typeAvailable = (catalog.data?.topics ?? []).some((topic) => topic.groups.some((group) => group.types.some((type) => Number(type.id) === Number(row.bookingTypeId))));
+  const repeat = () => {
+    if (!rememberRepeat(row.bookingTypeId, details?.repeatFields ?? [])) return;
+    onClose();
+    setParams({ rq: null, type: String(row.bookingTypeId), open: null, sent: null }, 'push');
+  };
   const requesterValues = details?.values.filter((item) => item.section !== 'handler') ?? [];
   const handlerValues = details?.values.filter((item) => item.section === 'handler') ?? [];
 
@@ -109,6 +119,12 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
       label={`קריאה ${row.serial}`}
       onClose={onClose}
       scrollKey={row.id}
+      footer={canRepeatRequest(row.bookingTypeId) && details ? (
+        <>
+          <Button variant="primary" icon="sync" disabled={!typeAvailable} data-tip={typeAvailable ? 'פתיחת קריאה חדשה עם פרטי הקריאה הזו' : 'סוג הקריאה אינו זמין לך כעת'} onClick={repeat}>הזמן שוב</Button>
+          <span className="small muted">ייפתח טופס חדש עם הפרטים מהקריאה הזו, לבדיקה לפני שליחה</span>
+        </>
+      ) : null}
       tools={onGo ? <RequestStepper row={row} rows={rows} onGo={onGo} /> : undefined}
       title={
         <>

@@ -113,3 +113,11 @@
 /* twin of the wash with its own name, so a second save inside 900ms restarts it */
 .t tbody tr.ppl-row-updated-b > td { animation: ppl-row-wash-b 900ms var(--ease-out); }
 @keyframes ppl-row-wash-b { from { background-color: var(--accent-wash); } }
+
+/* leaving chips give their room back as they fade (no snap of the chips beside them at removal); the -6px
+   end margin eats the flex gap so the row closes up fully */
+.ppl-roles > .ppl-chip-out { overflow: clip; animation-name: ppl-chip-out, ppl-chip-collapse; }
+@keyframes ppl-chip-collapse { from { max-inline-size: 100%; } to { max-inline-size: 0; margin-inline-end: -6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .ppl-roles > .ppl-chip-out { animation-name: fade, ppl-chip-collapse; animation-direction: reverse, normal; }
+}

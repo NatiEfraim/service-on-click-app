@@ -10,6 +10,10 @@ describe('diffChips', () => {
     expect(diff.added).toEqual(['c']);
     expect(diff.removed).toEqual([{ chip: chip('b'), index: 1 }]);
   });
+  it('counts a kept key with a new label as added, not as a leave and an arrival', () => {
+    const diff = diffChips([{ key: 'r', label: 'a' }], [{ key: 'r', label: 'b' }]);
+    expect(diff).toEqual({ added: ['r'], removed: [] });
+  });
   it('reports nothing for the same set in another order', () => {
     expect(diffChips([chip('a'), chip('b')], [chip('b'), chip('a')])).toEqual({ added: [], removed: [] });
   });

@@ -1,12 +1,12 @@
 // Pure diff of a user's role chips between two renders of the users table.
-// A chip is { key, tone, label, title }; the key covers the label too, so a grant whose domains change counts as
-// one chip leaving and a new one arriving.
+// A chip is { key, tone, label, title }. The key names the slot (one per role); a chip that keeps its key but gets a
+// new label counts as added, so it re-enters in place rather than leaving beside its replacement.
 
 export function diffChips(prev, next) {
-  const before = new Set(prev.map((chip) => chip.key));
+  const before = new Map(prev.map((chip) => [chip.key, chip]));
   const after = new Set(next.map((chip) => chip.key));
   return {
-    added: next.filter((chip) => !before.has(chip.key)).map((chip) => chip.key),
+    added: next.filter((chip) => !before.has(chip.key) || before.get(chip.key).label !== chip.label).map((chip) => chip.key),
     removed: prev.map((chip, index) => ({ chip, index })).filter(({ chip }) => !after.has(chip.key)),
   };
 }

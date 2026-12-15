@@ -28,4 +28,6 @@ export const ROW_ARRIVE_MS = 180;
 
 export const ROW_SORT_MS = 300;
 
-export const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// the user's accessibility view (html[data-a11y]) counts as a request for reduced motion too
+export const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.getAttribute('data-a11y') === 'on');

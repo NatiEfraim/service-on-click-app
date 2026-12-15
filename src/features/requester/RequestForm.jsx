@@ -1,17 +1,19 @@
 'use client';
 
+import { clearRepeat, peekRepeat, repeatValues } from './repeatRequest';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { DatePicker } from '@/components/ui/DateRangePicker';
-import { EmptyState, ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
+import { EmptyState, ErrorNotice, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Fold } from '@/components/ui/Fold';
 import { Icon } from '@/components/ui/Icon';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { requesterApi } from '@/lib/api/endpoints';
 import { DocumentModal, useDocumentPopup } from '@/components/ui/DocumentModal';
 import { useFitToWindow } from '@/lib/useFitToWindow';
+import { prefersReducedMotion } from '@/lib/motion';
 import { ChoiceField } from './ChoiceField';
 import { MultiChoiceField } from './MultiChoiceField';
 import { RankSelect } from './RankSelect';
@@ -20,6 +22,9 @@ import { markSeen } from './seen';
 import { REQUESTER_KEY } from './useRequester';
 import { TypePicture } from '@/components/booking/TypePicture';
 import { fieldError, flatten, spanOf } from './requestFormFields';
+import { FadeIn } from '@/components/ui/FadeIn';
+import { SmoothSize } from '@/components/ui/SmoothSize';
+import { RequestSummary } from './RequestSummary';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
 
@@ -30,13 +35,31 @@ const RANK_MISSING_MESSAGE = 'דרגה לא התקבלה מהוותיקן - נא
 
 export function RequestForm({ found, onHome, onDone }) {
   const { topic, group, type } = found;
-  const form = useQuery({ queryKey: [...REQUESTER_KEY, 'form', type.id], queryFn: ({ signal }) => fetchForm(type.id, signal), staleTime: 5 * 60_000 });
+  // "order again": the earlier request's values, read once when the form opens and filled in when the fresh form arrives
+  const [repeatFrom] = useState(() => peekRepeat(type.id));
+  // a repeat always loads the form fresh, so the carried values match its current fields; otherwise the cache is fine
+  const form = useQuery({
+    queryKey: [...REQUESTER_KEY, 'form', type.id],
+    queryFn: ({ signal }) => fetchForm(type.id, signal),
+    ...(repeatFrom ? { staleTime: 0, refetchOnMount: 'always' } : { staleTime: 5 * 60_000 }),
+  });
   const allFields = flatten(form.data?.fields ?? []);
   const allowsFiles = form.data?.allowsFiles !== false;
   const filesRequired = allowsFiles && form.data?.attachmentsRequired === true;
   const attachmentsNote = form.data?.attachmentsNote ?? [];
   const attachmentsTemplateUrl = form.data?.attachmentsTemplateUrl ?? null;
   const [values, setValues] = useState({});
+  // "summary before send": a valid form first shows a read-only review; sending happens from there
+  const [reviewing, setReviewing] = useState(false);
+  const focusTarget = useRef(null);
+  const reviewSince = useRef(0);
+  const [repeated, setRepeated] = useState(null);
+  if (repeatFrom && repeated === null && form.data && form.isFetchedAfterMount && !form.isFetching && !form.isError) {
+    const copied = repeatValues(allFields, repeatFrom);
+    setRepeated(Object.keys(copied).length > 0);
+    setValues((current) => ({ ...copied, ...current }));
+  }
+  useEffect(() => () => clearRepeat(), []);
   const fields = shownFields(allFields, values);
   const [typed, setTyped] = useState({});
   const [touched, setTouched] = useState(false);
@@ -116,6 +139,8 @@ export function RequestForm({ found, onHome, onDone }) {
     },
     onError: (error) => {
       submitting.current = false;
+      setReviewing(false);
+      setTouched(true);
       const byField = {};
       for (const [key, messages] of Object.entries(error?.fieldErrors ?? {})) {
         const match = /^(?:option_)?values\.(\d+)/.exec(key);
@@ -189,11 +214,51 @@ export function RequestForm({ found, onHome, onDone }) {
     event.preventDefault();
     setTouched(true);
     setAttempts((count) => count + 1);
-    if (valid && form.isSuccess && fields.length && !submitting.current) {
-      submitting.current = true;
-      send.mutate();
+    if (reviewing) {
+      // a double click / double Enter on "המשך לסיכום" must not fall through into sending
+      if (event.timeStamp - reviewSince.current < 400) return;
+      confirmSend();
+      return;
+    }
+    if (lookup.state === 'busy') return;
+    if (valid && form.isSuccess && fields.length) {
+      reviewSince.current = event.timeStamp;
+      setReviewing(true);
     }
   };
+  const confirmSend = () => {
+    if (!valid || !form.isSuccess || !fields.length || submitting.current) return;
+    submitting.current = true;
+    send.mutate();
+  };
+  const editAt = (focusId) => {
+    if (send.isPending) return;
+    focusTarget.current = focusId;
+    setReviewing(false);
+  };
+  // back from the summary: focus the section's first field (or the first focusable thing inside its wrapper)
+  useEffect(() => {
+    if (reviewing) return;
+    const target = focusTarget.current;
+    focusTarget.current = null;
+    if (!target) return;
+    const el = document.getElementById(target);
+    const wrapper = el?.closest('.field') ?? document.querySelector(`[data-focus-id="${target}"]`);
+    const focusable = el && !el.disabled && el.tabIndex >= 0 ? el : wrapper?.querySelector('input:not([disabled]):not([hidden]), button:not([disabled]), textarea:not([disabled]), [tabindex="0"]');
+    (wrapper ?? el)?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    focusable?.focus({ preventScroll: true });
+  }, [reviewing]);
+  // Escape in the summary goes back to editing (unless a dialog above it took the key)
+  useEffect(() => {
+    if (!reviewing) return undefined;
+    const onKey = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || send.isPending || document.querySelector('[role="dialog"]')) return;
+      event.preventDefault();
+      setReviewing(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [reviewing, send.isPending]);
 
   const head = (
     <>
@@ -216,6 +281,7 @@ export function RequestForm({ found, onHome, onDone }) {
   return (
     <form className="rq-form" onSubmit={submit} noValidate>
       {head}
+      <Notice show={repeated === true}>נפתחה קריאה חדשה מפרטי הקריאה הקודמת. יש לבדוק את הפרטים ולמלא מחדש תאריכים, בחירות וקבצים לפני השליחה.</Notice>
       <section ref={card} className="card fit-card rq-form-card">
         <div className="rq-form-head">
           <span className="ic"><TypePicture typeId={type.id} src={type.img} /></span>
@@ -233,6 +299,21 @@ export function RequestForm({ found, onHome, onDone }) {
         ) : (
           <>
             <div className="fit-fill scroll-y rq-form-scroll">
+            <SmoothSize>
+            <FadeIn key={reviewing ? 'review' : 'form'}>
+            {reviewing ? (
+              <RequestSummary
+                type={type}
+                fields={fields}
+                values={values}
+                typed={typed}
+                files={allowsFiles ? files : []}
+                allowsFiles={allowsFiles}
+                locked={locked}
+                busy={send.isPending}
+                onEdit={editAt}
+              />
+            ) : (
             <div className="rq-fields" data-flash={attempts % 2} style={{ '--rq-cols': columns }}>
               {/* eslint-disable-next-line react-hooks/refs -- false positive: lookedUp is read only in the onChange/onBlur handlers */}
               {fields.map((field) => {
@@ -347,7 +428,7 @@ export function RequestForm({ found, onHome, onDone }) {
                 );
               })}
               {allowsFiles ? (
-                <div className="field wide">
+                <div className="field wide" data-focus-id="rq-files">
                   <span className="label">
                     קבצים מצורפים
                     {filesRequired ? <span className="req" aria-hidden> *</span> : null}
@@ -397,13 +478,27 @@ export function RequestForm({ found, onHome, onDone }) {
                 </div>
               ) : null}
             </div>
+            )}
+            </FadeIn>
+            </SmoothSize>
             </div>
-            <FormError>{send.isError ? send.error?.message ?? 'שליחת הקריאה נכשלה.' : ''}</FormError>
+            <FormError>{send.isError && !reviewing ? send.error?.message ?? 'שליחת הקריאה נכשלה.' : ''}</FormError>
             <div className="rq-actions">
-              <Button type="submit" className="rq-send" icon="check" loading={send.isPending}>שליחת הקריאה</Button>
-              <Button variant="ghost" onClick={onHome} disabled={send.isPending}>ביטול</Button>
-              <span className="grow" />
-              <span className="small muted">שדות המסומנים ב-* הם חובה</span>
+              {reviewing ? (
+                <>
+                  <Button key="send" type="submit" className="rq-send" icon="check" loading={send.isPending}>שלח בקשה</Button>
+                  <Button key="back" variant="ghost" icon="right" onClick={() => editAt(null)} disabled={send.isPending}>חזרה לעריכה</Button>
+                  <span className="grow" />
+                  <span className="small muted">יש לעבור על הפרטים לפני השליחה</span>
+                </>
+              ) : (
+                <>
+                  <Button key="review" type="submit" className="rq-send" icon="check" disabled={lookup.state === 'busy'}>המשך לסיכום</Button>
+                  <Button key="cancel" variant="ghost" onClick={onHome}>ביטול</Button>
+                  <span className="grow" />
+                  <span className="small muted">שדות המסומנים ב-* הם חובה</span>
+                </>
+              )}
             </div>
           </>
         )}

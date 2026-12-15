@@ -20,7 +20,8 @@ const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחל
 const NO_DEPARTMENT = "טרם שוייך למחלקה";
 const NO_UNIT = "ללא שיוך ליחידה";
 
-// the role chips of one row, in the order they show; keys include the label so a changed grant re-enters
+// the role chips of one row, in the order they show; one chip per role, keyed by role only, so a grant whose
+// domains change updates in place (its label re-enters) instead of a leaving chip and a new one sitting side by side
 function roleChipsOf(row, typeName) {
   const reachGap = mobileReachGap(row);
   return [
@@ -30,7 +31,7 @@ function roleChipsOf(row, typeName) {
     ...row.grants.map((grant) => {
       const chip = grantChip(grant, typeName);
       return {
-        key: `${grant.role}:${grant.bookingTypeIds === null ? "all" : [...grant.bookingTypeIds].sort().join(",")}`,
+        key: `grant:${grant.role}`,
         tone: grant.role === "admin" ? "hold" : "acc",
         label: chip.label,
         title: chip.title,
