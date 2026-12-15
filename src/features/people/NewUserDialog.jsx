@@ -86,6 +86,8 @@ export function NewUserDialog({ onClose, onCreated }) {
     const found = validateNewUser(input);
     if (!details.firstName.trim()) found.firstName = 'יש להזין שם פרטי';
     if (!details.surname.trim()) found.surname = 'יש להזין שם משפחה';
+    // every user belongs to a department; only a unit that has none leaves it empty
+    if (SHOW_DEPARTMENTS && !departmentId && departments.length > 0) found.departmentId = 'יש לבחור מחלקה';
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length) return;
@@ -194,7 +196,7 @@ export function NewUserDialog({ onClose, onCreated }) {
           ) : null}
           {SHOW_DEPARTMENTS ? (
           <div>
-            <Field label="מחלקה (רשות)">
+            <Field label="מחלקה">
               <Select
                 className="input"
                 value={departmentId}
@@ -202,7 +204,7 @@ export function NewUserDialog({ onClose, onCreated }) {
                   setDepartmentId(event.target.value);
                   setErrors((current) => ({ ...current, departmentId: undefined }));
                 }}
-                all="ללא מחלקה"
+                all={departments.length ? 'בחרו מחלקה' : 'ללא מחלקה'}
                 options={departments}
                 optionLabel={(department) => department.name}
                 {...a11y('departmentId')}

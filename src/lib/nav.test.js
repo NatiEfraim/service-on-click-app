@@ -37,7 +37,7 @@ describe('buildNav', () => {
     const me = makeMe({ is_super_admin: true, caps: ['audit.view', 'sync.view', 'sync.operate', 'config.global', 'users.manage', 'dashboard.view', 'reports.view', 'targets.manage'] });
     expect(labels(me)).toEqual(['start', 'home', 'requests', 'reports', 'manage', 'audit', 'sync']);
     const manage = buildNav(me).find((entry) => entry.id === 'manage');
-    expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['domains', 'users', 'org', 'hatch']);
+    expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['domains', 'users', 'org', 'ranks', 'hatch']);
   });
 
   it('gives an admin the list and users management, but not the service domains, history or sync', () => {
@@ -220,7 +220,7 @@ describe('isRequesterPath', () => {
     expect(isRequesterPath('/')).toBe(true);
   });
   it('sends every management route to the no-access page', () => {
-    for (const path of ['/sync', '/audit', '/reports', '/overview', '/dashboard', '/requests', '/queue', '/manage/hatch', '/manage/users', '/manage/org', '/manage/domains', '/manage/settings/1/2', '/manage/choices/1/2']) {
+    for (const path of ['/sync', '/audit', '/reports', '/overview', '/dashboard', '/requests', '/queue', '/manage/hatch', '/manage/users', '/manage/org', '/manage/ranks', '/manage/domains', '/manage/settings/1/2', '/manage/choices/1/2']) {
       expect(isRequesterPath(path)).toBe(false);
     }
   });

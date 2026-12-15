@@ -140,6 +140,8 @@ export const orgApi = {
   list: (signal) => getData(`${SUPER}/org`, undefined, signal),
   /** Vatican's units (vatican:sync-units, nightly): [{ vatican_id, name, used }] - a new unit is picked from these. */
   vaticanUnits: (signal) => getData(`${SUPER}/org/vatican-units`, undefined, signal),
+  /** Vatican's ranks (vatican:sync-ranks, nightly), with users_count and grants_car_booking. */
+  ranks: (signal) => getData(`${SUPER}/org/ranks`, undefined, signal),
   /** A new unit: its letter and the Vatican unit it is made from (`vatican_id`); the name comes from Vatican. */
   createUnit: (body) => send('post', `${SUPER}/org/units`, body),
   updateUnit: (id, body) => send('put', `${SUPER}/org/units/${id}`, body),

@@ -33,6 +33,7 @@ export const keys = {
   permissionsAll: ['permissions'],
 
   org: ['org'],
+  ranks: ['org', 'ranks'],
   orgBookingTypes: (kind, id) => ['org', 'booking-types', kind, id],
   audit: (params) => ['audit', 'list', params],
   auditAll: ['audit'],

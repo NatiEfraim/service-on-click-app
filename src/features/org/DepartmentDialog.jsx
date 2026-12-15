@@ -77,7 +77,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
             value={name}
             maxLength={NAME_MAX}
             placeholder="למשל: לוגיסטיקה"
-            readOnly={shared}
+            disabled={shared}
             autoComplete="off"
             {...a11y('name')}
             onChange={(event) => setName(event.target.value)}

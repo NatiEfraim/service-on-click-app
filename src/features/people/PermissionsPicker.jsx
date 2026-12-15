@@ -6,6 +6,7 @@ import { AnimatedText } from '@/components/ui/AnimatedText';
 import { domainColor } from '@/lib/labels';
 import { Switch } from '@/components/ui/Switch';
 import { cellKey, REQUESTER, roleLabel, shownValue } from './permissions';
+import { isTopicType } from '@/lib/topicTypes';
 import { useToggleSet } from '@/lib/useToggleSet';
 
 function currentRole(row, edits) {
@@ -26,7 +27,8 @@ const REQUESTER_TIP = 'המשתמש יוכל לפתוח קריאות בתחום 
 function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, onSetRequester, typeName }) {
   const lock = lockOf(row);
   const now = currentRole(row, edits);
-  const requester = row.cells[REQUESTER];
+  // ביטחון מידע and תקשוב are open to every user (the API grants it), so their switch is not offered
+  const requester = isTopicType(row.bookingTypeId) ? null : row.cells[REQUESTER];
   return (
     <article
       className={`pp-card${now ? ' set' : ''}${isChanged(row, changed) ? ' changed' : ''}${lock ? ' locked' : ''}`}

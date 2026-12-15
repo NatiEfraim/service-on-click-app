@@ -14,3 +14,22 @@
 /* .cbx sets --cbx on itself (the accent), so the org colour has to be set on the checkbox, not inherited into it */
 .org-dialog .cbx { --cbx: var(--org-accent); }
 
+
+/* Ranks screen (RanksScreen.jsx): roomier rows than the default table, the name leads, the people bar is the one accent */
+.rank-bar { padding: 12px 18px; border-bottom: 1px solid var(--line-2); background: var(--surface-2); }
+.rank-t table.t { font-size: 15px; }
+.rank-t .t th { padding: 12px 20px; }
+.rank-t .t td { padding: 14px 20px; }
+.rank-t .t tbody tr:hover td { background: var(--hover); }
+.rank-name { display: grid; gap: 3px; }
+.rank-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 16px; color: var(--ink); }
+.rank-title .chip { font-weight: 600; }
+.rank-sub { font-size: 13px; color: var(--mute); }
+.rank-people { display: flex; align-items: center; gap: 12px; min-inline-size: 200px; }
+.rank-count { min-inline-size: 2ch; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
+.rank-people .mbar { display: block; flex: 1; min-width: 120px; max-inline-size: 260px; }
+.rank-people .mbar .fill { background: var(--accent-mid); transition: inline-size var(--dur-base) var(--ease-out); }
+.rank-num { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.rank-off td { color: var(--mute); }
+.rank-off .rank-title { color: var(--mute); }
+@media (prefers-reduced-motion: reduce) { .rank-people .mbar .fill { transition: none; } }

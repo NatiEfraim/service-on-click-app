@@ -153,6 +153,8 @@ export function PermissionsDialog({ target, onClose }) {
 
   const departments = departmentsOf(chosenUnitId);
   const knowsShared = departments.some((department) => department.is_shared !== undefined);
+  // every user belongs to a department; only a unit that has none leaves it empty
+  const departmentMissing = chosenDepartment === null && departments.length > 0;
   const options = officerAfterSave && knowsShared ? departments.filter((department) => department.is_shared) : departments;
   const currentOutside =
     !unitChanged && currentDepartment !== null && !options.some((department) => department.id === currentDepartment)
@@ -252,6 +254,10 @@ export function PermissionsDialog({ target, onClose }) {
     setReasonProblem(problem ?? '');
     if (!permissionsChange && !orgChanged) {
       setFormError('לא בוצע שינוי.');
+      return;
+    }
+    if (departmentMissing) {
+      setFormError('יש לבחור מחלקה למשתמש.');
       return;
     }
     if (officerAfterSave) {
@@ -363,26 +369,24 @@ export function PermissionsDialog({ target, onClose }) {
               />
             </Field>
             ) : null}
-            <Field label={officerAfterSave ? 'מחלקה (חובה לרמ"ד תו"ב)' : 'מחלקה'}>
+            <Field label={officerAfterSave ? 'מחלקה (חובה, משותפת לרמ"ד תו"ב)' : 'מחלקה'}>
               <Select
                 className="input"
                 value={departmentEdit ?? (currentDepartment === null ? '' : String(currentDepartment))}
                 disabled={busy}
-                aria-required={officerAfterSave ? 'true' : undefined}
+                aria-required={departments.length > 0 ? 'true' : undefined}
                 onChange={(event) => {
                   setDepartmentEdit(event.target.value);
                   setFormError('');
                 }}
               >
-                {officerAfterSave ? (
-                  chosenDepartment === null ? (
-                    <option value="" disabled>
-                      יש לבחור מחלקה
-                    </option>
-                  ) : null
-                ) : (
+                {departments.length === 0 ? (
                   <option value="">ללא מחלקה</option>
-                )}
+                ) : chosenDepartment === null ? (
+                  <option value="" disabled>
+                    יש לבחור מחלקה
+                  </option>
+                ) : null}
                 {currentOutside ? (
                   <option value={currentOutside.id} disabled={officerAfterSave}>
                     {currentOutside.name} ({currentOutside.why})

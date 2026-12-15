@@ -97,7 +97,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
       <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 16 }}>
         {linked ? (
           <Field label="יחידה ב-Vatican" hint={VATICAN_LINKED_HINT}>
-            <input className="input" value={unit.vatican_name || unit.vatican_id} readOnly />
+            <input className="input" value={unit.vatican_name || unit.vatican_id} disabled />
           </Field>
         ) : (
           <Field as="div" label={unit ? 'יחידה ב-Vatican (לא חובה)' : 'יחידה ב-Vatican'} error={error('vatican_id')} hint={unit ? VATICAN_LINK_HINT : undefined}>

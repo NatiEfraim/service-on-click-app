@@ -1,0 +1,112 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { Card, CardBody } from '@/components/ui/Card';
+import { Chip } from '@/components/ui/Chips';
+import { Seg } from '@/components/ui/Controls';
+import { DataTable } from '@/components/ui/DataTable';
+import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
+import { PageHead } from '@/components/ui/PageHead';
+import { SearchField } from '@/components/ui/SearchField';
+import { orgApi } from '@/lib/api/endpoints';
+import { keys } from '@/lib/api/keys';
+import './org.css';
+
+// The ranks come from Vatican every night (vatican:sync-ranks); view only.
+const FILTERS = {
+  all: () => true,
+  people: (rank) => rank.users_count > 0,
+};
+
+const plain = (text) => String(text ?? '').replace(/["'״׳]/g, '').trim();
+
+export function RanksScreen() {
+  const ranks = useQuery({ queryKey: keys.ranks, queryFn: ({ signal }) => orgApi.ranks(signal) });
+  const [filter, setFilter] = useState('all');
+  const [query, setQuery] = useState('');
+  const all = useMemo(() => ranks.data ?? [], [ranks.data]);
+  const most = Math.max(1, ...all.map((rank) => rank.users_count));
+
+  const rows = useMemo(() => {
+    const wanted = plain(query);
+    return all.filter((rank) => FILTERS[filter](rank) && (!wanted || plain(rank.name).includes(wanted)));
+  }, [all, filter, query]);
+
+  const options = [
+    { value: 'all', label: 'הכל', count: all.length },
+    { value: 'people', label: 'עם משתמשים', count: all.filter(FILTERS.people).length },
+  ];
+
+  const columns = [
+    {
+      id: 'name',
+      header: 'דרגה',
+      sortValue: (rank) => Number(rank.vatican_id),
+      cell: (rank) => (
+        <div className="rank-name">
+          <span className="rank-title">
+            {rank.name || <span className="muted">ללא שם</span>}
+            {rank.is_active ? null : <Chip tone="warn" title="הדרגה כבר לא מופיעה ב-Vatican">לא פעילה</Chip>}
+          </span>
+          <span className="rank-sub">מזהה Vatican {rank.vatican_id}</span>
+        </div>
+      ),
+    },
+    {
+      id: 'users',
+      header: 'משתמשים',
+      sortValue: (rank) => rank.users_count,
+      cell: (rank) => (
+        <div className="rank-people" aria-label={`${rank.users_count} משתמשים`}>
+          <span className="rank-count">{rank.users_count}</span>
+          <span className="mbar" aria-hidden="true">
+            <span className="fill" style={{ inlineSize: `${(rank.users_count / most) * 100}%` }} />
+          </span>
+        </div>
+      ),
+    },
+    { id: 'sap', header: 'SAP', className: 'num', sortValue: (rank) => Number(rank.sap_id ?? -1), cell: (rank) => (rank.sap_id ? <span className="rank-num">{rank.sap_id}</span> : <span className="muted">-</span>) },
+    { id: 'application', header: 'מזהה באפליקציה', className: 'num', sortValue: (rank) => rank.application_id, cell: (rank) => <span className="rank-num">{rank.application_id}</span> },
+  ];
+
+  return (
+    <div>
+      <PageHead hideTitle title="דרגות" />
+
+      <Card
+        className="rank-card"
+        title="דרגות"
+        hint="מגיע מ-Vatican ומתעדכן כל לילה ב-00:05. לצפייה בלבד."
+        tools={<SearchField width={220} value={query} placeholder="חיפוש דרגה" aria-label="חיפוש דרגה לפי שם" onChange={setQuery} />}
+      >
+        {ranks.isPending ? (
+          <CardBody>
+            <Loading rows={8} />
+          </CardBody>
+        ) : ranks.isError ? (
+          <CardBody>
+            <ErrorNotice error={ranks.error} onRetry={() => void ranks.refetch()} />
+          </CardBody>
+        ) : all.length ? (
+          <>
+            <div className="rank-bar">
+              <Seg label="סינון דרגות" options={options} value={filter} onChange={setFilter} />
+            </div>
+            <DataTable
+              label="דרגות"
+              className="rank-t"
+              columns={columns}
+              rows={rows}
+              rowKey={(rank) => rank.id}
+              rowProps={(rank) => (rank.is_active ? {} : { className: 'rank-off' })}
+              empty={<EmptyState title="לא נמצאו דרגות">אפשר לנקות את החיפוש או לבחור "הכל".</EmptyState>}
+            />
+          </>
+        ) : (
+          <EmptyState title="אין דרגות עדיין">רשימת הדרגות מ-Vatican מתעדכנת כל לילה ב-00:05.</EmptyState>
+        )}
+      </Card>
+    </div>
+  );
+}
