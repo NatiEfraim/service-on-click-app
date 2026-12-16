@@ -62,21 +62,6 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
   });
 
   const [edits, setEdits] = useState({});
-  const setRole = (row, role) => {
-    if (role !== null && blockedRoles.has(role) && !row.cells[role]?.value) return;
-    setEdits((current) => {
-      const updated = { ...current };
-      for (const [other, cell] of Object.entries(row.cells)) {
-        if (other !== REQUESTER && cell.lock === null) updated[cellKey(other, row.bookingTypeId)] = other === role;
-      }
-      return updated;
-    });
-    setFormError('');
-  };
-  const setRequester = (row, value) => {
-    setEdits((current) => ({ ...current, [cellKey(REQUESTER, row.bookingTypeId)]: value }));
-    setFormError('');
-  };
   const [reason, setReason] = useState('');
   const [reasonProblem, setReasonProblem] = useState('');
   const [formError, setFormError] = useState('');
@@ -115,6 +100,21 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
   // a held officer role without a valid department makes the backend refuse any save until it is revoked
   const holdsOfficer = Boolean(officerBlock && matrix && officerHeldAfterSave(matrix, {}, officerRoles));
   const officerStillOn = Boolean(officerBlock && matrix && officerHeldAfterSave(matrix, edits, officerRoles));
+  const setRole = (row, role) => {
+    if (role !== null && blockedRoles.has(role) && !row.cells[role]?.value) return;
+    setEdits((current) => {
+      const updated = { ...current };
+      for (const [other, cell] of Object.entries(row.cells)) {
+        if (other !== REQUESTER && cell.lock === null) updated[cellKey(other, row.bookingTypeId)] = other === role;
+      }
+      return updated;
+    });
+    setFormError('');
+  };
+  const setRequester = (row, value) => {
+    setEdits((current) => ({ ...current, [cellKey(REQUESTER, row.bookingTypeId)]: value }));
+    setFormError('');
+  };
 
   async function reload() {
     await Promise.all([person.refetch(), approver.refetch(), me.is_super_admin ? admin.refetch() : Promise.resolve()]);

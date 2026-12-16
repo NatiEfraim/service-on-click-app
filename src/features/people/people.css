@@ -78,21 +78,6 @@
 /* (the fold itself is Reveal's: components.css .reveal) - here only its own: room for the focus ring, the fade a little after */
 .ppl-reason-reveal > .ppl-reason { padding: 3px; margin: -3px; }
 .ppl-reason-reveal.open { transition-delay: 0s, 60ms; }
-/* the department step for a רמ"ד תו"ב grant: one quiet tinted panel (title, why, the picker); turns --bad while its select is invalid */
-.ppl-dept-reveal > .ppl-dept {
-  display: grid; gap: 12px; padding: 14px 16px;
-  background: var(--surface-2); border: 1px solid var(--line); border-inline-start: 3px solid var(--accent-mid); border-radius: var(--r-sm);
-  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
-}
-.ppl-dept:has([aria-invalid="true"]) { border-color: var(--bad); background: var(--bad-w); }
-.ppl-dept-head { display: grid; gap: 2px; }
-.ppl-dept-head b { font-size: 14px; color: var(--ink); display: flex; align-items: center; gap: 8px; }
-.ppl-dept-head p { margin: 0; font-size: 13px; color: var(--mute); }
-.ppl-dept-req { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--accent-wash); color: var(--accent-ink); }
-.ppl-dept:has([aria-invalid="true"]) .ppl-dept-req { background: var(--surface); color: var(--bad); }
-.ppl-dept .field { max-width: 360px; }
-@media (prefers-reduced-motion: reduce) { .ppl-dept-reveal > .ppl-dept { transition: none; } }
-.ppl-dept-reveal.open { transition-delay: 0s, 60ms; }
 
 /* DepartmentField with an error slot: the error folds in under the select (Fold); --err-gap lets the gap glide with it */
 .dept-field { display: grid; gap: 6px; --err-gap: 6px; }
