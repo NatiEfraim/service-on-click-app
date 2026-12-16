@@ -39,8 +39,10 @@ export function useRoleChipMotion(rows, chipsOf) {
     chipsFor: (row) => {
       const entry = state.live.get(row.uuid);
       const chips = withLeaving(chipsOf(row), entry?.removed ?? []);
-      return chips.map((chip) => ({ ...chip, entering: Boolean(entry?.added.includes(chip.key)) }));
+      return chips.map((chip) => ({ ...chip, entering: Boolean(entry?.added.includes(chip.key)), twin: Boolean(entry && entry.batch % 2 === 0) }));
     },
+    // true while the row is animating a change; RoleChips glides chips only then
+    live: (row) => state.live.has(row.uuid),
     // alternates per batch so a second save inside the wash restarts it
     washClass: (row) => {
       const entry = state.live.get(row.uuid);

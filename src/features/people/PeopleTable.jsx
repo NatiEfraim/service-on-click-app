@@ -13,6 +13,7 @@ import {
 } from "@/lib/mobileSync";
 import { useSession } from "@/providers/SessionProvider";
 import { grantChip, holdsControlOfficer } from "./permissions";
+import { RoleChips } from "./RoleChips";
 import { useRoleChipMotion } from "./useRoleChipMotion";
 
 const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשות הוא רואה';
@@ -137,28 +138,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
         const chips = motion.chipsFor(row);
         return (
           <SmoothSize>
-            <div className="ppl-roles">
-              {chips.map((chip) => (
-                <span
-                  key={chip.key}
-                  className={
-                    chip.leaving
-                      ? "ppl-chip-out"
-                      : chip.entering
-                        ? "ppl-chip-in"
-                        : "ppl-chip"
-                  }
-                  aria-hidden={chip.leaving || undefined}
-                >
-                  <Chip tone={chip.tone} title={chip.title}>
-                    {chip.label}
-                  </Chip>
-                </span>
-              ))}
-              {chips.length === 0 ? (
-                <span className="muted small">ללא תפקיד</span>
-              ) : null}
-            </div>
+            <RoleChips chips={chips} live={motion.live(row)} />
           </SmoothSize>
         );
       },

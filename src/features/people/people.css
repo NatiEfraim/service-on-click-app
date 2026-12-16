@@ -121,3 +121,14 @@
 @media (prefers-reduced-motion: reduce) {
   .ppl-roles > .ppl-chip-out { animation-name: fade, ppl-chip-collapse; animation-direction: reverse, normal; }
 }
+
+/* breaker pass: a leaving chip keeps its text on one line and collapses from its measured width (--w, set by
+   RoleChips), so it never wraps taller or snaps late; chip-in has an a/b twin so a second save inside the wash replays */
+.ppl-roles > .ppl-chip-out { overflow: clip; }
+.ppl-roles > .ppl-chip-out .chip { white-space: nowrap; }
+@keyframes ppl-chip-collapse { from { max-inline-size: var(--w, 100%); } to { max-inline-size: 0; margin-inline-end: -6px; } }
+.ppl-roles > .ppl-chip-in-b { display: inline-flex; animation: ppl-chip-in-b 220ms var(--ease-out) both; }
+@keyframes ppl-chip-in-b { from { opacity: 0; transform: scale(0.94); } }
+@media (prefers-reduced-motion: reduce) {
+  .ppl-roles > .ppl-chip-in-b { animation-name: fade; }
+}
