@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSyncChoice, missingStep, syncErrorMessage, syncSummary, syncUnitChoices, UNIT_NOT_SYNCABLE, VATICAN_FAILED } from './vaticanSync';
+import { defaultSyncChoice, missingStep, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices, UNIT_NOT_SYNCABLE, VATICAN_FAILED } from './vaticanSync';
 
 // org/vatican-units, by name; and org, where M is linked to Vatican's unit 2, H (the base unit) to its unit 1, and N to none.
 const VATICAN = [{ vatican_id: '55', name: 'בה"ד 1', used: false }, { vatican_id: '1', name: 'חט"ל 99', used: true }, { vatican_id: '2', name: 'מקטנא"ר 58', used: true }];
@@ -48,5 +48,14 @@ describe('syncErrorMessage', () => {
   });
   it('passes the server message through otherwise (409 is Hebrew)', () => {
     expect(syncErrorMessage({ status: 409, message: 'סנכרון זה כבר רץ כעת.' })).toBe('סנכרון זה כבר רץ כעת.');
+  });
+});
+
+describe('syncRunMessage', () => {
+  it('puts the server messages in Hebrew and keeps Hebrew ones', () => {
+    expect(syncRunMessage('Vatican returned no units; nothing was changed.')).toBe('Vatican החזיר רשימה ריקה של יחידות, לא בוצע שינוי.');
+    expect(syncRunMessage('Vatican returned nobody for חט"ל 99; nothing was changed.')).toContain('חט"ל 99');
+    expect(syncRunMessage('הסנכרון נכשל.')).toBe('הסנכרון נכשל.');
+    expect(syncRunMessage('Something unknown')).toBe('הסנכרון נכשל.');
   });
 });

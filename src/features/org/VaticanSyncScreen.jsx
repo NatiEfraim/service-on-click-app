@@ -13,11 +13,11 @@ import { toApiError } from '@/lib/api/client';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-import { useToast } from '@/providers/UiProvider';
+import { useConfirm, useToast } from '@/providers/UiProvider';
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { UnitDialog } from './UnitDialog';
 import { useAfterOrgChange } from './useAfterOrgChange';
-import { defaultSyncChoice, missingStep, syncCountDetail, syncErrorMessage, syncSummary, syncUnitChoices } from './vaticanSync';
+import { defaultSyncChoice, missingStep, syncCountDetail, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices } from './vaticanSync';
 import { useVaticanUnits, VaticanUnitSelect } from './VaticanUnitSelect';
 import './org.css';
 import { useVaticanRuns, runIsBusy, runProgress, runLabel } from './useVaticanRuns';
@@ -39,6 +39,7 @@ const choiceLabel = (choice) => (choice.unit ? `${choice.name} · במערכת` 
 /** Super admin: run the nightly Vatican syncs now, one at a time. */
 export function VaticanSyncScreen() {
   const toast = useToast();
+  const confirm = useConfirm();
   const afterOrgChange = useAfterOrgChange();
   const org = useQuery({ queryKey: keys.org, queryFn: ({ signal }) => orgApi.list(signal) });
   const vatican = useVaticanUnits();
@@ -75,8 +76,8 @@ export function VaticanSyncScreen() {
     handled.current.add(result.id);
     if (handled.current.size > 64) handled.current.delete(handled.current.values().next().value);
     if (result.status === 'failed') {
-      setFailures((current) => ({ ...current, [kind]: result.message || 'הסנכרון נכשל.' }));
-      toast(result.message || 'הסנכרון נכשל.', 'bad');
+      setFailures((current) => ({ ...current, [kind]: syncRunMessage(result.message) }));
+      toast(syncRunMessage(result.message), 'bad');
       return;
     }
     const summary = syncSummary(result.counts) || 'לא היה מה לעדכן.';
@@ -91,7 +92,7 @@ export function VaticanSyncScreen() {
   });
 
   const sync = useMutation({
-    mutationFn: ({ kind }) => (kind === 'users' ? orgApi.vaticanSync.users(chosen.unit.id) : orgApi.vaticanSync[kind]()),
+    mutationFn: ({ kind, unitId }) => (kind === 'users' ? orgApi.vaticanSync.users(unitId) : orgApi.vaticanSync[kind]()),
     onMutate: ({ kind }) => {
       window.clearTimeout(successTimers.current[kind]);
       setResults((current) => ({ ...current, [kind]: null }));
@@ -108,6 +109,17 @@ export function VaticanSyncScreen() {
     },
   });
   const running = sync.isPending ? sync.variables.kind : Object.keys(busyKinds).find((kind) => busyKinds[kind]) || (runs.isPending || runs.isError ? 'reconnecting' : null);
+  // a people sync deletes for good whoever Vatican no longer lists, so it is asked about first
+  const pullPeople = async () => {
+    const ok = await confirm({
+      title: `למשוך משתמשים ליחידה ${chosen.name}?`,
+      body: 'משתמשים של היחידה שכבר לא מופיעים ב-Vatican יימחקו לצמיתות, יחד עם כל הקריאות שלהם. לא ניתן לשחזר. בעלי תפקידי ניהול לא יימחקו.',
+      confirmLabel: 'משיכה',
+      cancelLabel: 'ביטול',
+      tone: 'danger',
+    });
+    if (ok) sync.mutate({ kind: 'users', unitId: chosen.unit.id });
+  };
   // the sync the top bar shows: the one going, else the one that just ended
   const shown = SYNCS.find(({ kind }) => kind === running)?.kind ?? SYNCS.find(({ kind }) => results[kind] || failures[kind])?.kind ?? null;
   const percent = shown ? Math.round(progress[shown] ?? 0) : 0;
@@ -187,7 +199,7 @@ export function VaticanSyncScreen() {
                 {people && step ? (
                   <Button size="sm" className="vs-control-action" icon={STEPS[step].icon} disabled={Boolean(running)} onClick={() => setDialog(step)}>{STEPS[step].label}</Button>
                 ) : (
-                  <Button size="sm" className={`vs-control-action${state}`} icon="sync" loading={running === kind} disabled={Boolean(running) || (people && !chosen)} onClick={() => sync.mutate({ kind })}>{running === kind ? 'מושך…' : results[kind] ? 'סונכרן' : failures[kind] ? 'נסה שוב' : 'סנכרן'}</Button>
+                  <Button size="sm" className={`vs-control-action${state}`} icon="sync" loading={running === kind} disabled={Boolean(running) || (people && !chosen)} onClick={() => (people ? void pullPeople() : sync.mutate({ kind }))}>{running === kind ? 'מושך…' : results[kind] ? 'סונכרן' : failures[kind] ? 'נסה שוב' : 'סנכרן'}</Button>
                 )}
               </div>
             );

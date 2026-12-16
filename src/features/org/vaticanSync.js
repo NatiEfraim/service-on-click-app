@@ -67,6 +67,28 @@ const HEBREW = /[֐-׿]/;
 export const UNIT_NOT_SYNCABLE = 'היחידה שנבחרה אינה מקושרת ל-Vatican או אינה פעילה במערכת.';
 export const VATICAN_FAILED = 'Vatican לא החזיר נתונים תקינים, לא בוצע שינוי. נסו שוב מאוחר יותר.';
 
+const SUBJECT_OF = { units: 'היחידות', ranks: 'הדרגות' };
+const RUN_MESSAGES = [
+  [/^Vatican did not return the (units|ranks) \((.*)\);/, (m) => `Vatican לא החזיר את ${SUBJECT_OF[m[1]]} (${m[2]}), לא בוצע שינוי.`],
+  [/^Vatican returned no (units|ranks);/, (m) => `Vatican החזיר רשימה ריקה של ${SUBJECT_OF[m[1]].slice(1)}, לא בוצע שינוי.`],
+  [/^Vatican did not return the people of (.*) \((.*)\);/, (m) => `Vatican לא החזיר את אנשי ${m[1]} (${m[2]}), לא בוצע שינוי.`],
+  [/^Vatican returned nobody for (.*);/, (m) => `Vatican לא החזיר אף אדם ביחידה ${m[1]}, לא בוצע שינוי.`],
+  [/^Unit (\d+) is not linked to a Vatican unit/, () => 'היחידה אינה מקושרת ל-Vatican. יש למשוך קודם את היחידות.'],
+  [/^The Vatican unit "(.*)" \(.*\) is not an active unit/, (m) => `היחידה ${m[1]} אינה פעילה במערכת.`],
+  [/^No Vatican unit named "(.*)" in units/, (m) => `לא נמצאה ב-Vatican יחידה בשם ${m[1]}. יש למשוך קודם את היחידות.`],
+  [/^The Vatican unit "(.*)" \(.*\) is not a unit of this system/, (m) => `היחידה ${m[1]} אינה יחידה במערכת. יש להוסיף אותה מרשימת Vatican.`],
+];
+
+/** The message of a failed run: the server writes these in English. Anything else (Hebrew included) stays as it is. */
+export function syncRunMessage(message) {
+  if (!message) return 'הסנכרון נכשל.';
+  for (const [pattern, hebrew] of RUN_MESSAGES) {
+    const match = pattern.exec(message);
+    if (match) return hebrew(match);
+  }
+  return HEBREW.test(message) ? message : 'הסנכרון נכשל.';
+}
+
 /**
  * The message for a failed sync. The client keeps only Hebrew server text, so the backend's English unit guard (422)
  * and Vatican failure (502) arrive as a generic message and are named here; a 409 or validation message is Hebrew.

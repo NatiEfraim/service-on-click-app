@@ -1,5 +1,6 @@
 'use client';
 import { clearRepeat } from '@/features/requester/repeatRequest';
+import { clearAllDrafts } from '@/features/requester/requestDraft';
 import { resetAccessibilityMode } from '@/lib/accessibilityMode';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -75,6 +76,7 @@ export function SessionProvider({ children }) {
     } catch {
     }
     clearRepeat();
+    clearAllDrafts();
     resetAccessibilityMode();
     client.clear();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination

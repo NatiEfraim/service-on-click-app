@@ -13,10 +13,15 @@ import { TimePicker } from '@/components/ui/TimePicker';
 import { requesterApi } from '@/lib/api/endpoints';
 import { DocumentModal, useDocumentPopup } from '@/components/ui/DocumentModal';
 import { useFitToWindow } from '@/lib/useFitToWindow';
+import { prefersReducedMotion } from '@/lib/motion';
+import { RequestFiles } from './RequestFiles';
+import { useRequestDraft } from './useRequestDraft';
+import { useRequestExit } from './useRequestExit';
+import { useRequestFiles } from './useRequestFiles';
 import { ChoiceField } from './ChoiceField';
 import { MultiChoiceField } from './MultiChoiceField';
 import { RankSelect } from './RankSelect';
-import { ATTACH_ACCEPT, autofillValue, cleanInput, fetchForm, inputRuleOf, MAX_FILE_BYTES, MAX_FILES, shownFields, submitRequest, todayIso } from './requesterData';
+import { autofillValue, cleanInput, fetchForm, inputRuleOf, shownFields, submitRequest, todayIso } from './requesterData';
 import { markSeen } from './seen';
 import { REQUESTER_KEY } from './useRequester';
 import { TypePicture } from '@/components/booking/TypePicture';
@@ -24,8 +29,6 @@ import { fieldError, flatten, spanOf } from './requestFormFields';
 import { FadeIn } from '@/components/ui/FadeIn';
 import { SmoothSize } from '@/components/ui/SmoothSize';
 import { RequestSummary, TicketTear } from './RequestSummary';
-
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
 
 const LOOKUP_DELAY_MS = 500;
 const PERSONAL_NUMBER = /^\d{5,9}$/;
@@ -47,7 +50,10 @@ export function RequestForm({ found, onHome, onDone }) {
   const filesRequired = allowsFiles && form.data?.attachmentsRequired === true;
   const attachmentsNote = form.data?.attachmentsNote ?? [];
   const attachmentsTemplateUrl = form.data?.attachmentsTemplateUrl ?? null;
-  const [values, setValues] = useState({});
+  const client = useQueryClient();
+  // what was filled in before a refresh or leaving the form; "order again" starts from the earlier request instead
+  const { draft, save, discard } = useRequestDraft(type.id, Boolean(repeatFrom));
+  const [values, setValues] = useState(() => draft?.values ?? {});
   // "summary before send": a valid form first shows a read-only review; sending happens from there
   const [reviewing, setReviewing] = useState(false);
   const reviewSince = useRef(0);
@@ -59,37 +65,46 @@ export function RequestForm({ found, onHome, onDone }) {
   }
   useEffect(() => () => clearRepeat(), []);
   const fields = shownFields(allFields, values);
-  const [typed, setTyped] = useState({});
+  const [typed, setTyped] = useState(() => draft?.typed ?? {});
   const [touched, setTouched] = useState(false);
-  const [files, setFiles] = useState([]);
-  const [fileNote, setFileNote] = useState('');
   const [serverErrors, setServerErrors] = useState({});
-  const [locked, setLocked] = useState(() => new Set());
+  const [locked, setLocked] = useState(() => new Set(draft?.locked));
   const [helpSeen, setHelpSeen] = useState(() => new Set());
-  const picker = useRef(null);
   const card = useRef(null);
   useFitToWindow(card, 320);
-  const client = useQueryClient();
   const columns = fields.some((field) => field.colSpan > 1) ? 4 : 2;
 
   const lookupField = fields.find((field) => field.lookupSource === 'person') ?? null;
-  const [lookup, setLookup] = useState({ state: 'idle', message: '' });
-  const lookedUp = useRef('');
+  const [lookup, setLookup] = useState(() => draft?.lookup ?? { state: 'idle', message: '' });
+  // a restored number was already looked up: looking again would overwrite what was corrected by hand
+  const lookedUp = useRef(draft?.lookedUp ?? '');
   const lookupVersion = useRef(0);
   const submitting = useRef(false);
   useEffect(() => () => { lookupVersion.current += 1; }, []);
   const lookupValue = lookupField ? String(values[lookupField.id] ?? '').trim() : '';
   const rankField = fields.find((field) => field.autofillKey === 'rank') ?? null;
-  const [rankMissing, setRankMissing] = useState(false);
+  const [rankMissing, setRankMissing] = useState(() => draft?.rankMissing ?? false);
 
-  const [filesAllowedBefore, setFilesAllowedBefore] = useState(allowsFiles);
-  if (filesAllowedBefore !== allowsFiles) {
-    setFilesAllowedBefore(allowsFiles);
-    if (!allowsFiles) {
-      setFiles([]);
-      setFileNote('');
-    }
-  }
+  // unsent input, for the draft's "files were attached" and for asking before leaving
+  const [edited, setEdited] = useState(false);
+  const attachments = useRequestFiles(allowsFiles, () => {
+    setEdited(true);
+    setServerErrors((previous) => ({ ...previous, files: undefined }));
+  });
+  const { files } = attachments;
+  useEffect(() => {
+    const answered = lookup.state === 'found' || lookup.state === 'none';
+    save({
+      values,
+      typed,
+      locked: [...locked],
+      rankMissing,
+      lookup: answered ? lookup : null,
+      lookedUp: answered ? lookedUp.current : '',
+      hadFiles: files.length > 0 || Boolean(draft?.hadFiles),
+    });
+  }, [save, draft, values, typed, locked, rankMissing, lookup, files]);
+  const { leave, cancel } = useRequestExit({ dirty: edited || files.length > 0 || Boolean(draft), onExit: onHome, discard });
 
   const runLookup = async (personalNumber) => {
     if (!lookupField || !PERSONAL_NUMBER.test(personalNumber) || personalNumber === lookedUp.current) return;
@@ -128,9 +143,23 @@ export function RequestForm({ found, onHome, onDone }) {
     return () => window.clearTimeout(timer);
   }, [lookupValue]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [attempts, setAttempts] = useState(0);
+  const jumpToError = useRef(false);
+  // after a send attempt that found problems: bring the first one into view and put the cursor in it
+  useEffect(() => {
+    if (!jumpToError.current) return;
+    jumpToError.current = false;
+    const invalid = card.current?.querySelector('.rq-fields [aria-invalid="true"], .rq-fields [data-invalid="true"]');
+    if (!invalid) return;
+    const control = 'input:not([type="hidden"]):not([type="file"]), select, textarea, button';
+    invalid.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    (invalid.matches(control) ? invalid : invalid.querySelector(control))?.focus({ preventScroll: true });
+  }, [attempts]);
+
   const send = useMutation({
     mutationFn: () => submitRequest(type.id, Object.fromEntries(fields.map((field) => [field.id, values[field.id]])), allowsFiles ? files : [], typed),
     onSuccess: (booking) => {
+      discard();
       if (booking?.uuid) markSeen([{ id: booking.uuid, statusId: booking.status_id ?? booking.status?.id }]);
       void client.invalidateQueries({ queryKey: REQUESTER_KEY });
       onDone({ serial: booking?.serial_number ?? '', uuid: booking?.uuid ?? '' });
@@ -146,13 +175,17 @@ export function RequestForm({ found, onHome, onDone }) {
         else if (key.startsWith('files')) byField.files = messages[0];
       }
       setServerErrors(byField);
+      jumpToError.current = true;
+      setAttempts((count) => count + 1);
     },
   });
 
   const errors = Object.fromEntries(fields.map((field) => [field.id, fieldError(field, values[field.id], typed[field.id])]));
   const filesMissing = filesRequired && files.length === 0 ? 'יש לצרף לפחות קובץ אחד' : '';
   const valid = fields.every((field) => !errors[field.id]) && !filesMissing;
+  const problems = fields.filter((field) => errors[field.id]).length + (filesMissing ? 1 : 0);
   const set = (id, value) => {
+    setEdited(true);
     setValues((previous) => {
       if (previous[id] === value) return previous;
       const next = { ...previous, [id]: value };
@@ -189,25 +222,6 @@ export function RequestForm({ found, onHome, onDone }) {
     });
   };
 
-  const addFiles = (list) => {
-    const picked = Array.from(list ?? []);
-    const notes = [];
-    let good = picked.filter((file) => ALLOWED_TYPES.includes(file.type));
-    if (good.length < picked.length) notes.push('ניתן לצרף תמונות (jpg, png, gif, webp) או PDF בלבד.');
-    const small = good.filter((file) => file.size <= MAX_FILE_BYTES);
-    if (small.length < good.length) notes.push('גודל קובץ מרבי הוא 10MB.');
-    good = small;
-    setFiles((previous) => {
-      const fresh = good.filter((file) => !previous.some((other) => other.name === file.name && other.size === file.size));
-      const room = Math.max(0, MAX_FILES - previous.length);
-      if (fresh.length > room) notes.push(`ניתן לצרף עד ${MAX_FILES} קבצים.`);
-      return [...previous, ...fresh.slice(0, room)];
-    });
-    setFileNote(notes.join(' '));
-    setServerErrors((previous) => ({ ...previous, files: undefined }));
-  };
-
-  const [attempts, setAttempts] = useState(0);
   const submit = (event) => {
     event.preventDefault();
     setTouched(true);
@@ -219,6 +233,7 @@ export function RequestForm({ found, onHome, onDone }) {
       return;
     }
     if (lookup.state === 'busy') return;
+    if (!valid) jumpToError.current = true;
     if (valid && form.isSuccess && fields.length) {
       reviewSince.current = event.timeStamp;
       setReviewing(true);
@@ -243,12 +258,12 @@ export function RequestForm({ found, onHome, onDone }) {
 
   const head = (
     <>
-      <button type="button" className="btn sm ghost back" disabled={send.isPending} onClick={onHome}>
+      <button type="button" className="btn sm ghost back" disabled={send.isPending} onClick={() => void leave()}>
         <Icon name="right" />
         חזרה לדף הבית
       </button>
       <nav className="rq-crumbs" aria-label="מיקום">
-        <button type="button" className="rq-link" disabled={send.isPending} onClick={onHome}>דף הבית</button>
+        <button type="button" className="rq-link" disabled={send.isPending} onClick={() => void leave()}>דף הבית</button>
         <span aria-hidden>›</span>
         <span>{topic.name}</span>
         <span aria-hidden>›</span>
@@ -410,54 +425,15 @@ export function RequestForm({ found, onHome, onDone }) {
                 );
               })}
               {allowsFiles ? (
-                <div className="field wide" data-focus-id="rq-files">
-                  <span className="label">
-                    קבצים מצורפים
-                    {filesRequired ? <span className="req" aria-hidden> *</span> : null}
-                  </span>
-                  {attachmentsNote.length ? (
-                    <ul className="rq-hint rq-note">
-                      {attachmentsNote.map((line) => <li key={line}>{line}</li>)}
-                    </ul>
-                  ) : null}
-                  {attachmentsTemplateUrl ? (
-                    <div>
-                      <Button
-                        size="sm"
-                        icon="download"
-                        onClick={() => formTemplate.show(attachmentsTemplateUrl).catch(() => setFileNote('לא ניתן לפתוח את הטופס להורדה כעת.'))}
-                      >
-                        הורדת הטופס למילוי
-                      </Button>
-                    </div>
-                  ) : null}
-                  <div
-                    className="rq-drop"
-                    aria-invalid={touched && filesMissing ? true : undefined}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files); }}
-                  >
-                    <Button size="sm" icon="clip" onClick={() => picker.current?.click()} disabled={files.length >= MAX_FILES}>צירוף קבצים</Button>
-                    <span className="small muted">תמונות או PDF, עד {MAX_FILES} קבצים, עד 10MB כל אחד {filesRequired ? '(חובה)' : '(לא חובה)'}</span>
-                    <input ref={picker} type="file" hidden multiple accept={ATTACH_ACCEPT} onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }} />
-                  </div>
-                  {serverErrors.files || fileNote || (touched && filesMissing) ? (
-                    <span className="rq-err">{serverErrors.files || fileNote || filesMissing}</span>
-                  ) : null}
-                  {files.length ? (
-                    <ul className="rq-files">
-                      {files.map((file) => (
-                        <li key={`${file.name}-${file.size}`}>
-                          <Icon name={file.type === 'application/pdf' ? 'file' : 'image'} />
-                          <span>{file.name}</span>
-                          <button type="button" aria-label={`הסרת ${file.name}`} onClick={() => setFiles((previous) => previous.filter((other) => other !== file))}>
-                            <Icon name="x" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
+                <RequestFiles
+                  attachments={attachments}
+                  required={filesRequired}
+                  note={attachmentsNote}
+                  templateUrl={attachmentsTemplateUrl}
+                  onTemplate={() => formTemplate.show(attachmentsTemplateUrl).catch(() => attachments.setNote('לא ניתן לפתוח את הטופס להורדה כעת.'))}
+                  invalid={touched && Boolean(filesMissing)}
+                  error={serverErrors.files || attachments.note || (touched ? filesMissing : '')}
+                />
               ) : null}
             </div>
             )}
@@ -465,6 +441,7 @@ export function RequestForm({ found, onHome, onDone }) {
             </SmoothSize>
             </div>
             <FormError>{send.isError && !reviewing ? send.error?.message ?? 'שליחת הקריאה נכשלה.' : ''}</FormError>
+            <FormError>{!reviewing && touched && problems > 0 ? (problems === 1 ? 'יש שדה אחד להשלמה או תיקון.' : `יש ${problems} שדות להשלמה או תיקון.`) : ''}</FormError>
             {reviewing ? <TicketTear /> : null}
             <div className={reviewing ? 'rq-actions rq-tk-actions' : 'rq-actions'}>
               {reviewing ? (
@@ -477,7 +454,7 @@ export function RequestForm({ found, onHome, onDone }) {
               ) : (
                 <>
                   <Button key="review" type="submit" className="rq-send" icon="check" disabled={lookup.state === 'busy'}>המשך לסיכום</Button>
-                  <Button key="cancel" variant="ghost" onClick={onHome}>ביטול</Button>
+                  <Button key="cancel" variant="ghost" onClick={() => void cancel()}>ביטול</Button>
                   <span className="grow" />
                   <span className="small muted">שדות המסומנים ב-* הם חובה</span>
                 </>
