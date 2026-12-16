@@ -10,6 +10,7 @@ import { PageHead } from '@/components/ui/PageHead';
 import { Icon } from '@/components/ui/Icon';
 import { SmoothSize } from '@/components/ui/SmoothSize';
 import { toApiError } from '@/lib/api/client';
+import { useFitToWindow } from '@/lib/useFitToWindow';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { useToast } from '@/providers/UiProvider';
@@ -107,6 +108,12 @@ export function VaticanSyncScreen() {
     },
   });
   const running = sync.isPending ? sync.variables.kind : Object.keys(busyKinds).find((kind) => busyKinds[kind]) || (runs.isPending || runs.isError ? 'reconnecting' : null);
+  // the sync the top bar shows: the one going, else the one that just ended
+  const shown = SYNCS.find(({ kind }) => kind === running)?.kind ?? SYNCS.find(({ kind }) => results[kind] || failures[kind])?.kind ?? null;
+  const percent = shown ? Math.round(progress[shown] ?? 0) : 0;
+  // the history grows with its entries, down to the bottom of the window; only then does its list scroll
+  const historyCard = useRef(null);
+  useFitToWindow(historyCard);
   // Another unit: what the row says about the last one (done, failed) goes.
   const pickUnit = (vaticanId) => {
     setPicked(vaticanId);
@@ -148,7 +155,7 @@ export function VaticanSyncScreen() {
       <PageHead hideTitle title="משיכה מ-Vatican" />
       {runs.isError ? <ErrorNotice error={runs.error} onRetry={() => void runs.refetch()} /> : null}
       <section className="vsync-control-room" aria-label="מרכז בקרה לסנכרון Vatican">
-        <div className="vs-control-top"><span className="vs-live-dot" /> <b>חדר בקרה Vatican</b><span className="vs-pulse-lines" /><small>{running ? 'סנכרון בתהליך' : 'מערכת מחוברת'}</small></div>
+        <div className="vs-control-top"><span className="vs-live-dot" /> <b>חדר בקרה Vatican</b><span className={`vs-top-meter${results[shown] ? ' is-done' : failures[shown] ? ' is-failed' : ''}`} role="progressbar" aria-label="התקדמות הסנכרון" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><i style={{ inlineSize: `${percent}%` }} /></span><b className="vs-top-percent">{shown ? `${percent}%` : ''}</b><small>{running ? 'סנכרון פעיל' : 'מערכת מחוברת'}</small></div>
         {org.isError || vatican.isError ? (
           <ErrorNotice
             error={org.error ?? vatican.error}
@@ -177,7 +184,6 @@ export function VaticanSyncScreen() {
                     />
                   </Field>
                 ) : null}
-                <span className="vs-control-meter"><i className={results[kind] ? 'is-done' : failures[kind] ? 'is-failed' : ''} style={{ '--bar-progress': `${progress[kind] ?? 0}%` }} /></span>
                 {people && step ? (
                   <Button size="sm" className="vs-control-action" icon={STEPS[step].icon} disabled={Boolean(running)} onClick={() => setDialog(step)}>{STEPS[step].label}</Button>
                 ) : (
@@ -188,7 +194,7 @@ export function VaticanSyncScreen() {
           })}
         </div>
       </section>
-      <SmoothSize className="vsync-history-size"><Card className="vsync-history" title="סנכרונים אחרונים" hint="היסטוריה מקומית של הסנכרונים שבוצעו בעמוד הזה"><CardBody><div className="vsync-history-toolbar"><span>{history.length ? `${history.length} סנכרונים אחרונים` : 'אין סנכרונים להצגה'}</span><Button size="sm" variant="ghost" icon="trash" disabled={!history.length || clearingHistory} onClick={clearHistory}>ניקוי היסטוריה</Button></div><div className={`vsync-history-list${clearingHistory ? ' is-clearing' : ''}${history.length ? '' : ' is-empty'}`}>{history.map((entry, index) => <div key={`${entry.kind}-${entry.at.getTime()}-${index}`} className={`vsync-history-item-shell${index === 0 ? ' is-new' : ''}`}><article className="vsync-history-item"><div className="vsync-history-head"><b>{SYNCS.find((syncItem) => syncItem.kind === entry.kind)?.title ?? entry.kind}</b><time dateTime={entry.at.toISOString()}>{entry.at.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</time></div><div className="vsync-history-details">{Object.entries(entry.counts).filter(([, count]) => Number(count) > 0).map(([key, count]) => <p key={key}>{syncCountDetail(entry.kind, key, count)}</p>)}</div></article></div>)}{!history.length ? <div className="vsync-history-empty" role="status">היסטוריית הסנכרונים ריקה כרגע.</div> : null}</div></CardBody></Card></SmoothSize>
+      <SmoothSize className="vsync-history-size"><Card ref={historyCard} className="vsync-history fit-card" title="סנכרונים אחרונים" hint="היסטוריה מקומית של הסנכרונים שבוצעו בעמוד הזה"><CardBody className="fit-fill"><div className="vsync-history-toolbar"><span>{history.length ? `${history.length} סנכרונים אחרונים` : 'אין סנכרונים להצגה'}</span><Button size="sm" variant="ghost" icon="trash" disabled={!history.length || clearingHistory} onClick={clearHistory}>ניקוי היסטוריה</Button></div><div className={`vsync-history-list${clearingHistory ? ' is-clearing' : ''}${history.length ? '' : ' is-empty'}`}>{history.map((entry, index) => <div key={`${entry.kind}-${entry.at.getTime()}-${index}`} className={`vsync-history-item-shell${index === 0 ? ' is-new' : ''}`}><article className="vsync-history-item"><div className="vsync-history-head"><b>{SYNCS.find((syncItem) => syncItem.kind === entry.kind)?.title ?? entry.kind}</b><time dateTime={entry.at.toISOString()}>{entry.at.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</time></div><div className="vsync-history-details">{Object.entries(entry.counts).filter(([, count]) => Number(count) > 0).map(([key, count]) => <p key={key}>{syncCountDetail(entry.kind, key, count)}</p>)}</div></article></div>)}{!history.length ? <div className="vsync-history-empty" role="status">היסטוריית הסנכרונים ריקה כרגע.</div> : null}</div></CardBody></Card></SmoothSize>
       {dialog === 'add' && chosen ? (
         <UnitDialog unit={null} units={org.data ?? []} vaticanId={chosen.vatican_id} onClose={() => setDialog(null)} onSaved={(id, saved) => pickUnit(String(saved.vatican_id))} />
       ) : null}

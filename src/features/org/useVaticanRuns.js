@@ -6,7 +6,7 @@ const ROOT = '/bookings-super-admin-management/vatican/sync-runs';
 export const runIsBusy = (run) => !['completed', 'failed'].includes(run.status);
 export const runProgress = (run) => run.status === 'failed' ? 0 : run.progress == null ? null : Math.max(0, Math.min(run.status === 'completed' ? 100 : 99, run.progress));
 export function runLabel(run) {
-  const phase = { queued: 'בתור', fetching: 'מושך נתונים', processing: 'מעבד נתונים', finalizing: 'מסיים' }[run.status] ?? run.status;
+  const phase = { queued: 'ממתין בתור ל-worker', fetching: 'מושך נתונים', processing: 'מעבד נתונים', finalizing: 'מסיים' }[run.status] ?? run.status;
   return [phase, runProgress(run) == null ? null : `${runProgress(run)}%`, run.total == null ? null : `${run.processed ?? 0}/${run.total}`].filter((value) => value != null).join(' · ');
 }
 const QUERY_KEY = ['org', 'vatican-sync-runs'];
@@ -32,7 +32,8 @@ export function useVaticanRuns(onRun) {
   const query = useQuery({
     queryKey: QUERY_KEY,
     queryFn: ({ signal }) => pollVaticanRuns(known.current, signal),
-    refetchInterval: 2000,
+    // poll only while a run is going (or the last check failed); otherwise the check on opening the screen is enough
+    refetchInterval: ({ state }) => (state.status === 'error' || state.data?.some(runIsBusy) ? 2000 : false),
     refetchOnMount: 'always',
     refetchOnReconnect: 'always',
   });
