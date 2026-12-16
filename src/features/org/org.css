@@ -176,5 +176,8 @@
 .vsync-control-room .vs-top-meter.is-done i { background: #68b878; }
 .vsync-control-room .vs-top-meter.is-failed i { background: #d75c65; }
 .vsync-control-room .vs-top-percent { min-width: 4ch; font-variant-numeric: tabular-nums; text-align: end; }
-.vsync-control-room .vs-control-top small { flex: 0 0 auto; min-width: 0; }
+.vsync-control-room .vs-control-top small { flex: 0 0 86px; min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .vsync-control-room .vs-top-meter i { transition: none; } }
+/* the history takes the height of its entries; the card (fit-card) stops at the window bottom and the list scrolls */
+.vsync-history-size .vsync-history .vsync-history-list { flex: 0 1 auto; min-height: 0; max-height: none; overflow-y: auto; scrollbar-gutter: auto; }
+.vsync-history-size .vsync-history .vsync-history-list.is-empty { flex: none; min-height: 78px; }
