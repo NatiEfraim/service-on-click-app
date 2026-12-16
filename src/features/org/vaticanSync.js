@@ -1,3 +1,30 @@
+import { BASE_UNIT_ID } from './rules';
+
+/**
+ * Vatican's units for the people sync, those already in the system first. `unit` is the unit of the system each one is,
+ * found by its `vatican_id`, or null while it was not added here yet.
+ */
+export function syncUnitChoices(vaticanUnits, units) {
+  const byVaticanId = new Map(units.filter((unit) => unit.vatican_id).map((unit) => [String(unit.vatican_id), unit]));
+  return vaticanUnits
+    .map((choice) => ({ ...choice, unit: byVaticanId.get(String(choice.vatican_id)) ?? null }))
+    .sort((a, b) => Number(b.unit !== null) - Number(a.unit !== null));
+}
+
+/** What the select starts on: the base unit, else the first one in the system. */
+export const defaultSyncChoice = (choices) =>
+  choices.find((choice) => choice.unit?.id === BASE_UNIT_ID) ?? choices.find((choice) => choice.unit) ?? null;
+
+/**
+ * What a Vatican unit still needs before its people can be synced: 'add' - the API syncs people into units of the system
+ * only - then 'types' - a person gets the permissions of the unit's booking types once, when the sync creates them.
+ */
+export function missingStep(choice) {
+  if (!choice) return null;
+  if (!choice.unit) return 'add';
+  return choice.unit.booking_type_ids.length === 0 ? 'types' : null;
+}
+
 export const COUNT_LABEL = {
   created: 'נוצרו',
   updated: 'עודכנו',
