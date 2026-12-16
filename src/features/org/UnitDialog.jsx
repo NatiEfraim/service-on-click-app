@@ -31,7 +31,7 @@ import { ApplicationIdField } from './ApplicationIdField';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
-export function UnitDialog({ unit, units, onClose, onSaved }) {
+export function UnitDialog({ unit, units, onClose, onSaved, initialVaticanId = '' }) {
   const afterChange = useAfterOrgChange();
   const formId = useId();
   const confirm = useConfirm();
@@ -40,7 +40,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
   const [code, setCode] = useState(unit?.code ?? '');
   const [name, setName] = useState(unit && !isUnnamed(unit) ? unit.name : '');
   const linked = Boolean(unit?.vatican_id);
-  const [vaticanId, setVaticanId] = useState('');
+  const [vaticanId, setVaticanId] = useState(initialVaticanId);
   const vatican = useQuery({ queryKey: ['org', 'vatican-units'], queryFn: ({ signal }) => orgApi.vaticanUnits(signal), enabled: !linked });
   const vaticanChoices = (vatican.data ?? []).filter((choice) => !choice.used);
   const chosen = vaticanChoices.find((choice) => choice.vatican_id === vaticanId) ?? null;

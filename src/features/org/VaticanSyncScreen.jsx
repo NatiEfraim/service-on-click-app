@@ -7,7 +7,7 @@ import { Card, CardBody } from '@/components/ui/Card';
 import { ErrorNotice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { PageHead } from '@/components/ui/PageHead';
-import { Select } from '@/components/ui/Select';
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { Icon } from '@/components/ui/Icon';
 import { SmoothSize } from '@/components/ui/SmoothSize';
 import { toApiError } from '@/lib/api/client';
@@ -15,6 +15,7 @@ import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { useToast } from '@/providers/UiProvider';
 import { BASE_UNIT_ID } from './rules';
+import { UnitDialog } from './UnitDialog';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import { syncCountDetail, syncErrorMessage, syncSummary } from './vaticanSync';
 import './org.css';
@@ -32,8 +33,16 @@ export function VaticanSyncScreen() {
   const afterOrgChange = useAfterOrgChange();
   const org = useQuery({ queryKey: keys.org, queryFn: ({ signal }) => orgApi.list(signal) });
   const units = org.data ?? [];
-  const [pickedUnit, setPickedUnit] = useState(null);
-  const unitId = pickedUnit ?? (units.some((unit) => unit.id === BASE_UNIT_ID) ? BASE_UNIT_ID : (units[0]?.id ?? null));
+  // the people sync's unit list: every Vatican unit; one not in the application yet is created first (UnitDialog)
+  const vaticanUnits = useQuery({ queryKey: ['org', 'vatican-units'], queryFn: ({ signal }) => orgApi.vaticanUnits(signal) });
+  const choices = vaticanUnits.data ?? [];
+  const [pickedVatican, setPickedVatican] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const linkedUnit = (vaticanId) => units.find((unit) => unit.vatican_id && String(unit.vatican_id) === String(vaticanId)) ?? null;
+  const chosenVatican = choices.find((choice) => choice.vatican_id === pickedVatican)
+    ?? choices.find((choice) => linkedUnit(choice.vatican_id)?.id === BASE_UNIT_ID)
+    ?? choices.find((choice) => choice.used) ?? choices[0] ?? null;
+  const chosenLinked = chosenVatican ? linkedUnit(chosenVatican.vatican_id) : null;
   const [results, setResults] = useState({});
   const [failures, setFailures] = useState({});
   const [progress, setProgress] = useState({});
@@ -77,7 +86,7 @@ export function VaticanSyncScreen() {
   });
 
   const sync = useMutation({
-    mutationFn: ({ kind }) => (kind === 'users' ? orgApi.vaticanSync.users(unitId) : orgApi.vaticanSync[kind]()),
+    mutationFn: ({ kind, unitId }) => (kind === 'users' ? orgApi.vaticanSync.users(unitId) : orgApi.vaticanSync[kind]()),
     onMutate: ({ kind }) => {
       window.clearTimeout(successTimers.current[kind]);
       setResults((current) => ({ ...current, [kind]: null }));
@@ -130,9 +139,10 @@ export function VaticanSyncScreen() {
         <div className="vs-control-top"><span className="vs-live-dot" /> <b>חדר בקרה Vatican</b><span className="vs-pulse-lines" /><small>{running ? 'סנכרון בתהליך' : 'מערכת מחוברת'}</small></div>
         {org.isError ? <ErrorNotice error={org.error} onRetry={() => void org.refetch()} title="לא ניתן לטעון את רשימת היחידות." /> : null}
         <div className="vs-control-stack">
-          {SYNCS.map(({ kind, icon, title, hint }, index) => <div key={kind} className={`vs-control-row${running === kind ? ' is-running' : ''}${results[kind] ? ' is-done' : ''}${failures[kind] ? ' is-failed' : ''}`}><span className="vs-control-index">0{index + 1}</span><span className="vs-control-icon"><Icon name={icon} /></span><span className="vs-control-copy"><b>{title}</b><small>{failures[kind] || phaseLabels[kind] || hint}</small></span>{kind === 'users' ? <Field label="יחידה"><Select className="vs-control-unit" value={unitId ?? ''} disabled={Boolean(running) || !units.length} options={units} optionLabel={(unit) => unit.name} onChange={(event) => setPickedUnit(Number(event.target.value))} /></Field> : null}<span className="vs-control-meter"><i className={results[kind] ? 'is-done' : failures[kind] ? 'is-failed' : ''} style={{ '--bar-progress': `${progress[kind] ?? 0}%` }} /></span><Button size="sm" className={`vs-control-action${running === kind ? ' is-running' : ''}${results[kind] ? ' is-done' : ''}${failures[kind] ? ' is-failed' : ''}`} icon="sync" loading={running === kind} disabled={Boolean(running) || (kind === 'users' && unitId === null)} onClick={() => sync.mutate({ kind })}>{running === kind ? 'מושך…' : results[kind] ? 'סונכרן' : failures[kind] ? 'נסה שוב' : 'סנכרן'}</Button></div>)}
+          {SYNCS.map(({ kind, icon, title, hint }, index) => <div key={kind} className={`vs-control-row${running === kind ? ' is-running' : ''}${results[kind] ? ' is-done' : ''}${failures[kind] ? ' is-failed' : ''}`}><span className="vs-control-index">0{index + 1}</span><span className="vs-control-icon"><Icon name={icon} /></span><span className="vs-control-copy"><b>{title}</b><small>{failures[kind] || phaseLabels[kind] || hint}</small></span>{kind === 'users' ? <Field label="יחידה"><SearchSelect className="vs-control-unit" value={chosenVatican?.vatican_id ?? ''} disabled={Boolean(running) || !choices.length} placeholder="בחרו יחידה" searchPlaceholder="חיפוש יחידה" emptyText="לא נמצאו יחידות" options={choices} optionValue={(choice) => choice.vatican_id} optionLabel={(choice) => (choice.used ? choice.name : `${choice.name} · לא באפליקציה`)} onChange={setPickedVatican} /></Field> : null}<span className="vs-control-meter"><i className={results[kind] ? 'is-done' : failures[kind] ? 'is-failed' : ''} style={{ '--bar-progress': `${progress[kind] ?? 0}%` }} /></span><Button size="sm" className={`vs-control-action${running === kind ? ' is-running' : ''}${results[kind] ? ' is-done' : ''}${failures[kind] ? ' is-failed' : ''}`} icon="sync" loading={running === kind} disabled={Boolean(running) || (kind === 'users' && !chosenVatican)} onClick={() => (kind === 'users' && !chosenLinked ? setCreating(true) : sync.mutate({ kind, unitId: chosenLinked?.id }))}>{running === kind ? 'מושך…' : results[kind] ? 'סונכרן' : failures[kind] ? 'נסה שוב' : 'סנכרן'}</Button></div>)}
         </div>
       </section>
+      {creating && chosenVatican ? <UnitDialog units={units} initialVaticanId={chosenVatican.vatican_id} onClose={() => setCreating(false)} onSaved={(id) => sync.mutate({ kind: 'users', unitId: id })} /> : null}
       <SmoothSize className="vsync-history-size"><Card className="vsync-history" title="סנכרונים אחרונים" hint="היסטוריה מקומית של הסנכרונים שבוצעו בעמוד הזה"><CardBody><div className="vsync-history-toolbar"><span>{history.length ? `${history.length} סנכרונים אחרונים` : 'אין סנכרונים להצגה'}</span><Button size="sm" variant="ghost" icon="trash" disabled={!history.length || clearingHistory} onClick={clearHistory}>ניקוי היסטוריה</Button></div><div className={`vsync-history-list${clearingHistory ? ' is-clearing' : ''}${history.length ? '' : ' is-empty'}`}>{history.map((entry, index) => <div key={`${entry.kind}-${entry.at.getTime()}-${index}`} className={`vsync-history-item-shell${index === 0 ? ' is-new' : ''}`}><article className="vsync-history-item"><div className="vsync-history-head"><b>{SYNCS.find((syncItem) => syncItem.kind === entry.kind)?.title ?? entry.kind}</b><time dateTime={entry.at.toISOString()}>{entry.at.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</time></div><div className="vsync-history-details">{Object.entries(entry.counts).filter(([, count]) => Number(count) > 0).map(([key, count]) => <p key={key}>{syncCountDetail(entry.kind, key, count)}</p>)}</div></article></div>)}{!history.length ? <div className="vsync-history-empty" role="status">היסטוריית הסנכרונים ריקה כרגע.</div> : null}</div></CardBody></Card></SmoothSize>
     </div>
   );
