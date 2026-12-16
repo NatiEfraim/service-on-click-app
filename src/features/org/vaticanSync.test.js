@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { syncErrorMessage, syncSummary, UNIT_NOT_SYNCABLE, VATICAN_FAILED } from './vaticanSync';
+import { syncErrorMessage, syncSummary, UNIT_NOT_SYNCABLE, VATICAN_FAILED, syncRunMessage } from './vaticanSync';
 
 describe('syncSummary', () => {
   it('lists the non-zero counts in Hebrew, in order', () => {
@@ -24,5 +24,14 @@ describe('syncErrorMessage', () => {
   });
   it('passes the server message through otherwise (409 is Hebrew)', () => {
     expect(syncErrorMessage({ status: 409, message: 'סנכרון זה כבר רץ כעת.' })).toBe('סנכרון זה כבר רץ כעת.');
+  });
+});
+
+describe('syncRunMessage', () => {
+  it('puts the server messages in Hebrew and keeps Hebrew ones', () => {
+    expect(syncRunMessage('Vatican returned no units; nothing was changed.')).toBe('Vatican החזיר רשימה ריקה של יחידות, לא בוצע שינוי.');
+    expect(syncRunMessage('Vatican returned nobody for חט"ל 99; nothing was changed.')).toContain('חט"ל 99');
+    expect(syncRunMessage('הסנכרון נכשל.')).toBe('הסנכרון נכשל.');
+    expect(syncRunMessage('Something unknown')).toBe('הסנכרון נכשל.');
   });
 });

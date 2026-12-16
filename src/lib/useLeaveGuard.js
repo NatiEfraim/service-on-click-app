@@ -17,8 +17,9 @@ const LEAVE_QUESTION = {
  * Warns before unsaved changes are lost while `dirty`: closing or reloading the tab (the browser's own prompt), and a
  * click on a link inside the app (the console's confirm dialog, then the navigation). Returns `confirmLeave()`, a promise
  * of true when leaving is fine (nothing unsaved, or the person agreed), for exits that are not links, such as a tab switch.
+ * `question` replaces the dialog's words where "unsaved changes are lost" would not be true (keep it a constant).
  */
-export function useLeaveGuard(dirty) {
+export function useLeaveGuard(dirty, question = LEAVE_QUESTION) {
   const confirm = useConfirm();
   const router = useRouter();
   const dirtyRef = useRef(dirty);
@@ -32,14 +33,14 @@ export function useLeaveGuard(dirty) {
     if (asking.current) return false;
     asking.current = true;
     try {
-      return await confirm(LEAVE_QUESTION);
+      return await confirm(question);
     } catch {
       // the question could not be asked: stay, and let the next try ask again
       return false;
     } finally {
       asking.current = false;
     }
-  }, [confirm]);
+  }, [confirm, question]);
 
   useEffect(() => {
     if (!dirty) return undefined;
