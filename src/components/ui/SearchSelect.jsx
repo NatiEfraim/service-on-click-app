@@ -28,6 +28,7 @@ export function SearchSelect({
   searchPlaceholder = 'חיפוש',
   emptyText = 'לא נמצאו תוצאות',
   disabled = false,
+  className = '',
   ...buttonProps
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -117,7 +118,7 @@ export function SearchSelect({
     <>
       <button
         type="button"
-        className="input search-select"
+        className={['input search-select', className].filter(Boolean).join(' ')}
         ref={button}
         disabled={disabled}
         aria-haspopup="listbox"

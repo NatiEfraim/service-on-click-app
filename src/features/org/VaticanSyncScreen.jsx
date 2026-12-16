@@ -19,6 +19,7 @@ import { useAfterOrgChange } from './useAfterOrgChange';
 import { defaultSyncChoice, missingStep, syncCountDetail, syncErrorMessage, syncSummary, syncUnitChoices } from './vaticanSync';
 import { useVaticanUnits, VaticanUnitSelect } from './VaticanUnitSelect';
 import './org.css';
+import { useVaticanRuns, runIsBusy, runProgress, runLabel } from './useVaticanRuns';
 
 const SYNCS = [
   { kind: 'units', icon: 'building', title: 'משיכת יחידות', hint: 'רשימת היחידות מ-Vatican (רץ אוטומטית כל לילה ב-00:00).', label: 'משיכת יחידות' },
@@ -53,35 +54,59 @@ export function VaticanSyncScreen() {
   const [clearingHistory, setClearingHistory] = useState(false);
   const successTimers = useRef({});
   const screen = useRef(null);
+  const handled = useRef(new Set());
+  const latestIds = useRef({});
+  const [phaseLabels, setPhaseLabels] = useState({});
+  const [busyKinds, setBusyKinds] = useState({});
+  const runs = useVaticanRuns((result) => {
+    const { kind } = result;
+    if (handled.current.has(result.id)) return;
+    if (latestIds.current[kind] !== result.id) {
+      latestIds.current[kind] = result.id;
+      window.clearTimeout(successTimers.current[kind]);
+      setResults((current) => ({ ...current, [kind]: null }));
+      setFailures((current) => ({ ...current, [kind]: null }));
+    }
+    setPhaseLabels((current) => ({ ...current, [kind]: runIsBusy(result) ? runLabel(result) : null }));
+    setBusyKinds((current) => ({ ...current, [kind]: runIsBusy(result) }));
+    setProgress((current) => ({ ...current, [kind]: runProgress(result) }));
+    if (runIsBusy(result)) return;
+    handled.current.add(result.id);
+    if (handled.current.size > 64) handled.current.delete(handled.current.values().next().value);
+    if (result.status === 'failed') {
+      setFailures((current) => ({ ...current, [kind]: result.message || 'הסנכרון נכשל.' }));
+      toast(result.message || 'הסנכרון נכשל.', 'bad');
+      return;
+    }
+    const summary = syncSummary(result.counts) || 'לא היה מה לעדכן.';
+    setResults((current) => ({ ...current, [kind]: summary }));
+    setHistory((current) => [{ kind, summary, counts: result.counts ?? {}, at: new Date() }, ...current].slice(0, 8));
+    toast('המשיכה הושלמה.', 'ok');
+    successTimers.current[kind] = window.setTimeout(() => {
+      setResults((current) => ({ ...current, [kind]: null }));
+      setProgress((current) => ({ ...current, [kind]: 0 }));
+    }, 5000);
+    void afterOrgChange();
+  });
 
   const sync = useMutation({
     mutationFn: ({ kind }) => (kind === 'users' ? orgApi.vaticanSync.users(chosen.unit.id) : orgApi.vaticanSync[kind]()),
     onMutate: ({ kind }) => {
+      window.clearTimeout(successTimers.current[kind]);
       setResults((current) => ({ ...current, [kind]: null }));
       setFailures((current) => ({ ...current, [kind]: null }));
       setProgress((current) => ({ ...current, [kind]: 0 }));
     },
-    onSuccess: async (result, { kind }) => {
-      const summary = syncSummary(result.counts);
-      setResults((current) => ({ ...current, [kind]: summary || 'לא היה מה לעדכן.' }));
-      setProgress((current) => ({ ...current, [kind]: 100 }));
-      setHistory((current) => [{ kind, summary: summary || 'לא היה מה לעדכן.', counts: result.counts ?? {}, at: new Date() }, ...current].slice(0, 8));
-      window.clearTimeout(successTimers.current[kind]);
-      successTimers.current[kind] = window.setTimeout(() => {
-        setResults((current) => ({ ...current, [kind]: null }));
-        setProgress((current) => ({ ...current, [kind]: 0 }));
-      }, 5000);
-      toast('המשיכה הושלמה.', 'ok');
-      // keys.ranks sits under keys.org, so this refreshes the ranks page too
-      if (kind === 'units' || kind === 'ranks') await afterOrgChange();
-    },
-    onError: (e, { kind }) => {
+    onSuccess: (result) => runs.track(result.run),
+    onError: async (e, { kind }) => {
+      const recovered = await runs.refetch();
+      if (recovered.data?.some((run) => run.kind === kind && runIsBusy(run))) return;
       setFailures((current) => ({ ...current, [kind]: syncErrorMessage(toApiError(e)) }));
       setProgress((current) => ({ ...current, [kind]: 0 }));
       toast(syncErrorMessage(toApiError(e)), 'bad');
     },
   });
-  const running = sync.isPending ? sync.variables.kind : null;
+  const running = sync.isPending ? sync.variables.kind : Object.keys(busyKinds).find((kind) => busyKinds[kind]) || (runs.isPending || runs.isError ? 'reconnecting' : null);
   // Another unit: what the row says about the last one (done, failed) goes.
   const pickUnit = (vaticanId) => {
     setPicked(vaticanId);
@@ -117,17 +142,11 @@ export function VaticanSyncScreen() {
     const timers = successTimers.current;
     return () => Object.values(timers).forEach((timer) => window.clearTimeout(timer));
   }, []);
-  useEffect(() => {
-    if (!running) return undefined;
-    const timer = window.setInterval(() => {
-      setProgress((current) => ({ ...current, [running]: Math.min((current[running] ?? 0) + 2, 88) }));
-    }, 260);
-    return () => window.clearInterval(timer);
-  }, [running]);
 
   return (
     <div ref={screen}>
       <PageHead hideTitle title="משיכה מ-Vatican" />
+      {runs.isError ? <ErrorNotice error={runs.error} onRetry={() => void runs.refetch()} /> : null}
       <section className="vsync-control-room" aria-label="מרכז בקרה לסנכרון Vatican">
         <div className="vs-control-top"><span className="vs-live-dot" /> <b>חדר בקרה Vatican</b><span className="vs-pulse-lines" /><small>{running ? 'סנכרון בתהליך' : 'מערכת מחוברת'}</small></div>
         {org.isError || vatican.isError ? (
@@ -145,7 +164,7 @@ export function VaticanSyncScreen() {
               <div key={kind} className={`vs-control-row${state}`}>
                 <span className="vs-control-index">0{index + 1}</span>
                 <span className="vs-control-icon"><Icon name={icon} /></span>
-                <span className="vs-control-copy"><b>{title}</b><small>{failures[kind] || (people && peopleHint) || hint}</small></span>
+                <span className="vs-control-copy"><b>{title}</b><small>{failures[kind] || phaseLabels[kind] || (people && peopleHint) || hint}</small></span>
                 {people ? (
                   <Field as="div" label="יחידה ב-Vatican">
                     <VaticanUnitSelect
