@@ -58,17 +58,66 @@ export function SmoothSize({ children, as: Tag = 'div', easing = EASE_OUT, durat
   );
 }
 
-export function useSmoothHeight(ref, key) {
+// the height the element takes on its own, with any "except" children (e.g. chips that are leaving) left out
+export function naturalHeight(el, except) {
+  const hidden = except ? [...el.querySelectorAll(except)] : [];
+  const display = hidden.map((node) => node.style.display);
+  for (const node of hidden) node.style.display = "none";
+  const height = el.getBoundingClientRect().height;
+  hidden.forEach((node, index) => (node.style.display = display[index]));
+  return height;
+}
+
+// what a key change does: a change to null while a glide runs keeps it running (its onfinish records the end height);
+// a change to null otherwise only records; any other change glides, from the height on screen if one is running
+export function heightStep(key, gliding) {
+  if (key == null) return gliding ? "keep" : "record";
+  return "glide";
+}
+
+/*
+ * Glides an element from the height it had to the height it has now, each time key changes (measured in the commit,
+ * before paint: one owner, one animation, no ResizeObserver chain). A change of key while a glide runs continues from
+ * the height on screen. key null/undefined: only record the height (no glide).
+ * track: keep the recorded height current through ResizeObserver between keys, so a change that should not glide
+ *   (another refetch, a window resize) never becomes the "from" of the next glide.
+ * except: a selector of children left out of the target height (they are on their way out and clip while it glides).
+ * Reduced motion: no glide.
+ */
+export function useSmoothHeight(ref, key, { track = false, except } = {}) {
   const last = useRef(null);
+  const running = useRef(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const next = el.getBoundingClientRect().height;
-    const from = last.current;
+    const playing = running.current;
+    const step = heightStep(key, Boolean(playing));
+    if (step === "keep") return;
+    const from = playing ? el.getBoundingClientRect().height : last.current;
+    playing?.cancel();
+    running.current = null;
+    const next = naturalHeight(el, except);
     last.current = next;
-    if (from === null || Math.abs(from - next) < 1 || prefersReducedMotion()) return;
-    const glide = el.animate([{ height: `${from}px`, overflow: 'clip' }, { height: `${next}px`, overflow: 'clip' }], { duration: RESIZE_MS, easing: EASE_OUT });
-    return () => glide.cancel();
-  }, [ref, key]);
+    if (step === "record" || from === null || Math.abs(from - next) < 1 || prefersReducedMotion()) return;
+    const glide = el.animate([{ height: `${from}px`, overflow: "clip" }, { height: `${next}px`, overflow: "clip" }], { duration: RESIZE_MS, easing: EASE_OUT });
+    running.current = glide;
+    glide.onfinish = () => {
+      if (running.current !== glide) return;
+      running.current = null;
+      last.current = el.getBoundingClientRect().height;
+    };
+  }, [ref, key, except]);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!track || !el || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => {
+      if (!running.current) last.current = el.getBoundingClientRect().height;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, track]);
+
+  useLayoutEffect(() => () => running.current?.cancel(), []);
 }

@@ -21,6 +21,8 @@ import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { lookupState } from './vaticanLookup';
 import { userDetails } from './userDetails';
+import { catalogDepartmentsOf } from './departmentOptions';
+import { BASE_UNIT_ID } from '@/features/org/rules';
 
 export function NewUserDialog({ onClose, onCreated }) {
   const client = useQueryClient();
@@ -32,7 +34,6 @@ export function NewUserDialog({ onClose, onCreated }) {
   const [surname, setSurname] = useState('');
   const [personalNumber, setPersonalNumber] = useState('');
   const [phone, setPhone] = useState('');
-  const [chosenUnit, setChosenUnit] = useState(me.user.unit_id ?? catalog.units[0]?.id ?? 0);
   const [departmentId, setDepartmentId] = useState('');
   const [rankId, setRankId] = useState('');
   const [errors, setErrors] = useState({});
@@ -59,8 +60,10 @@ export function NewUserDialog({ onClose, onCreated }) {
   // Vatican's rank is kept as is; without one, a rank picked here is set right after the user is created.
   const vaticanRank = person?.rank?.name?.trim() || null;
 
-  const unitId = me.is_super_admin ? chosenUnit : me.user.unit_id;
-  const departments = catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
+  // every user belongs to חט"ל; the unit is shown, never chosen
+  const unitId = me.is_super_admin ? BASE_UNIT_ID : me.user.unit_id;
+  const unitLabel = catalog.units.find((unit) => unit.id === BASE_UNIT_ID)?.name ?? 'חט"ל';
+  const departments = catalogDepartmentsOf(catalog, unitId);
 
   const mutation = useMutation({
     mutationFn: async ({ body, rank }) => {
@@ -108,7 +111,7 @@ export function NewUserDialog({ onClose, onCreated }) {
     if (Object.keys(found).length) return;
     mutation.mutate({
       body: toNewUserBody(input, {
-        unitId: me.is_super_admin ? chosenUnit : undefined,
+        unitId: me.is_super_admin ? BASE_UNIT_ID : undefined,
         departmentId: departmentId ? Number(departmentId) : null,
       }),
       rank: !vaticanRank && rankId !== '' ? Number(rankId) : null,
@@ -136,7 +139,6 @@ export function NewUserDialog({ onClose, onCreated }) {
               onChange={(event) => {
                 setPersonalNumber(digitsOnly(event.target.value, PERSONAL_NUMBER_MAX));
                 setFirstName(''); setSurname(''); setPhone(''); setDepartmentId(''); setRankId('');
-                setChosenUnit(me.user.unit_id ?? catalog.units[0]?.id ?? 0);
                 setErrors({}); setFormError('');
               }} {...a11y('personalNumber')} />
           </Field>
@@ -183,18 +185,9 @@ export function NewUserDialog({ onClose, onCreated }) {
         </div>
 
         <div className="cols2">
-          {me.is_super_admin ? (
-            <Field label="יחידה">
-              <Select
-                className="input"
-                value={chosenUnit}
-                onChange={(event) => {
-                  setChosenUnit(Number(event.target.value));
-                  setDepartmentId('');
-                }}
-                options={catalog.units} optionLabel={(unit) => unit.name} />
-            </Field>
-          ) : null}
+          <Field label="יחידה">
+            <input className="input" value={unitLabel} disabled />
+          </Field>
           {SHOW_DEPARTMENTS ? (
           <div>
             <Field label="מחלקה">

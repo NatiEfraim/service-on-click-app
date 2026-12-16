@@ -17,7 +17,10 @@ import {
   LOCK_SUPER_ADMIN_ONLY,
   LOCK_TOPIC,
   lockReason,
-  needsDepartment,
+  officerDepartmentBlock,
+  officerHeldAfterSave,
+  OFFICER_NEEDS_DEPARTMENT,
+  OFFICER_NEEDS_SHARED,
   parsePermissionName,
   pendingChanges,
   reasonError,
@@ -573,8 +576,6 @@ describe('the ICT desk commander (is_admin_ict, assign-admin-role)', () => {
 });
 
 describe('the departments a רמ"ד תו"ב must have (department_required_flags)', () => {
-  const officerRow = (flags) => ({ bookingTypeId: 8, cells: Object.fromEntries(Object.entries(flags).map(([role, value]) => [role, { value, lock: null }])) });
-
   it('reads the roles from the server answer, stripping the is_ prefix', () => {
     expect([...departmentRequiredRoles({ department_required_flags: ['is_transportation_control_officer'] })]).toEqual(['transportation_control_officer']);
   });
@@ -584,26 +585,37 @@ describe('the departments a רמ"ד תו"ב must have (department_required_flags
     expect([...departmentRequiredRoles({})].sort()).toEqual(['out_unit_food_control_officer', 'transportation_control_officer']);
   });
 
-  it('answers nothing is required when the server sends an empty list', () => {
-    const matrix = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: true })] };
-    expect(needsDepartment(matrix, {}, departmentRequiredRoles({ department_required_flags: [] }))).toBe(false);
+  describe('officerHeldAfterSave', () => {
+    const roles = departmentRequiredRoles(undefined);
+    const key = cellKey('transportation_control_officer', 8);
+    const matrixOf = (cells) => ({ roles: Object.keys(cells), rows: [{ bookingTypeId: 8, cells: Object.fromEntries(Object.entries(cells).map(([role, value]) => [role, { value, lock: null }])) }] });
+    it('is true while a held role is not edited', () => {
+      expect(officerHeldAfterSave(matrixOf({ transportation_control_officer: true }), {}, roles)).toBe(true);
+    });
+    it('is false once the held role is revoked', () => {
+      expect(officerHeldAfterSave(matrixOf({ transportation_control_officer: true }), { [key]: false }, roles)).toBe(false);
+    });
+    it('is true for a pending grant', () => {
+      expect(officerHeldAfterSave(matrixOf({ transportation_control_officer: false }), { [key]: true }, roles)).toBe(true);
+    });
+    it('is false without officer cells', () => {
+      expect(officerHeldAfterSave(matrixOf({ approver: true }), {}, roles)).toBe(false);
+    });
   });
 
-  const required = departmentRequiredRoles(undefined);
-
-  it('is needed while the person holds the role, whether it is their current value or the pending edit', () => {
-    const held = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: true, approver: false })] };
-    expect(needsDepartment(held, {}, required)).toBe(true);
-    expect(needsDepartment(held, { [cellKey('transportation_control_officer', 8)]: false }, required)).toBe(false);
-
-    const free = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: false, approver: true })] };
-    expect(needsDepartment(free, {}, required)).toBe(false);
-    expect(needsDepartment(free, { [cellKey('transportation_control_officer', 8)]: true }, required)).toBe(true);
+  it('blocks a new grant without a department', () => {
+    expect(officerDepartmentBlock({ departmentId: null, departments: [] })).toBe(OFFICER_NEEDS_DEPARTMENT);
+    expect(officerDepartmentBlock({ departmentId: undefined, departments: [{ id: 1, is_shared: true }] })).toBe(OFFICER_NEEDS_DEPARTMENT);
   });
 
-  it('is not needed for any other role', () => {
-    const matrix = { roles: ['approver', 'vice_approver'], rows: [officerRow({ approver: true, vice_approver: true })] };
-    expect(needsDepartment(matrix, {}, required)).toBe(false);
+  it('blocks a new grant in a department known not to be shared', () => {
+    expect(officerDepartmentBlock({ departmentId: 2, departments: [{ id: 2, is_shared: false }] })).toBe(OFFICER_NEEDS_SHARED);
+  });
+
+  it('allows a shared department, and one whose sharing is unknown (the backend decides)', () => {
+    expect(officerDepartmentBlock({ departmentId: 1, departments: [{ id: 1, is_shared: true }] })).toBeNull();
+    expect(officerDepartmentBlock({ departmentId: 3, departments: [{ id: 3 }] })).toBeNull();
+    expect(officerDepartmentBlock({ departmentId: 9, departments: [] })).toBeNull();
   });
 
   it('names the רמ"ד תו"ב holders of a people row by their grants', () => {

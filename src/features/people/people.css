@@ -132,3 +132,28 @@
 @media (prefers-reduced-motion: reduce) {
   .ppl-roles > .ppl-chip-in-b { animation-name: fade; }
 }
+
+/* fixed table layout: column widths come from the <colgroup> (peopleColWidths), never from the cells' content, so
+   saving many roles for one user grows only that row's height (SmoothSize) instead of re-sharing every column */
+table.t.ppl-table { table-layout: fixed; }
+table.t.ppl-table td, table.t.ppl-table th { overflow-wrap: anywhere; }
+
+/* row height glide (RoleChips → useSmoothHeight): while the chip box is held at a height other than its content's,
+   the chip lines stay packed at the top instead of being stretched apart (flex-wrap's default align-content) */
+.ppl-roles { align-content: flex-start; }
+
+/* roles cell while a save's new roles load (RoleChips + usePendingHold): the old chips stay in place (same height),
+   dimmed, under a spinner centred on the cell's box; spinner fades in/out 150ms ease-out (SPIN_FADE_MS) */
+.ppl-roles { position: relative; }
+.ppl-roles > .ppl-chip, .ppl-roles > .muted { transition: opacity 150ms var(--ease-out); }
+.ppl-roles[aria-busy="true"] > .ppl-chip, .ppl-roles[aria-busy="true"] > .muted { opacity: .35; }
+.ppl-roles > .ppl-roles-spin { position: absolute; inset: 0; animation: fade 150ms var(--ease-out) both; pointer-events: none; }
+.ppl-roles > .ppl-roles-spin.closing { animation: ppl-spin-out 150ms var(--ease-out) forwards; }
+@keyframes ppl-spin-out { to { opacity: 0; } }
+
+/* fixes: a revealing row's chips take no opacity transition (the reveal's own fade alone, no double fade); reduced
+   motion: the spinner appears and goes at once */
+.ppl-roles[data-revealing] > .ppl-chip { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ppl-roles > .ppl-roles-spin, .ppl-roles > .ppl-roles-spin.closing { animation: none; }
+}

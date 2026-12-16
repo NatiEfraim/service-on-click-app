@@ -27,3 +27,14 @@ component instead of raw markup, CSS or logic written in place.
 Say which existing components were reused, which new ones were made, and any repeated code that was left in place
 on purpose (and why). If an existing piece of duplicated code was noticed along the way, mention it as a possible
 follow-up instead of refactoring it unasked.
+
+## Prompt efficiency
+
+- Write short, precise, actionable prompts. Use the fewest tokens that still convey the objective.
+- Skip introductions, explanations and background that don't change the work.
+- Don't repeat what CLAUDE.md or the available context already says.
+- Include only relevant requirements, constraints and acceptance criteria.
+- For subagents, pass only task-specific context. Reference existing files and functions by path/name instead of pasting their contents.
+- No redundant examples, heavy formatting or filler.
+- Ask only when missing information blocks progress.
+- Brevity never overrides accuracy or essential requirements. Before sending, remove anything that doesn't help complete the task.

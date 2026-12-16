@@ -124,3 +124,10 @@ export async function loadAllPages(
   }
   return all;
 }
+
+// fixed widths for the people table's columns (by id), so a row whose role chips change never makes the browser
+// re-share the widths of every column (table-layout: auto) and shift the whole table; roles take what is left
+const PEOPLE_COL_WIDTHS = { user: '26%', affiliation: '20%', department: '18%', actions: '190px' };
+export function peopleColWidths(columnIds) {
+  return columnIds.map((id) => PEOPLE_COL_WIDTHS[id]);
+}

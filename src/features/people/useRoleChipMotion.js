@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { clearSaved, isFreshlySaved } from './recentlySaved';
+import { clearSaved, isFreshlySaved, resolvePending } from './recentlySaved';
 import { changedRows, withLeaving } from './roleChipDiff';
+import { RESIZE_MS } from '@/lib/motion';
+import { liveWindowMs } from './usePendingHold';
 
 // keep in step with .ppl-chip-out and .ppl-row-updated in people.css
 export const CHIP_OUT_MS = 180;
@@ -24,10 +26,14 @@ export function useRoleChipMotion(rows, chipsOf) {
   const { batch } = state;
   useEffect(() => {
     if (!batch) return;
-    for (const [uuid, entry] of state.live) if (entry.batch === batch) clearSaved(uuid);
+    for (const [uuid, entry] of state.live) if (entry.batch === batch) {
+      clearSaved(uuid);
+      resolvePending(uuid);
+    }
     const drop = (keep) => setState((current) => ({ ...current, live: new Map([...current.live].flatMap(([uuid, entry]) => (entry.batch > batch ? [[uuid, entry]] : keep(entry) ? [[uuid, keep(entry)]] : []))) }));
     const out = setTimeout(() => drop((entry) => ({ ...entry, removed: [] })), CHIP_OUT_MS);
-    const wash = setTimeout(() => drop(() => null), ROW_WASH_MS);
+    // the row stays live until the wash, the spinner hold + fade-out, the glide and the reveal are all over
+    const wash = setTimeout(() => drop(() => null), Math.max(ROW_WASH_MS, liveWindowMs(RESIZE_MS)));
     return () => {
       clearTimeout(out);
       clearTimeout(wash);
@@ -43,6 +49,8 @@ export function useRoleChipMotion(rows, chipsOf) {
     },
     // true while the row is animating a change; RoleChips glides chips only then
     live: (row) => state.live.has(row.uuid),
+    // the save batch that changed the row while it is live, else null: RoleChips glides the row height once per batch
+    glideKey: (row) => state.live.get(row.uuid)?.batch ?? null,
     // alternates per batch so a second save inside the wash restarts it
     washClass: (row) => {
       const entry = state.live.get(row.uuid);

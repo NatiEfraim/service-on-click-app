@@ -152,7 +152,17 @@ export function UsersScreen() {
         />
       ) : null}
       {detailsFor ? <UserDetailsDialog key={detailsFor.uuid} target={detailsFor} onClose={() => setDetailsFor(null)} /> : null}
-      {permissionsFor ? <PermissionsDialog key={permissionsFor.uuid} target={permissionsFor} onClose={() => setPermissionsFor(null)} /> : null}
+      {permissionsFor ? (
+        <PermissionsDialog
+          key={permissionsFor.uuid}
+          target={permissionsFor}
+          onClose={() => setPermissionsFor(null)}
+          onOpenDetails={() => {
+            setPermissionsFor(null);
+            setDetailsFor(permissionsFor);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

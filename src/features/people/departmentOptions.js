@@ -44,11 +44,3 @@ export function departmentProblem({ chosen, departments, options, knowsShared, o
   }
   return null;
 }
-
-export const OFFICER_DEPARTMENT_WARNING = 'למשתמשים עם הרשאות רמ"ד תו"ב חובה לבחור מחלקה משותפת.';
-
-/**
- * Whether the permissions dialog shows (and validates) the department picker: only while a control-officer grant is
- * selected, or when a unit change forces a new department.
- */
-export const departmentAreaShown = ({ officer, unitChanged = false }) => Boolean(officer || unitChanged);

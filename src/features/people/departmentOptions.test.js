@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { catalogDepartmentsOf, departmentAreaShown, departmentChoices, departmentProblem, holdsControlOfficerPermission } from './departmentOptions';
+import { catalogDepartmentsOf, departmentChoices, departmentProblem, holdsControlOfficerPermission } from './departmentOptions';
 import { DEPARTMENT_MUST_BE_SHARED, DEPARTMENT_REQUIRED } from './permissions';
 import { DetailsSaveFailure, saveUserDetails } from './userDetails';
 
@@ -87,17 +87,5 @@ describe('saveUserDetails', () => {
     expect(error.failed).toBe('department');
     expect(error.saved).toEqual(['details']);
     expect(error.cause).toBe(boom);
-  });
-});
-
-describe('departmentAreaShown', () => {
-  it('is hidden without an officer grant or unit change', () => {
-    expect(departmentAreaShown({ officer: false })).toBe(false);
-  });
-  it('shows for an officer grant', () => {
-    expect(departmentAreaShown({ officer: true })).toBe(true);
-  });
-  it('shows when the unit changes', () => {
-    expect(departmentAreaShown({ officer: false, unitChanged: true })).toBe(true);
   });
 });

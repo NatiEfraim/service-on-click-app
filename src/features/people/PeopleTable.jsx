@@ -3,7 +3,6 @@
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chips";
 import { DataTable } from "@/components/ui/DataTable";
-import { SmoothSize } from "@/components/ui/SmoothSize";
 import { initials } from "@/lib/format";
 import { SHOW_DEPARTMENTS } from "@/lib/labels";
 import {
@@ -12,6 +11,7 @@ import {
   mobileReachGap,
 } from "@/lib/mobileSync";
 import { useSession } from "@/providers/SessionProvider";
+import { peopleColWidths } from "./people";
 import { grantChip, holdsControlOfficer } from "./permissions";
 import { RoleChips } from "./RoleChips";
 import { useRoleChipMotion } from "./useRoleChipMotion";
@@ -137,9 +137,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
       cell: (row) => {
         const chips = motion.chipsFor(row);
         return (
-          <SmoothSize>
-            <RoleChips chips={chips} live={motion.live(row)} />
-          </SmoothSize>
+          <RoleChips uuid={row.uuid} chips={chips} live={motion.live(row)} glide={motion.glideKey(row)} />
         );
       },
     },
@@ -178,6 +176,8 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
     <DataTable
       {...tableProps}
       columns={columns}
+      tableClassName="ppl-table"
+      colWidths={peopleColWidths(columns.map((column) => column.id))}
       rows={rows}
       rowKey={(row) => row.uuid}
       rowProps={(row) => ({
