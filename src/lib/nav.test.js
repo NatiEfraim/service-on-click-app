@@ -49,7 +49,7 @@ describe('buildNav', () => {
     const me = makeMe({ is_super_admin: true, caps: ['audit.view', 'sync.view', 'sync.operate', 'config.global', 'users.manage', 'dashboard.view', 'reports.view', 'targets.manage'] });
     expect(labels(me)).toEqual(['start', 'home', 'requests', 'reports', 'manage', 'audit', 'sync']);
     const manage = buildNav(me).find((entry) => entry.id === 'manage');
-    expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['domains', 'users', 'org', 'ranks', 'hatch']);
+    expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['domains', 'users', 'org', 'ranks', 'hatch', 'vatican-sync']);
   });
 
   it('gives an admin the list and users management, but not the service domains, history or sync', () => {
@@ -57,10 +57,16 @@ describe('buildNav', () => {
     expect(labels(me)).toEqual(['start', 'home', 'requests', 'reports', 'users']);
   });
 
+  it('keeps the Vatican sync screen for the super admin, even from an admin with global config', () => {
+    const me = makeMe({ is_admin: true, caps: ['users.manage', 'config.global'] });
+    const ids = buildNav(me).flatMap((entry) => (entry.kind === 'group' ? entry.items.map((item) => item.id) : [entry.id]));
+    expect(ids).not.toContain('vatican-sync');
+  });
+
   it('gives the service domains to the super admin only', () => {
     const me = makeMe({ is_super_admin: true, caps: ['users.manage'] });
     const manage = buildNav(me).find((entry) => entry.id === 'manage');
-    expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['domains', 'users', 'hatch']);
+    expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['domains', 'users', 'hatch', 'vatican-sync']);
   });
 
   it('gives an approver the queue because they act on bookings, and their domains as a link of its own', () => {

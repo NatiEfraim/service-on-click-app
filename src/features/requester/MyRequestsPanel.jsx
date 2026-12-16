@@ -31,8 +31,8 @@ import { domainIconSrc } from '@/lib/labels';
 import { CategoryArtwork, playCategoryArtwork } from '@/components/booking/CategoryArtwork';
 import { Reveal } from '@/components/ui/Reveal';
 import { useToggleSet } from '@/lib/useToggleSet';
+import { useToast } from '@/providers/UiProvider';
 import { BUCKETS, dayOf, inBucket, isOpen, matches, SORTS, statusNameOf } from './myRequestsList';
-import { SentNotice } from './SentNotice';
 
 const MARK_ALL_EXIT_MS = 220;
 
@@ -58,10 +58,16 @@ function HomeScrollBody({ children }) {
 
 export function MyRequestsPanel({ full = false, extraCategories = null, category, onCategory, bucket: rawBucket = null, onBucket = () => {}, sent = null, onSentSeen = () => {}, onAll, openId = null, onOpened = () => {} }) {
   const bucket = BUCKETS.some((option) => option.id === rawBucket) ? rawBucket : null;
-  const [closingSent, setClosingSent] = useState(null);
-  const noticeSerial = sent ?? closingSent;
+  const toast = useToast();
+  const shownSent = useRef(null);
   const categories = useCatalog();
   const requests = useMyRequests({ openOnly: !full });
+  useEffect(() => {
+    if (!full || sent == null || String(sent) === shownSent.current) return;
+    shownSent.current = String(sent);
+    toast(`הקריאה נשלחה בהצלחה. מספר הקריאה: ${sent}`, 'ok');
+    onSentSeen(sent);
+  }, [full, onSentSeen, sent, toast]);
   const Body = full ? Fragment : HomeScrollBody;
   const ListBox = full ? Fragment : HomeGlide;
   const Swap = full ? Fragment : SwapBox;
@@ -194,7 +200,7 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   const [sort, setSort] = useState('new');
   const sortBy = SORTS.find((option) => option.value === sort) ?? SORTS[0];
   const sorted = full ? [...filtered].sort(sortBy.compare) : allRows.slice(0, PANEL_ROWS);
-  const sentIndex = full && noticeSerial != null ? sorted.findIndex((row) => String(row.serial) === String(noticeSerial)) : -1;
+  const sentIndex = full && sent != null ? sorted.findIndex((row) => String(row.serial) === String(sent)) : -1;
   const rows = sentIndex > 0 ? [sorted[sentIndex], ...sorted.slice(0, sentIndex), ...sorted.slice(sentIndex + 1)] : sorted;
 
   return (
@@ -256,18 +262,6 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
         })}
       </div>
       )}
-      {full && noticeSerial ? (
-        <SentNotice
-          key={noticeSerial}
-          sent={noticeSerial}
-          closing={noticeSerial === closingSent}
-          onDismiss={() => {
-            setClosingSent(noticeSerial);
-            onSentSeen(noticeSerial);
-          }}
-          onClosed={() => setClosingSent(null)}
-        />
-      ) : null}
       {full ? (
         <>
         <div className="toolbar rq-toolbar">

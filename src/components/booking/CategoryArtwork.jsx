@@ -233,10 +233,10 @@ function playArtwork(artwork) {
   if (coin) {
     const TURN = 1500;
     animate(coin, [
-      { transform: 'scaleX(1)', easing: 'ease-in' },
+      { transform: 'scaleX(1)', easing: 'ease-out' },
       { transform: 'scaleX(0)', offset: 0.18, easing: 'ease-out' },
       { transform: 'scaleX(1)', offset: 0.36 },
-      { transform: 'scaleX(1)', offset: 0.72, easing: 'ease-in' },
+      { transform: 'scaleX(1)', offset: 0.72, easing: 'ease-out' },
       { transform: 'scaleX(0)', offset: 0.86, easing: 'ease-out' },
       { transform: 'scaleX(1)' },
     ], { duration: TURN });

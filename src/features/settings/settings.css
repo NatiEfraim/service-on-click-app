@@ -77,7 +77,7 @@
 .st-days { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; align-items: center; }
 .st-day { display: inline-flex; align-items: center; gap: 4px; padding-inline-end: 4px; }
 .st-day, .st-days-empty { animation: st-day-in 180ms var(--ease-out) both; }
-.st-day[data-closing] { animation: st-day-out 160ms var(--ease-in) both; pointer-events: none; }
+.st-day[data-closing] { animation: st-day-out 160ms var(--ease-out) both; pointer-events: none; }
 @keyframes st-day-in { from { opacity: 0; } }
 @keyframes st-day-out { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
@@ -168,7 +168,7 @@
 
 /* switching fields in the options tab: the old panel fades out, the new one fades in */
 .st-opt-fade { animation: st-opt-in 180ms cubic-bezier(0.2, 0, 0, 1); }
-.st-opt-fade.out { opacity: 0; transition: opacity 140ms ease-in; animation: none; }
+.st-opt-fade.out { opacity: 0; transition: opacity 140ms var(--ease-out); animation: none; }
 @keyframes st-opt-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .st-opt-fade, .st-opt-fade.out { animation: none; transition: none; } }
 

@@ -60,7 +60,7 @@ export function setIncidentAlarm(svg, alarm, animated) {
     show();
     return;
   }
-  const close = coin.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 170, easing: 'ease-in' });
+  const close = coin.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 170, easing: 'ease-out' });
   close.onfinish = () => {
     show();
     coin.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 220, easing: 'ease-out' });

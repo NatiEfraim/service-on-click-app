@@ -13,7 +13,6 @@ import { TimePicker } from '@/components/ui/TimePicker';
 import { requesterApi } from '@/lib/api/endpoints';
 import { DocumentModal, useDocumentPopup } from '@/components/ui/DocumentModal';
 import { useFitToWindow } from '@/lib/useFitToWindow';
-import { prefersReducedMotion } from '@/lib/motion';
 import { ChoiceField } from './ChoiceField';
 import { MultiChoiceField } from './MultiChoiceField';
 import { RankSelect } from './RankSelect';
@@ -24,7 +23,7 @@ import { TypePicture } from '@/components/booking/TypePicture';
 import { fieldError, flatten, spanOf } from './requestFormFields';
 import { FadeIn } from '@/components/ui/FadeIn';
 import { SmoothSize } from '@/components/ui/SmoothSize';
-import { RequestSummary } from './RequestSummary';
+import { RequestSummary, TicketTear } from './RequestSummary';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
 
@@ -51,7 +50,6 @@ export function RequestForm({ found, onHome, onDone }) {
   const [values, setValues] = useState({});
   // "summary before send": a valid form first shows a read-only review; sending happens from there
   const [reviewing, setReviewing] = useState(false);
-  const focusTarget = useRef(null);
   const reviewSince = useRef(0);
   const [repeated, setRepeated] = useState(null);
   if (repeatFrom && repeated === null && form.data && form.isFetchedAfterMount && !form.isFetching && !form.isError) {
@@ -231,23 +229,6 @@ export function RequestForm({ found, onHome, onDone }) {
     submitting.current = true;
     send.mutate();
   };
-  const editAt = (focusId) => {
-    if (send.isPending) return;
-    focusTarget.current = focusId;
-    setReviewing(false);
-  };
-  // back from the summary: focus the section's first field (or the first focusable thing inside its wrapper)
-  useEffect(() => {
-    if (reviewing) return;
-    const target = focusTarget.current;
-    focusTarget.current = null;
-    if (!target) return;
-    const el = document.getElementById(target);
-    const wrapper = el?.closest('.field') ?? document.querySelector(`[data-focus-id="${target}"]`);
-    const focusable = el && !el.disabled && el.tabIndex >= 0 ? el : wrapper?.querySelector('input:not([disabled]):not([hidden]), button:not([disabled]), textarea:not([disabled]), [tabindex="0"]');
-    (wrapper ?? el)?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-    focusable?.focus({ preventScroll: true });
-  }, [reviewing]);
   // Escape in the summary goes back to editing (unless a dialog above it took the key)
   useEffect(() => {
     if (!reviewing) return undefined;
@@ -283,13 +264,15 @@ export function RequestForm({ found, onHome, onDone }) {
       {head}
       <Notice show={repeated === true}>נפתחה קריאה חדשה מפרטי הקריאה הקודמת. יש לבדוק את הפרטים ולמלא מחדש תאריכים, בחירות וקבצים לפני השליחה.</Notice>
       <section ref={card} className="card fit-card rq-form-card">
-        <div className="rq-form-head">
-          <span className="ic"><TypePicture typeId={type.id} src={type.img} /></span>
-          <div>
-            <h1>{type.name}</h1>
-            {type.description ? <p className="muted">{type.description}</p> : null}
+        {reviewing ? null : (
+          <div className="rq-form-head">
+            <span className="ic"><TypePicture typeId={type.id} src={type.img} /></span>
+            <div>
+              <h1>{type.name}</h1>
+              {type.description ? <p className="muted">{type.description}</p> : null}
+            </div>
           </div>
-        </div>
+        )}
         {form.isPending ? (
           <div className="card-body"><Loading rows={6} /></div>
         ) : form.isError ? (
@@ -311,7 +294,6 @@ export function RequestForm({ found, onHome, onDone }) {
                 allowsFiles={allowsFiles}
                 locked={locked}
                 busy={send.isPending}
-                onEdit={editAt}
               />
             ) : (
             <div className="rq-fields" data-flash={attempts % 2} style={{ '--rq-cols': columns }}>
@@ -483,11 +465,12 @@ export function RequestForm({ found, onHome, onDone }) {
             </SmoothSize>
             </div>
             <FormError>{send.isError && !reviewing ? send.error?.message ?? 'שליחת הקריאה נכשלה.' : ''}</FormError>
-            <div className="rq-actions">
+            {reviewing ? <TicketTear /> : null}
+            <div className={reviewing ? 'rq-actions rq-tk-actions' : 'rq-actions'}>
               {reviewing ? (
                 <>
                   <Button key="send" type="submit" className="rq-send" icon="check" loading={send.isPending}>שלח בקשה</Button>
-                  <Button key="back" variant="ghost" icon="right" onClick={() => editAt(null)} disabled={send.isPending}>חזרה לעריכה</Button>
+                  <Button key="back" variant="ghost" icon="right" onClick={() => setReviewing(false)} disabled={send.isPending}>עריכה</Button>
                   <span className="grow" />
                   <span className="small muted">יש לעבור על הפרטים לפני השליחה</span>
                 </>

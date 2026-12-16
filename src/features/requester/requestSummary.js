@@ -25,12 +25,15 @@ export function displayValue(field, raw, typed) {
 
 const isRequesterField = (field) => Boolean(field.autofillKey) || field.lookupSource === 'person';
 
+// the urgency field (an org-sourced select, named like "urgency" / "דחיפות") is shown as a red pill in the review
+const isUrgentField = (field) => field.kind === 'select' && /דחיפ|urgen/i.test(`${field.fieldName ?? ''} ${field.label ?? ''}`);
+
 /**
- * The read-only summary shown before sending: sections of { key, title, focusId, rows }, each row { id, label, value, locked }.
+ * The read-only summary shown before sending: sections of { key, title, focusId, rows }, each row { id, label, value, locked, urgent }.
  * Empty fields are left out, and so is a section with nothing in it.
  */
 export function buildSummary({ fields, values = {}, typed = {}, files = [], allowsFiles = true, locked = new Set() }) {
-  const rowOf = (field) => ({ id: field.id, label: field.label, value: displayValue(field, values[field.id], typed[field.id]), locked: locked.has(field.id) });
+  const rowOf = (field) => ({ id: field.id, label: field.label, value: displayValue(field, values[field.id], typed[field.id]), locked: locked.has(field.id), urgent: isUrgentField(field) });
   const section = (key, title, list) => ({ key, title, focusId: list[0] ? `rq-${list[0].id}` : null, rows: list.map(rowOf).filter((row) => row.value !== '') });
   const sections = [
     section('requester', 'פרטי המבקש', fields.filter(isRequesterField)),

@@ -122,7 +122,10 @@ function toField(raw, webOnly) {
   const { kind, inputType, ltr } = fieldKind(raw.field_type?.name);
   const rules = fieldRules(raw.validations);
   const declaration = raw.field_type?.name === 'checkbox' && !(raw.options ?? []).length;
-  const orgChoice = raw.options_source != null;
+  // Department values are always selected from the unit's configured list.
+  // Some older form definitions omit options_source, so identify the field by
+  // its stable field name as well.
+  const orgChoice = raw.options_source != null || raw.field_name === 'department';
   const plainMulti = kind === 'multi' && !webOnly;
   return {
     id: raw.id,

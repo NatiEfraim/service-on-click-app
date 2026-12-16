@@ -311,7 +311,7 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 
 /* chart hover card (ChartTooltip): the app's card, small, following the cursor */
 .chart-tip { position: fixed; z-index: 80; pointer-events: none; display: grid; gap: 2px; min-width: 150px; max-width: 280px; padding: 10px 13px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow-lg); animation: chart-tip-in var(--dur-fast) var(--ease-out); }
-.chart-tip[data-closing] { animation: chart-tip-out var(--dur-fast) var(--ease-in) forwards; }
+.chart-tip[data-closing] { animation: chart-tip-out var(--dur-fast) var(--ease-out) forwards; }
 .chart-tip-head { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); }
 .chart-tip-head i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .chart-tip-value { font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -361,7 +361,7 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 
 /* stepping between bookings in the drawer: the old one fades out (and can no longer be clicked), the new one fades in */
 .drawer-swap { display: grid; gap: 16px; align-content: start; animation: drawer-swap-in 140ms var(--ease-out); }
-.drawer-swap.out { opacity: 0; pointer-events: none; transition: opacity 90ms ease-in; animation: none; }
+.drawer-swap.out { opacity: 0; pointer-events: none; transition: opacity 90ms var(--ease-out); animation: none; }
 @keyframes drawer-swap-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .drawer-swap { animation-duration: 100ms; } .drawer-swap.out { transition-duration: 60ms; } }
 
@@ -437,7 +437,7 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 
 /* ---------- the ICT request types' pictures (components/booking/TypeIcon): still at rest; hovering the button that
    holds them plays a short sequence, leaving reverses it (transitions, so a quick in-and-out never jumps) ---------- */
-:root { --ti-spring: cubic-bezier(.34, 1.56, .64, 1); }
+:root { --ti-spring: var(--ease-spring); }
 .ti { display: block; flex: none; overflow: visible; }
 .dom .ti { width: 74%; height: 74%; }
 .ti-sw-arrow { transition: transform 360ms var(--ti-spring); }
@@ -446,8 +446,8 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 .ti-pr-led { transition: fill 200ms ease 120ms; }
 .ti-em-mail { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 320ms var(--ti-spring); }
 /* the envelope opens: the closed flap folds up out of sight, then the open flap unfolds above and the letter rises */
-.ti-em-flap { transform-box: view-box; transform-origin: 13.5px 9.5px; transition: transform 160ms ease-in 160ms; }
-.ti-em-flap-open { transform-box: view-box; transform-origin: 13.5px 9.5px; transform: scaleY(0); transition: transform 160ms ease-in; }
+.ti-em-flap { transform-box: view-box; transform-origin: 13.5px 9.5px; transition: transform 160ms var(--ease-out) 160ms; }
+.ti-em-flap-open { transform-box: view-box; transform-origin: 13.5px 9.5px; transform: scaleY(0); transition: transform 160ms var(--ease-out); }
 .ti-em-letter { transition: transform 300ms var(--ease-out); }
 .ti-em-badge { transform-box: fill-box; transform-origin: 50% 50%; transition: transform 380ms var(--ti-spring); }
 .ti-rn-line { stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 420ms var(--ease-out) 60ms; }
@@ -461,7 +461,7 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-pr-paper { transform: none; }
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-pr-led { fill: #2FA85A; }
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-mail { transform: rotate(-4deg); }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-flap { transform: scaleY(0); transition: transform 160ms ease-in; }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-flap { transform: scaleY(0); transition: transform 160ms var(--ease-out); }
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-flap-open { transform: none; transition: transform 200ms var(--ease-out) 150ms; }
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-letter { transform: translateY(-6px); transition: transform 320ms var(--ti-spring) 280ms; }
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-badge { transform: scale(1.18); }
@@ -488,7 +488,7 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
   position: absolute; top: -6px; inset-inline-start: -6px; z-index: 1; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
   display: grid; place-items: center; border-radius: 999px; background: #D93636; color: #fff; font-size: 11px; font-weight: 700; line-height: 1;
   box-shadow: 0 0 0 2px var(--surface); pointer-events: none; font-variant-numeric: tabular-nums;
-  transition: opacity var(--dur-base) var(--ease-out), transform 260ms cubic-bezier(.34, 1.56, .64, 1);
+  transition: opacity var(--dur-base) var(--ease-out), transform 260ms var(--ease-spring);
 }
 @starting-style { .count-badge { opacity: 0; transform: scale(.6); } }
 @media (prefers-reduced-motion: reduce) { .count-badge { transition: opacity var(--dur-base) ease; } @starting-style { .count-badge { transform: none; } } }
@@ -738,7 +738,7 @@ kbd {
 
 /* keyed content swap (ui/useSwapOut): the old content fades out in SWAP_OUT_MS (140ms), the new one mounts and fades in */
 .swap-fade { animation: swap-fade-in 200ms var(--ease-out); transition: opacity 140ms var(--ease-out); }
-.swap-fade.out { opacity: 0; pointer-events: none; transition: opacity 140ms ease-in; animation: none; }
+.swap-fade.out { opacity: 0; pointer-events: none; transition: opacity 140ms var(--ease-out); animation: none; }
 @keyframes swap-fade-in { from { opacity: 0; translate: 0 4px; } }
 @media (prefers-reduced-motion: reduce) { .swap-fade { animation-name: fade-only-in; animation-duration: 120ms; } .swap-fade.out { transition: none; } }
 @keyframes fade-only-in { from { opacity: 0; } }

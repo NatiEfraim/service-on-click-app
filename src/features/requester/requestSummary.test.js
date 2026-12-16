@@ -39,6 +39,12 @@ describe('buildSummary', () => {
     expect(sections[1].focusId).toBe('rq-3');
     expect(sections[2].rows[0].value).toBe('a.pdf');
   });
+  it('flags the urgency field so the review shows it as a pill', () => {
+    const urgency = { ...base, id: 5, kind: 'select', fieldName: 'urgency', label: 'רמת דחיפות', options: [opt(1, 'גבוהה')] };
+    const unit = { ...base, id: 6, kind: 'select', fieldName: 'unit', label: 'יחידה', options: [opt(2, 'מדור')] };
+    const sections = buildSummary({ fields: [...fields, urgency, unit], values: { 4: 'בדיקה', 5: '1', 6: '2' } });
+    expect(sections[0].rows.map((row) => [row.label, row.urgent])).toEqual([['סיבה', false], ['רמת דחיפות', true], ['יחידה', false]]);
+  });
   it('leaves out empty sections and files when not allowed', () => {
     const sections = buildSummary({ fields: [fields[2]], values: { 3: 'x' }, files: [{ name: 'a.pdf' }], allowsFiles: false });
     expect(sections.map((section) => section.key)).toEqual(['request']);

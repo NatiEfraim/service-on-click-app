@@ -156,7 +156,15 @@ export const orgApi = {
   syncUnitBookingTypes: (unitId, ids) => send('put', `${SUPER}/org/units/${unitId}/booking-types`, { booking_type_ids: ids }),
   departmentBookingTypes: (id, signal) => getData(`${SUPER}/org/departments/${id}/booking-types`, undefined, signal),
   syncDepartmentBookingTypes: (id, ids) => send('put', `${SUPER}/org/departments/${id}/booking-types`, { booking_type_ids: ids }),
+  /** The nightly Vatican syncs, run now (super admin). A run can take minutes, so the timeout is long. */
+  vaticanSync: {
+    units: () => send('post', `${SUPER}/vatican/sync-units`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
+    ranks: () => send('post', `${SUPER}/vatican/sync-ranks`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
+    users: (unitId) => send('post', `${SUPER}/vatican/sync-users`, unitId ? { unit_id: unitId } : {}, { timeout: VATICAN_SYNC_TIMEOUT }),
+  },
 };
+
+const VATICAN_SYNC_TIMEOUT = 600_000;
 
 export const auditApi = {
   list: (params, signal) => getPage(`${SUPER}/audit`, params, signal),
