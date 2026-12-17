@@ -2,6 +2,7 @@
 
 /* ---------- the list */
 .ppl-user { display: flex; gap: 10px; align-items: center; justify-content: center; min-width: 0; }
+.ppl-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; }
 .ppl-user b { display: block; overflow-wrap: anywhere; }
 .ppl-user b.nameless { color: var(--mute); font-weight: 600; }
 .ppl-ids { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; font-size: 13px; color: var(--mute); }

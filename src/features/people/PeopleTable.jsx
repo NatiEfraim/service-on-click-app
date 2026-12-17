@@ -20,6 +20,7 @@ const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשו
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
 const NO_DEPARTMENT = "טרם שוייך למחלקה";
 const NO_UNIT = "ללא שיוך ליחידה";
+const WAITING_TO_SEND = "ממתין לשליחה";
 
 // the role chips of one row, in the order they show; one chip per role, keyed by role only, so a grant whose
 // domains change updates in place (its label re-enters) instead of a leaving chip and a new one sitting side by side
@@ -50,17 +51,18 @@ function roleChipsOf(row, typeName) {
 }
 
 function PersonDepartment({ department, officer }) {
-  const name = department ? (department.name ?? "מחלקה") : null;
-  if (!officer)
-    return <span className="small muted">{name ?? NO_DEPARTMENT}</span>;
-  return name ? (
-    <Chip tone="acc" title={OFFICER_TIP}>
-      {name}
-    </Chip>
-  ) : (
+  if (department)
+    return (
+      <Chip tone="acc" title={officer ? OFFICER_TIP : undefined}>
+        {department.name ?? "מחלקה"}
+      </Chip>
+    );
+  return officer ? (
     <Chip tone="warn" title={OFFICER_MISSING}>
       {NO_DEPARTMENT}
     </Chip>
+  ) : (
+    <span className="small muted">{NO_DEPARTMENT}</span>
   );
 }
 
@@ -85,9 +87,14 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
             {initials(row.name) || "?"}
           </span>
           <div>
-            <b className={row.name ? undefined : "nameless"}>
-              {row.name ?? "ללא שם"}
-            </b>
+            <div className="ppl-name">
+              <b className={row.name ? undefined : "nameless"}>
+                {row.name ?? "ללא שם"}
+              </b>
+              {row.waitingToSend ? (
+                <Chip tone="info">{WAITING_TO_SEND}</Chip>
+              ) : null}
+            </div>
             <div className="ppl-ids">
               {row.personalNumber ? (
                 <span>

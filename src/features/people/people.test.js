@@ -45,6 +45,12 @@ describe('personFromUser', () => {
     expect(personFromUser(user({ department_id: 5, department_name: null })).department).toEqual({ id: 5, name: null });
   });
 
+  it('waits to be sent only when the API says the person was not exported yet', () => {
+    expect(personFromUser(user({ is_exported_role: false })).waitingToSend).toBe(true);
+    expect(personFromUser(user({ is_exported_role: true })).waitingToSend).toBe(false);
+    expect(personFromUser(user()).waitingToSend).toBe(false);
+  });
+
   it('marks the super admin and copes with a person known by ID number only', () => {
     const person = personFromUser(user({ name: null, personal_number: null, roles: [{ id: 1, name: 'super_admin', display_name: 'מנהל מערכת' }] }));
     expect(person.isSuperAdmin).toBe(true);
@@ -89,6 +95,14 @@ describe('mergeRoleHolders', () => {
     const rows = mergeRoleHolders([{ ...approver('2', 'דניאל', [['approver', 1]]), phone: '0531234567' }], [admin('1', 'נתנאל')]);
     expect(rows.find((row) => row.uuid === '2')?.phone).toBe('0531234567');
     expect(rows.find((row) => row.uuid === '1')?.phone).toBeUndefined();
+  });
+
+  it('carries the waiting mark of both lists, also for a person who is on both', () => {
+    const rows = mergeRoleHolders(
+      [{ ...approver('2', 'דניאל', [['approver', 1]]), is_exported_role: false }, { ...approver('3', 'אורי', [['vice_approver', 2]]), is_exported_role: true }, { ...approver('4', 'טל', [['approver', 1]]), is_exported_role: false }],
+      [{ ...admin('1', 'נתנאל'), is_exported_role: false }, { ...admin('4', 'טל'), is_exported_role: false }, admin('5', 'רון')],
+    );
+    expect(Object.fromEntries(rows.map((row) => [row.uuid, row.waitingToSend]))).toEqual({ 1: true, 2: true, 3: false, 4: true, 5: false });
   });
 
   it('keeps the department of a get-approvers row (the list carries it; the commanders list does not)', () => {

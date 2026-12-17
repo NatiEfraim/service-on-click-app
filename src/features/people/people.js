@@ -5,6 +5,7 @@ import { INFOSEC_TYPES, isTopicType } from '@/lib/topicTypes';
 export const PAGE_SIZE = 20;
 
 const departmentOf = (row) => (row.department_id == null ? null : { id: row.department_id, name: row.department_name ?? null });
+const waitsToBeSent = (row) => row.is_exported_role === false;
 
 export function personFromUser(user) {
   return {
@@ -15,6 +16,7 @@ export function personFromUser(user) {
     phone: user.phone,
     affiliation: { unitName: user.unit_name },
     department: departmentOf(user),
+    waitingToSend: waitsToBeSent(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
     grants: grantsFromPermissionNames(user.permissions.map((permission) => permission.name)),
   };
@@ -41,6 +43,7 @@ const holderRow = (row, grants, phone) => ({
   phone,
   affiliation: row.unit_name == null ? null : { unitName: row.unit_name },
   department: departmentOf(row),
+  waitingToSend: waitsToBeSent(row),
   isSuperAdmin: false,
   grants,
 });
