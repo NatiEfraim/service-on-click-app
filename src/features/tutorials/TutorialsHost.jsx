@@ -160,7 +160,7 @@ export function TutorialsHost({ me, dataOptions = () => ({}) }) {
         dropTutorialUndoables();
         await closeOverlays();
         await leaveDemo(client, world.current?.real); // real mode first, so the page returned to reads real data
-        if (goBack && !sameRoute(here(), run.returnTo)) router.replace(run.returnTo, { scroll: false });
+        if (!sameRoute(here(), run.returnTo)) router.replace(run.returnTo, { scroll: false });
       } else await new Promise((resolve) => setTimeout(resolve, 180));
       setRun(null);
       world.current = null;

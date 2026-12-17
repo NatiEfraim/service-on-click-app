@@ -12,8 +12,9 @@ let adapter = null;
 
 /*
  * Read-only configuration a tutorial screen shows as it really is (a domain's settings, targets, select options, units,
- * ranks). A tutorial never asks the server for it: the last real answer, kept here as the real screens read it, is
- * used instead (lib/api/client.js keeps it; features/tutorials/fixtures.js answers from it).
+ * ranks), and the main screen and dashboards a tutorial can start from. A tutorial never asks the server for it: the
+ * last real answer, kept here as the real screens read it, is used instead (lib/api/client.js keeps it;
+ * features/tutorials/fixtures.js answers from it).
  */
 export const CONFIG_GETS = [
   /^\/bookings-approver-management\/settings\/\d+\/\d+$/,
@@ -23,6 +24,8 @@ export const CONFIG_GETS = [
   /^\/bookings-super-admin-management\/org\/(units|departments)\/\d+\/booking-types$/,
   /^\/bookings-admin-management\/users\/ranks$/,
   /^\/requester\/ranks$/,
+  /^\/bookings-admin-management\/home$/,
+  /^\/bookings-approver-management\/(domain-dashboard|bottlenecks|dashboard\/barber-booking)$/,
 ];
 const pathOf = (url = '') => url.split('?')[0].replace(/^\/api/, '');
 export const isConfigGet = (method, url) => String(method ?? 'get').toLowerCase() === 'get' && CONFIG_GETS.some((pattern) => pattern.test(pathOf(url)));

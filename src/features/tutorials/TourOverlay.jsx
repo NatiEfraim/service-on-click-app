@@ -52,6 +52,7 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
   const bubbleRef = useRef(null);
   const stepRef = useRef({ steps, index });
   const moved = useRef(-1); // the step index that already moved the tour on (a double click must not skip the next one)
+  const opened = useRef(false); // this step's control was pressed: ensure must not close what the press opens
 
   const go = (event) => {
     const { steps: all, index: at } = stepRef.current;
@@ -70,6 +71,7 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
 
   // follow the target while the page loads, animates and scrolls; ready it once it appears
   useEffect(() => {
+    opened.current = false;
     let readied = null;
     let restore = null;
     let wasDone = step.until ? Boolean(step.until()) : null; // moves on only when the user makes it true
@@ -84,7 +86,7 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
         wasDone = done;
       }
       const target = selector ? document.querySelector(selector) : null;
-      if (selector && !target && step.ensure) tourAction(step.ensure);
+      if (selector && !target && step.ensure && !opened.current) tourAction(step.ensure);
       if (target && target !== readied) {
         restore?.(); // the previous element (re-rendered away) gets its own tabindex / role back
         restore = null;
@@ -131,6 +133,7 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
   const pressed = useCallback(() => {
     // let the real control's handler finish before changing steps
     const at = stepRef.current.index;
+    opened.current = true;
     window.setTimeout(() => {
       if (stepRef.current.index === at) goRef.current({ type: 'click', target: stepRef.current.steps[at].target });
     }, 0);

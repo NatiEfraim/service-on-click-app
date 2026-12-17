@@ -264,6 +264,13 @@ describe('the network guard, round 2', () => {
     expect(isConfigGet('post', '/bookings-admin-management/targets')).toBe(false);
     expect(isConfigGet('get', '/bookings-admin-management/get-approvers')).toBe(false);
   });
+  it('the main screen and the dashboards, where a tutorial can start, keep their last real answer', async () => {
+    const screens = ['/bookings-admin-management/home', ...['domain-dashboard', 'bottlenecks', 'dashboard/barber-booking'].map((name) => `/bookings-approver-management/${name}`)];
+    for (const url of screens) await http.get(url);
+    enterTutorialMode(createTutorialAdapter(createTutorialDb(), { delay: 0 }));
+    for (const url of screens) expect((await http.get(url)).data.data).toBe('real');
+    expect(network).toHaveBeenCalledTimes(screens.length);
+  });
 });
 
 describe('permission matrix: nobody gets a tutorial, a screen or an action the real site would not give them', () => {
