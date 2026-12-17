@@ -5,32 +5,47 @@ import { peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 
 import { useSession } from '@/providers/SessionProvider';
-import { attachCommanderGrants, loadAllPages, mergeRoleHolders, PAGE_SIZE, personFromUser } from './people';
+import { attachCommanderGrants, HOLDER_BATCH_PAGES, loadAllPages, mergeHolderBatches, mergeRoleHolders, PAGE_SIZE, personFromUser } from './people';
 
-export function useRoleHolders(enabled) {
+/**
+ * The role holders, 200 at a time (HOLDER_BATCH_PAGES server pages): the next batch loads when the list is scrolled
+ * near its end. The commanders are few and come whole with the first batch. query: the search words; filters: the
+ * server's params (see peopleParams) - both cut by the server.
+ */
+export function useRoleHolders(enabled, query = '', filters = {}) {
   const { me } = useSession();
   const withAdmins = me.is_super_admin;
 
-  return useQuery({
-    queryKey: [...keys.roleHolders, withAdmins],
+  return useInfiniteQuery({
+    queryKey: [...keys.roleHolders, withAdmins, query, filters, 'batches'],
     enabled,
-    queryFn: async ({ signal }) => {
+    placeholderData: (previous) => previous,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      const first = pageParam * HOLDER_BATCH_PAGES;
+      const approversOf = loadAllPages((page) => peopleApi.approvers(query, signal, first + page, filters), { maxPages: HOLDER_BATCH_PAGES });
+      if (pageParam > 0) return { approvers: await approversOf };
       const [approvers, admins] = await Promise.all([
-        loadAllPages((page) => peopleApi.approvers('', signal, page)),
-        withAdmins ? loadAllPages((page) => peopleApi.admins('', signal, page)) : Promise.resolve([]),
+        approversOf,
+        withAdmins ? loadAllPages((page) => peopleApi.admins(query, signal, page, filters)) : Promise.resolve([]),
       ]);
-      return attachCommanderGrants(mergeRoleHolders(approvers, admins), (row) => findPerson({ uuid: row.uuid, personalNumber: row.personalNumber, personalId: row.personalId }, signal));
+      const commanders = mergeRoleHolders([], admins);
+      const attached = await attachCommanderGrants(commanders, (row) => findPerson({ uuid: row.uuid, personalNumber: row.personalNumber, personalId: row.personalId }, signal));
+      const exact = attached.filter((row, index) => row !== commanders[index]).map((row) => [row.uuid, { grants: row.grants, phone: row.phone }]);
+      return { approvers, admins, exact };
     },
+    getNextPageParam: (last, pages) => (last.approvers.length >= HOLDER_BATCH_PAGES * PAGE_SIZE ? pages.length : undefined),
+    select: (data) => mergeHolderBatches(data.pages.map((page) => page.approvers), data.pages[0]?.admins ?? [], new Map(data.pages[0]?.exact ?? [])),
   });
 }
 
 const toRows = (users) => users.map(personFromUser);
 
-export function usePeopleInfinite(identifier, enabled) {
+export function usePeopleInfinite(identifier, enabled, filters = {}) {
   return useInfiniteQuery({
-    queryKey: keys.users(identifier, 'infinite'),
+    queryKey: keys.users({ identifier, filters }, 'infinite'),
     enabled,
-    queryFn: async ({ pageParam, signal }) => (await peopleApi.users(identifier, pageParam, signal)) ?? [],
+    queryFn: async ({ pageParam, signal }) => (await peopleApi.users(identifier, pageParam, signal, filters)) ?? [],
     initialPageParam: 1,
     getNextPageParam: (last, pages) => (last.length >= PAGE_SIZE ? pages.length + 1 : undefined),
     placeholderData: (previous) => previous,

@@ -15,6 +15,7 @@ import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { useConfirm, useToast } from '@/providers/UiProvider';
 import { BookingTypesDialog } from './BookingTypesDialog';
+import { SyncPreview } from './SyncPreview';
 import { UnitDialog } from './UnitDialog';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import { defaultSyncChoice, missingStep, syncCountDetail, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices } from './vaticanSync';
@@ -109,16 +110,29 @@ export function VaticanSyncScreen() {
     },
   });
   const running = sync.isPending ? sync.variables.kind : Object.keys(busyKinds).find((kind) => busyKinds[kind]) || (runs.isPending || runs.isError ? 'reconnecting' : null);
-  // a people sync deletes for good whoever Vatican no longer lists, so it is asked about first
+  // a people sync deletes for good whoever Vatican no longer lists, so what it would do is shown and asked about first
+  const [checking, setChecking] = useState(false);
   const pullPeople = async () => {
+    const unit = chosen.unit;
+    const name = chosen.name;
+    let counts;
+    setChecking(true);
+    try {
+      counts = (await orgApi.vaticanSync.previewUsers(unit.id)).data;
+    } catch (e) {
+      toast(syncErrorMessage(toApiError(e)), 'bad');
+      return;
+    } finally {
+      setChecking(false);
+    }
     const ok = await confirm({
-      title: `למשוך משתמשים ליחידה ${chosen.name}?`,
-      body: 'משתמשים של היחידה שכבר לא מופיעים ב-Vatican יימחקו לצמיתות, יחד עם כל הקריאות שלהם. לא ניתן לשחזר. בעלי תפקידי ניהול לא יימחקו.',
+      title: `למשוך משתמשים ליחידה ${name}?`,
+      body: <SyncPreview counts={counts} />,
       confirmLabel: 'משיכה',
       cancelLabel: 'ביטול',
-      tone: 'danger',
+      tone: counts.deleted > 0 ? 'danger' : undefined,
     });
-    if (ok) sync.mutate({ kind: 'users', unitId: chosen.unit.id });
+    if (ok) sync.mutate({ kind: 'users', unitId: unit.id });
   };
   // the sync the top bar shows: the one going, else the one that just ended
   const shown = SYNCS.find(({ kind }) => kind === running)?.kind ?? SYNCS.find(({ kind }) => results[kind] || failures[kind])?.kind ?? null;
@@ -199,7 +213,7 @@ export function VaticanSyncScreen() {
                 {people && step ? (
                   <Button size="sm" className="vs-control-action" icon={STEPS[step].icon} disabled={Boolean(running)} onClick={() => setDialog(step)}>{STEPS[step].label}</Button>
                 ) : (
-                  <Button size="sm" className={`vs-control-action${state}`} icon="sync" loading={running === kind} disabled={Boolean(running) || (people && !chosen)} onClick={() => (people ? void pullPeople() : sync.mutate({ kind }))}>{running === kind ? 'מושך…' : results[kind] ? 'סונכרן' : failures[kind] ? 'נסה שוב' : 'סנכרן'}</Button>
+                  <Button size="sm" className={`vs-control-action${state}`} icon="sync" loading={running === kind || (people && checking)} disabled={Boolean(running) || checking || (people && !chosen)} onClick={() => (people ? void pullPeople() : sync.mutate({ kind }))}>{running === kind ? 'מושך…' : results[kind] ? 'סונכרן' : failures[kind] ? 'נסה שוב' : 'סנכרן'}</Button>
                 )}
               </div>
             );

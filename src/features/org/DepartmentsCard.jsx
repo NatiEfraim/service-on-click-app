@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { AnimatedText } from '@/components/ui/AnimatedText';
 import { Button } from '@/components/ui/Button';
 import { Card, CardNotice } from '@/components/ui/Card';
@@ -46,6 +47,7 @@ export function DepartmentsCard({ unit }) {
       cell: (department) => (
         <span className="org-name">
           <b>{department.name}</b>
+          {awaitsExport(department.is_exported) ? <PendingExportTag /> : null}
         </span>
       ),
     },

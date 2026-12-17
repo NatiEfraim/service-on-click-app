@@ -143,3 +143,53 @@ table.t.ppl-table td, table.t.ppl-table th { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
   .ppl-roles > .ppl-roles-spin, .ppl-roles > .ppl-roles-spin.closing { animation: none; }
 }
+
+/* every row the same height (ClippedRoles): one line of role chips, and "+N נוספים" under it when more do not fit.
+   Hover / focus opens .ppl-roles-pop, a fixed panel on the page (a portal), so nothing in the table moves. */
+.ppl-clip { position: relative; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: var(--r-sm); outline: none; }
+.ppl-clip-in { max-height: 26px; overflow: hidden; width: 100%; }
+.ppl-clip[data-overflowing] { cursor: default; }
+.ppl-clip[data-overflowing]:focus-visible { box-shadow: 0 0 0 2px var(--accent-soft); }
+.ppl-clip-more { font-size: 12px; font-weight: 600; color: var(--mute); line-height: 1; padding: 3px 8px; border-radius: 999px; transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out); }
+.ppl-clip[data-open] .ppl-clip-more { background: var(--accent-wash); color: var(--accent-ink); }
+
+.ppl-roles-pop {
+  position: fixed; left: -9999px; top: 0; z-index: 60; width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-lg);
+  text-align: start; color: var(--ink);
+}
+.ppl-roles-pop[data-side] { animation: ppl-pop-in 180ms var(--ease-out) both; }
+.ppl-roles-pop[data-side][data-closing] { animation: ppl-pop-out 140ms var(--ease-out) forwards; }
+.ppl-roles-pop[data-side="above"] { transform-origin: var(--arrow) 100%; }
+.ppl-roles-pop[data-side="below"] { transform-origin: var(--arrow) 0; }
+@keyframes ppl-pop-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes ppl-pop-out { to { opacity: 0; transform: scale(.98); } }
+/* an invisible bridge over the gap between the cell and the panel, so the pointer can cross it without closing it */
+.ppl-roles-pop::after { content: ''; position: absolute; inset-inline: 0; height: 12px; }
+.ppl-roles-pop[data-side="below"]::after { top: -12px; }
+.ppl-roles-pop[data-side="above"]::after { bottom: -12px; }
+/* the arrow: a rotated square with the panel's border, pointing at the cell */
+.ppl-roles-pop::before {
+  content: ''; position: absolute; left: calc(var(--arrow, 50%) - 6px); width: 12px; height: 12px; rotate: 45deg;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.ppl-roles-pop[data-side="below"]::before { top: -7px; border-right: 0; border-bottom: 0; }
+.ppl-roles-pop[data-side="above"]::before { bottom: -7px; border-left: 0; border-top: 0; }
+.ppl-roles-pop-head { position: relative; padding: 10px 14px 8px; font-size: 12px; font-weight: 700; color: var(--mute); border-bottom: 1px solid var(--line-2); }
+/* ltr box, rtl rows: the scrollbar sits on the right */
+.ppl-roles-pop-list { direction: ltr; list-style: none; margin: 0; padding: 6px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+.ppl-roles-pop-list li { direction: rtl; display: flex; gap: 10px; align-items: flex-start; padding: 7px 8px; border-radius: 6px; }
+.ppl-roles-pop-list li + li { border-top: 1px solid var(--line-2); }
+.ppl-roles-pop-list b { display: block; font-size: 14px; font-weight: 600; }
+.ppl-roles-pop-list span:not(.ppl-roles-pop-dot) { display: block; margin-top: 2px; font-size: 13px; color: var(--mute); line-height: 1.45; }
+.ppl-roles-pop-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--ink-2); }
+.ppl-roles-pop-dot.acc { background: var(--accent-mid); }
+.ppl-roles-pop-dot.hold { background: var(--hold); }
+.ppl-roles-pop-dot.info { background: var(--info); }
+.ppl-roles-pop-dot.warn { background: var(--warn); }
+@media (prefers-reduced-motion: reduce) {
+  .ppl-roles-pop[data-side] { animation: fade 120ms both; }
+  .ppl-roles-pop[data-side][data-closing] { animation: fade 120ms reverse forwards; }
+  .ppl-clip-more { transition: none; }
+}
+.ppl-filter { width: 170px; }

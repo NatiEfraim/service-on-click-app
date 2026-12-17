@@ -1,3 +1,4 @@
+import { newKey } from '@/lib/id';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
 import { routeFor, routePosition, withExternalParty, withThirdParty } from '@/features/bookings/route';
 import { parsePermissionName } from '@/features/people/permissions';
@@ -269,6 +270,15 @@ export async function fetchForm(typeId, signal) {
   };
 }
 
+/** The unanswered submission: sending the same content again reuses its key, so the server makes one booking. */
+let unanswered = null;
+
+function requestKey(typeId, body) {
+  const signature = JSON.stringify([typeId, [...body.entries()].map(([name, value]) => [name, typeof value === 'string' ? value : [value.name, value.size]])]);
+  if (unanswered?.signature !== signature) unanswered = { signature, key: newKey() };
+  return unanswered.key;
+}
+
 /**
  * order: the field ids as the form shows them. An object lists numeric keys by size, and a request is kept, and shown to whoever handles
  * it, in the order it was sent - so a field added to the form later would always come last.
@@ -287,7 +297,9 @@ export async function submitRequest(typeId, values, files, typed = {}, order = O
     if (Object.hasOwn(values, fieldId) && values[fieldId] !== '' && values[fieldId] != null && value !== undefined && value !== null && String(value).trim() !== '') body.append(`option_values[${fieldId}]`, value);
   }
   for (const file of files) body.append('files[]', file);
-  return requesterApi.create(typeId, body);
+  const booking = await requesterApi.create(typeId, body, requestKey(typeId, body));
+  unanswered = null;
+  return booking;
 }
 
 export async function fetchCounters(signal) {
@@ -295,11 +307,11 @@ export async function fetchCounters(signal) {
 }
 
 const PAGE_SIZE = 20;
-const MAX_PAGES = 10;
 
 export async function fetchMyRequests(signal, { openOnly = false } = {}) {
   const bookings = [];
-  for (let page = 1; openOnly || page <= MAX_PAGES; page += 1) {
+  // every page: the panel's filters, sorting and counts work on the whole list
+  for (let page = 1; ; page += 1) {
     const rows = (await requesterApi.myBookings(page, openOnly ? OPEN_STATUS_IDS : null, signal)).data ?? [];
     bookings.push(...rows);
     if (rows.length < PAGE_SIZE) break;

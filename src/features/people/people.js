@@ -5,7 +5,6 @@ import { INFOSEC_TYPES, isTopicType } from '@/lib/topicTypes';
 export const PAGE_SIZE = 20;
 
 const departmentOf = (row) => (row.department_id == null ? null : { id: row.department_id, name: row.department_name ?? null });
-const waitsToBeSent = (row) => row.is_exported_role === false;
 
 export function personFromUser(user) {
   return {
@@ -16,9 +15,10 @@ export function personFromUser(user) {
     phone: user.phone,
     affiliation: { unitName: user.unit_name },
     department: departmentOf(user),
-    waitingToSend: waitsToBeSent(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
     grants: grantsFromPermissionNames(user.permissions.map((permission) => permission.name)),
+    // false while the person's access waits for the users export (undefined: an API without the field)
+    exportedRole: user.is_exported_role,
   };
 }
 
@@ -43,9 +43,9 @@ const holderRow = (row, grants, phone) => ({
   phone,
   affiliation: row.unit_name == null ? null : { unitName: row.unit_name },
   department: departmentOf(row),
-  waitingToSend: waitsToBeSent(row),
   isSuperAdmin: false,
   grants,
+  exportedRole: row.is_exported_role,
 });
 
 export function mergeRoleHolders(approvers, admins) {
@@ -59,12 +59,39 @@ export function mergeRoleHolders(approvers, admins) {
     const existing = people.get(row.uuid);
     if (existing) {
       if (!existing.grants.some((grant) => grant.role === 'commander')) existing.grants = [commanderGrant(), ...existing.grants];
+      if (row.is_exported_role === false) existing.exportedRole = false;
     } else {
       people.set(row.uuid, holderRow(row, [commanderGrant()]));
     }
   }
 
   return [...people.values()].sort(compareByName);
+}
+
+/** Server pages per batch of the role holders list: 10 of 20 = 200 people, the next batch when scrolled near the end. */
+export const HOLDER_BATCH_PAGES = 10;
+
+/**
+ * The role holders loaded so far, batch after batch: the first batch merges the commanders in (as mergeRoleHolders), each
+ * later batch is appended in its own name order, so rows already on screen never move. A person met again in a later
+ * batch only gains the grants they did not have. `exact` (uuid -> { grants, phone }) replaces a commander's grants with
+ * the exact ones read from their record (attachCommanderGrants).
+ */
+export function mergeHolderBatches(approverBatches, admins, exact = new Map()) {
+  const seen = new Map();
+  const out = [];
+  approverBatches.forEach((approvers, index) => {
+    for (const person of mergeRoleHolders(approvers, index === 0 ? admins : [])) {
+      const existing = seen.get(person.uuid);
+      if (existing) {
+        existing.grants = [...existing.grants, ...person.grants.filter((grant) => !existing.grants.some((own) => own.role === grant.role))];
+        continue;
+      }
+      seen.set(person.uuid, person);
+      out.push(person);
+    }
+  });
+  return out.map((person) => (exact.has(person.uuid) ? { ...person, ...exact.get(person.uuid) } : person));
 }
 
 export function campHoldersOnly(holders, keep = isCampType) {
@@ -115,9 +142,13 @@ export async function attachCommanderGrants(rows, loadUser) {
   return rows.map((row) => (named.has(row.uuid) ? { ...row, ...named.get(row.uuid) } : row));
 }
 
+// Every page, to the last (a short one). The bound is only a guard against a server that never ends its list:
+// 500 pages of 20 is 10,000 people, far past any real list of role holders.
+const ALL_PAGES_GUARD = 500;
+
 export async function loadAllPages(
   fetchPage,
-  { pageSize = PAGE_SIZE, maxPages = 10 } = {},
+  { pageSize = PAGE_SIZE, maxPages = ALL_PAGES_GUARD } = {},
 ) {
   const all = [];
   for (let page = 1; page <= maxPages; page++) {

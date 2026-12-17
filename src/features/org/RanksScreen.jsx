@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chips';
+import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { Seg } from '@/components/ui/Controls';
 import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
@@ -57,6 +58,7 @@ export function RanksScreen() {
           <span className="rank-title">
             {rank.name || <span className="muted">ללא שם</span>}
             {rank.is_active ? null : <Chip tone="warn" title="הדרגה כבר לא מופיעה ב-Vatican">לא פעילה</Chip>}
+            {awaitsExport(rank.is_exported) ? <PendingExportTag feminine /> : null}
           </span>
           <span className="rank-sub">מזהה Vatican {rank.vatican_id}</span>
         </div>

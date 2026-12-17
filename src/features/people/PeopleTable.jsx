@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
+import { awaitsExport, PendingExportTag } from "@/components/ui/PendingExportTag";
 import { Chip } from "@/components/ui/Chips";
 import { DataTable } from "@/components/ui/DataTable";
 import { initials } from "@/lib/format";
@@ -13,6 +14,7 @@ import {
 import { useSession } from "@/providers/SessionProvider";
 import { peopleColWidths } from "./people";
 import { grantChip, holdsControlOfficer } from "./permissions";
+import { ClippedRoles } from "./ClippedRoles";
 import { RoleChips } from "./RoleChips";
 import { useRoleChipMotion } from "./useRoleChipMotion";
 
@@ -20,7 +22,6 @@ const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשו
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
 const NO_DEPARTMENT = "טרם שוייך למחלקה";
 const NO_UNIT = "ללא שיוך ליחידה";
-const WAITING_TO_SEND = "ממתין לשליחה";
 
 // the role chips of one row, in the order they show; one chip per role, keyed by role only, so a grant whose
 // domains change updates in place (its label re-enters) instead of a leaving chip and a new one sitting side by side
@@ -91,9 +92,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
               <b className={row.name ? undefined : "nameless"}>
                 {row.name ?? "ללא שם"}
               </b>
-              {row.waitingToSend ? (
-                <Chip tone="info">{WAITING_TO_SEND}</Chip>
-              ) : null}
+              {awaitsExport(row.exportedRole) ? <PendingExportTag /> : null}
             </div>
             <div className="ppl-ids">
               {row.personalNumber ? (
@@ -144,7 +143,9 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
       cell: (row) => {
         const chips = motion.chipsFor(row);
         return (
-          <RoleChips uuid={row.uuid} chips={chips} live={motion.live(row)} glide={motion.glideKey(row)} />
+          <ClippedRoles chips={chips}>
+            <RoleChips uuid={row.uuid} chips={chips} live={motion.live(row)} glide={motion.glideKey(row)} />
+          </ClippedRoles>
         );
       },
     },

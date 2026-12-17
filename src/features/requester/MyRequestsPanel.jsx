@@ -18,6 +18,7 @@ import { usePresence } from '@/components/ui/usePresence';
 import { EASE_IN_OUT, prefersReducedMotion } from '@/lib/motion';
 import { useDebounced } from '@/lib/useDebounced';
 import { useFitToWindow } from '@/lib/useFitToWindow';
+import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { RequestDrawer } from './RequestDrawer';
 import { RequestRow } from './RequestRow';
 import { RowBridge } from './RowBridge';
@@ -37,6 +38,7 @@ import { BUCKETS, dayOf, inBucket, isOpen, matches, SORTS, statusNameOf } from '
 const MARK_ALL_EXIT_MS = 220;
 
 const PANEL_ROWS = 5;
+const RENDER_STEP = 30;
 
 function HomeGlide({ paused = false, children }) {
   return <SmoothSize easing={EASE_IN_OUT} duration={320} paused={paused}>{children}</SmoothSize>;
@@ -203,6 +205,20 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   const sentIndex = full && sent != null ? sorted.findIndex((row) => String(row.serial) === String(sent)) : -1;
   const rows = sentIndex > 0 ? [sorted[sentIndex], ...sorted.slice(0, sentIndex), ...sorted.slice(sentIndex + 1)] : sorted;
 
+  // the full list is drawn in steps as it is scrolled; a row opened further down is always drawn
+  const [limit, setLimit] = useState(RENDER_STEP);
+  const openedIndex = opened ? rows.findIndex((row) => row.id === opened.id) : -1;
+  const drawn = full ? rows.slice(0, Math.max(limit, openedIndex + 1)) : rows;
+  const listBox = useRef(null);
+  const sentinel = useRef(null);
+  useInfiniteScroll({
+    sentinel,
+    scroller: listBox,
+    query: { hasNextPage: drawn.length < rows.length, isFetchingNextPage: false, fetchNextPage: () => setLimit(drawn.length + RENDER_STEP) },
+    enabled: full,
+    remountKey: drawn.length,
+  });
+
   return (
     <section ref={card} className={`card rq-mine fit-card${full ? ' full' : ''}`} aria-label="הקריאות שלי">
       <div className="rq-mine-head">
@@ -312,8 +328,8 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
         <ErrorNotice error={requests.error} title="לא ניתן להציג את הקריאות." onRetry={() => void requests.refetch()} />
       ) : rows.length ? (
         <>
-        <ul className="rq-list">
-          {rows.map((row) => (
+        <ul ref={listBox} className="rq-list">
+          {drawn.map((row) => (
             <li
               key={row.id}
               className={arriving(row) && slotOpened !== String(sent) ? 'arriving' : undefined}
@@ -332,6 +348,7 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
               />
             </li>
           ))}
+          {drawn.length < rows.length ? <li ref={sentinel} className="rq-more-sentinel" aria-hidden="true" /> : null}
         </ul>
         {!full && allRows.length > rows.length && onAll ? (
           <button type="button" className="btn sm rq-more" onClick={onAll}>

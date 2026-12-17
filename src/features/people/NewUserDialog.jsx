@@ -58,12 +58,16 @@ export function NewUserDialog({ onClose, onCreated }) {
     ? lookup.error.status === 503 ? 'לא ניתן לגשת ל־Vatican כרגע, נסו שוב בעוד כמה דקות.' : lookup.error.message
     : '';
   // Vatican's rank is kept as is; without one, a rank picked here is set right after the user is created.
-  const vaticanRank = person?.rank?.name?.trim() || null;
+  // (the server sends the rank as its name; an object with a name is read too)
+  const vaticanRank = (typeof person?.rank === 'string' ? person.rank : person?.rank?.name)?.trim() || null;
 
   // every user belongs to חט"ל; the unit is shown, never chosen
   const unitId = me.is_super_admin ? BASE_UNIT_ID : me.user.unit_id;
   const unitLabel = catalog.units.find((unit) => unit.id === BASE_UNIT_ID)?.name ?? 'חט"ל';
   const departments = catalogDepartmentsOf(catalog, unitId);
+  // Vatican's department, when it is one of the unit's: taken as it is and locked; otherwise it is picked here
+  const vaticanDepartment = departments.find((department) => department.name === person?.department?.trim()) ?? null;
+  const pickedDepartment = vaticanDepartment ? String(vaticanDepartment.id) : departmentId;
 
   const mutation = useMutation({
     mutationFn: async ({ body, rank }) => {
@@ -105,14 +109,14 @@ export function NewUserDialog({ onClose, onCreated }) {
     if (!details.firstName.trim()) found.firstName = 'יש להזין שם פרטי';
     if (!details.surname.trim()) found.surname = 'יש להזין שם משפחה';
     // every user belongs to a department; only a unit that has none leaves it empty
-    if (SHOW_DEPARTMENTS && !departmentId && departments.length > 0) found.departmentId = 'יש לבחור מחלקה';
+    if (SHOW_DEPARTMENTS && !pickedDepartment && departments.length > 0) found.departmentId = 'יש לבחור מחלקה';
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length) return;
     mutation.mutate({
       body: toNewUserBody(input, {
         unitId: me.is_super_admin ? BASE_UNIT_ID : undefined,
-        departmentId: departmentId ? Number(departmentId) : null,
+        departmentId: pickedDepartment ? Number(pickedDepartment) : null,
       }),
       rank: !vaticanRank && rankId !== '' ? Number(rankId) : null,
     });
@@ -193,7 +197,8 @@ export function NewUserDialog({ onClose, onCreated }) {
             <Field label="מחלקה">
               <Select
                 className="input"
-                value={departmentId}
+                value={pickedDepartment}
+                disabled={vaticanDepartment !== null}
                 onChange={(event) => {
                   setDepartmentId(event.target.value);
                   setErrors((current) => ({ ...current, departmentId: undefined }));

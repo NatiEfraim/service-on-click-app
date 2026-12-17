@@ -33,7 +33,9 @@ export const requesterApi = {
   counters: (signal) => getData('/requester/counters', undefined, signal),
   /** The active ranks to pick from: [{ id, name }]. */
   ranks: (signal) => getData('/requester/ranks', undefined, signal),
-  create: async (bookingTypeId, formData) => (await http.post(`/bookings/${bookingTypeId}`, formData)).data?.data,
+  // attachments on a slow link: longer than the default, and the key lets a resend find the booking already made
+  create: async (bookingTypeId, formData, idempotencyKey) =>
+    (await http.post(`/bookings/${bookingTypeId}`, formData, { timeout: 120_000, headers: { 'Idempotency-Key': idempotencyKey } })).data?.data,
   myBookings: async (page, statusIds, signal, serialNumber = '') => {
     const response = await http.get('/bookings/my-bookings', { params: { page, status_id: statusIds?.length ? statusIds : undefined, serial_number: serialNumber || undefined }, signal });
     return response.data;
@@ -115,16 +117,17 @@ export const selectsApi = {
 export const peopleApi = {
   lookupVatican: async (personalNumber, signal) =>
     validateVaticanPerson(await getData('/users/lookup-vatican', { personal_number: personalNumber }, signal), personalNumber),
-  users: async (identifier = '', page = 1, signal) => {
+  /** filters: { roles: ['approver', ...], unit_id, department_id } - cut by the server, on top of the search. */
+  users: async (identifier = '', page = 1, signal, filters = {}) => {
     // One space between the words: the server matches word by word, and drops the spaces itself when it does not.
     const id = identifier.trim().replace(/\s+/g, ' ');
-    return getData(`/users${id ? `/${encodeURIComponent(id)}` : ''}`, { page: page > 1 ? page : undefined }, signal);
+    return getData(`/users${id ? `/${encodeURIComponent(id)}` : ''}`, { page: page > 1 ? page : undefined, ...filters }, signal);
   },
   createUser: (body) => send('post', '/users', body),
-  approvers: (identifier = '', signal, page = 1) =>
-    getData(`${ADMIN}/get-approvers`, { identifier: identifier.trim(), page: page > 1 ? page : undefined }, signal),
-  admins: (identifier = '', signal, page = 1) =>
-    getData(`${SUPER}/get-admins`, { identifier: identifier.trim(), page: page > 1 ? page : undefined }, signal),
+  approvers: (identifier = '', signal, page = 1, filters = {}) =>
+    getData(`${ADMIN}/get-approvers`, { identifier: identifier.trim(), page: page > 1 ? page : undefined, ...filters }, signal),
+  admins: (identifier = '', signal, page = 1, filters = {}) =>
+    getData(`${SUPER}/get-admins`, { identifier: identifier.trim(), page: page > 1 ? page : undefined, ...filters }, signal),
   approverPermissions: (uuid, signal) => getData(`${ADMIN}/get-approver-permissions/${uuid}`, undefined, signal),
   adminPermissions: (uuid, signal) => getData(`${SUPER}/get-admin-permissions/${uuid}`, undefined, signal),
   assignApprover: (body) => send('post', `${ADMIN}/assign-approver-role`, body),
@@ -158,6 +161,8 @@ export const orgApi = {
   syncDepartmentBookingTypes: (id, ids) => send('put', `${SUPER}/org/departments/${id}/booking-types`, { booking_type_ids: ids }),
   /** The nightly Vatican syncs, run now (super admin). A run can take minutes, so the timeout is long. */
   vaticanSync: {
+    /** What a people sync would add and delete; writes nothing. */
+    previewUsers: (unitId) => send('post', `${SUPER}/vatican/sync-users/preview`, unitId ? { unit_id: unitId } : {}, { timeout: VATICAN_SYNC_TIMEOUT }),
     units: () => send('post', `${SUPER}/vatican/sync-units`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
     ranks: () => send('post', `${SUPER}/vatican/sync-ranks`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
     users: (unitId) => send('post', `${SUPER}/vatican/sync-users`, unitId ? { unit_id: unitId } : {}, { timeout: VATICAN_SYNC_TIMEOUT }),

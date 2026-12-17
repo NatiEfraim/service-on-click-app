@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { EmptyState, ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog, useDiscardGuard } from '@/components/ui/FormDialog';
@@ -207,6 +208,7 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
           <div className="ppl-head">
             <div className="who">
               <b>{unitLabel}</b>
+              {awaitsExport(personData.is_exported_role) ? <PendingExportTag /> : null}
               <span>
                 {personData.personal_number ? (
                   <>
