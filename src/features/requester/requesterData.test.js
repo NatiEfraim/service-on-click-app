@@ -335,6 +335,27 @@ describe('the org-driven unit → department cascade (options_source, depends_on
   });
 });
 
+describe('a department list with no unit field (limited to the form person\'s unit)', () => {
+  const choice = (name, unitName, unitId) => ({ id: name, name, code: null, unitName, unitId, isInput: false, inputType: 'text', ltr: false, children: [] });
+  const department = {
+    id: 2, fieldName: 'department', kind: 'select', required: true, optionsSource: 'unit_departments', dependsOn: null,
+    options: [choice('נס"א', 'חט"ל', 1), choice('תוא"ם', 'מקטנא"ר', 3)],
+  };
+  const names = (context) => shownFields([department], {}, context)[0].options.map((option) => option.name);
+
+  it('follows the looked-up person\'s unit first', () => {
+    expect(names({ personUnitId: 3, myUnitId: 1 })).toEqual(['תוא"ם']);
+  });
+  it('falls back to the signed-in user\'s unit', () => {
+    expect(names({ personUnitId: null, myUnitId: 3 })).toEqual(['תוא"ם']);
+    expect(names({ personUnitId: 99, myUnitId: 1 })).toEqual(['נס"א']);
+  });
+  it('never narrows to nothing', () => {
+    expect(names({ personUnitId: 99, myUnitId: 9 })).toHaveLength(2);
+    expect(names({})).toHaveLength(2);
+  });
+});
+
 describe('the service desk (20-25): a route of its own for the requester too', () => {
   it('stages its statuses: the queue, a representative\'s hands, closed', () => {
     expect(stageOf(1, 20)).toBe('service_desk_queue');

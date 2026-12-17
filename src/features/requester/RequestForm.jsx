@@ -23,6 +23,7 @@ import { MultiChoiceField } from './MultiChoiceField';
 import { RankSelect } from './RankSelect';
 import { autofillValue, cleanInput, fetchForm, inputRuleOf, shownFields, submitRequest, todayIso } from './requesterData';
 import { markSeen } from './seen';
+import { useSession } from '@/providers/SessionProvider';
 import { REQUESTER_KEY } from './useRequester';
 import { TypePicture } from '@/components/booking/TypePicture';
 import { fieldError, flatten, spanOf } from './requestFormFields';
@@ -64,7 +65,6 @@ export function RequestForm({ found, onHome, onDone }) {
     setValues((current) => ({ ...copied, ...current }));
   }
   useEffect(() => () => clearRepeat(), []);
-  const fields = shownFields(allFields, values);
   const [typed, setTyped] = useState(() => draft?.typed ?? {});
   const [touched, setTouched] = useState(false);
   const [serverErrors, setServerErrors] = useState({});
@@ -72,10 +72,15 @@ export function RequestForm({ found, onHome, onDone }) {
   const [helpSeen, setHelpSeen] = useState(() => new Set());
   const card = useRef(null);
   useFitToWindow(card, 320);
-  const columns = fields.some((field) => field.colSpan > 1) ? 4 : 2;
 
-  const lookupField = fields.find((field) => field.lookupSource === 'person') ?? null;
+  const lookupField = allFields.find((field) => field.lookupSource === 'person') ?? null;
   const [lookup, setLookup] = useState(() => draft?.lookup ?? { state: 'idle', message: '' });
+  const { me } = useSession();
+  const fields = shownFields(allFields, values, { personUnitId: lookup.state === 'found' ? lookup.unitId : null, myUnitId: me?.unit_id });
+  const columns = fields.some((field) => field.colSpan > 1) ? 4 : 2;
+  // a department that the person's unit no longer offers is dropped, so the form never holds a choice it does not show
+  const staleDepartments = fields.filter((field) => field.optionsSource === 'unit_departments' && !field.dependsOn && values[field.id] && !field.options.some((option) => String(option.id) === String(values[field.id])));
+  if (staleDepartments.length) setValues((previous) => { const next = { ...previous }; staleDepartments.forEach((field) => { delete next[field.id]; }); return next; });
   // a restored number was already looked up: looking again would overwrite what was corrected by hand
   const lookedUp = useRef(draft?.lookedUp ?? '');
   const lookupVersion = useRef(0);
@@ -122,7 +127,7 @@ export function RequestForm({ found, onHome, onDone }) {
         // Vatican fills the department in, but the person filling the form always has the last word on it
         const lockedNow = filled.filter(({ field }) => field.autofillLocked && field.optionsSource !== 'unit_departments').map(({ field }) => field.id);
         setLocked(new Set(lockedNow));
-        setLookup({ state: 'found', message: '' });
+        setLookup({ state: 'found', message: '', unitId: data.person.unit_id ?? null });
         const rank = data.person.rank;
         setRankMissing(fields.some((field) => field.autofillKey === 'rank') && (rank === null || rank === undefined || rank === ''));
       } else {

@@ -140,7 +140,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
       cell: (row) => {
         const chips = motion.chipsFor(row);
         return (
-          <ClippedRoles>
+          <ClippedRoles chips={chips}>
             <RoleChips uuid={row.uuid} chips={chips} live={motion.live(row)} glide={motion.glideKey(row)} />
           </ClippedRoles>
         );

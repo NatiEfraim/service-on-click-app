@@ -83,6 +83,7 @@ function toChoice(raw) {
     name: raw.name ?? '',
     code: raw.code ?? null,
     unitName: raw.unit_name ?? null,
+    unitId: raw.unit_id ?? null,
     isInput: Boolean(raw.is_input),
     inputType,
     ltr,
@@ -200,8 +201,19 @@ export function todayIso(now = new Date()) {
 
 const heldValue = (field, values) => (field.kind === 'select' ? choicePath(field.options, values[field.id]).at(-1)?.name : values[field.id]);
 
-export function shownFields(fields, values) {
-  if (!fields.some((field) => field.dependsOn)) return fields;
+/** A unit-less department list narrows to the form person's unit, else the submitter's own; never to nothing. */
+function narrowedToPerson(options, { personUnitId, myUnitId }) {
+  const inUnit = (id) => (id == null ? [] : options.filter((option) => String(option.unitId) === String(id)));
+  const byPerson = inUnit(personUnitId);
+  if (byPerson.length) return byPerson;
+  const own = inUnit(myUnitId);
+  return own.length ? own : options;
+}
+
+/** `context`: { personUnitId (the looked-up person's unit, as the server resolved it), myUnitId (the signed-in user's unit) } for forms with no unit field. */
+export function shownFields(fields, values, context = {}) {
+  const unitLess = (field) => field.optionsSource === 'unit_departments' && !field.dependsOn;
+  if (!fields.some((field) => field.dependsOn || unitLess(field))) return fields;
   return fields
     .filter((field) => {
       if (!field.dependsOn) return true;
@@ -211,6 +223,7 @@ export function shownFields(fields, values) {
       return field.dependsOn.values.length ? field.dependsOn.values.includes(held) : held !== '';
     })
     .map((field) => {
+      if (unitLess(field)) return { ...field, options: narrowedToPerson(field.options, context) };
       if (field.optionsSource !== 'unit_departments' || !field.dependsOn) return field;
       const on = fields.find((other) => other.fieldName === field.dependsOn.field);
       const unit = on ? String(heldValue(on, values) ?? '') : '';
