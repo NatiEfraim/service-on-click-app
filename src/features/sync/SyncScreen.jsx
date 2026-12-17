@@ -138,7 +138,7 @@ export function SyncScreen() {
           <span className="report-export">
             <Link className="btn sm ghost" href="/manage/hatch">צוהר דיגיטלי</Link>
             {canOperate ? (
-              <Button size="sm" variant="primary" icon="sync" loading={run.isPending} onClick={() => run.mutate()}>
+              <Button size="sm" variant="primary" icon="sync" data-tour="sync-run" loading={run.isPending} onClick={() => run.mutate()}>
                 סנכרון עכשיו
               </Button>
             ) : null}

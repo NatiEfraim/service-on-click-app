@@ -1,9 +1,11 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Logo } from '@/components/layout/Logo';
 import { Button } from '@/components/ui/Button';
+import { TutorialsHost } from '@/features/tutorials/TutorialsHost';
+import { setTutorialsOpen } from '@/features/tutorials/tutorialStore';
 import { Loading } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
 import { requesterApi } from '@/lib/api/endpoints';
@@ -65,11 +67,19 @@ export function useRequesterUser() {
   return { user, name, role };
 }
 
+// the tutorials' view of a requester-only user: no management roles, the requester menu
+function requesterProfile(data) {
+  const id = data?.uuid ?? data?.personal_number ?? null;
+  return { requesterOnly: true, user: id ? { uuid: String(id) } : null, permissions: [], is_super_admin: false, is_admin: false, is_handler_only: false };
+}
+
 export function RequesterHome({ onSignOut, fallback }) {
   const { user, name, role } = useRequesterUser();
   const { view, go, openType } = useRequesterView();
   const catalog = useCatalog();
   const a11y = useAccessibilityMode(accessibilityUserKey(user.data));
+  const tutorialProfile = useMemo(() => requesterProfile(user.data), [user.data]);
+  const tutorialData = useCallback(() => ({ userName: name }), [name]);
 
   if (user.isError) return fallback;
   if (user.isPending) return <div className="login-wrap"><Loading rows={3} /></div>;
@@ -87,14 +97,20 @@ export function RequesterHome({ onSignOut, fallback }) {
             </div>
           </span>
           <nav className="tabs-nav" aria-label="ניווט ראשי">
-            <a href="?" aria-current={view === 'home' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go({}); }}>
+            <a href="?" data-tour="nav-start" aria-current={view === 'home' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go({}); }}>
               <Icon name="home" />
               דף הבית
             </a>
-            <a href="?rq=mine" aria-current={view === 'mine' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go({ rq: 'mine' }); }}>
+            <a href="?rq=mine" data-tour="nav-mine" aria-current={view === 'mine' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go({ rq: 'mine' }); }}>
               <Icon name="list" />
               הקריאות שלי
             </a>
+            {/* same look as the top bar's menu button (.dd > button); opens the tutorials picker */}
+            <div className="dd" data-tour="nav-tutorials">
+              <button type="button" onClick={() => setTutorialsOpen(true)}>
+                מדריכים
+              </button>
+            </div>
           </nav>
           <div className="top-tools">
             <TypeSearch topics={topics} onPick={openType} />
@@ -117,6 +133,7 @@ export function RequesterHome({ onSignOut, fallback }) {
       <main className="page">
         <RequesterContent name={name} />
       </main>
+      <TutorialsHost me={tutorialProfile} dataOptions={tutorialData} />
     </>
   );
 }

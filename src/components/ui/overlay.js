@@ -4,7 +4,8 @@ import { useEffect, useId, useRef } from 'react';
 
 const stack = [];
 
-const FOCUSABLE = [
+/** What can take keyboard focus (also used by the tutorials' tour). */
+export const FOCUSABLE = [
   'a[href]',
   'button:not([disabled])',
   'input:not([disabled]):not([type="hidden"])',

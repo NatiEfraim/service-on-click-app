@@ -1,6 +1,7 @@
 import { getData, getPage, http, send } from './client';
 import { validateVaticanPerson } from './vatican';
 import { topicBooking } from '@/lib/topicTypes';
+import { isTutorialMode } from '@/lib/tutorialMode';
 
 const APPROVER = '/bookings-approver-management';
 const ADMIN = '/bookings-admin-management';
@@ -179,6 +180,7 @@ export const auditApi = {
 export const bookingsReportApi = {
   list: (params, signal) => getPage(`${ADMIN}/bookings-report`, params, signal),
   async exportExcel(filters) {
+    if (isTutorialMode()) return { blob: null, fileName: null, tutorial: true };
     const response = await http.post(`${ADMIN}/bookings-report/export`, filters, {
       responseType: 'blob',
       headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },

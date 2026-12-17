@@ -44,10 +44,10 @@ export function UiProvider({ children }) {
             onClose={() => answer(false)}
             footer={
               <>
-                <Button variant={pending.options.tone === 'danger' ? 'danger-solid' : 'primary'} onClick={() => answer(true)}>
+                <Button data-tour="confirm-ok" variant={pending.options.tone === 'danger' ? 'danger-solid' : 'primary'} onClick={() => answer(true)}>
                   {pending.options.confirmLabel ?? 'אישור'}
                 </Button>
-                <Button onClick={() => answer(false)}>{pending.options.cancelLabel ?? 'ביטול'}</Button>
+                <Button data-tour="confirm-cancel" onClick={() => answer(false)}>{pending.options.cancelLabel ?? 'ביטול'}</Button>
               </>
             }
           >

@@ -17,7 +17,7 @@ export function VerifyButton() {
     );
   }
   return (
-    <Button size="sm" icon="check" loading={verify.isFetching} onClick={() => (asked ? void verify.refetch() : setAsked(true))}>
+    <Button size="sm" icon="check" data-tour="audit-verify" loading={verify.isFetching} onClick={() => (asked ? void verify.refetch() : setAsked(true))}>
       {verify.isError ? 'הבדיקה נכשלה - נסו שוב' : 'אימות ההיסטוריה'}
     </Button>
   );

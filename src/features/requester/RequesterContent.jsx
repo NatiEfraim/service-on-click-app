@@ -31,7 +31,7 @@ function TopicCard({ topic, open, onToggle, onOpenType }) {
   useFitToWindow(card, 240);
   const [openGroups, toggleGroup] = useToggleSet();
   const typeButton = (type) => (
-    <button key={type.id} type="button" className="rq-type" onClick={() => onOpenType(type.id)}>
+    <button key={type.id} type="button" className="rq-type" data-tour={`type-${type.id}`} onClick={() => onOpenType(type.id)}>
       <TypePicture typeId={type.id} src={type.img} />
       <span className="txt">
         <b>{type.name}</b>

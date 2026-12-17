@@ -148,7 +148,7 @@ export function RequestsScreen() {
           <Seg label="תצוגה" value={filters.view} onChange={(view) => update({ view })} options={views.map((view) => ({ value: view.id, label: view.label, count: view.count }))} />
           <SearchField id="requests-q" width={240} value={text} placeholder="מספר קריאה, מספר אישי או שם" aria-label="חיפוש לפי מספר קריאה, מספר אישי או שם" onChange={setText} />
           <div className="requests-filter-actions">
-          <Button size="sm" icon="sliders" aria-expanded={advancedOpen} onClick={() => setAdvancedOpen((v) => !v)}>
+          <Button size="sm" icon="sliders" data-tour="filters-toggle" aria-expanded={advancedOpen} onClick={() => setAdvancedOpen((v) => !v)}>
             <AnimatedText>{advanced ? `סינון (${advanced})` : 'סינון'}</AnimatedText>
           </Button>
           {clearPresence.mounted ? (

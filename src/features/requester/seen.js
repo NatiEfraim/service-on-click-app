@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { isTutorialMode } from '@/lib/tutorialMode';
 
 const KEY = 'requester-seen-v1';
 
@@ -19,6 +20,7 @@ function read() {
 }
 
 function write(next) {
+  if (isTutorialMode()) return; // dummy requests are never remembered
   cache = next;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(next));
@@ -77,6 +79,7 @@ export function wasCelebrated(key) {
 }
 
 export function markCelebrated(key) {
+  if (isTutorialMode()) return;
   const keys = readCelebrated();
   keys.delete(key);
   keys.add(key);

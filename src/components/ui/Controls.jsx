@@ -70,6 +70,7 @@ export function Tabs({ tabs, value, onChange, label }) {
           }}
           type="button"
           role="tab"
+          data-tour={`tab-${tab.id}`}
           aria-selected={tab.id === value}
           tabIndex={tab.id === value ? 0 : -1}
           onClick={() => onChange(tab.id)}

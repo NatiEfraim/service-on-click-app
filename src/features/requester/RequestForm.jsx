@@ -355,6 +355,7 @@ export function RequestForm({ found, onHome, onDone }) {
                 return (
                   <div
                     key={field.id}
+                    data-tour={`field-${field.fieldName}`}
                     className={`field${field.depth ? ' sub' : ''}${isLocked ? ' rq-locked' : ''}`}
                     style={{ gridColumn: `span ${spanOf(field, columns)}`, ...(field.depth ? { paddingInlineStart: field.depth * 18 } : {}) }}
                   >
@@ -466,14 +467,14 @@ export function RequestForm({ found, onHome, onDone }) {
             <div className={reviewing ? 'rq-actions rq-tk-actions' : 'rq-actions'}>
               {reviewing ? (
                 <>
-                  <Button key="send" type="submit" className="rq-send" icon="check" loading={send.isPending}>שלח בקשה</Button>
-                  <Button key="back" variant="ghost" icon="right" onClick={() => setReviewing(false)} disabled={send.isPending}>עריכה</Button>
+                  <Button key="send" type="submit" data-tour="rq-send" className="rq-send" icon="check" loading={send.isPending}>שלח בקשה</Button>
+                  <Button key="back" data-tour="rq-edit" variant="ghost" icon="right" onClick={() => setReviewing(false)} disabled={send.isPending}>עריכה</Button>
                   <span className="grow" />
                   <span className="small muted">יש לעבור על הפרטים לפני השליחה</span>
                 </>
               ) : (
                 <>
-                  <Button key="review" type="submit" className="rq-send" icon="check" disabled={lookup.state === 'busy'}>המשך לסיכום</Button>
+                  <Button key="review" type="submit" data-tour="rq-review" className="rq-send" icon="check" disabled={lookup.state === 'busy'}>המשך לסיכום</Button>
                   <Button key="cancel" variant="ghost" onClick={() => void cancel()}>ביטול</Button>
                   <span className="grow" />
                   <span className="small muted">שדות המסומנים ב-* הם חובה</span>

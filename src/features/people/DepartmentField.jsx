@@ -12,7 +12,7 @@ import { Select } from '@/components/ui/Select';
  */
 export function DepartmentField({ value, chosen, departments, options, currentOutside, officer, disabled, onChange, a11y, error, label }) {
   const field = (
-      <Field label={label ?? (officer ? 'מחלקה (חובה, משותפת לרמ"ד תו"ב)' : 'מחלקה')}>
+      <Field tour="department-field" label={label ?? (officer ? 'מחלקה (חובה, משותפת לרמ"ד תו"ב)' : 'מחלקה')}>
         <Select
           className="input"
           value={value}

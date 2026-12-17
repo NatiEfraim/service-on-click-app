@@ -11,7 +11,7 @@ export function RequestFiles({ attachments, required, note, templateUrl, onTempl
   const { files, add, remove } = attachments;
 
   return (
-    <div className="field wide" data-focus-id="rq-files">
+    <div className="field wide" data-focus-id="rq-files" data-tour="request-files">
       <span className="label">
         קבצים מצורפים
         {required ? <span className="req" aria-hidden> *</span> : null}

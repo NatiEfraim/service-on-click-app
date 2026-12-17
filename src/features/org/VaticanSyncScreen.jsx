@@ -194,7 +194,7 @@ export function VaticanSyncScreen() {
             const people = kind === 'users';
             const state = `${running === kind ? ' is-running' : ''}${results[kind] ? ' is-done' : ''}${failures[kind] ? ' is-failed' : ''}`;
             return (
-              <div key={kind} className={`vs-control-row${state}`}>
+              <div key={kind} data-tour={`vsync-${kind}`} className={`vs-control-row${state}`}>
                 <span className="vs-control-index">0{index + 1}</span>
                 <span className="vs-control-icon"><Icon name={icon} /></span>
                 <span className="vs-control-copy"><b>{title}</b><small>{failures[kind] || phaseLabels[kind] || (people && peopleHint) || hint}</small></span>
@@ -213,7 +213,7 @@ export function VaticanSyncScreen() {
                 {people && step ? (
                   <Button size="sm" className="vs-control-action" icon={STEPS[step].icon} disabled={Boolean(running)} onClick={() => setDialog(step)}>{STEPS[step].label}</Button>
                 ) : (
-                  <Button size="sm" className={`vs-control-action${state}`} icon="sync" loading={running === kind || (people && checking)} disabled={Boolean(running) || checking || (people && !chosen)} onClick={() => (people ? void pullPeople() : sync.mutate({ kind }))}>{running === kind ? 'מושך…' : results[kind] ? 'סונכרן' : failures[kind] ? 'נסה שוב' : 'סנכרן'}</Button>
+                  <Button size="sm" data-tour={`vsync-run-${kind}`} className={`vs-control-action${state}`} icon="sync" loading={running === kind || (people && checking)} disabled={Boolean(running) || checking || (people && !chosen)} onClick={() => (people ? void pullPeople() : sync.mutate({ kind }))}>{running === kind ? 'מושך…' : results[kind] ? 'סונכרן' : failures[kind] ? 'נסה שוב' : 'סנכרן'}</Button>
                 )}
               </div>
             );

@@ -157,6 +157,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
         <>
           <Button
             size="sm"
+            data-tour="people-details"
             aria-label={`פרטים של ${labelOf(row)}`}
             onClick={(event) => {
               event.stopPropagation();
@@ -167,6 +168,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
           </Button>
           <Button
             size="sm"
+            data-tour="people-permissions"
             aria-label={`הרשאות של ${labelOf(row)}`}
             onClick={(event) => {
               event.stopPropagation();

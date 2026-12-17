@@ -109,7 +109,7 @@ export function HatchCard({ title, hint, button, run, read, withForce = true, ch
             </Checkbox>
             </Reveal>
           ) : null}
-          <Button variant="primary" loading={mutation.isPending} disabled={uploading && (!files.length || Boolean(setProblem))} onClick={() => mutation.mutate({ uploading, files, body: { channel, ...(filtersApply ? filters : {}), ...(forceApplies ? { force: force ? 1 : 0 } : {}) } })}>
+          <Button variant="primary" data-tour="hatch-run" loading={mutation.isPending} disabled={uploading && (!files.length || Boolean(setProblem))} onClick={() => mutation.mutate({ uploading, files, body: { channel, ...(filtersApply ? filters : {}), ...(forceApplies ? { force: force ? 1 : 0 } : {}) } })}>
             {uploading ? `העלאה וייבוא${files.length ? ` של ${files.length} קבצים` : ''}` : button}
           </Button>
         </div>

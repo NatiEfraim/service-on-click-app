@@ -30,7 +30,15 @@ function makeMe(over = {}) {
   };
 }
 
-const labels = (me) => buildNav(me).map((entry) => entry.id);
+const labels = (me) => buildNav(me).filter((entry) => entry.kind !== 'action').map((entry) => entry.id);
+
+describe('tutorials entry', () => {
+  it('is the last entry for every signed-in user, even a borrowed handler view', () => {
+    for (const me of [makeMe(), makeMe({ is_super_admin: true }), makeMe({ is_handler_only: true })]) {
+      expect(buildNav(me).at(-1)).toEqual({ kind: 'action', id: 'tutorials', label: 'מדריכים' });
+    }
+  });
+});
 
 describe('buildNav', () => {
   it('does not grant real account privileges to a borrowed handler view', () => {
@@ -82,7 +90,7 @@ describe('buildNav', () => {
 
   it('reduces a handler to the queue alone', () => {
     const me = makeMe({ is_handler_only: true, permissions: ['vice_approver_1'] });
-    expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' })]);
+    expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' }), expect.objectContaining({ id: 'tutorials', kind: 'action' })]);
   });
 });
 

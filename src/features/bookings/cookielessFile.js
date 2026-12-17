@@ -1,4 +1,5 @@
 'use client';
+import { isTutorialMode } from '@/lib/tutorialMode';
 
 import { useEffect, useState } from 'react';
 
@@ -14,6 +15,8 @@ export function needsCookieless(url) {
 }
 
 export function fetchCookieless(url) {
+  // tutorial mode: dummy data only, nothing is fetched
+  if (isTutorialMode()) return Promise.reject(new Error('tutorial'));
   if (!cache.has(url)) {
     const loading = fetch(url, { credentials: 'omit' })
       .then((response) => {
