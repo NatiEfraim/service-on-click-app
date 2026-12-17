@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { attachCommanderGrants, campHoldersOnly, campUsersOnly, COMMANDER_LOOKUPS_MAX, compareByName, managerScope, loadAllPages, mergeRoleHolders, personFromUser } from './people';
+import { attachCommanderGrants, mergeHolderBatches, campHoldersOnly, campUsersOnly, COMMANDER_LOOKUPS_MAX, compareByName, managerScope, loadAllPages, mergeRoleHolders, personFromUser } from './people';
 
 const user = (patch) => ({
   uuid: 'u1',
@@ -162,6 +162,12 @@ describe('loadAllPages', () => {
     expect(await loadAllPages(async () => undefined)).toEqual([]);
   });
 
+  it('reads past 10 pages (200 people) to the last one', async () => {
+    const pageOf = (length) => Array.from({ length }, (_, index) => ({ id: index }));
+    const rows = await loadAllPages(async (page) => (page <= 14 ? pageOf(20) : pageOf(7)));
+    expect(rows).toHaveLength(14 * 20 + 7);
+  });
+
   it('never asks for more than maxPages', async () => {
     let calls = 0;
     await loadAllPages(
@@ -236,5 +242,26 @@ describe('managerScope (whose domains a system commander sees people on)', () =>
     const folders = [{ uuid: 'folders', name: 'c', isSuperAdmin: false, grants: [{ role: 'vice_approver', bookingTypeIds: [26] }] }];
     expect(campHoldersOnly(folders, managerScope({ is_ict_admin: true })).map((p) => p.uuid)).toEqual(['folders']);
     expect(campHoldersOnly(folders, managerScope({ is_admin: true })).map((p) => p.uuid)).toEqual([]);
+  });
+});
+
+describe('mergeHolderBatches', () => {
+  const approver = (uuid, name, role = 'approver', id = 1) => ({ uuid, full_name: name, permissions: [{ role, booking_type_id: id }] });
+
+  it('appends each batch in its own name order, so rows on screen never move', () => {
+    const rows = mergeHolderBatches([[approver('b', 'ב'), approver('d', 'ד')], [approver('a', 'א'), approver('c', 'ג')]], []);
+    expect(rows.map((row) => row.uuid)).toEqual(['b', 'd', 'a', 'c']);
+  });
+
+  it('gives a person met again in a later batch only the grants they lacked', () => {
+    const rows = mergeHolderBatches([[approver('a', 'א')], [approver('a', 'א', 'vice_approver', 2)]], []);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].grants.map((grant) => grant.role)).toEqual(['approver', 'vice_approver']);
+  });
+
+  it('merges the commanders into the first batch and takes their exact grants', () => {
+    const exact = new Map([['k', { grants: [{ role: 'admin', bookingTypeIds: [1] }], phone: '050' }]]);
+    const rows = mergeHolderBatches([[approver('a', 'א')]], [{ uuid: 'k', full_name: 'כ' }], exact);
+    expect(rows.find((row) => row.uuid === 'k')).toMatchObject({ grants: [{ role: 'admin', bookingTypeIds: [1] }], phone: '050' });
   });
 });

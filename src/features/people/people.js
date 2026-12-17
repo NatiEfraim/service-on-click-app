@@ -68,6 +68,32 @@ export function mergeRoleHolders(approvers, admins) {
   return [...people.values()].sort(compareByName);
 }
 
+/** Server pages per batch of the role holders list: 10 of 20 = 200 people, the next batch when scrolled near the end. */
+export const HOLDER_BATCH_PAGES = 10;
+
+/**
+ * The role holders loaded so far, batch after batch: the first batch merges the commanders in (as mergeRoleHolders), each
+ * later batch is appended in its own name order, so rows already on screen never move. A person met again in a later
+ * batch only gains the grants they did not have. `exact` (uuid -> { grants, phone }) replaces a commander's grants with
+ * the exact ones read from their record (attachCommanderGrants).
+ */
+export function mergeHolderBatches(approverBatches, admins, exact = new Map()) {
+  const seen = new Map();
+  const out = [];
+  approverBatches.forEach((approvers, index) => {
+    for (const person of mergeRoleHolders(approvers, index === 0 ? admins : [])) {
+      const existing = seen.get(person.uuid);
+      if (existing) {
+        existing.grants = [...existing.grants, ...person.grants.filter((grant) => !existing.grants.some((own) => own.role === grant.role))];
+        continue;
+      }
+      seen.set(person.uuid, person);
+      out.push(person);
+    }
+  });
+  return out.map((person) => (exact.has(person.uuid) ? { ...person, ...exact.get(person.uuid) } : person));
+}
+
 export function campHoldersOnly(holders, keep = isCampType) {
   return holders.map((person) => ({ ...person, grants: campGrants(person.grants, keep) })).filter((person) => person.grants.length);
 }
@@ -116,9 +142,13 @@ export async function attachCommanderGrants(rows, loadUser) {
   return rows.map((row) => (named.has(row.uuid) ? { ...row, ...named.get(row.uuid) } : row));
 }
 
+// Every page, to the last (a short one). The bound is only a guard against a server that never ends its list:
+// 500 pages of 20 is 10,000 people, far past any real list of role holders.
+const ALL_PAGES_GUARD = 500;
+
 export async function loadAllPages(
   fetchPage,
-  { pageSize = PAGE_SIZE, maxPages = 10 } = {},
+  { pageSize = PAGE_SIZE, maxPages = ALL_PAGES_GUARD } = {},
 ) {
   const all = [];
   for (let page = 1; page <= maxPages; page++) {

@@ -55,14 +55,15 @@ export function UsersScreen() {
 
   const scroller = useRef(null);
   const sentinel = useRef(null);
-  const { hasNextPage, isFetchingNextPage } = everyone;
-  useInfiniteScroll({ sentinel, scroller, query: everyone, ahead: LOAD_AHEAD_PX, enabled: tab === 'all' });
+  const listQuery = tab === 'holders' ? holders : everyone;
+  const { hasNextPage, isFetchingNextPage } = listQuery;
+  useInfiniteScroll({ sentinel, scroller, query: listQuery, ahead: LOAD_AHEAD_PX, remountKey: tab });
 
   const targetOf = (row) => ({ uuid: row.uuid, name: row.name, personalNumber: row.personalNumber, personalId: row.personalId });
   const openPermissions = (row) => setPermissionsFor(targetOf(row));
   const openDetails = (row) => setDetailsFor(targetOf(row));
 
-  const count = tab === 'holders' ? (holders.isSuccess ? `${holderRows.length} ${holderRows.length === 1 ? 'בעל תפקיד' : 'בעלי תפקידים'}` : '') : everyone.isSuccess ? `${allRows.length}${hasNextPage ? '+' : ''} משתמשים` : '';
+  const count = tab === 'holders' ? (holders.isSuccess ? `${holderRows.length}${hasNextPage ? '+' : ''} ${holderRows.length === 1 ? 'בעל תפקיד' : 'בעלי תפקידים'}` : '') : everyone.isSuccess ? `${allRows.length}${hasNextPage ? '+' : ''} משתמשים` : '';
 
   return (
     <div>
@@ -75,7 +76,7 @@ export function UsersScreen() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'holders', label: 'בעלי תפקידים', count: filtered ? undefined : shownHolders?.length },
+              { value: 'holders', label: 'בעלי תפקידים', count: filtered || holders.hasNextPage ? undefined : shownHolders?.length },
               { value: 'all', label: 'כל המשתמשים' },
             ]}
           />
@@ -103,7 +104,14 @@ export function UsersScreen() {
               <ErrorNotice error={holders.error} onRetry={() => void holders.refetch()} />
             </div>
           ) : holderRows.length ? (
-            <PeopleTable scroll rows={holderRows} onOpen={openPermissions} onDetails={openDetails} />
+            <PeopleTable
+              scroll
+              scrollRef={scroller}
+              rows={holderRows}
+              onOpen={openPermissions}
+              onDetails={openDetails}
+              footer={<ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage} />}
+            />
           ) : filtered ? (
             <EmptyState title="לא נמצאו בעלי תפקידים">
               {typed.message ?? 'אפשר לשנות את החיפוש או הסינון, או לחפש בכל המשתמשים.'}
