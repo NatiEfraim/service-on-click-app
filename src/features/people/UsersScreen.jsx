@@ -12,13 +12,15 @@ import { useDebounced } from '@/lib/useDebounced';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { useSession } from '@/providers/SessionProvider';
 import { NewUserDialog } from './NewUserDialog';
+import { PeopleFilters } from './PeopleFilters';
 import { PeopleTable } from './PeopleTable';
+import { NO_FILTERS, peopleParams } from './constants';
 import { PermissionsDialog } from './PermissionsDialog';
 import { UserDetailsDialog } from './UserDetailsDialog';
 import { campHoldersOnly, campUsersOnly, managerScope, PAGE_SIZE } from './people';
 import { usePeopleInfinite, useRoleHolders } from './queries';
 import { LOAD_AHEAD_PX } from '@/features/queue/constants';
-import { matchesSearch, parseSearch } from './search';
+import { parseSearch } from './search';
 import './people.css';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { ListEnd } from '@/components/ui/ListEnd';
@@ -35,11 +37,15 @@ export function UsersScreen() {
   const settledText = useDebounced(text, 300);
   const settled = useMemo(() => parseSearch(settledText), [settledText]);
 
-  const holders = useRoleHolders(tab === 'holders');
-  const everyone = usePeopleInfinite(settled.query, tab === 'all' && settled.kind !== 'invalid');
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const params = useMemo(() => peopleParams(filters), [filters]);
+  const filtered = Boolean(text.trim() || filters.role || filters.unit || filters.department);
+
+  const holders = useRoleHolders(tab === 'holders' && settled.kind !== 'invalid', settled.query, params);
+  const everyone = usePeopleInfinite(settled.query, tab === 'all' && settled.kind !== 'invalid', params);
 
   const shownHolders = useMemo(() => (holders.data ? (me.is_super_admin ? holders.data : campHoldersOnly(holders.data, managerScope(me))) : null), [holders.data, me]);
-  const holderRows = useMemo(() => (shownHolders ?? []).filter((person) => matchesSearch(person, typed)), [shownHolders, typed]);
+  const holderRows = shownHolders ?? [];
   const allRows = useMemo(() => (everyone.data ? (me.is_super_admin ? everyone.data : campUsersOnly(everyone.data, managerScope(me))) : []), [everyone.data, me]);
 
   const card = useRef(null);
@@ -69,11 +75,12 @@ export function UsersScreen() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'holders', label: 'בעלי תפקידים', count: shownHolders?.length },
+              { value: 'holders', label: 'בעלי תפקידים', count: filtered ? undefined : shownHolders?.length },
               { value: 'all', label: 'כל המשתמשים' },
             ]}
           />
           <SearchField width={260} value={text} placeholder="שם או מספר אישי" aria-label="חיפוש לפי שם או מספר אישי" autoComplete="off" onChange={setText} />
+          <PeopleFilters filters={filters} onChange={setFilters} />
           <span className="grow" />
           <span className="ppl-count" aria-live="polite">
             {count}
@@ -84,7 +91,9 @@ export function UsersScreen() {
         </div>
 
         <FadeIn key={tab} className="fit-fill">
-        {tab === 'holders' ? (
+        {settled.kind === 'invalid' ? (
+          <EmptyState title="החיפוש אינו תקין">{settled.message}</EmptyState>
+        ) : tab === 'holders' ? (
           holders.isPending ? (
             <div className="card-body">
               <Loading rows={6} />
@@ -95,22 +104,18 @@ export function UsersScreen() {
             </div>
           ) : holderRows.length ? (
             <PeopleTable scroll rows={holderRows} onOpen={openPermissions} onDetails={openDetails} />
-          ) : text.trim() ? (
+          ) : filtered ? (
             <EmptyState title="לא נמצאו בעלי תפקידים">
-              {typed.message ?? 'אפשר לחפש גם בכל המשתמשים.'}
-              {typed.kind === 'invalid' ? null : (
-                <div style={{ marginTop: 10 }}>
-                  <Button size="sm" onClick={() => setTab('all')}>
-                    חיפוש בכל המשתמשים
-                  </Button>
-                </div>
-              )}
+              {typed.message ?? 'אפשר לשנות את החיפוש או הסינון, או לחפש בכל המשתמשים.'}
+              <div style={{ marginTop: 10 }}>
+                <Button size="sm" onClick={() => setTab('all')}>
+                  חיפוש בכל המשתמשים
+                </Button>
+              </div>
             </EmptyState>
           ) : (
             <EmptyState title="אין עדיין בעלי תפקידים">אפשר לשבץ תפקיד לכל משתמש דרך &quot;כל המשתמשים&quot;.</EmptyState>
           )
-        ) : settled.kind === 'invalid' ? (
-          <EmptyState title="החיפוש אינו תקין">{settled.message}</EmptyState>
         ) : everyone.isPending ? (
           <div className="card-body">
             <Loading rows={6} />

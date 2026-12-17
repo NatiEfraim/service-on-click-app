@@ -142,3 +142,17 @@ table.t.ppl-table td, table.t.ppl-table th { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
   .ppl-roles > .ppl-roles-spin, .ppl-roles > .ppl-roles-spin.closing { animation: none; }
 }
+
+/* every row the same height (ClippedRoles): the roles show within two chip lines; a cell with more lifts them all into
+   a panel on hover / focus, over the rows below, so one person with many roles never stretches the table */
+.ppl-clip { position: relative; height: 64px; display: flex; align-items: center; justify-content: center; }
+.ppl-clip-in { max-height: 64px; overflow: hidden; width: 100%; }
+.ppl-clip[data-overflowing] { cursor: default; }
+.ppl-clip[data-overflowing]::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 14px; pointer-events: none; background: linear-gradient(to top, var(--surface), transparent); }
+.ppl-clip[data-overflowing]:hover .ppl-clip-in,
+.ppl-clip[data-overflowing]:focus-within .ppl-clip-in,
+.ppl-clip[data-overflowing]:focus .ppl-clip-in {
+  position: absolute; inset-inline: -6px; top: 50%; translate: 0 -50%; max-height: none; width: auto; z-index: 5;
+  padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow-lg);
+}
+.ppl-clip[data-overflowing]:hover::after, .ppl-clip[data-overflowing]:focus-within::after, .ppl-clip[data-overflowing]:focus::after { display: none; }

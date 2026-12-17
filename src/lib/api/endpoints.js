@@ -117,16 +117,17 @@ export const selectsApi = {
 export const peopleApi = {
   lookupVatican: async (personalNumber, signal) =>
     validateVaticanPerson(await getData('/users/lookup-vatican', { personal_number: personalNumber }, signal), personalNumber),
-  users: async (identifier = '', page = 1, signal) => {
+  /** filters: { roles: ['approver', ...], unit_id, department_id } - cut by the server, on top of the search. */
+  users: async (identifier = '', page = 1, signal, filters = {}) => {
     // One space between the words: the server matches word by word, and drops the spaces itself when it does not.
     const id = identifier.trim().replace(/\s+/g, ' ');
-    return getData(`/users${id ? `/${encodeURIComponent(id)}` : ''}`, { page: page > 1 ? page : undefined }, signal);
+    return getData(`/users${id ? `/${encodeURIComponent(id)}` : ''}`, { page: page > 1 ? page : undefined, ...filters }, signal);
   },
   createUser: (body) => send('post', '/users', body),
-  approvers: (identifier = '', signal, page = 1) =>
-    getData(`${ADMIN}/get-approvers`, { identifier: identifier.trim(), page: page > 1 ? page : undefined }, signal),
-  admins: (identifier = '', signal, page = 1) =>
-    getData(`${SUPER}/get-admins`, { identifier: identifier.trim(), page: page > 1 ? page : undefined }, signal),
+  approvers: (identifier = '', signal, page = 1, filters = {}) =>
+    getData(`${ADMIN}/get-approvers`, { identifier: identifier.trim(), page: page > 1 ? page : undefined, ...filters }, signal),
+  admins: (identifier = '', signal, page = 1, filters = {}) =>
+    getData(`${SUPER}/get-admins`, { identifier: identifier.trim(), page: page > 1 ? page : undefined, ...filters }, signal),
   approverPermissions: (uuid, signal) => getData(`${ADMIN}/get-approver-permissions/${uuid}`, undefined, signal),
   adminPermissions: (uuid, signal) => getData(`${SUPER}/get-admin-permissions/${uuid}`, undefined, signal),
   assignApprover: (body) => send('post', `${ADMIN}/assign-approver-role`, body),

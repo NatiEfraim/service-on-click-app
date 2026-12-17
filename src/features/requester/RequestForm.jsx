@@ -119,7 +119,8 @@ export function RequestForm({ found, onHome, onDone }) {
           .map((field) => ({ field, value: field.autofillKey ? autofillValue(field, data.person[field.autofillKey]) : null }))
           .filter((entry) => entry.value !== null);
         setValues((previous) => ({ ...previous, ...Object.fromEntries(filled.map(({ field, value }) => [field.id, value])) }));
-        const lockedNow = filled.filter(({ field }) => field.autofillLocked).map(({ field }) => field.id);
+        // Vatican fills the department in, but the person filling the form always has the last word on it
+        const lockedNow = filled.filter(({ field }) => field.autofillLocked && field.optionsSource !== 'unit_departments').map(({ field }) => field.id);
         setLocked(new Set(lockedNow));
         setLookup({ state: 'found', message: '' });
         const rank = data.person.rank;

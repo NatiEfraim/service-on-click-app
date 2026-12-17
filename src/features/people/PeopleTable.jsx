@@ -14,6 +14,7 @@ import {
 import { useSession } from "@/providers/SessionProvider";
 import { peopleColWidths } from "./people";
 import { grantChip, holdsControlOfficer } from "./permissions";
+import { ClippedRoles } from "./ClippedRoles";
 import { RoleChips } from "./RoleChips";
 import { useRoleChipMotion } from "./useRoleChipMotion";
 
@@ -139,7 +140,9 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
       cell: (row) => {
         const chips = motion.chipsFor(row);
         return (
-          <RoleChips uuid={row.uuid} chips={chips} live={motion.live(row)} glide={motion.glideKey(row)} />
+          <ClippedRoles>
+            <RoleChips uuid={row.uuid} chips={chips} live={motion.live(row)} glide={motion.glideKey(row)} />
+          </ClippedRoles>
         );
       },
     },

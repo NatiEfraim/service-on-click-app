@@ -7,17 +7,19 @@ import { keys } from '@/lib/api/keys';
 import { useSession } from '@/providers/SessionProvider';
 import { attachCommanderGrants, loadAllPages, mergeRoleHolders, PAGE_SIZE, personFromUser } from './people';
 
-export function useRoleHolders(enabled) {
+/** query: the search words; filters: the server's params (see peopleParams) - both cut by the server. */
+export function useRoleHolders(enabled, query = '', filters = {}) {
   const { me } = useSession();
   const withAdmins = me.is_super_admin;
 
   return useQuery({
-    queryKey: [...keys.roleHolders, withAdmins],
+    queryKey: [...keys.roleHolders, withAdmins, query, filters],
     enabled,
+    placeholderData: (previous) => previous,
     queryFn: async ({ signal }) => {
       const [approvers, admins] = await Promise.all([
-        loadAllPages((page) => peopleApi.approvers('', signal, page)),
-        withAdmins ? loadAllPages((page) => peopleApi.admins('', signal, page)) : Promise.resolve([]),
+        loadAllPages((page) => peopleApi.approvers(query, signal, page, filters)),
+        withAdmins ? loadAllPages((page) => peopleApi.admins(query, signal, page, filters)) : Promise.resolve([]),
       ]);
       return attachCommanderGrants(mergeRoleHolders(approvers, admins), (row) => findPerson({ uuid: row.uuid, personalNumber: row.personalNumber, personalId: row.personalId }, signal));
     },
@@ -26,11 +28,11 @@ export function useRoleHolders(enabled) {
 
 const toRows = (users) => users.map(personFromUser);
 
-export function usePeopleInfinite(identifier, enabled) {
+export function usePeopleInfinite(identifier, enabled, filters = {}) {
   return useInfiniteQuery({
-    queryKey: keys.users(identifier, 'infinite'),
+    queryKey: keys.users({ identifier, filters }, 'infinite'),
     enabled,
-    queryFn: async ({ pageParam, signal }) => (await peopleApi.users(identifier, pageParam, signal)) ?? [],
+    queryFn: async ({ pageParam, signal }) => (await peopleApi.users(identifier, pageParam, signal, filters)) ?? [],
     initialPageParam: 1,
     getNextPageParam: (last, pages) => (last.length >= PAGE_SIZE ? pages.length + 1 : undefined),
     placeholderData: (previous) => previous,
