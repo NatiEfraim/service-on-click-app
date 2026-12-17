@@ -14,6 +14,8 @@ const nextConfig = {
   poweredByHeader: false,
   experimental: {
     agentUpgrade: 'security',
+    // Creating a request with attachments may take long; the client waits 120s, so the /api forwarding must too.
+    proxyTimeout: 120_000,
   },
 
   async rewrites() {

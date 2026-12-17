@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
+import { awaitsExport, PendingExportTag } from "@/components/ui/PendingExportTag";
 import { Chip } from "@/components/ui/Chips";
 import { DataTable } from "@/components/ui/DataTable";
 import { initials } from "@/lib/format";
@@ -88,6 +89,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
             <b className={row.name ? undefined : "nameless"}>
               {row.name ?? "ללא שם"}
             </b>
+            {awaitsExport(row.exportedRole) ? <PendingExportTag /> : null}
             <div className="ppl-ids">
               {row.personalNumber ? (
                 <span>

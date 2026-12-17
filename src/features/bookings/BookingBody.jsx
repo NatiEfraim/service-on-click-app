@@ -9,6 +9,7 @@ import { Rail, StageTimeline } from '@/components/booking/RouteViz';
 import { actorOf } from './stageTimes';
 import { Button } from '@/components/ui/Button';
 import { Chip, NeedsDecision, SourceTag, StatusChip } from '@/components/ui/Chips';
+import { PendingExportTag } from '@/components/ui/PendingExportTag';
 import { Notice } from '@/components/ui/Feedback';
 import { auditSentence } from '@/lib/audit-sentence';
 import { describeValues, uploadAttachments } from '@/lib/booking-values';
@@ -89,7 +90,7 @@ export function Body({ booking }) {
         <Chip>{unitName(booking.unit_id)}</Chip>
         <FadingTag value={conflict || booking.has_conflict ? 'conflict' : null}><NeedsDecision /></FadingTag>
         <FadingTag value={booking.sync_state === 'pending' ? 'pending' : null}>
-          <Chip tone="info">ממתינה לשליחה לאפליקציה</Chip>
+          <PendingExportTag feminine />
         </FadingTag>
       </div>
 

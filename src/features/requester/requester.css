@@ -605,3 +605,4 @@ button.rq-counter:focus-visible { outline: 2px solid var(--accent); outline-offs
 @keyframes rq-tk-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rq-tk-band, .rq-tk-stamp, .rq-tk-cell { animation-name: rq-tk-fade; animation-delay: 0ms; } }
 html[data-a11y="on"] :is(.rq-tk-band, .rq-tk-stamp, .rq-tk-cell) { animation-name: rq-tk-fade; animation-delay: 0ms; }
+.rq-list li.rq-more-sentinel { height: 1px; border: 0; }

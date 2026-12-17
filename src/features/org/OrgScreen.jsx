@@ -17,6 +17,7 @@ import { useConfirm } from '@/providers/UiProvider';
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentsCard } from './DepartmentsCard';
 import { UnitBadge } from './UnitBadge';
+import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { BASE_UNIT_ID, isUnnamed, UNIT_BASE_LOCKED, UNIT_HAS_DEPARTMENTS_LOCKED, UNIT_HAS_USERS_LOCKED } from './rules';
 import { UnitDialog } from './UnitDialog';
 import { useAfterOrgChange } from './useAfterOrgChange';
@@ -84,6 +85,7 @@ export function OrgScreen() {
             {unit.name}
           </button>
           {isUnnamed(unit) ? <Chip tone="warn">טרם הוגדר שם</Chip> : null}
+          {awaitsExport(unit.is_exported) ? <PendingExportTag /> : null}
         </span>
       ),
     },

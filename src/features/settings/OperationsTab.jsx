@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { AnimatedText } from '@/components/ui/AnimatedText';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +20,7 @@ function RefRow({ reference, draft, problems = {}, dirty, readOnly, onChange }) 
     <div className={`setting${dirty && !readOnly ? ' dirty' : ''}${readOnly ? ' st-locked-row' : ''}`}>
       <div className="what">
         <b>{reference.title}</b>
+        {awaitsExport(reference.is_exported) ? <PendingExportTag /> : null}
         {reference.description ? <span>{reference.description}</span> : null}
       </div>
       <div className="vals">

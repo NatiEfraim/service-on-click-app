@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState } from 'react';
+import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chips';
 import { MultiDatePicker } from '@/components/ui/DateRangePicker';
@@ -92,6 +93,7 @@ function DateList({ reference, unitId, bookingTypeId, canEdit }) {
   return (
     <div className="st-panel-body">
       <Notice>ניהול תאריכים חסומים מתבצע באתר. התאריכים שנשמרו מועברים לאפליקציה בסנכרון.</Notice>
+      {awaitsExport(reference.is_exported) ? <div><PendingExportTag /></div> : null}
       {canEdit && (
         <form className="st-days" onSubmit={add}>
           <MultiDatePicker label="תאריכים לחסימה" placeholder="בחירת תאריכים" value={pending} onChange={setPicked}

@@ -33,7 +33,9 @@ export const requesterApi = {
   counters: (signal) => getData('/requester/counters', undefined, signal),
   /** The active ranks to pick from: [{ id, name }]. */
   ranks: (signal) => getData('/requester/ranks', undefined, signal),
-  create: async (bookingTypeId, formData) => (await http.post(`/bookings/${bookingTypeId}`, formData)).data?.data,
+  // attachments on a slow link: longer than the default, and the key lets a resend find the booking already made
+  create: async (bookingTypeId, formData, idempotencyKey) =>
+    (await http.post(`/bookings/${bookingTypeId}`, formData, { timeout: 120_000, headers: { 'Idempotency-Key': idempotencyKey } })).data?.data,
   myBookings: async (page, statusIds, signal, serialNumber = '') => {
     const response = await http.get('/bookings/my-bookings', { params: { page, status_id: statusIds?.length ? statusIds : undefined, serial_number: serialNumber || undefined }, signal });
     return response.data;
@@ -158,6 +160,8 @@ export const orgApi = {
   syncDepartmentBookingTypes: (id, ids) => send('put', `${SUPER}/org/departments/${id}/booking-types`, { booking_type_ids: ids }),
   /** The nightly Vatican syncs, run now (super admin). A run can take minutes, so the timeout is long. */
   vaticanSync: {
+    /** What a people sync would add and delete; writes nothing. */
+    previewUsers: (unitId) => send('post', `${SUPER}/vatican/sync-users/preview`, unitId ? { unit_id: unitId } : {}, { timeout: VATICAN_SYNC_TIMEOUT }),
     units: () => send('post', `${SUPER}/vatican/sync-units`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
     ranks: () => send('post', `${SUPER}/vatican/sync-ranks`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
     users: (unitId) => send('post', `${SUPER}/vatican/sync-users`, unitId ? { unit_id: unitId } : {}, { timeout: VATICAN_SYNC_TIMEOUT }),

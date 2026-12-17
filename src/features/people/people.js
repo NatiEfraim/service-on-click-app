@@ -17,6 +17,8 @@ export function personFromUser(user) {
     department: departmentOf(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
     grants: grantsFromPermissionNames(user.permissions.map((permission) => permission.name)),
+    // false while the person's access waits for the users export (undefined: an API without the field)
+    exportedRole: user.is_exported_role,
   };
 }
 
@@ -43,6 +45,7 @@ const holderRow = (row, grants, phone) => ({
   department: departmentOf(row),
   isSuperAdmin: false,
   grants,
+  exportedRole: row.is_exported_role,
 });
 
 export function mergeRoleHolders(approvers, admins) {
@@ -56,6 +59,7 @@ export function mergeRoleHolders(approvers, admins) {
     const existing = people.get(row.uuid);
     if (existing) {
       if (!existing.grants.some((grant) => grant.role === 'commander')) existing.grants = [commanderGrant(), ...existing.grants];
+      if (row.is_exported_role === false) existing.exportedRole = false;
     } else {
       people.set(row.uuid, holderRow(row, [commanderGrant()]));
     }
