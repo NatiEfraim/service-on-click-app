@@ -6,7 +6,7 @@ import { TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
  * (00000xx) and no phones. routeAdmin answers one request, or returns null when it is not one of these screens'.
  *
  * Read-only configuration the user already sees on these screens (service domain settings, units, departments, ranks)
- * is read from the real server instead: PASSTHROUGH_GETS. Nothing but those GETs ever goes out.
+ * is answered from the last real answer the user's own screens got (lib/tutorialMode.js CONFIG_GETS); nothing goes out.
  */
 
 const SUPER = '/bookings-super-admin-management';
@@ -15,18 +15,6 @@ const HOUR = 36e5;
 const ago = (hours) => new Date(Date.now() - hours * HOUR).toISOString();
 const uuid = (n) => `${TUTORIAL_ID_MARK}${String(n).padStart(12, '0')}`;
 
-/** Real, read-only configuration GETs a management tutorial may read (never personal lists, never writes). */
-export const PASSTHROUGH_GETS = [
-  /^\/bookings-approver-management\/settings\/\d+\/\d+$/,
-  /^\/bookings-admin-management\/targets$/,
-  /^\/bookings-(super-)?admin-management\/get-select-options\/\d+$/,
-  /^\/bookings-super-admin-management\/org(\/vatican-units|\/ranks)?$/,
-  /^\/bookings-super-admin-management\/org\/(units|departments)\/\d+\/booking-types$/,
-  /^\/bookings-admin-management\/users\/ranks$/,
-  /^\/requester\/ranks$/,
-];
-
-export const isPassthrough = (method, path) => String(method).toLowerCase() === 'get' && PASSTHROUGH_GETS.some((pattern) => pattern.test(path));
 
 const NAMES = [
   ['יעל', 'דמו'],
@@ -39,7 +27,7 @@ const NAMES = [
  * typeId: a real type of the user (the roles are shown per type); unitId / unitName and departments ([{ id, name }] of
  * that unit, from the catalog): so the department pickers offer the real list.
  */
-export function createAdminWorld({ typeId = 1, unitId = null, unitName = '', departments = [], newUserDepartment = null } = {}) {
+export function createAdminWorld({ typeId = 1, unitId = null, unitName = '', departments = [], newUserDepartment = null, canOperateSync = false } = {}) {
   const department = (index) => (departments.length ? departments[index % departments.length] : null);
   const people = NAMES.map(([first, last], index) => ({
     uuid: uuid(500 + index),
@@ -58,7 +46,7 @@ export function createAdminWorld({ typeId = 1, unitId = null, unitName = '', dep
     roles: [],
     permissions: index < 3 ? [{ name: `${index === 0 ? 'approver' : 'vice_approver'}_${typeId}` }] : [],
   }));
-  return { typeId, unitId, unitName, newUserDepartment, people, runs: {}, nextPerson: 520 };
+  return { typeId, unitId, unitName, newUserDepartment, canOperateSync, people, runs: {}, nextPerson: 520 };
 }
 
 const approverRow = (person) => ({
@@ -110,7 +98,7 @@ const auditRows = (bookings) =>
     reason: null,
   }));
 
-const syncOverview = (bookings, label) => ({
+const syncOverview = (bookings, label, canOperate) => ({
   health: { export_enabled: true, pending_decisions: 2, blocked_files: 0, failed_files: 0, open_conflicts: 0, last_sent_at: ago(1) },
   files: [
     { id: 7001, kind: 'booking_status', file_name: 'booking_status_demo_1.json', state: 'sent', record_count: 14, attempts: 1, last_error: null, created_at: ago(1), completed_at: ago(1) },
@@ -118,7 +106,7 @@ const syncOverview = (bookings, label) => ({
   ],
   conflicts: [],
   pending_decisions: bookings.slice(0, 2).map((row, index) => ({ booking_serial: row.serial_number, booking_uuid: row.uuid, status_id: row.status_id, status_label: label(row.status_id), decided_at: ago(index + 0.2) })),
-  can_operate: true,
+  can_operate: canOperate,
 });
 
 export const PREVIEW_COUNTS = { created: 2, updated: 5, unchanged: 40, deleted: 1 };
@@ -165,7 +153,7 @@ export function routeAdmin(db, { verb, path, params = {}, data }) {
     if (path === `${ADMIN}/bookings-report`) return page(reportRows(db.bookings));
     if (path === `${SUPER}/audit`) return page(auditRows(db.bookings));
     if (path === `${SUPER}/audit/verify`) return ok({ data: { valid: true, checked: 1284 } });
-    if (path === `${SUPER}/sync`) return ok({ data: syncOverview(db.bookings, db.label) });
+    if (path === `${SUPER}/sync`) return ok({ data: syncOverview(db.bookings, db.label, world.canOperateSync) });
     if (path === `${SUPER}/vatican/sync-runs/active`) return ok({ data: [] });
     if ((m = new RegExp(`^${SUPER}/vatican/sync-runs/(.+)$`).exec(path))) {
       const id = decodeURIComponent(m[1]);

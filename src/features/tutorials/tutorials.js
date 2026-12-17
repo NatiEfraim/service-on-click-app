@@ -1,4 +1,5 @@
-import { buildNav, canAct, isCommander } from '@/lib/nav';
+import { buildNav, can } from '@/lib/nav';
+import { ICT_TYPES, INFOSEC_TYPES, isTopicType } from '@/lib/topicTypes';
 import { FIELD, REQUEST_TYPE_ID, tutorialUuid } from './fixtures';
 import { backFrom } from './reconcile';
 
@@ -30,12 +31,35 @@ const NAV_HELP = {
   sync: 'סנכרון עם האפליקציה: מצב העברת הנתונים מול האפליקציה.',
 };
 
+const typeIdsOf = (me, pattern) => (me.permissions ?? []).map((permission) => pattern.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
+
 export function canRequest(me) {
   return !me.is_handler_only;
 }
 
+/**
+ * What a user does with a request in handling (the real screens offer these): a regular domain's handler or commander
+ * waits, finishes and cancels. The topic routes (service desk, clearance) have their own steps, in the handling tutorial.
+ */
 export function canClose(me) {
-  return Boolean(me.is_super_admin || me.is_handler_only || isCommander(me) || (me.permissions ?? []).some((permission) => /^(admin|admin_ict|ict_handler)_\d+$/.test(permission)));
+  if (me.is_super_admin || me.is_handler_only) return true;
+  return typeIdsOf(me, /^admin_(\d+)$/).some((id) => !isTopicType(id));
+}
+
+/**
+ * Which handling this user really does, so the tutorial shows only actions the real card offers them:
+ * 'approver' (approve / reject a regular domain's request), 'desk' (the ICT service desk: take it, finish it),
+ * 'interview' (the clearance interview: schedule, interviewed), 'infosec' (clearance: grant or reject), or null.
+ */
+export function handlingRole(me) {
+  if (me.requesterOnly) return null;
+  if (me.is_super_admin) return 'approver';
+  const approves = typeIdsOf(me, /^(?:admin|approver|vice_approver|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer)_(\d+)$/);
+  if (approves.some((id) => !isTopicType(id))) return 'approver';
+  if (typeIdsOf(me, /^(?:ict_handler|admin_ict)_(\d+)$/).length || approves.some((id) => ICT_TYPES.includes(id))) return 'desk';
+  if (typeIdsOf(me, /^interview_coordinator_(\d+)$/).length) return 'interview';
+  if (typeIdsOf(me, /^(?:infosec_officer|admin_infosec)_(\d+)$/).length || approves.some((id) => INFOSEC_TYPES.includes(id))) return 'infosec';
+  return null;
 }
 
 /** The screen is in this user's menu (the same rules as the top bar). */
@@ -92,22 +116,45 @@ const LIST = '/requests?view=open';
 const CARD = `${LIST}&booking=${tutorialUuid(1)}`;
 const picked = (serial) => () => document.querySelector(`[data-tour="pick-${serial}"]`)?.checked === true;
 
-const HANDLE_STEPS = [
+const LIST_STEPS = [
   { route: LIST, target: '.tickets', text: 'זו רשימת הקריאות. נטפל בקריאות על המסך האמיתי. הקריאות כאן לדוגמה ושום דבר לא נשמר.' },
-  { target: '.toolbar .seg', text: 'בוחרים תצוגה. "ממתינות לי" מציגה רק את מה שמחכה להחלטה שלך.' },
+  { target: '.toolbar .seg', text: 'בוחרים תצוגה. "ממתינות לי" מציגה רק את מה שמחכה לך.' },
   { target: '#requests-q', text: 'אפשר לחפש לפי מספר קריאה, מספר אישי או שם.' },
   { target: 'filters-toggle', text: 'לחץ על "סינון" כדי לסנן לפי תחום, שלב, סטטוס ותאריך.', click: true },
   { target: '.requests-filters', text: 'בוחרים כאן את הסינון. הרשימה מתעדכנת מיד.', after: true },
   { target: `ticket-open-${SERIAL[0]}`, text: 'לחץ על הקריאה כדי לפתוח את הכרטיס שלה.', click: true },
-  { route: CARD, target: 'route', text: 'המסלול מראה מי כבר אישר, איפה הקריאה עכשיו ומי הבא בתור.' },
-  { target: 'drawer-act-18', text: 'ב"דחייה" חובה לכתוב סיבה, והמבקש יראה אותה.' },
-  { target: 'drawer-act-17', text: 'הכול תקין? לחץ על "אישור והעברה לגורם המטפל".', click: true },
-  { target: 'dialog-submit', text: 'אפשר להוסיף הערה. לחץ שוב על "אישור והעברה לגורם המטפל" כדי לאשר.', click: true, modal: true, after: true },
-  { target: 'route', text: 'יש כמה שניות לבטל בהודעה, ואז הקריאה מאושרת ועוברת לגורם המטפל.' },
-  { route: LIST, target: `.ticket:has([data-tour="pick-${SERIAL[1]}"]) .cbx`, text: 'כמה קריאות דומות? סמן את הקריאה הזו.', until: picked(SERIAL[1]) },
-  { target: `.ticket:has([data-tour="pick-${SERIAL[2]}"]) .cbx`, text: 'ועכשיו גם את זו.', until: picked(SERIAL[2]), after: true },
-  { target: '.bulk-bar-row', text: 'הפעולה שתבחר כאן תחול על כל הקריאות שסימנת.', after: true },
+  { route: CARD, target: 'route', text: 'המסלול מראה מי כבר טיפל, איפה הקריאה עכשיו ומי הבא בתור.' },
 ];
+const press = (status, text) => [
+  { target: `drawer-act-${status}`, text, click: true },
+  { target: 'dialog-submit', text: 'אפשר להוסיף הערה. לחץ שוב כדי לאשר.', click: true, modal: true, after: true },
+];
+// the actions each handling role really has (fixtures.js HANDLING gives the dummy card the same ones)
+const HANDLING_STEPS = {
+  approver: [
+    { target: 'drawer-act-18', text: 'ב"דחייה" חובה לכתוב סיבה, והמבקש יראה אותה.' },
+    ...press(17, 'הכול תקין? לחץ על "אישור והעברה לגורם המטפל".'),
+    { target: 'route', text: 'יש כמה שניות לבטל בהודעה, ואז הקריאה מאושרת ועוברת לגורם המטפל.' },
+    { route: LIST, target: `.ticket:has([data-tour="pick-${SERIAL[1]}"]) .cbx`, text: 'כמה קריאות דומות? סמן את הקריאה הזו.', until: picked(SERIAL[1]) },
+    { target: `.ticket:has([data-tour="pick-${SERIAL[2]}"]) .cbx`, text: 'ועכשיו גם את זו.', until: picked(SERIAL[2]), after: true },
+    { target: '.bulk-bar-row', text: 'הפעולה שתבחר כאן תחול על כל הקריאות שסימנת.', after: true },
+  ],
+  desk: [
+    ...press(151, 'קריאה חדשה במוקד? לחץ "העבר לטיפול המוקד".'),
+    { target: 'drawer-act-5', text: 'בסוף הטיפול: "סיום טיפול". ואם אין מה לעשות, "נסגרה ללא ביצוע" עם סיבה.' },
+  ],
+  interview: [
+    ...press(102, 'קבעת מועד עם המועמד? לחץ "נקבע מול המועמד".'),
+    { target: 'drawer-act-103', text: 'אחרי התחקיר מסמנים "תוחקר", והקריאה עוברת לקצין ביטחון מידע.' },
+  ],
+  infosec: [
+    { target: 'drawer-act-4', text: 'ב"דחייה" חובה לכתוב סיבה.' },
+    ...press(104, 'התחקיר תקין? לחץ "ממתין לקבלת הכשר".'),
+    { target: 'route', text: 'הקריאה עברה לשלב הבא במסלול.' },
+  ],
+};
+const handleSteps = (me) => [...LIST_STEPS, ...(HANDLING_STEPS[handlingRole(me)] ?? [])];
+
 
 const CLOSE_STEPS = [
   { route: LIST, target: '.tickets', text: 'זו רשימת הקריאות. נעבור על טיפול בקריאה עד הסגירה שלה. הקריאות כאן לדוגמה ושום דבר לא נשמר.' },
@@ -138,20 +185,48 @@ const USERS_STEPS = [
   { target: '.toolbar .search', text: 'המשתמש נוצר ומופיע בחיפוש. (בהדרכה שום דבר לא נשמר.)', after: true },
 ];
 
+/**
+ * The domain the tutorial opens, so every step points at a tab the real settings screen shows this user:
+ * the handling target tab (a commander of a regular domain; editing it also needs targets.manage), or else the form
+ * tab (a topic domain the user owns, or any for the super admin). null: the user has neither, the tour stays on the list.
+ */
+export function domainFor(me) {
+  const unit = me.user?.unit_id ?? null;
+  if (unit === null) return null;
+  const commanded = me.is_super_admin ? (me.managed_booking_types ?? []).map(Number) : typeIdsOf(me, /^admin_(\d+)$/);
+  const regular = commanded.find((id) => !isTopicType(id));
+  if (regular !== undefined) return { unit, type: regular, tab: 'target', edit: me.capabilities?.['targets.manage'] === true };
+  const owned = me.is_super_admin ? [...ICT_TYPES, ...INFOSEC_TYPES] : (me.route_owner_booking_types ?? []).map(Number);
+  const topic = owned.find((id) => isTopicType(id));
+  return topic === undefined ? null : { unit, type: topic, tab: 'form', edit: false };
+}
+
 function domainSteps(me) {
-  const commander = me.is_super_admin || (me.permissions ?? []).some((permission) => /^admin_\d+$/.test(permission));
+  const domain = domainFor(me);
   const steps = [
     { route: '/manage/domains', target: '.dcard', text: 'לכל תחום שירות כרטיס: מי מאשר בכל שלב, וכמה קריאות פתוחות. ההגדרות כאן אמיתיות, אבל שום שינוי לא יישמר.' },
     { target: '.dcard .st-lines', text: 'זה מסלול האישור של התחום: השלבים ומי משובץ בכל אחד.' },
-    { target: '.dcard .dcard-go', text: 'לחץ על הכרטיס כדי לפתוח את הגדרות התחום.', click: true },
-    { keepRoute: true, target: '[role="tablist"]', text: 'ההגדרות מחולקות ללשוניות: מבנה הטופס, יעד טיפול, הגדרות תפעול ועוד.', after: true },
-    { target: 'tab-form', text: 'לחץ "מבנה הטופס".', click: true, after: true },
-    { target: '.st-tabs-card', text: 'אלה שדות הטופס שהמבקש ממלא. אפשר לשנות שם שדה, חובה ואפשרויות בחירה.', after: true },
   ];
-  if (commander) {
+  if (!domain) return [...steps, { target: '.dcard', text: 'לחיצה על כרטיס פותחת את ההגדרות של התחום שבאחריותך.' }];
+  const settings = `/manage/settings/${domain.unit}/${domain.type}`;
+  steps.push(
+    { target: `.dcard-go[href="${settings}"]`, text: 'לחץ על הכרטיס כדי לפתוח את הגדרות התחום.', click: true },
+    { route: settings, target: '[role="tablist"]', text: 'ההגדרות מחולקות ללשוניות. רואים רק את מה שפתוח לך בתחום הזה.' },
+  );
+  if (domain.tab === 'form') {
     steps.push(
-      { target: 'tab-target', text: 'לחץ "יעד טיפול".', click: true, after: true },
-      { target: 'target-edit', text: 'יעד הטיפול: תוך כמה זמן קריאה צריכה להיסגר. לחץ כדי לערוך.', click: true, after: true },
+      { target: 'tab-form', text: 'לחץ "מבנה הטופס".', click: true },
+      { target: '.st-tabs-card', text: 'אלה שדות הטופס שהמבקש ממלא. אפשר לשנות שם שדה, חובה ואפשרויות בחירה.', after: true },
+    );
+    return steps;
+  }
+  steps.push(
+    { target: 'tab-target', text: 'לחץ "יעד טיפול".', click: true },
+    { target: '.st-tabs-card', text: 'יעד הטיפול: תוך כמה זמן קריאה צריכה להיסגר.', after: true },
+  );
+  if (domain.edit) {
+    steps.push(
+      { target: 'target-edit', text: 'לחץ כדי לערוך את היעד.', click: true, after: true },
       { target: 'dialog-submit', text: 'משנים את היעד ולוחצים "שמירה".', click: true, modal: true, after: true },
       { target: '.st-tabs-card', text: 'בהדרכה השינוי לא נשמר, ולכן מוצג שוב הערך האמיתי.', after: true },
     );
@@ -179,6 +254,10 @@ const SYNC_STEPS = [
   { route: '/sync', target: '.sync-strip', text: 'מצב השליחה לאפליקציה במבט אחד: האם הכול נשלח, ומה ממתין. הנתונים כאן לדוגמה.' },
   { target: 'sync-run', text: '"שליחה עכשיו" שולחת מיד את מה שממתין. לחץ (בהדרכה לא נשלח דבר).', click: true },
   { target: '.sync-strip', text: 'השליחה הופעלה. קבצים שנכשלו או התנגשויות יופיעו ב"דורש טיפול".' },
+];
+const SYNC_VIEW_STEPS = [
+  SYNC_STEPS[0],
+  { target: '.sync-strip', text: 'קבצים שנכשלו או התנגשויות מופיעים ב"דורש טיפול". את השליחה עצמה מפעיל מנהל המערכת.' },
 ];
 
 const HATCH_STEPS = [
@@ -215,7 +294,7 @@ const VATICAN_STEPS = [
 export const TUTORIALS = [
   { id: 'welcome', group: 'daily', title: 'ברוך הבא', blurb: 'סיור קצר בתפריט', icon: 'home', data: null, allowed: () => true, steps: welcomeSteps },
   { id: 'open-request', group: 'daily', title: 'פתיחת קריאה', blurb: 'סוג, פרטים, קבצים ושליחה', icon: 'plus', data: 'request', allowed: canRequest, steps: () => REQUEST_STEPS },
-  { id: 'handle-request', group: 'daily', title: 'טיפול בקריאה', blurb: 'סינון, אישור, דחייה ופעולה על כמה יחד', icon: 'check', data: 'approve', allowed: (me) => !me.requesterOnly && canAct(me), steps: () => HANDLE_STEPS },
+  { id: 'handle-request', group: 'daily', title: 'טיפול בקריאה', blurb: 'סינון, פתיחת קריאה והפעולות שלך בה', icon: 'check', data: 'approve', options: (me) => ({ role: handlingRole(me) }), allowed: (me) => handlingRole(me) !== null, steps: handleSteps },
   { id: 'close-request', group: 'daily', title: 'סגירת קריאה', blurb: 'המתנה, סיום וביטול', icon: 'x', data: 'close', allowed: (me) => !me.requesterOnly && canClose(me), steps: () => CLOSE_STEPS },
   { id: 'reports', group: 'daily', title: 'דו"חות', blurb: 'סינון, תוצאות וייצוא', icon: 'list', data: 'approve', allowed: (me) => navHas(me, 'reports'), steps: () => REPORT_STEPS },
   { id: 'users', group: 'manage', title: 'משתמשים והרשאות', blurb: 'פרטים, מחלקה, תפקידים ומשתמש חדש', icon: 'users', data: 'admin', allowed: (me) => navHas(me, 'users'), steps: () => USERS_STEPS },
@@ -223,7 +302,7 @@ export const TUTORIALS = [
   { id: 'org', group: 'manage', title: 'יחידות ומחלקות', blurb: 'הוספה ועריכה של יחידות', icon: 'building', data: 'admin', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'org'), steps: () => ORG_STEPS },
   { id: 'ranks', group: 'manage', title: 'דרגות', blurb: 'הדרגות מ-Vatican', icon: 'shield', data: 'admin', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'ranks'), steps: () => RANK_STEPS },
   { id: 'audit', group: 'manage', title: 'היסטוריית שינויים', blurb: 'מי שינה מה ואימות', icon: 'eye', data: 'approve', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'audit'), steps: () => AUDIT_STEPS },
-  { id: 'sync', group: 'manage', title: 'סנכרון עם האפליקציה', blurb: 'מצב השליחה ושליחה עכשיו', icon: 'sync', data: 'approve', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'sync'), steps: () => SYNC_STEPS },
+  { id: 'sync', group: 'manage', title: 'סנכרון עם האפליקציה', blurb: 'מצב השליחה ושליחה עכשיו', icon: 'sync', data: 'approve', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'sync'), options: (me) => ({ canOperateSync: can(me, 'sync.operate') }), steps: (me) => (can(me, 'sync.operate') ? SYNC_STEPS : SYNC_VIEW_STEPS) },
   { id: 'hatch', group: 'manage', title: 'צוהר דיגיטלי', blurb: 'שליחה וקבלה ידנית של קבצים', icon: 'download', data: 'admin', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'hatch'), steps: () => HATCH_STEPS },
   { id: 'vatican', group: 'manage', title: 'משיכה מ-Vatican', blurb: 'יחידות, דרגות ומשתמשים', icon: 'sync', data: 'admin', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'vatican-sync'), steps: () => VATICAN_STEPS },
 ];

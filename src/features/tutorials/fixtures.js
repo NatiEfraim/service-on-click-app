@@ -1,7 +1,5 @@
-import axios from 'axios';
-import { http } from '@/lib/api/client';
-import { TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
-import { createAdminWorld, isPassthrough, routeAdmin } from './adminFixtures';
+import { isConfigGet, rememberedConfig, TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
+import { createAdminWorld, routeAdmin } from './adminFixtures';
 
 /*
  * The dummy world a tutorial runs in: bookings, the requester catalog and form, and the answers the screens ask for.
@@ -36,6 +34,22 @@ const HANDLER_ACTIONS = [
   { status_id: 5, label: 'סיום קריאה', direction: 'forward', comment_required: false },
   { status_id: 7, label: 'ביטול קריאה', direction: 'reject', comment_required: true },
 ];
+const step = (status_id, label, direction = 'forward', comment_required = false) => ({ status_id, label, direction, comment_required });
+/**
+ * The dummy card of the handling tutorial, per handling role (tutorials.js handlingRole): where the request stands and
+ * the actions the real card offers that role there. NEXT: the actions once one was taken.
+ */
+export const HANDLING = {
+  approver: { status: 2, stage: ['approver', 'מפקד תחום'], actions: APPROVER_ACTIONS },
+  desk: { status: 1, stage: ['service_desk_queue', 'תור המוקד'], actions: [step(151, 'העבר לטיפול המוקד')] },
+  interview: { status: 101, stage: ['interview_assignment', 'הקצאה לתחקיר'], actions: [step(102, 'נקבע מול המועמד')] },
+  infosec: { status: 103, stage: ['interviewed', 'תוחקר'], actions: [step(104, 'ממתין לקבלת הכשר'), step(4, 'דחייה', 'reject', true)] },
+  close: { status: 17, stage: ['realization', 'מימוש וסגירה'], actions: HANDLER_ACTIONS },
+};
+export const NEXT = {
+  151: [step(5, 'סיום טיפול'), step(7, 'נסגרה ללא ביצוע', 'reject', true)],
+  102: [step(103, 'תוחקר')],
+};
 const action = (base) => ({ required_fields: [], clears_fields: [], enabled: true, disabled_reason: null, ...base });
 
 const PEOPLE = [
@@ -48,9 +62,10 @@ const PEOPLE = [
  * flow: 'approve' (bookings waiting for the user's decision) or 'close' (bookings in handling).
  * typeId / typeLabel / unitId: a real type and unit of the user, so the route and chips draw as usual.
  */
-export function createTutorialDb({ flow = 'approve', typeId = 1, typeLabel = 'שירות', unitId = null, statusLabel = () => null, userName = 'משתמש', ...adminOptions } = {}) {
+export function createTutorialDb({ flow = 'approve', typeId = 1, typeLabel = 'שירות', unitId = null, statusLabel = () => null, userName = 'משתמש', role = 'approver', ...adminOptions } = {}) {
   const label = (id) => statusLabel(id) ?? FALLBACK_LABELS[id] ?? '';
-  const startStatus = flow === 'close' ? 17 : 2;
+  const handling = flow === 'close' ? HANDLING.close : (HANDLING[role] ?? HANDLING.approver);
+  const startStatus = handling.status;
   const bookings = PEOPLE.map(([name, personalId, title, hours], index) => ({
     uuid: tutorialUuid(index + 1),
     serial_number: 24001182 - index * 3,
@@ -64,8 +79,8 @@ export function createTutorialDb({ flow = 'approve', typeId = 1, typeLabel = 'ש
     status_id: startStatus,
     status_label: label(startStatus),
     parked_status_id: null,
-    stage: flow === 'close' ? 'realization' : 'approver',
-    stage_label: flow === 'close' ? 'מימוש וסגירה' : 'מפקד תחום',
+    stage: handling.stage[0],
+    stage_label: handling.stage[1],
     stage_age_hours: hours,
     total_age_hours: hours + 4,
     target_hours: 72,
@@ -80,7 +95,7 @@ export function createTutorialDb({ flow = 'approve', typeId = 1, typeLabel = 'ש
     stage_due_at: null,
     sync_state: null,
     has_conflict: false,
-    actions: (flow === 'close' ? HANDLER_ACTIONS : APPROVER_ACTIONS).map(action),
+    actions: handling.actions.map(action),
     title,
   }));
   // the requester home's own requests: one in handling, one waiting for the user, one done
@@ -104,7 +119,7 @@ export function restoreDb(db, snapshot) {
 function detailOf(db, booking) {
   return {
     ...booking,
-    booking_owner: { full_name: booking.owner_name, personal_id: booking.owner_personal_id, phone: '0501234567' },
+    booking_owner: { full_name: booking.owner_name, personal_id: booking.owner_personal_id, phone: '' },
     vice_approver: null,
     booking_values: [{ field_name: 'details', field_display_name: 'פירוט', value: booking.title }],
     comments: [],
@@ -120,7 +135,7 @@ function detailOf(db, booking) {
   };
 }
 
-const CLOSED = [4, 5, 6, 7, 11, 12, 13, 18];
+const CLOSED = [4, 5, 6, 7, 11, 12, 13, 18, 105];
 
 function changeStatus(db, uuid, body) {
   const booking = db.bookings.find((row) => row.uuid === uuid);
@@ -140,6 +155,8 @@ function changeStatus(db, uuid, body) {
     booking.stage = 'realization';
     booking.stage_label = 'מימוש וסגירה';
     booking.actions = [];
+  } else if (NEXT[statusId]) {
+    booking.actions = NEXT[statusId].map(action);
   } else {
     booking.actions = booking.actions.filter((item) => item.status_id !== statusId);
   }
@@ -199,7 +216,10 @@ export function routeRequest(db, { method = 'get', url = '', params, data } = {}
   const verb = method.toLowerCase();
   const path = url.split('?')[0].replace(/^\/api/, '');
   let m;
-  if (isPassthrough(verb, path)) return { passthrough: true };
+  if (isConfigGet(verb, path)) {
+    const kept = rememberedConfig(path, params);
+    return kept === undefined ? { status: 404, data: { message: 'המסך הזה לא זמין בהדרכה. פתחו אותו פעם אחת מחוץ להדרכה.' } } : ok(kept);
+  }
   const admin = routeAdmin(db, { verb, path, params: params ?? {}, data });
   if (admin) return admin;
 
@@ -248,8 +268,6 @@ export function routeRequest(db, { method = 'get', url = '', params, data } = {}
 export function createTutorialAdapter(db, { delay = 250 } = {}) {
   return (config) => {
     const answer = routeRequest(db, config);
-    // read-only configuration (adminFixtures PASSTHROUGH_GETS) is read from the server; nothing else goes out
-    if (answer.passthrough) return axios.getAdapter(http.defaults.adapter ?? axios.defaults.adapter)(config);
     return new Promise((resolve, reject) => {
       globalThis.setTimeout(() => {
         const response = { data: answer.data, status: answer.status, statusText: answer.status === 200 ? 'OK' : 'Error', headers: {}, config, request: {} };

@@ -22,25 +22,45 @@ const WELCOME = TUTORIALS.find((tutorial) => tutorial.id === 'welcome');
 const KEEP = new Set(['me', 'catalog']);
 const keep = (query) => KEEP.has(query.queryKey[0]) || (query.queryKey[0] === 'requester' && query.queryKey[1] === 'user');
 
+const other = (query) => !keep(query);
+
 /**
- * Swap every other cached answer: dummy data in, or the real data back. Screens on view keep showing what they have
- * until the new answer arrives (a refetch, not a reset: no loading state, no white flash); answers not on view are
- * dropped, so no screen opened later shows the other world's data.
+ * Into the dummy world. The real answers are kept aside (to come back to on exit), answers of screens not on view are
+ * dropped, and the screen on view refetches in place: it keeps what it shows until the dummy answer arrives (the tour
+ * veils it meanwhile), so nothing falls back to a loading state.
  */
-async function swapData(client) {
-  const other = (query) => !keep(query);
+async function enterDemo(client, adapter) {
   await client.cancelQueries({ predicate: other });
+  const real = client.getQueriesData({ predicate: other });
+  enterTutorialMode(adapter);
   client.removeQueries({ predicate: (query) => other(query) && !query.isActive() });
   await client.invalidateQueries({ predicate: other, refetchType: 'active' });
+  return real;
 }
 
-/** Leave the dummy world: let the tutorial's writes finish first, so none lands in the real cache after the swap. */
-async function leaveDemo(client) {
+/**
+ * Back to the real world: the tutorial's writes finish first (none lands in the real cache later), then the real
+ * answers kept on entry are put back at once, dummy-only answers dropped, and screens on view refresh in place.
+ */
+async function leaveDemo(client, real = []) {
   dropTutorialUndoables();
   const until = Date.now() + 6000;
   while (client.isMutating() > 0 && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 100));
   exitTutorialMode();
-  await swapData(client);
+  await client.cancelQueries({ predicate: other });
+  const kept = new Set(real.map(([key]) => JSON.stringify(key)));
+  client.removeQueries({ predicate: (query) => other(query) && !kept.has(JSON.stringify(query.queryKey)) && !query.isActive() });
+  for (const [key, data] of real) if (data !== undefined) client.setQueryData(key, data);
+  void client.invalidateQueries({ predicate: other, refetchType: 'active' });
+}
+
+/** A step went back: the dummy data changed under the screens; they refresh in place (no reset, no loading state). */
+const refreshDemo = (client) => void client.invalidateQueries({ predicate: other, refetchType: 'active' });
+
+/** Waits until no write is under way (a real one must not land inside the dummy world, nor a dummy one outside it). */
+async function settle(client) {
+  const until = Date.now() + 6000;
+  while (client.isMutating() > 0 && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 100));
 }
 
 const here = () => window.location.pathname + window.location.search;
@@ -71,15 +91,19 @@ export function TutorialsHost({ me, dataOptions = () => ({}) }) {
       }
       const returnTo = here();
       world.current = null;
-      if (tutorial.data) {
-        const db = createTutorialDb({ flow: tutorial.data, ...dataOptions(tutorial.data) });
-        world.current = { db, snaps: new Map() };
-        enterTutorialMode(createTutorialAdapter(db));
-        await swapData(client);
+      if (!tutorial.data) {
+        setRun({ tutorial, index: 0, returnTo, demo: false });
+        return;
       }
-      setRun({ tutorial, index: 0, returnTo, demo: Boolean(tutorial.data) });
+      await settle(client);
+      // the tour veils the page at once, so the real rows are not seen turning into dummy ones
+      setRun({ tutorial, index: 0, returnTo, demo: true, preparing: true });
+      const db = createTutorialDb({ flow: tutorial.data, ...dataOptions(tutorial.data), ...(tutorial.options?.(me) ?? {}) });
+      world.current = { db, snaps: new Map(), real: [] };
+      world.current.real = await enterDemo(client, createTutorialAdapter(db));
+      setRun((current) => (current ? { ...current, preparing: false } : current));
     },
-    [client, dataOptions, toast],
+    [client, dataOptions, toast, me],
   );
 
   useEffect(() => {
@@ -116,7 +140,7 @@ export function TutorialsHost({ me, dataOptions = () => ({}) }) {
           if (snap) restoreDb(world.current.db, snap);
           for (const key of [...world.current.snaps.keys()]) if (key > next) world.current.snaps.delete(key);
           dropTutorialUndoables();
-          void swapData(client);
+          refreshDemo(client);
         }
         return { ...current, index: next };
       });
@@ -124,19 +148,19 @@ export function TutorialsHost({ me, dataOptions = () => ({}) }) {
     [client],
   );
 
-  const arrived = useRef(false);
+  const arrived = useRef(null); // the route path the current step reached
   const stop = useCallback(
-    async (finished, goBack = true) => {
+    async (finished) => {
       if (!run || run.leaving) return;
       if (userId && run.tutorial.id === 'welcome') markWelcomed(userId);
       if (userId && finished) markDone(userId, run.tutorial.id);
-      arrived.current = false;
+      arrived.current = null;
       setRun((current) => (current ? { ...current, leaving: true } : current)); // the overlay fades out
       if (run.demo) {
         dropTutorialUndoables();
         await closeOverlays();
-        if (goBack) router.replace(run.returnTo, { scroll: false });
-        await leaveDemo(client);
+        await leaveDemo(client, world.current?.real); // real mode first, so the page returned to reads real data
+        if (goBack && !sameRoute(here(), run.returnTo)) router.replace(run.returnTo, { scroll: false });
       } else await new Promise((resolve) => setTimeout(resolve, 180));
       setRun(null);
       world.current = null;
@@ -149,27 +173,29 @@ export function TutorialsHost({ me, dataOptions = () => ({}) }) {
   });
   const exit = useCallback((finished) => void stopRef.current?.(finished), []);
 
-  // the user left the tour's screen some other way (the browser's back button): the tour ends there
+  // the user left the tour's screen some other way (the browser's back button): the tour ends, back where it started.
+  // Only once the step's own screen was reached (arrived is per route), and not on a click step, whose press may
+  // itself navigate (opening a domain's settings), nor on a step that keeps whatever route the clicks made.
   const pathname = usePathname();
   const current = run ? steps[run.index] : null;
-  const route = run?.demo ? routeAt(steps, run.index) : null;
+  const route = run?.demo && !run.leaving ? routeAt(steps, run.index) : null;
   const routePath = route ? route.split('?')[0] : null;
-  const leaving = Boolean(current?.click); // a click step's own press may navigate (opening a domain's settings)
+  const follows = Boolean(current?.click);
   useEffect(() => {
     if (!routePath) {
-      arrived.current = false;
+      arrived.current = null;
       return;
     }
-    if (pathname === routePath) arrived.current = true;
-    else if (arrived.current && !leaving) {
-      arrived.current = false;
-      void stopRef.current?.(false, false);
+    if (pathname === routePath) arrived.current = routePath;
+    else if (arrived.current === routePath && !follows) {
+      arrived.current = null;
+      void stopRef.current?.(false);
     }
-  }, [pathname, routePath, leaving]);
+  }, [pathname, routePath, follows]);
 
   // the host going away mid-tour (sign out, the requester home closing) must not keep the dummy world
   useEffect(() => () => {
-    if (isTutorialMode()) void leaveDemo(client);
+    if (isTutorialMode()) void leaveDemo(client, world.current?.real);
   }, [client]);
 
   const offered = tutorialsFor(me);
@@ -203,7 +229,7 @@ export function TutorialsHost({ me, dataOptions = () => ({}) }) {
         </Modal>
       ) : null}
       {run && steps.length ? (
-        <TourOverlay key={run.tutorial.id} tutorial={run.tutorial} steps={steps} index={run.index} demo={run.demo} leaving={Boolean(run.leaving)} onIndex={moveTo} onExit={exit} />
+        <TourOverlay key={run.tutorial.id} tutorial={run.tutorial} steps={steps} index={run.index} demo={run.demo} leaving={Boolean(run.leaving)} preparing={Boolean(run.preparing)} onIndex={moveTo} onExit={exit} />
       ) : null}
     </>
   );

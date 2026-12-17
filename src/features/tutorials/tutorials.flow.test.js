@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { http } from '@/lib/api/client';
 import { enterTutorialMode, exitTutorialMode } from '@/lib/tutorialMode';
-import { isPassthrough } from './adminFixtures';
-import { createTutorialAdapter, createTutorialDb, restoreDb, routeRequest, snapshotDb, tutorialUuid } from './fixtures';
+import { isConfigGet } from '@/lib/tutorialMode';
+import { createTutorialAdapter, createTutorialDb, HANDLING, NEXT, restoreDb, routeRequest, snapshotDb, tutorialUuid } from './fixtures';
 import { backFrom, closeOverlays, isReconciling, openerOf, routeAt, sameRoute } from './reconcile';
-import { advance, navHas, TUTORIALS, tutorialsFor } from './tutorials';
+import { isTopicType } from '@/lib/topicTypes';
+import { advance, canRequest, domainFor, handlingRole, navHas, TUTORIALS, tutorialsFor } from './tutorials';
 import { allowedTarget } from './useTourInput';
 
 const makeMe = (over = {}) => ({ user: { uuid: 'u1' }, permissions: [], capabilities: {}, is_super_admin: false, is_admin: false, is_handler_only: false, ...over });
@@ -251,14 +252,66 @@ describe('the network guard, round 2', () => {
     await http.put(`/users/${people.data.data[0].uuid}/department`, { department_id: 7 });
     expect(network).not.toHaveBeenCalled();
   });
-  it('lets only real read-only configuration GETs through, never a write to them', async () => {
-    enterTutorialMode(createTutorialAdapter(createTutorialDb({ flow: 'admin' }), { delay: 0 }));
-    await http.get('/bookings-admin-management/targets');
+  it('sends nothing for configuration either: the last real answer is used, or a plain "not available"', async () => {
+    await http.get('/bookings-admin-management/targets'); // a real screen, outside the tutorial
     expect(network).toHaveBeenCalledTimes(1);
+    enterTutorialMode(createTutorialAdapter(createTutorialDb({ flow: 'admin' }), { delay: 0 }));
+    expect((await http.get('/bookings-admin-management/targets')).data.data).toBe('real');
+    await expect(http.get('/bookings-approver-management/settings/1/3')).rejects.toMatchObject({ status: 404 });
     await http.put('/bookings-admin-management/targets', {});
     await http.post('/bookings-super-admin-management/org', {});
     expect(network).toHaveBeenCalledTimes(1);
-    expect(isPassthrough('post', '/bookings-admin-management/targets')).toBe(false);
-    expect(isPassthrough('get', '/bookings-admin-management/get-approvers')).toBe(false);
+    expect(isConfigGet('post', '/bookings-admin-management/targets')).toBe(false);
+    expect(isConfigGet('get', '/bookings-admin-management/get-approvers')).toBe(false);
+  });
+});
+
+describe('permission matrix: nobody gets a tutorial, a screen or an action the real site would not give them', () => {
+  const ROLES = ['admin', 'admin_ict', 'admin_infosec', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer', 'infosec_officer', 'ict_handler', 'interview_coordinator'];
+  const TYPES = [3, 20, 14]; // a regular domain, an ICT one, an infosec one
+  const CAPS = ['dashboard.view', 'reports.view', 'users.manage', 'config.global', 'audit.view', 'sync.view', 'sync.operate', 'targets.manage'];
+  const people = [];
+  const base = { user: { uuid: 'u1', unit_id: 4 }, permissions: [], capabilities: {}, is_super_admin: false, is_admin: false, is_ict_admin: false, is_infosec_admin: false, is_handler_only: false, managed_booking_types: [3], route_owner_booking_types: [] };
+  for (const capsOn of [false, true]) {
+    const capabilities = Object.fromEntries(CAPS.map((cap) => [cap, capsOn]));
+    people.push({ ...base, capabilities }, { ...base, capabilities, is_super_admin: true }, { ...base, capabilities, is_handler_only: true });
+    people.push({ ...base, capabilities, requesterOnly: true }, { ...base, capabilities, is_admin: true }, { ...base, capabilities, is_ict_admin: true }, { ...base, capabilities, is_infosec_admin: true });
+    people.push({ ...base, capabilities, route_owner_booking_types: [20], permissions: ['ict_handler_20'] }, { ...base, capabilities, view_as: { role: 'approver' }, permissions: ['approver_3'] });
+    for (const role of ROLES) for (const type of TYPES) people.push({ ...base, capabilities, permissions: [`${role}_${type}`] });
+  }
+  const SCREEN = [
+    [/^\/manage\/settings\//, 'domains'], [/^\/manage\/domains/, 'domains'], [/^\/manage\/users/, 'users'], [/^\/manage\/org/, 'org'], [/^\/manage\/ranks/, 'ranks'],
+    [/^\/manage\/hatch/, 'hatch'], [/^\/manage\/vatican-sync/, 'vatican-sync'], [/^\/reports/, 'reports'], [/^\/audit/, 'audit'], [/^\/sync/, 'sync'], [/^\/requests/, 'requests'], [/^\/(\?|$)/, 'start'],
+  ];
+  const screenOf = (route) => SCREEN.find(([pattern]) => pattern.test(route))?.[1];
+  const reachable = (me, route) => (me.requesterOnly ? screenOf(route) === 'start' : navHas(me, screenOf(route)) || (screenOf(route) === 'start' && canRequest(me)));
+  const acts = (steps) => steps.map((step) => /^drawer-act-(\d+)$/.exec(step.target ?? '')).filter(Boolean).map((match) => Number(match[1]));
+  const ids = (list) => list.map((action) => action.status_id);
+
+  it.each(people.map((me, index) => [index, me]))('person %i', (index, me) => {
+    for (const tutorial of tutorialsFor(me)) {
+      const steps = tutorial.steps(me);
+      steps.forEach((step, at) => {
+        const route = routeAt(steps, at);
+        if (route) expect(reachable(me, route), `${tutorial.id} step ${at}: ${route}`).toBe(true);
+      });
+      if (tutorial.id === 'handle-request') {
+        const role = handlingRole(me);
+        const offered = [...ids(HANDLING[role].actions), ...Object.values(NEXT).flat().map((action) => action.status_id)];
+        for (const status of acts(steps)) expect(offered, `${tutorial.id}: ${status} for ${role}`).toContain(status);
+        // only real approvers see approve / reject
+        if (acts(steps).includes(17)) expect(role).toBe('approver');
+        for (const permission of me.permissions) if (/^(ict_handler|interview_coordinator|infosec_officer)_/.test(permission) && me.permissions.length === 1) expect(acts(steps)).not.toContain(17);
+      }
+      if (tutorial.id === 'close-request') for (const status of acts(steps)) expect(ids(HANDLING.close.actions)).toContain(status);
+      if (tutorial.id === 'domains') {
+        const domain = domainFor(me);
+        const targets = steps.map((step) => step.target);
+        if (targets.includes('tab-form')) expect(isTopicType(domain.type) && (me.is_super_admin || me.route_owner_booking_types.includes(domain.type))).toBe(true);
+        if (targets.includes('tab-target')) expect(!isTopicType(domain.type) && (me.is_super_admin || me.permissions.includes(`admin_${domain.type}`))).toBe(true);
+        if (targets.includes('target-edit')) expect(me.capabilities['targets.manage']).toBe(true);
+      }
+      if (tutorial.id === 'sync' && !me.capabilities['sync.operate']) expect(steps.map((step) => step.target)).not.toContain('sync-run');
+    }
   });
 });

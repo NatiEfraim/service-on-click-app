@@ -21,6 +21,8 @@
 .tour { position: fixed; inset: 0; z-index: 10001; pointer-events: none; animation: tour-in var(--dur-base) var(--ease-out); transition: opacity 180ms var(--ease-out); }
 .tour.leaving { opacity: 0; }
 .tour-catch { position: fixed; pointer-events: auto; }
+.tour-veil { position: fixed; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease-out); }
+.tour.preparing .tour-veil { opacity: .6; backdrop-filter: blur(6px); transition: none; }
 .tour-spot {
   position: fixed; pointer-events: none;
   box-shadow: 0 0 0 3px var(--accent-teal), 0 0 0 200vmax rgba(43, 36, 51, .45);
@@ -43,10 +45,10 @@
   border-radius: 999px; background: var(--warn-w); color: var(--warn); border: 1px solid currentColor; box-shadow: var(--shadow-lg); pointer-events: auto;
 }
 .tour.still, .tour.still .tour-bubble, .tour.still .tour-text { animation: none; }
-.tour.still, .tour.still .tour-spot, .tour.still .tour-bubble { transition: none; }
+.tour.still, .tour.still .tour-spot, .tour.still .tour-bubble, .tour.still .tour-veil { transition: none; }
 @keyframes tour-in { from { opacity: 0; } }
 @keyframes tour-pop { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) {
   .tour, .tour-bubble, .tour-text { animation: none; }
-  .tour, .tour-spot, .tour-bubble { transition: none; }
+  .tour, .tour-spot, .tour-bubble, .tour-veil { transition: none; }
 }

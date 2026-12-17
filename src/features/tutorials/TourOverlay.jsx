@@ -40,7 +40,7 @@ function measure(target) {
  * a typing step the spotlit control works as usual (a press moves a click step on, once), on any other step it is
  * covered too. One overlay serves the whole tutorial, so the dim stays put and the spotlight glides between steps.
  */
-function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leaving = false }) {
+function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leaving = false, preparing = false }) {
   const step = steps[index];
   const selector = targetSelector(step.target);
   const [seen, setSeen] = useState({ index, box: null, missing: false }); // what the current step found on the page
@@ -154,7 +154,9 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
   const bubbleAt = placeBubble(box, bubbleSize, { w: view.w, h: view.h - (demo ? BANNER_H : 0) }); // never under the banner
 
   return (
-    <div ref={tourRef} className={`tour${still ? ' still' : ''}${leaving ? ' leaving' : ''}`}>
+    <div ref={tourRef} className={`tour${still ? ' still' : ''}${leaving ? ' leaving' : ''}${preparing ? ' preparing' : ''}`}>
+      {/* entering: the page is veiled until the dummy answers replace the real ones */}
+      <div className="tour-veil" />
       {/* the dim is the spotlight's own shadow, so it follows the target's rounded corners; the four panels only take clicks */}
       {spot ? (
         <>

@@ -1,6 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { endViewAs, readViewAs, VIEW_AS_HEADER, viewAsHeader } from '@/lib/viewAs';
-import { isTutorialMode, TUTORIAL_ID_MARK, tutorialAdapter } from '@/lib/tutorialMode';
+import { isTutorialMode, rememberConfig, TUTORIAL_ID_MARK, tutorialAdapter } from '@/lib/tutorialMode';
 
 export const http = axios.create({
   baseURL: '/api',
@@ -132,7 +132,10 @@ export function setUnauthorizedHandler(handler) {
 }
 
 http.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.config) rememberConfig(response.config, response.data); // for the tutorials: they never ask the server
+    return response;
+  },
   async (error) => {
     if (axios.isCancel(error)) return Promise.reject(error);
     const body = axios.isAxiosError(error) ? error.response?.data : undefined;
