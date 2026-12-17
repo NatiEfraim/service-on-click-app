@@ -141,13 +141,14 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   const [stage, setStage] = useState('');
   const [status, setStatus] = useState('');
   const [range, setRange] = useState({ from: null, to: null });
+  const linked = openId ? ownedRows.find((row) => row.id === openId) : undefined;
+  const linkReady = Boolean(openId) && requests.isSuccess && (Boolean(linked) || !requests.isFetching);
   useEffect(() => {
-    if (!openId || !requests.isSuccess) return;
-    const row = ownedRows.find((candidate) => candidate.id === openId);
+    if (!linkReady) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- open the linked request once the list has loaded
-    if (row) open(row);
+    if (linked) open(linked);
     onOpened();
-  }, [openId, requests.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openId, linkReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const [arrived, setArrived] = useState(null);
   const [slotOpened, setSlotOpened] = useState(null);
   const arriving = (row) => full && sent != null && String(row.serial) === String(sent) && arrived !== String(sent);
