@@ -86,7 +86,7 @@ export function UsersScreen() {
           <span className="ppl-count" aria-live="polite">
             {count}
           </span>
-          <Button size="sm" variant="primary" icon="plus" onClick={() => setCreating(true)}>
+          <Button size="sm" variant="primary" icon="plus" data-tour="new-user" onClick={() => setCreating(true)}>
             משתמש חדש
           </Button>
         </div>

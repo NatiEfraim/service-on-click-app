@@ -98,7 +98,7 @@ export function Body({ booking }) {
         <ConflictBanner booking={booking} onResolve={can('sync.operate') ? () => setResolving(true) : undefined} />
       ) : null}
 
-      <section className="panel">
+      <section className="panel" data-tour="route">
         <header>
           <h2>{routeType ? 'מסלול הבקשה' : 'מסלול האישור'}</h2>
           <span className="hint">
@@ -121,6 +121,7 @@ export function Body({ booking }) {
               {actions.map((action) => (
                 <Button
                   key={action.status_id}
+                  data-tour={`drawer-act-${action.status_id}`}
                   variant={actionVariant(action)}
                   disabled={actionBlock(booking, action).disabled}
                   data-tip={actionBlock(booking, action).tip}

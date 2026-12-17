@@ -67,7 +67,7 @@ export const flatten = (groups) => groups.flatMap((group) => group.items);
 
 /** The screens this user can open, from the same menu the top bar shows. */
 export function screenItems(me) {
-  return buildNav(me).flatMap((entry) =>
+  return buildNav(me).filter((entry) => entry.kind !== 'action').flatMap((entry) =>
     entry.kind === 'group'
       ? entry.items.map((item) => ({ id: `screen:${item.id}`, group: 'screens', label: item.label, hint: entry.label, keywords: [item.description], href: item.href }))
       : [{ id: `screen:${entry.id}`, group: 'screens', label: entry.label, href: entry.href }],

@@ -146,7 +146,7 @@ export function OrgScreen() {
         title="יחידות"
         hint={SHOW_DEPARTMENTS ? 'לחיצה על יחידה מציגה את המחלקות שלה' : undefined}
         tools={
-          <Button size="sm" variant="primary" icon="plus" aria-label="יחידה חדשה" data-tip="יחידה חדשה" onClick={() => setUnitDialog({ unit: null })} />
+          <Button size="sm" variant="primary" icon="plus" data-tour="org-new-unit" aria-label="יחידה חדשה" data-tip="יחידה חדשה" onClick={() => setUnitDialog({ unit: null })} />
         }
       >
         <CardNotice>{actionError}</CardNotice>

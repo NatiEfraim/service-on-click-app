@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { useWaitingAlerts, useWaitingAlertsSetting, WAITING_POLL_MS } from '@/lib/useWaitingAlerts';
@@ -13,6 +13,10 @@ import { useSession } from '@/providers/SessionProvider';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { PaletteHost } from '@/features/palette/PaletteHost';
+import { TutorialsHost } from '@/features/tutorials/TutorialsHost';
+import { setTutorialsOpen } from '@/features/tutorials/tutorialStore';
+import { catalogDepartmentsOf } from '@/features/people/departmentOptions';
+import { BASE_UNIT_ID } from '@/features/org/rules';
 import { GlobalSearch } from './GlobalSearch';
 import { Logo } from './Logo';
 import { ManageMenu } from './ManageMenu';
@@ -20,11 +24,27 @@ import { UserMenu } from './UserMenu';
 import { ViewAsBanner, ViewAsDialog, viewAsOptions } from './ViewAs';
 
 export function TopBar() {
-  const { me } = useSession();
+  const { me, catalog } = useSession();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [choosingView, setChoosingView] = useState(false);
   const nav = buildNav(me);
+  // the tutorials' dummy bookings borrow a real type and unit of this user, so routes and chips draw as usual
+  const tutorialData = useCallback(() => {
+    const type = catalog.booking_types.find((item) => me.managed_booking_types.includes(item.id)) ?? catalog.booking_types[0];
+    const unitId = me.user?.unit_id ?? null;
+    const newUnit = me.is_super_admin ? BASE_UNIT_ID : unitId;
+    return {
+      typeId: type?.id,
+      typeLabel: type?.name ?? type?.display_name,
+      unitId,
+      unitName: catalog.units?.find((unit) => unit.id === unitId)?.name ?? '',
+      departments: catalogDepartmentsOf(catalog, unitId).map((department) => ({ id: department.id, name: department.name })),
+      newUserDepartment: catalogDepartmentsOf(catalog, newUnit)[0]?.name ?? null,
+      userName: me.user?.full_name,
+      statusLabel: (id) => catalog.statuses?.find((status) => status.id === id)?.display_name ?? null,
+    };
+  }, [catalog, me]);
   const hasQueue = nav.some((entry) => entry.kind === 'link' && entry.counter === 'queue');
 
   // with browser alerts on, the count is refreshed every minute, also while the tab is in the background
@@ -86,10 +106,20 @@ export function TopBar() {
         <nav ref={navRef} className={`tabs-nav${menuOpen ? ' open' : ''}`} aria-label="ניווט ראשי">
           <span ref={indicatorRef} className="nav-indicator" aria-hidden="true" />
           {nav.map((entry) =>
-            entry.kind === 'group' ? (
+            entry.kind === 'action' ? (
+              // shares the menu button look (.dd > button); opens the tutorials picker
+              <div key={entry.id} className="dd" data-tour={`nav-${entry.id}`}>
+                <button type="button" onClick={() => {
+                  setMenuOpen(false);
+                  setTutorialsOpen(true);
+                }}>
+                  {entry.label}
+                </button>
+              </div>
+            ) : entry.kind === 'group' ? (
               <ManageMenu key={entry.id} group={entry} pathname={pathname} onNavigate={() => setMenuOpen(false)} />
             ) : (
-              <Link key={entry.id} href={entry.href} aria-current={isActivePath(pathname, entry.href, entry.also) ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
+              <Link key={entry.id} data-tour={`nav-${entry.id}`} href={entry.href} aria-current={isActivePath(pathname, entry.href, entry.also) ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
                 {entry.label}
                 {entry.counter === 'queue' ? (
                   <span className="nav-count-slot" data-visible={waiting > 0} aria-hidden={waiting <= 0 || undefined}>
@@ -111,6 +141,7 @@ export function TopBar() {
     <ViewAsBanner onEdit={() => setChoosingView(true)} />
     {choosingView ? <ViewAsDialog onClose={() => setChoosingView(false)} /> : null}
     <PaletteHost />
+    <TutorialsHost me={me} dataOptions={tutorialData} />
     </>
   );
 }

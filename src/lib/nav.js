@@ -74,6 +74,9 @@ export function buildNav(me) {
     entries.push({ kind: 'link', id: 'sync', href: '/sync', label: 'סנכרון עם האפליקציה' });
   }
 
+  // not a screen: opens the tutorials picker (features/tutorials)
+  entries.push({ kind: 'action', id: 'tutorials', label: 'מדריכים' });
+
   return entries;
 }
 

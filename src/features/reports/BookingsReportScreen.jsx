@@ -16,6 +16,7 @@ import { bookingsReportApi } from '@/lib/api/endpoints';
 import { fmtDateTime } from '@/lib/format';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { useSession } from '@/providers/SessionProvider';
+import { useToast } from '@/providers/UiProvider';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { downloadBlob } from '@/lib/export/download';
 import { bookingKey } from '@/features/bookings/useBookingDrawer';
@@ -50,6 +51,7 @@ function exportMessage(error) {
 
 export function BookingsReportScreen() {
   const { catalog } = useSession();
+  const toast = useToast();
   const drawer = useBookingDrawer();
   const preview = useRowPreview(drawer.key);
   const [filters, setFilters] = useState(EMPTY);
@@ -67,7 +69,8 @@ export function BookingsReportScreen() {
 
   const exporting = useMutation({
     mutationFn: () => bookingsReportApi.exportExcel(sent),
-    onSuccess: ({ blob, fileName }) => downloadBlob(blob, fileName),
+    // in a tutorial nothing is built or downloaded (lib/api/endpoints.js)
+    onSuccess: ({ blob, fileName, tutorial }) => (tutorial ? toast('בהדרכה לא מורידים קובץ. כאן הדו"ח היה יורד כקובץ אקסל.', 'ok') : downloadBlob(blob, fileName)),
   });
 
   const filtered = Object.keys(sent).length > 0;
@@ -97,7 +100,7 @@ export function BookingsReportScreen() {
           ) : null}
           <span className="report-export">
             <span className="hint report-count">{meta ? `${meta.total} קריאות` : ''}</span>
-            <Button size="sm" variant="primary" icon="download" loading={exporting.isPending} disabled={query.isPlaceholderData || query.isError || !meta || meta.total === 0} onClick={() => exporting.mutate()}>
+            <Button size="sm" variant="primary" icon="download" data-tour="report-export" loading={exporting.isPending} disabled={query.isPlaceholderData || query.isError || !meta || meta.total === 0} onClick={() => exporting.mutate()}>
               {exporting.isPending ? 'מכין את הקובץ...' : 'ייצוא לאקסל'}
             </Button>
           </span>

@@ -49,7 +49,7 @@ export function TargetTab({ bookingTypeId }) {
           </span>
         </div>
         {canEdit ? (
-          <Button variant="primary" icon="edit" onClick={() => setEditing(true)}>
+          <Button variant="primary" icon="edit" data-tour="target-edit" onClick={() => setEditing(true)}>
             {target ? 'עריכת היעד' : 'הגדרת יעד'}
           </Button>
         ) : (

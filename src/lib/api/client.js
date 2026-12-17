@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { endViewAs, readViewAs, VIEW_AS_HEADER, viewAsHeader } from '@/lib/viewAs';
+import { isTutorialMode, TUTORIAL_ID_MARK, tutorialAdapter } from '@/lib/tutorialMode';
 
 export const http = axios.create({
   baseURL: '/api',
@@ -110,6 +111,15 @@ export function toApiError(error, fallbackMessage) {
 }
 
 http.interceptors.request.use((config) => {
+  // tutorial mode: answered locally with dummy data, never sent (lib/tutorialMode.js)
+  if (isTutorialMode()) {
+    config.adapter = tutorialAdapter();
+    return config;
+  }
+  const body = typeof config.data === 'string' ? config.data : config.data instanceof FormData ? '' : JSON.stringify(config.data ?? {});
+  if (`${config.url ?? ''}${JSON.stringify(config.params ?? {})}${body}`.includes(TUTORIAL_ID_MARK)) {
+    throw new ApiError(0, 'פעולה ממדריך שהסתיים לא נשלחה.');
+  }
   const header = viewAsHeader(readViewAs());
   if (header) config.headers.set(VIEW_AS_HEADER, header);
   return config;

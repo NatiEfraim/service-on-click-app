@@ -10,7 +10,7 @@ export function ManageMenu({ group, pathname, onNavigate }) {
   const current = group.items.some((item) => isActivePath(pathname, item.href, item.also));
 
   return (
-    <div className={`dd${current ? ' current' : ''}`} ref={ref} {...hover}>
+    <div className={`dd${current ? ' current' : ''}`} data-tour={`nav-${group.id}`} ref={ref} {...hover}>
       <button type="button" aria-haspopup="true" aria-expanded={open} onClick={toggle}>
         {group.label}
         <Icon name="down" />

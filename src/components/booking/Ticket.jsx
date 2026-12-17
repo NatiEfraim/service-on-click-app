@@ -96,6 +96,7 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
             <button
               type="button"
               className="ticket-open"
+              data-tour={`ticket-open-${booking.serial_number}`}
               aria-label={`פתיחת קריאה ${booking.serial_number}, ${owner}, ${booking.booking_type_label}, ${booking.status_label}`}
               onClick={open}
             >
@@ -180,6 +181,7 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
         {select ? (
           <Checkbox
             className="ticket-pick"
+            data-tour={`pick-${booking.serial_number}`}
             tip={select.tip}
             checked={select.checked}
             disabled={select.disabled}
