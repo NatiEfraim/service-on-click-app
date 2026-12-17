@@ -20,8 +20,9 @@ import { useRequestExit } from './useRequestExit';
 import { useRequestFiles } from './useRequestFiles';
 import { ChoiceField } from './ChoiceField';
 import { MultiChoiceField } from './MultiChoiceField';
+import { NameSelect } from './NameSelect';
 import { RankSelect } from './RankSelect';
-import { autofillValue, cleanInput, fetchForm, inputRuleOf, shownFields, submitRequest, todayIso } from './requesterData';
+import { cleanInput, fetchForm, fillFromPerson, formShape, inputRuleOf, shownFields, submitRequest, todayIso, VATICAN_DEPARTMENTS, VATICAN_UNITS } from './requesterData';
 import { markSeen } from './seen';
 import { REQUESTER_KEY } from './useRequester';
 import { TypePicture } from '@/components/booking/TypePicture';
@@ -33,7 +34,13 @@ import { RequestSummary, TicketTear } from './RequestSummary';
 const LOOKUP_DELAY_MS = 500;
 const PERSONAL_NUMBER = /^\d{5,9}$/;
 
-const RANK_MISSING_MESSAGE = 'דרגה לא התקבלה מהוותיקן - נא להזין ידנית';
+/** What to say under a field that the person was found without; nothing for a field that needs no explaining. */
+function missingNote(field) {
+  if (field.autofillKey === 'rank') return 'דרגה לא התקבלה מהוותיקן - נא להזין ידנית';
+  if (field.optionsSource === VATICAN_UNITS) return 'יחידה לא התקבלה מהוותיקן - נא לבחור יחידה';
+  if (field.optionsSource === VATICAN_DEPARTMENTS) return 'לא התקבלה מהוותיקן מחלקה מתאימה - נא להשלים ידנית';
+  return '';
+}
 
 export function RequestForm({ found, onHome, onDone }) {
   const { topic, group, type } = found;
@@ -46,6 +53,7 @@ export function RequestForm({ found, onHome, onDone }) {
     ...(repeatFrom ? { staleTime: 0, refetchOnMount: 'always' } : { staleTime: 5 * 60_000 }),
   });
   const allFields = flatten(form.data?.fields ?? []);
+  const shape = formShape(allFields);
   const allowsFiles = form.data?.allowsFiles !== false;
   const filesRequired = allowsFiles && form.data?.attachmentsRequired === true;
   const attachmentsNote = form.data?.attachmentsNote ?? [];
@@ -82,8 +90,8 @@ export function RequestForm({ found, onHome, onDone }) {
   const submitting = useRef(false);
   useEffect(() => () => { lookupVersion.current += 1; }, []);
   const lookupValue = lookupField ? String(values[lookupField.id] ?? '').trim() : '';
-  const rankField = fields.find((field) => field.autofillKey === 'rank') ?? null;
-  const [rankMissing, setRankMissing] = useState(() => draft?.rankMissing ?? false);
+  // ids of the fields the person was found without (missingNote)
+  const [missing, setMissing] = useState(() => draft?.missing ?? []);
 
   // unsent input, for the draft's "files were attached" and for asking before leaving
   const [edited, setEdited] = useState(false);
@@ -98,12 +106,13 @@ export function RequestForm({ found, onHome, onDone }) {
       values,
       typed,
       locked: [...locked],
-      rankMissing,
+      missing,
       lookup: answered ? lookup : null,
       lookedUp: answered ? lookedUp.current : '',
       hadFiles: files.length > 0 || Boolean(draft?.hadFiles),
+      shape: shape || draft?.shape,
     });
-  }, [save, draft, values, typed, locked, rankMissing, lookup, files]);
+  }, [save, draft, values, typed, locked, missing, lookup, files, shape]);
   const { leave, cancel } = useRequestExit({ dirty: edited || files.length > 0 || Boolean(draft), onExit: onHome, discard });
 
   const runLookup = async (personalNumber) => {
@@ -115,30 +124,29 @@ export function RequestForm({ found, onHome, onDone }) {
       const data = await requesterApi.personLookup(type.id, personalNumber);
       if (version !== lookupVersion.current) return;
       if (data?.found && data.person) {
-        const filled = fields
-          .map((field) => ({ field, value: field.autofillKey ? autofillValue(field, data.person[field.autofillKey]) : null }))
-          .filter((entry) => entry.value !== null);
-        setValues((previous) => ({ ...previous, ...Object.fromEntries(filled.map(({ field, value }) => [field.id, value])) }));
-        const lockedNow = filled.filter(({ field }) => field.autofillLocked).map(({ field }) => field.id);
-        setLocked(new Set(lockedNow));
+        const filled = fillFromPerson(allFields, values, data.person);
+        setValues((previous) => ({ ...previous, ...filled.values }));
+        setLocked(new Set(filled.locked));
         setLookup({ state: 'found', message: '' });
-        const rank = data.person.rank;
-        setRankMissing(fields.some((field) => field.autofillKey === 'rank') && (rank === null || rank === undefined || rank === ''));
+        setMissing(shownFields(allFields, { ...values, ...filled.values })
+          .filter((field) => missingNote(field) && !field.waitsFor && !(field.id in filled.values)).map((field) => field.id));
       } else {
         setLocked(new Set());
-        setRankMissing(false);
+        setMissing([]);
         setLookup({ state: 'none', message: data?.message || 'לא נמצאו פרטים עבור המספר האישי שהוזן' });
       }
     } catch (error) {
       if (version !== lookupVersion.current) return;
       lookedUp.current = '';
       setLocked(new Set());
-      setRankMissing(false);
+      setMissing([]);
       setLookup({ state: 'error', message: error?.message || 'שירות איתור הפרטים אינו זמין כעת, ניתן להזין את הפרטים ידנית' });
     }
   };
   useEffect(() => {
     if (!lookupField || !PERSONAL_NUMBER.test(lookupValue)) return undefined;
+    // a draft from before the form got its present fields and locks: looked up again, or a new field would stay empty beside the locked ones
+    if (draft && draft.shape !== shape && lookedUp.current === draft.lookedUp) lookedUp.current = '';
     const timer = window.setTimeout(() => void runLookup(lookupValue), LOOKUP_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [lookupValue]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -157,7 +165,7 @@ export function RequestForm({ found, onHome, onDone }) {
   }, [attempts]);
 
   const send = useMutation({
-    mutationFn: () => submitRequest(type.id, Object.fromEntries(fields.map((field) => [field.id, values[field.id]])), allowsFiles ? files : [], typed),
+    mutationFn: () => submitRequest(type.id, Object.fromEntries(fields.map((field) => [field.id, values[field.id]])), allowsFiles ? files : [], typed, fields.map((field) => field.id)),
     onSuccess: (booking) => {
       discard();
       if (booking?.uuid) markSeen([{ id: booking.uuid, statusId: booking.status_id ?? booking.status?.id }]);
@@ -207,9 +215,10 @@ export function RequestForm({ found, onHome, onDone }) {
       setValues((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => !allFields.some((field) => String(field.id) === key && field.autofillKey && field.id !== id))));
       setLookup({ state: 'idle', message: '' });
       setLocked(new Set());
-      setRankMissing(false);
+      setMissing([]);
+    } else if (missing.includes(id) && String(value ?? '').trim() !== '') {
+      setMissing((previous) => previous.filter((fieldId) => fieldId !== id));
     }
-    if (rankField && id === rankField.id && String(value ?? '').trim() !== '') setRankMissing(false);
   };
   const guidelines = useDocumentPopup();
   const formTemplate = useDocumentPopup();
@@ -333,6 +342,15 @@ export function RequestForm({ found, onHome, onDone }) {
                   ...(rule?.digits ? { inputMode: 'numeric' } : {}),
                   ...(rule?.digits || rule?.ltr ? { dir: 'ltr' } : {}),
                   ...(isLocked ? { disabled: true } : {}),
+                  ...(field.waitsFor ? { disabled: true, placeholder: `יש לבחור ${field.waitsFor} תחילה` } : {}),
+                };
+                const nameProps = {
+                  id: props.id,
+                  value: props.value,
+                  onChange: (name) => set(field.id, name),
+                  'aria-invalid': props['aria-invalid'],
+                  'aria-required': props['aria-required'],
+                  'aria-labelledby': `${props.id}-label`,
                 };
                 return (
                   <div
@@ -396,7 +414,9 @@ export function RequestForm({ found, onHome, onDone }) {
                         onTyped={(value) => setTyped((previous) => ({ ...previous, [field.id]: value }))}
                       />
                     ) : field.autofillKey === 'rank' && !isLocked ? (
-                      <RankSelect id={props.id} value={values[field.id] ?? ''} onChange={(name) => set(field.id, name)} aria-invalid={props['aria-invalid']} aria-required={props['aria-required']} aria-labelledby={`${props.id}-label`} />
+                      <RankSelect {...nameProps} />
+                    ) : field.optionsSource === VATICAN_UNITS && field.options.length > 0 && !isLocked ? (
+                      <NameSelect names={field.options.map((option) => option.name)} placeholder="בחרו יחידה" searchPlaceholder="חיפוש יחידה" emptyText="לא נמצאו יחידות" {...nameProps} />
                     ) : field.inputType === 'date' ? (
                       <DatePicker
                         value={values[field.id] ?? ''}
@@ -418,8 +438,8 @@ export function RequestForm({ found, onHome, onDone }) {
                     <Fold show={isLookup && lookup.state !== 'idle' && lookup.state !== 'found'}>
                       <span className={`rq-lookup ${lookup.state}`} aria-live="polite">{lookup.message}</span>
                     </Fold>
-                    <Fold show={field.autofillKey === 'rank' && rankMissing}>
-                      <span className="rq-lookup none" aria-live="polite">{RANK_MISSING_MESSAGE}</span>
+                    <Fold show={missing.includes(field.id)}>
+                      <span className="rq-lookup none" aria-live="polite">{missingNote(field)}</span>
                     </Fold>
                   </div>
                 );

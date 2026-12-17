@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { autofillValue, counterOf, fetchForm, fetchMyRequests, leafChoices, requestCategories, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
+import { fieldError, flatten } from './requestFormFields';
+import { autofillValue, counterOf, fetchForm, fetchMyRequests, fillFromPerson, formShape, leafChoices, requestCategories, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
 
 const CONSTRUCTION = 13;
 const TRANSPORT = 8;
 const BARBER = 5;
 const CLEARANCE_GRANT = 14;
+const USER_OPEN = 24;
 const SOFTWARE_INSTALL = 20;
 
 describe('fetchMyRequests', () => {
@@ -91,6 +93,16 @@ describe('a multi-select', () => {
       expect(body.get('option_values[1]')).toBe('current');
       expect(body.has('option_values[2]')).toBe(false);
       expect(body.has('option_values[3]')).toBe(false);
+    } finally {
+      create.mockRestore();
+    }
+  });
+
+  it('sends the fields in the order the form shows them, not by the size of their ids', async () => {
+    const create = vi.spyOn(requesterApi, 'create').mockResolvedValue({ uuid: 'u' });
+    try {
+      await submitRequest(CLEARANCE_GRANT, { 1005: '0501234567', 1006: 'מטה', 1027: 'מרכז 7149' }, [], {}, [1005, 1027, 1006]);
+      expect([...create.mock.calls[0][1].keys()]).toEqual(['values[1005]', 'values[1027]', 'values[1006]']);
     } finally {
       create.mockRestore();
     }
@@ -335,6 +347,115 @@ describe('the org-driven unit → department cascade (options_source, depends_on
   });
 });
 
+describe('the clearance grant: the unit from Vatican, and the department that follows it', () => {
+  const option = (name, unitName) => ({ id: name, name, unit_name: unitName });
+  const raw = [
+    { id: 1, field_name: 'personal_number', lookup_source: 'person', position: 10 },
+    { id: 2, field_name: 'phone', autofill_key: 'phone', autofill_locked: false, position: 50 },
+    // the API makes the unit last, so its id is the highest; the position places it
+    { id: 9, field_name: 'unit', field_display_name: 'יחידה', autofill_key: 'unit', options_source: 'vatican_units', position: 55, options: ['חט"ל 99', 'מרכז 7149'].map((name) => option(name)) },
+    { id: 3, field_name: 'department', autofill_key: 'department', options_source: 'vatican_unit_departments', depends_on: { field: 'unit' }, position: 60, options: [option('נס"א', 'חט"ל 99'), option('משקים ומטה', 'חט"ל 99'), option('תוא"ם', 'מקטנא"ר 58')] },
+    { id: 4, field_name: 'rank', autofill_key: 'rank', position: 80 },
+  ].map((field) => ({ field_type: { name: 'text' }, is_required: true, validations: { required: 'חובה' }, ...field }));
+
+  async function loadFields(data = raw, typeId = CLEARANCE_GRANT) {
+    const form = vi.spyOn(requesterApi, 'form').mockResolvedValue({ data });
+    try {
+      return flatten((await fetchForm(typeId)).fields);
+    } finally {
+      form.mockRestore();
+    }
+  }
+  const departmentIn = (fields, values) => shownFields(fields, values).find((field) => field.fieldName === 'department');
+
+  it('keeps the unit a name with a list to choose from, so one that is not in the list stands too', async () => {
+    const unit = (await loadFields())[2];
+    expect(unit).toMatchObject({ fieldName: 'unit', kind: 'text', optionsSource: 'vatican_units' });
+    expect(unit.options.map((item) => item.name)).toEqual(['חט"ל 99', 'מרכז 7149']);
+    expect(fieldError(unit, 'יחידה חדשה 77')).toBe('');
+    expect(fieldError(unit, '')).toBe('חובה');
+  });
+
+  it('leaves a department without a list a plain text field', async () => {
+    const [department] = await loadFields([{ ...raw[3], options_source: null, depends_on: null, options: null }]);
+    expect(department).toMatchObject({ kind: 'text', optionsSource: null });
+    expect(autofillValue(department, 'quaerat')).toBe('quaerat');
+  });
+
+  it('holds the department until a unit is chosen: in its place, and asking for nothing yet', async () => {
+    const department = departmentIn(await loadFields(), {});
+    expect(department).toMatchObject({ kind: 'text', waitsFor: 'יחידה', options: [] });
+    expect(fieldError(department, '')).toBe('');
+  });
+
+  it('offers the unit\'s own departments, and a text field for a unit that has none', async () => {
+    const fields = await loadFields();
+    const own = departmentIn(fields, { 9: 'חט"ל 99' });
+    expect(own).toMatchObject({ kind: 'select', waitsFor: null });
+    expect(own.options.map((item) => item.name)).toEqual(['נס"א', 'משקים ומטה']);
+    expect(fieldError(own, '')).toBe('חובה');
+    expect(fieldError(own, 'תוא"ם')).toBe('יש לבחור אפשרות מהרשימה');
+
+    const none = departmentIn(fields, { 9: 'מרכז 7149' });
+    expect(none).toMatchObject({ kind: 'text', waitsFor: null, options: [] });
+    expect(fieldError(none, '')).toBe('חובה');
+    expect(fieldError(none, 'לוגיסטיקה')).toBe('');
+  });
+
+  it('fills and locks what Vatican gives: the unit, and its department as it is when the unit has none of its own', async () => {
+    const { values, locked } = fillFromPerson(await loadFields(), {}, { phone: '0501234567', unit: 'מרכז 7149', department: 'quaerat', rank: 'סגן' });
+    expect(values).toEqual({ 2: '0501234567', 9: 'מרכז 7149', 3: 'quaerat', 4: 'סגן' });
+    expect([...locked].sort()).toEqual([2, 3, 4, 9]);
+  });
+
+  it('locks the phone like the name once the lookup gives it, and leaves it to type when it gives none', async () => {
+    const fields = await loadFields();
+    expect(fillFromPerson(fields, {}, { phone: '0501234567' })).toEqual({ values: { 2: '0501234567' }, locked: [2] });
+    expect(fillFromPerson(fields, {}, { phone: null, rank: 'סגן' })).toEqual({ values: { 4: 'סגן' }, locked: [4] });
+  });
+
+  it('locks only the phone beyond what the API asks: a branch that came from Vatican stays open', async () => {
+    const branch = { ...raw[1], id: 7, field_name: 'branch', autofill_key: 'branch', position: 70 };
+    const { values, locked } = fillFromPerson(await loadFields([...raw, branch]), {}, { phone: '0501234567', branch: 'ענף 3' });
+    expect(values).toEqual({ 2: '0501234567', 7: 'ענף 3' });
+    expect(locked).toEqual([2]);
+  });
+
+  it('keeps the phone open on the other form that looks a person up', async () => {
+    const { values, locked } = fillFromPerson(await loadFields(raw, USER_OPEN), {}, { phone: '0501234567', rank: 'סגן' });
+    expect(values).toEqual({ 2: '0501234567', 4: 'סגן' });
+    expect(locked).toEqual([4]);
+  });
+
+  it('tells a draft of the form apart when a field was added to it or was locked since', async () => {
+    const now = await loadFields();
+    expect(formShape(now)).toBe(formShape(await loadFields()));
+    expect(formShape(now)).not.toBe(formShape(now.slice(1)));
+    expect(formShape(now)).not.toBe(formShape(now.map((field) => (field.fieldName === 'phone' ? { ...field, autofillLocked: false } : field))));
+    expect(formShape([])).toBe('');
+  });
+
+  it('takes a unit that is not in the list yet', async () => {
+    expect(fillFromPerson(await loadFields(), {}, { unit: 'יחידה חדשה 77', department: 'מטה' }).values).toEqual({ 9: 'יחידה חדשה 77', 3: 'מטה' });
+  });
+
+  it('picks the unit\'s own department however its quotes are spelled', async () => {
+    const { values, locked } = fillFromPerson(await loadFields(), {}, { unit: 'חט"ל 99', department: 'נס״א' });
+    expect(values).toEqual({ 9: 'חט"ל 99', 3: 'נס"א' });
+    expect(locked).toContain(3);
+  });
+
+  it('leaves the choice open for a department the unit does not have', async () => {
+    const { values, locked } = fillFromPerson(await loadFields(), {}, { unit: 'חט"ל 99', department: 'quaerat' });
+    expect(values).toEqual({ 9: 'חט"ל 99' });
+    expect(locked).toEqual([9]);
+  });
+
+  it('does not take a department that came without its unit', async () => {
+    expect(fillFromPerson(await loadFields(), {}, { unit: null, department: 'quaerat' })).toEqual({ values: {}, locked: [] });
+  });
+});
+
 describe('the service desk (20-25): a route of its own for the requester too', () => {
   it('stages its statuses: the queue, a representative\'s hands, closed', () => {
     expect(stageOf(1, 20)).toBe('service_desk_queue');
@@ -510,5 +631,9 @@ describe('what the person lookup fills (autofillValue)', () => {
 
   it('leaves a choice open when no option carries that name', () => {
     expect(autofillValue(choice, 'אע"צ')).toBeNull();
+  });
+
+  it('never locks a select that has nothing to choose from on a value it cannot show', () => {
+    expect(autofillValue({ kind: 'select', options: [] }, 'quaerat')).toBeNull();
   });
 });

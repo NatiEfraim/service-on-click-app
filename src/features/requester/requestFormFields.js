@@ -3,6 +3,8 @@ import { choicePath } from './requesterData';
 
 /** The error message for one request-form field, or '' when its value is valid. */
 export function fieldError(field, raw, typed) {
+  // not open yet: the field it waits for says what is missing
+  if (field.waitsFor) return '';
   if (field.kind === 'multi') {
     const picked = Array.isArray(raw) ? raw : [];
     return picked.length || !field.required ? '' : field.rules.required ?? 'שדה חובה';

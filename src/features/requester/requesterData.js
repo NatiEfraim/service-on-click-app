@@ -3,8 +3,9 @@ import { routeFor, routePosition, withExternalParty, withThirdParty } from '@/fe
 import { parsePermissionName } from '@/features/people/permissions';
 import { fieldKind, fieldRules } from '@/lib/form-fields';
 import { domainIconSrc, requesterIconSrc } from '@/lib/labels';
-import { routeStageOf } from '@/lib/routeTypes';
+import { CLEARANCE_GRANT_TYPE_ID, routeStageOf } from '@/lib/routeTypes';
 import { isTopicType, topicStatusLabel } from '@/lib/topicTypes';
+import { normalize } from '@/lib/typeMatch';
 import { optionText, uploadAttachment, uploadAttachments } from '@/lib/booking-values';
 
 export const ATTACH_ACCEPT = 'image/jpeg,image/png,image/gif,image/webp,application/pdf';
@@ -99,12 +100,37 @@ export function choicePath(options, id) {
   return [];
 }
 
+/**
+ * The unit of the clearance grant: any unit Vatican knows, by the name Vatican gives it. The form keeps the name itself, so it is a
+ * text field with a list to choose from, and a name that is not in the list (yet) still stands.
+ */
+export const VATICAN_UNITS = 'vatican_units';
+/** Its department: one of the departments that unit has in this system, typed when it has none. */
+export const VATICAN_DEPARTMENTS = 'vatican_unit_departments';
+
 export function autofillValue(field, looked) {
   if (looked === null || looked === undefined || looked === '') return null;
   const text = String(looked);
-  if (!field.options.length) return text;
-  const match = field.options.find((option) => option.name === text);
+  if (field.optionsSource === VATICAN_UNITS || (field.kind !== 'select' && !field.options.length)) return text;
+  const match = field.options.find((option) => normalize(option.name) === normalize(text));
   return match ? String(match.id) : null;
+}
+
+/**
+ * What the person the lookup found fills in: the values by field id, and which fields they lock. A field that follows another one (the
+ * department its unit) is filled only together with it, from the choices it then has.
+ */
+export function fillFromPerson(allFields, values, person) {
+  const filled = {};
+  const fill = (fields) => {
+    for (const field of fields) {
+      const value = field.autofillKey ? autofillValue(field, person[field.autofillKey]) : null;
+      if (value !== null) filled[field.id] = value;
+    }
+  };
+  fill(allFields.filter((field) => !field.dependsOn));
+  fill(shownFields(allFields, { ...values, ...filled }).filter((field) => field.dependsOn && parentOf(field, allFields)?.id in filled));
+  return { values: filled, locked: allFields.filter((field) => field.id in filled && field.autofillLocked).map((field) => field.id) };
 }
 
 function toDependsOn(raw) {
@@ -118,21 +144,20 @@ export function leafChoices(options, trail = []) {
     : [{ id: option.id, label: [...trail, option.name].join(' › ') }]));
 }
 
-function toField(raw, webOnly) {
+const EXTRA_LOCKED_AUTOFILL = { [CLEARANCE_GRANT_TYPE_ID]: ['phone'] };
+
+function toField(raw, typeId) {
   const { kind, inputType, ltr } = fieldKind(raw.field_type?.name);
   const rules = fieldRules(raw.validations);
   const declaration = raw.field_type?.name === 'checkbox' && !(raw.options ?? []).length;
-  // Department values are always selected from the unit's configured list.
-  // Some older form definitions omit options_source, so identify the field by
-  // its stable field name as well.
-  const orgChoice = raw.options_source != null || raw.field_name === 'department';
-  const plainMulti = kind === 'multi' && !webOnly;
+  const orgChoice = raw.options_source != null;
+  const plainMulti = kind === 'multi' && !isTopicType(typeId);
   return {
     id: raw.id,
     optionsSource: orgChoice ? String(raw.options_source) : null,
     fieldName: raw.field_name ?? '',
     label: raw.field_display_name ?? raw.field_name ?? '',
-    kind: declaration ? 'declaration' : orgChoice ? 'select' : plainMulti ? 'text' : kind,
+    kind: declaration ? 'declaration' : orgChoice ? (raw.options_source === VATICAN_UNITS ? 'text' : 'select') : plainMulti ? 'text' : kind,
     inputType,
     ltr,
     required: Boolean(raw.is_required),
@@ -142,14 +167,16 @@ function toField(raw, webOnly) {
     colSpan: Math.min(Math.max(Number(raw.col_span) || 1, 1), 4),
     lookupSource: raw.lookup_source ?? null,
     autofillKey: raw.autofill_key ?? null,
-    autofillLocked: raw.autofill_locked !== false,
+    autofillLocked: raw.autofill_locked !== false || Boolean(EXTRA_LOCKED_AUTOFILL[typeId]?.includes(raw.autofill_key)),
     hint: typeof raw.hint === 'string' && raw.hint.trim() ? raw.hint.trim() : null,
     helpUrl: typeof raw.help_url === 'string' && raw.help_url.trim() ? raw.help_url.trim() : null,
     dependsOn: toDependsOn(raw.depends_on),
     options: (raw.options ?? []).map(toChoice),
-    children: [...(raw.children ?? [])].sort((a, b) => a.position - b.position).map((child) => toField(child, webOnly)),
+    children: [...(raw.children ?? [])].sort((a, b) => a.position - b.position).map((child) => toField(child, typeId)),
   };
 }
+
+export const formShape = (fields) => fields.map((field) => (field.autofillLocked ? `${field.id}` : `${field.id}?`)).join();
 
 const COMPUTER_NAME = { allow: /[A-Za-z0-9.-]/, ltr: true };
 const INPUT_RULES = {
@@ -198,32 +225,41 @@ export function todayIso(now = new Date()) {
 }
 
 const heldValue = (field, values) => (field.kind === 'select' ? choicePath(field.options, values[field.id]).at(-1)?.name : values[field.id]);
+const parentOf = (field, fields) => fields.find((other) => other.fieldName === field.dependsOn.field);
 
+/**
+ * The fields to show, each as the other answers make it: a field that depends on another appears with it, and a department offers only the
+ * departments of the chosen unit. The clearance grant's department (VATICAN_DEPARTMENTS) keeps its place and waits there for the unit
+ * (waitsFor: the unit's label); for a unit without departments it is a text field.
+ */
 export function shownFields(fields, values) {
   if (!fields.some((field) => field.dependsOn)) return fields;
   return fields
     .filter((field) => {
       if (!field.dependsOn) return true;
-      const on = fields.find((other) => other.fieldName === field.dependsOn.field);
+      const on = parentOf(field, fields);
       if (!on) return false;
+      if (field.optionsSource === VATICAN_DEPARTMENTS) return true;
       const held = String(heldValue(on, values) ?? '');
       return field.dependsOn.values.length ? field.dependsOn.values.includes(held) : held !== '';
     })
     .map((field) => {
-      if (field.optionsSource !== 'unit_departments' || !field.dependsOn) return field;
-      const on = fields.find((other) => other.fieldName === field.dependsOn.field);
-      const unit = on ? String(heldValue(on, values) ?? '') : '';
-      return { ...field, options: field.options.filter((option) => option.unitName === unit) };
+      if (!field.dependsOn || !['unit_departments', VATICAN_DEPARTMENTS].includes(field.optionsSource)) return field;
+      const on = parentOf(field, fields);
+      const unit = String(heldValue(on, values) ?? '').trim();
+      const options = field.options.filter((option) => option.unitName === unit);
+      return field.optionsSource === VATICAN_DEPARTMENTS
+        ? { ...field, options, kind: options.length ? 'select' : 'text', waitsFor: unit ? null : on.label }
+        : { ...field, options };
     });
 }
 
 export async function fetchForm(typeId, signal) {
   const response = await requesterApi.form(typeId, signal);
-  const webOnly = isTopicType(typeId);
   const fields = [...(response?.data ?? [])]
     .filter((raw) => !['file', 'image', 'hidden'].includes(raw.field_type?.name) && raw.section !== 'handler')
     .sort((a, b) => a.position - b.position)
-    .map((raw) => toField(raw, webOnly));
+    .map((raw) => toField(raw, typeId));
   return {
     fields,
     allowsFiles: response?.allows_attachments !== false,
@@ -233,9 +269,14 @@ export async function fetchForm(typeId, signal) {
   };
 }
 
-export async function submitRequest(typeId, values, files, typed = {}) {
+/**
+ * order: the field ids as the form shows them. An object lists numeric keys by size, and a request is kept, and shown to whoever handles
+ * it, in the order it was sent - so a field added to the form later would always come last.
+ */
+export async function submitRequest(typeId, values, files, typed = {}, order = Object.keys(values)) {
   const body = new FormData();
-  for (const [fieldId, value] of Object.entries(values)) {
+  for (const fieldId of order) {
+    const value = values[fieldId];
     if (Array.isArray(value)) {
       for (const item of value) body.append(`values[${fieldId}][]`, item);
     } else if (value !== undefined && value !== null && value !== '') {

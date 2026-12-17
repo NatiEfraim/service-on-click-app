@@ -1,4 +1,4 @@
-const CLEARANCE_GRANT_TYPE_ID = 14;
+export const CLEARANCE_GRANT_TYPE_ID = 14;
 
 export const ICT_ROUTE_TYPES = [20, 21, 22, 23, 24, 25, 26];
 
