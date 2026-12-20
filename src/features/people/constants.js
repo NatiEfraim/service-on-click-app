@@ -26,4 +26,5 @@ export function peopleParams({ role, unit, department }) {
 export const SAVED_PART_LABEL = {
   roles: 'ההרשאות לתחומים',
   admin: 'תפקידי הפיקוד (מפקד מחנה / מפקד תקשוב)',
+  units: 'חלק מהתפקידים ביחידות הנוספות',
 };

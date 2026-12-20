@@ -197,7 +197,7 @@ export function RequestsScreen() {
               <Select autoWidth className="input" value={filters.handler} onChange={(event) => update({ handler: event.target.value })} all='כל משקי התחום' options={ncos} optionValue={(person) => person.uuid} optionLabel={(person) => person.full_name} />
             </Field>
           ) : null}
-          {me.is_super_admin ? (
+          {me.is_super_admin || catalog.units.length > 1 ? (
             <Field label="יחידה">
               <Select autoWidth className="input" value={filters.units} onChange={(event) => update({ units: event.target.value, departments: '' })} all="כל היחידות" options={catalog.units} optionLabel={(unit) => unit.name} />
             </Field>

@@ -21,6 +21,9 @@ const roleRank = (role) => {
 
 const byRole = (a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b);
 
+/** The order roles show in (commanders first), for any list of role names. */
+export const compareRoles = byRole;
+
 export const roleLabel = (role, bookingTypeId) => (bookingTypeId != null ? routeRoleLabel(role, bookingTypeId) : null) ?? ROLE_NAME[role] ?? role;
 
 const PERMISSION_NAME = /^(.+)_(\d+)$/;
@@ -59,7 +62,26 @@ export function grantsFromApprover(row) {
 
 const MAX_NAMED_DOMAINS = 2;
 
+/**
+ * One chip for a unit the person holds roles in besides their own (otherUnitGrants in unitRoles.js): the unit (and
+ * department), then the role and the booking type when it is one, else how many booking types.
+ */
+export function otherUnitChip(grant, domainName) {
+  const where = grant.departmentName ? `${grant.unitName} · ${grant.departmentName}` : grant.unitName;
+  const kept = new Set(grant.bookingTypeIds ?? []);
+  const roles = (grant.roles ?? []).filter((entry) => kept.has(entry.bookingTypeId));
+  const distinct = [...new Set(roles.map((entry) => entry.role))].sort(byRole);
+  const what = distinct.length === 1
+    ? `${roleLabel(distinct[0])}${roles.length === 1 ? ` ${domainName(roles[0].bookingTypeId)}` : ` · ${roles.length} תחומים`}`
+    : `${roles.length} תחומים`;
+  const detail = distinct
+    .map((role) => `${roleLabel(role)}: ${roles.filter((entry) => entry.role === role).map((entry) => domainName(entry.bookingTypeId)).join(', ')}`)
+    .join('; ');
+  return { label: `${where}: ${what}`, title: `${where} - ${detail}` };
+}
+
 export function grantChip(grant, domainName) {
+  if (grant.unitId != null) return otherUnitChip(grant, domainName);
   const role = roleLabel(grant.role);
   if (grant.bookingTypeIds === null) return { label: role, title: role };
   const names = grant.bookingTypeIds.map(domainName);

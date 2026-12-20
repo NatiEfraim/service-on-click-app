@@ -37,8 +37,11 @@ import { markSaved, settlePending } from './recentlySaved';
 import { SaveFailure, savePermissionsPlan, successMessage } from './savePermissions';
 import { useMatrixFit } from './useMatrixFit';
 import { catalogDepartmentsOf } from './departmentOptions';
+import { UnitRolesSection } from './UnitRolesSection';
+import { buildUnitEntries, departmentRequiredRolesOf, pickRole, unitChoices, unitProblem, unitSteps } from './unitRoles';
 
 const NO_ROLES = new Set();
+const NO_DRAFTS = {};
 
 export function PermissionsDialog({ target, onClose, onOpenDetails }) {
   const client = useQueryClient();
@@ -61,6 +64,22 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
     staleTime: 0,
     gcTime: 0,
   });
+
+  // Roles in units other than the person's own: the super admin's alone. A failure here never blocks the own unit's matrix.
+  const unitRoles = useQuery({
+    queryKey: keys.permissions('unit-roles', target.uuid),
+    queryFn: ({ signal }) => peopleApi.unitRoles(target.uuid, signal),
+    enabled: me.is_super_admin,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const unitOptions = useQuery({
+    queryKey: keys.unitRoleOptions,
+    queryFn: ({ signal }) => peopleApi.unitRoleOptions(signal),
+    enabled: me.is_super_admin,
+    staleTime: 5 * 60_000,
+  });
+  const [unitDrafts, setUnitDrafts] = useState(NO_DRAFTS);
 
   const [edits, setEdits] = useState({});
   const [reason, setReason] = useState('');
@@ -87,6 +106,42 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
   const changes = matrix ? pendingChanges(matrix, edits) : [];
   const changed = new Set(changes.map((change) => cellKey(change.role, change.bookingTypeId)));
   const mobileGap = !isMobilePhone(personData?.phone) && changes.some((change) => change.to && isMobileSyncedType(change.bookingTypeId));
+
+  const units = useMemo(
+    () => (me.is_super_admin && unitRoles.data && unitOptions.data ? buildUnitEntries({ data: unitRoles.data, options: unitOptions.data, drafts: unitDrafts }) : []),
+    [me.is_super_admin, unitRoles.data, unitOptions.data, unitDrafts],
+  );
+  const unitChangeCount = units.reduce((count, unit) => count + unit.changes.length, 0);
+  const departmentRequired = useMemo(() => departmentRequiredRolesOf(unitOptions.data), [unitOptions.data]);
+  const ownUnitId = unitRoles.data?.user?.unit_id ?? personData?.unit_id ?? null;
+  const choices = useMemo(() => unitChoices(unitOptions.data, ownUnitId, units.map((unit) => unit.unitId)), [unitOptions.data, ownUnitId, units]);
+  const changeCount = changes.length + unitChangeCount;
+
+  const updateUnit = (unitId, update) => {
+    setUnitDrafts((current) => ({ ...current, [unitId]: update(current[unitId] ?? {}) }));
+    setFormError('');
+  };
+  const addUnit = (unitId) => {
+    if (!Number.isFinite(unitId) || units.some((unit) => unit.unitId === unitId)) return;
+    updateUnit(unitId, () => ({ added: true, edits: {}, departmentId: null }));
+  };
+  const setUnitDepartment = (unitId, departmentId) => updateUnit(unitId, (draft) => ({ ...draft, departmentId }));
+  const setUnitRole = (unitId, row, role) => {
+    if (role !== null && departmentRequired.has(role) && !row.cells[role]?.value && units.find((unit) => unit.unitId === unitId)?.departmentId == null) return;
+    updateUnit(unitId, (draft) => ({ ...draft, edits: pickRole(draft.edits ?? {}, row, role) }));
+  };
+  const removeUnit = (unitId) => {
+    const unit = units.find((candidate) => candidate.unitId === unitId);
+    if (unit?.isNew) {
+      setUnitDrafts((current) => {
+        const { [unitId]: _dropped, ...rest } = current;
+        return rest;
+      });
+      return;
+    }
+    updateUnit(unitId, (draft) => ({ ...draft, removed: true }));
+  };
+  const restoreUnit = (unitId) => updateUnit(unitId, (draft) => ({ ...draft, removed: false }));
 
   const approverUser = approver.data?.user ?? null;
   const adminUser = admin.data?.user ?? null;
@@ -118,7 +173,12 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
   };
 
   async function reload() {
-    await Promise.all([person.refetch(), approver.refetch(), me.is_super_admin ? admin.refetch() : Promise.resolve()]);
+    await Promise.all([
+      person.refetch(),
+      approver.refetch(),
+      me.is_super_admin ? admin.refetch() : Promise.resolve(),
+      me.is_super_admin ? unitRoles.refetch() : Promise.resolve(),
+    ]);
   }
 
   const mutation = useMutation({
@@ -158,21 +218,28 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
     if (!matrix || loadError || loading || mutation.isPending) return;
     setFormError('');
     setAlreadySaved('');
-    const permissionsChange = changes.length > 0;
+    const permissionsChange = changeCount > 0;
     const problem = reasonError(reason, permissionsChange);
     setReasonProblem(problem ?? '');
     if (!permissionsChange) {
       setFormError('לא בוצע שינוי.');
       return;
     }
-    if (officerStillOn) {
+    // the own unit's save is refused while it holds a רמ"ד תו"ב role without a valid department; the other units are not
+    if (officerStillOn && changes.length > 0) {
       setFormError(OFFICER_HELD_BLOCKED);
+      return;
+    }
+    const unitError = units.map((unit) => unitProblem(unit, departmentRequired)).find(Boolean);
+    if (unitError) {
+      setFormError(unitError);
       return;
     }
     if (problem) return;
     mutation.mutate({
       approver: approverAssignments(matrix, edits),
       admin: adminAssignments(matrix, edits),
+      units: unitSteps(units, reason),
       reason: reason.trim() || null,
     });
   }
@@ -184,7 +251,7 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
   const { a11y: reasonA11y, error: reasonFieldError } = fieldErrors(ids, { reason: reasonProblem });
 
   const matrixWrap = useMatrixFit(Boolean(matrix));
-  const dirty = changes.length > 0 || reason.trim() !== '';
+  const dirty = changeCount > 0 || reason.trim() !== '';
   const leaveFor = useDiscardGuard({ dirty, busy });
 
   return (
@@ -246,11 +313,29 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
             <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>
           )}
 
-          <p className={`ppl-summary${changes.length ? ' has' : ''}`} role="status">
-            {changes.length ? `${changes.length} שינויים ממתינים לשמירה.` : 'לא סומנו שינויים.'}
+          {me.is_super_admin ? (
+            <UnitRolesSection
+              units={units}
+              choices={choices}
+              loading={unitRoles.isPending || unitOptions.isPending}
+              error={unitRoles.error ?? unitOptions.error}
+              onRetry={() => void Promise.all([unitRoles.refetch(), unitOptions.refetch()])}
+              busy={busy}
+              typeName={typeName}
+              departmentRequired={departmentRequired}
+              onAdd={addUnit}
+              onDepartment={setUnitDepartment}
+              onSetRole={setUnitRole}
+              onRemove={removeUnit}
+              onRestore={restoreUnit}
+            />
+          ) : null}
+
+          <p className={`ppl-summary${changeCount ? ' has' : ''}`} role="status">
+            {changeCount ? `${changeCount} שינויים ממתינים לשמירה.` : 'לא סומנו שינויים.'}
           </p>
 
-          <Reveal open={changes.length > 0} className="ppl-reason-reveal" innerClassName="ppl-reason">
+          <Reveal open={changeCount > 0} className="ppl-reason-reveal" innerClassName="ppl-reason">
             <Field label="סיבת שינוי ההרשאות (חובה כשמשנים הרשאות)">
             <input
               className="input"

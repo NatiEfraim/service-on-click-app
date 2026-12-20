@@ -4,8 +4,18 @@ import { isTopicType } from '@/lib/topicTypes';
 
 export const ORG_LABEL = SHOW_DEPARTMENTS ? 'יחידות ומחלקות' : 'יחידות';
 
+/** Every permission of the person: their own unit's and those they hold in other units (all_permissions, 2026-12-20). */
+export function allPermissions(me) {
+  return me.all_permissions ?? me.permissions ?? [];
+}
+
 export function canAct(me) {
-  return me.is_super_admin || me.permissions.some((permission) => /^(admin|admin_ict|admin_infosec|approver|vice_approver|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_\d+$/.test(permission));
+  return me.is_super_admin || allPermissions(me).some((permission) => /^(admin|admin_ict|admin_infosec|approver|vice_approver|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_\d+$/.test(permission));
+}
+
+/** The units the person holds roles in besides their own: [{ unit_id, unit_name, department_id, department_name, permissions }]. */
+export function otherUnitsOf(me) {
+  return me.unit_roles ?? [];
 }
 
 export function isCommander(me) {

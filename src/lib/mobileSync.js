@@ -15,7 +15,8 @@ export const isMobilePhone = (value) => MOBILE_PHONE.test(cleanPhone(value));
 
 function reachesMobileApp(person) {
   if (person?.isSuperAdmin) return true;
-  return (person?.grants ?? []).some((grant) => grant.bookingTypeIds === null || grant.bookingTypeIds.some(isMobileSyncedType));
+  // A unit other than the person's own (grant.unitId) is not in the users file the app reads, unless the API sends unit_roles.
+  return (person?.grants ?? []).some((grant) => grant.unitId == null && (grant.bookingTypeIds === null || grant.bookingTypeIds.some(isMobileSyncedType)));
 }
 
 export function mobileReachGap(person) {

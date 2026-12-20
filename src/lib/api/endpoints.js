@@ -141,6 +141,18 @@ export const peopleApi = {
   ranks: (signal) => getData(`${ADMIN}/users/ranks`, undefined, signal),
   setUnit: (userUuid, unitId, departmentId) =>
     send('put', `${SUPER}/users/${userUuid}/unit`, { unit_id: unitId, department_id: departmentId }),
+
+  // Roles in units other than the person's own (super admin): per unit, optionally one department of it, one role per
+  // booking type. The person's own unit keeps its roles in assignApprover / assignAdmin above.
+  /** What may be picked: { units: [{ id, name, code, in_system, departments: [{ id, name }] }], booking_types: [{ id, roles: [...] }], roles, department_required_roles }. */
+  unitRoleOptions: (signal) => getData(`${SUPER}/unit-roles/options`, undefined, signal),
+  /** { user: {...own unit}, units: [{ unit_id, unit_name, in_system, is_own_unit, department_id, department_name, roles: [{ booking_type_id, role }] }] }. */
+  unitRoles: (userUuid, signal) => getData(`${SUPER}/users/${userUuid}/unit-roles`, undefined, signal),
+  /** body: { unit_id, department_id, roles: [{ booking_type_id, role }], reason } - a unit the person has no roles in yet. */
+  addUnitRoles: (userUuid, body) => send('post', `${SUPER}/users/${userUuid}/unit-roles`, body),
+  /** body: { department_id, roles, reason } - replaces that unit's department and roles. */
+  saveUnitRoles: (userUuid, unitId, body) => send('put', `${SUPER}/users/${userUuid}/unit-roles/${unitId}`, body),
+  removeUnitRoles: (userUuid, unitId, reason) => send('delete', `${SUPER}/users/${userUuid}/unit-roles/${unitId}`, { reason }),
 };
 
 export const orgApi = {

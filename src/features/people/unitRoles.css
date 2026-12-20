@@ -1,0 +1,68 @@
+/* "תפקידים ביחידות נוספות" in the permissions dialog (UnitRolesSection). */
+.ur-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, rgba(0, 0, 0, 0.1));
+  display: grid;
+  gap: 10px;
+}
+
+.ur-head {
+  display: grid;
+  gap: 2px;
+}
+
+.ur-units {
+  display: grid;
+  gap: 10px;
+}
+
+.ur-unit {
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.1));
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 10px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ur-unit.changed {
+  border-color: var(--acc, #6d5bd0);
+}
+
+.ur-unit.removed {
+  opacity: 0.65;
+  background: var(--bad-w, rgba(200, 40, 40, 0.05));
+}
+
+.ur-unit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ur-unit-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ur-unit-body {
+  display: grid;
+  gap: 10px;
+}
+
+.ur-unit-body .field {
+  max-width: 320px;
+}
+
+.ur-no-departments {
+  margin: 0;
+}
+
+.ur-add {
+  max-width: 360px;
+}

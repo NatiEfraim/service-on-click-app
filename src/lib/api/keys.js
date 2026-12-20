@@ -33,6 +33,7 @@ export const keys = {
   admins: (query) => ['admins', query],
   permissions: (kind, uuid) => ['permissions', kind, uuid],
   permissionsAll: ['permissions'],
+  unitRoleOptions: ['unit-role-options'],
 
   org: ['org'],
   ranks: ['org', 'ranks'],

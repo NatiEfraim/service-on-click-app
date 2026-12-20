@@ -1,4 +1,5 @@
 import { grantsFromApprover, grantsFromPermissionNames } from './permissions';
+import { otherUnitGrants } from './unitRoles';
 import { ICT_ROUTE_TYPES } from '@/lib/routeTypes';
 import { INFOSEC_TYPES, isTopicType } from '@/lib/topicTypes';
 
@@ -16,7 +17,8 @@ export function personFromUser(user) {
     affiliation: { unitName: user.unit_name },
     department: departmentOf(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
-    grants: grantsFromPermissionNames(user.permissions.map((permission) => permission.name)),
+    // the own unit's roles, then one grant per other unit the person holds roles in (unit_roles)
+    grants: [...grantsFromPermissionNames(user.permissions.map((permission) => permission.name)), ...otherUnitGrants(user.unit_roles)],
     // false while the person's access waits for the users export (undefined: an API without the field)
     exportedRole: user.is_exported_role,
   };
@@ -52,7 +54,7 @@ export function mergeRoleHolders(approvers, admins) {
   const people = new Map();
 
   for (const row of approvers) {
-    people.set(row.uuid, holderRow(row, grantsFromApprover(row), row.phone));
+    people.set(row.uuid, holderRow(row, [...grantsFromApprover(row), ...otherUnitGrants(row.unit_roles)], row.phone));
   }
 
   for (const row of admins) {
@@ -61,7 +63,7 @@ export function mergeRoleHolders(approvers, admins) {
       if (!existing.grants.some((grant) => grant.role === 'commander')) existing.grants = [commanderGrant(), ...existing.grants];
       if (row.is_exported_role === false) existing.exportedRole = false;
     } else {
-      people.set(row.uuid, holderRow(row, [commanderGrant()]));
+      people.set(row.uuid, holderRow(row, [commanderGrant(), ...otherUnitGrants(row.unit_roles)]));
     }
   }
 
@@ -136,7 +138,10 @@ export async function attachCommanderGrants(rows, loadUser) {
   commanders.forEach((row, index) => {
     const record = records[index];
     if (!record?.permissions) return;
-    const exact = grantsFromPermissionNames(record.permissions.map((permission) => permission.name)).filter((grant) => grant.role !== 'user');
+    const exact = [
+      ...grantsFromPermissionNames(record.permissions.map((permission) => permission.name)).filter((grant) => grant.role !== 'user'),
+      ...otherUnitGrants(record.unit_roles),
+    ];
     if (exact.length) named.set(row.uuid, { grants: exact, phone: record.phone });
   });
   return rows.map((row) => (named.has(row.uuid) ? { ...row, ...named.get(row.uuid) } : row));
