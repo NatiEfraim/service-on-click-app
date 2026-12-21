@@ -6,7 +6,7 @@ import { useSession } from '@/providers/SessionProvider';
 
 const TONE_COLOR = { ok: 'var(--ok)', bad: 'var(--bad)', hold: 'var(--hold)', acc: 'var(--accent)', warn: 'var(--warn)', info: 'var(--info)', '': 'var(--mute)' };
 
-export function StatusBars({ counts, onStatus }) {
+export function StatusBars({ counts, onStatus, empty = 'אין קריאות פתוחות' }) {
   const { catalog } = useSession();
   const rows = Object.entries(counts)
     .map(([id, count]) => ({ id: Number(id), count }))
@@ -14,7 +14,7 @@ export function StatusBars({ counts, onStatus }) {
     .sort((a, b) => b.count - a.count);
   const widest = Math.max(1, ...rows.map((row) => row.count));
 
-  if (rows.length === 0) return <EmptyState title="אין קריאות פתוחות" />;
+  if (rows.length === 0) return <EmptyState title={empty} />;
 
   return (
     <div style={{ padding: '8px 0' }}>

@@ -125,7 +125,9 @@ img.dico { width: 18px; height: 18px; object-fit: contain; flex: none; vertical-
 .mr-branch::before { content: ""; position: absolute; bottom: 100%; inset-inline-start: 2.25px; height: 5px; border-inline-start: 1.5px dashed var(--hold); }
 @keyframes mr-branch-in { from { opacity: 0; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .mr-branch { animation: none; } }
-.age { display: grid; gap: 4px; min-width: 116px; }
+/* --age-w: the room of the two times ("1234 שעות" beside "1234 שעות" in a call's row; the requester's rows, in days, need less) */
+.ticket { --age-w: 152px; }
+.age { display: grid; gap: 4px; min-width: var(--age-w, 116px); }
 .age .bar { height: 4px; border-radius: 2px; background: var(--line-2); overflow: hidden; }
 .age .bar span { display: block; height: 100%; background: var(--ok); }
 .age .bar span { transition: background-color var(--dur-base) var(--ease-out); }
@@ -435,15 +437,15 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 
 
 /* Shared hour columns line up with the same fixed slots in every ticket. */
-.age-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 116px; text-align: center; align-items: center; font-variant-numeric: tabular-nums; }
-/* a number with what it measures under it ("26 ש׳" / "בשלב") */
-.age-cell { display: grid; justify-items: center; line-height: 1.2; }
+.age-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: var(--age-w, 116px); text-align: center; align-items: center; font-variant-numeric: tabular-nums; }
+/* a number with what it measures under it ("26 שעות" / "בשלב") */
+.age-cell { display: grid; justify-items: center; line-height: 1.2; white-space: nowrap; }
 .age-cell .cap { font-size: 12px; color: var(--mute); }
-.ticket .side.with-actions { display: grid; grid-template-columns: 116px var(--ticket-actions-width, 192px); gap: 14px; }
+.ticket .side.with-actions { display: grid; grid-template-columns: var(--age-w) var(--ticket-actions-width, 192px); gap: 14px; }
 .ticket .acts { width: var(--ticket-actions-width, 192px); }
 .age-columns-header { flex: none; width: 116px; color: var(--mute); font-size: 12px; line-height: 1.25; position: absolute; left: calc(18px + var(--ticket-actions-width, 192px) + 14px); top: 50%; transform: translateY(-50%); }
 @media (max-width: 980px) {
-  .ticket .side.with-actions { grid-template-columns: 116px minmax(0, 192px); width: 100%; }
+  .ticket .side.with-actions { grid-template-columns: var(--age-w) minmax(0, 192px); width: 100%; }
   .ticket .side.with-actions .acts { width: 100%; }
 }
 
@@ -675,6 +677,18 @@ table.t.report-table { table-layout: fixed; font-size: 15px; }
 .hcols-domains button:hover { background: var(--hover); }
 .hcols-domains button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
 .hcols-domains button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* home top card, all the domains: a compact row per domain, the open requests as a number with a bar beside it */
+.home-domains { height: 100%; }
+.home-domains .t td { padding: 5px 12px; }
+.home-domains .t th { padding: 7px 12px; }
+.home-domains .hd-open { display: grid; grid-template-columns: 3ch minmax(0, 1fr); gap: 8px; align-items: center; }
+.home-domains .mbar { min-width: 60px; }
+/* home bottom card, by status: a bar per status, in two columns so that they all fit */
+.home-statuses { height: 100%; overflow-y: auto; padding: 6px 0; }
+.home-statuses > div { columns: 2; column-gap: 12px; }
+.home-statuses .hbar { break-inside: avoid; padding-block: 5px; }
+@media (max-width: 1000px) { .home-statuses > div { columns: 1; } }
 
 /* request drawers (management and requester): a column of panels beside the details, and no visible scroll bar;
    the panel still scrolls with the wheel, touchpad and keys */

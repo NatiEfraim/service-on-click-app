@@ -7,6 +7,9 @@ import { keys } from '@/lib/api/keys';
 import { useSession } from '@/providers/SessionProvider';
 import { attachCommanderGrants, loadAllPages, mergeRoleHolders, PAGE_SIZE, personFromUser } from './people';
 
+// Every page, not loadAllPages' default of 10 (200 people): the number above the list is of all the role holders.
+const EVERY_PAGE = { maxPages: 100 };
+
 export function useRoleHolders(enabled) {
   const { me } = useSession();
   const withAdmins = me.is_super_admin;
@@ -16,25 +19,26 @@ export function useRoleHolders(enabled) {
     enabled,
     queryFn: async ({ signal }) => {
       const [approvers, admins] = await Promise.all([
-        loadAllPages((page) => peopleApi.approvers('', signal, page)),
-        withAdmins ? loadAllPages((page) => peopleApi.admins('', signal, page)) : Promise.resolve([]),
+        loadAllPages((page) => peopleApi.approvers('', signal, page), EVERY_PAGE),
+        withAdmins ? loadAllPages((page) => peopleApi.admins('', signal, page), EVERY_PAGE) : Promise.resolve([]),
       ]);
       return attachCommanderGrants(mergeRoleHolders(approvers, admins), (row) => findPerson({ uuid: row.uuid, personalNumber: row.personalNumber, personalId: row.personalId }, signal));
     },
   });
 }
 
-const toRows = (users) => users.map(personFromUser);
+const rowsOf = (page) => page?.data ?? [];
 
+/** data: { rows: the people loaded so far, total: how many there are in all (null when the server does not say) }. */
 export function usePeopleInfinite(identifier, enabled) {
   return useInfiniteQuery({
     queryKey: keys.users(identifier, 'infinite'),
     enabled,
-    queryFn: async ({ pageParam, signal }) => (await peopleApi.users(identifier, pageParam, signal)) ?? [],
+    queryFn: ({ pageParam, signal }) => peopleApi.usersPage(identifier, pageParam, signal),
     initialPageParam: 1,
-    getNextPageParam: (last, pages) => (last.length >= PAGE_SIZE ? pages.length + 1 : undefined),
+    getNextPageParam: (last, pages) => (rowsOf(last).length >= PAGE_SIZE ? pages.length + 1 : undefined),
     placeholderData: (previous) => previous,
-    select: (data) => toRows(data.pages.flat()),
+    select: (data) => ({ rows: data.pages.flatMap(rowsOf).map(personFromUser), total: data.pages.at(-1)?.meta?.total ?? null }),
   });
 }
 

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DomainIcon } from '@/components/booking/DomainBadge';
 import { Card } from '@/components/ui/Card';
+import { Seg } from '@/components/ui/Controls';
 import { FadeIn } from '@/components/ui/FadeIn';
 import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { PageHead } from '@/components/ui/PageHead';
@@ -14,16 +15,24 @@ import { domainColor, STAGE_COLOR } from '@/lib/labels';
 import { CHART_STAGE_ORDER, chartStageCounts, chartStageLabel } from './constants';
 import { useSession } from '@/providers/SessionProvider';
 import { StageDonut } from './StageDonut';
-import { StageColumns } from './StageBars';
+import { Columns, StageColumns } from './StageBars';
 import { GroupTile } from './GroupTile';
 import { InlineCategoryGroup } from './CategoryTileControls';
 import Link from 'next/link';
 import { TileBody } from './TileBody';
 import { ICT_TYPES, INFOSEC_TYPES } from '@/lib/topicTypes';
+import { DomainsList } from './DomainsList';
+import { StatusBars } from './StatusBars';
+import { ALL_DOMAINS, ALL_DOMAINS_NAME, figuresOf, rankedDomains, stageHref, stagesOfAll, statusHref } from './statistics';
 
 const CHART_FADE_MS = 130;
 
 const HOME_FADE_MS = 260;
+
+const CHART_VIEWS = [
+  { value: 'stage', label: 'לפי שלב' },
+  { value: 'status', label: 'לפי סטטוס' },
+];
 
 const TILE_GROUPS = [
   { name: 'רכב', types: [1, 2], iconType: 1, iconSrc: '/icons/groups/car.svg' },
@@ -59,9 +68,12 @@ export function HomeScreen() {
       ? { queryKey: keys.home, queryFn: ({ signal }) => insightsApi.home(signal) }
       : { queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), select: (data) => homeFromOverview(data, me.dashboard_booking_types, typeName) },
   );
-  const [pickedType, setPickedType] = useState(null);
-  const [randomPick] = useState(() => Math.random());
-  const [chartType, setChartType] = useState(null);
+  // the figures of every domain the person has permission for; the tiles above do not wait for them
+  const statistics = useQuery({ queryKey: keys.statistics, queryFn: ({ signal }) => insightsApi.statistics(signal) });
+  // ALL_DOMAINS or a domain's number
+  const [pickedType, setPickedType] = useState(ALL_DOMAINS);
+  const [chartType, setChartType] = useState(ALL_DOMAINS);
+  const [chartView, setChartView] = useState('stage');
   const [fading, setFading] = useState(false);
   const pendingType = useRef(null);
   useEffect(() => {
@@ -85,16 +97,24 @@ export function HomeScreen() {
 
   const { domains, by_type_stage: byTypeStage } = query.data;
 
-  const withOpen = Object.keys(byTypeStage).map(Number).filter((type) => Object.values(byTypeStage[type] ?? {}).some((n) => n));
-  const shownType = pickedType ?? (withOpen.length ? withOpen[Math.floor(randomPick * withOpen.length)] : null);
-  if (shownType !== chartType && !fading) {
-    if (chartType === null) setChartType(shownType);
-    else setFading(true);
-  }
-  const shownStages = chartType === null ? {} : chartStageCounts(chartType, byTypeStage[chartType] ?? {});
+  if (pickedType !== chartType && !fading) setFading(true);
   // eslint-disable-next-line react-hooks/refs -- latest-value ref read by the fade timer; written after the loading returns
-  pendingType.current = shownType;
-  const shownTotal = Object.values(shownStages).reduce((sum, n) => sum + (n ?? 0), 0);
+  pendingType.current = pickedType;
+
+  const all = chartType === ALL_DOMAINS;
+  const byStatus = chartView === 'status';
+  const figures = figuresOf(statistics.data, chartType);
+  const shownStages = all ? {} : chartStageCounts(chartType, byTypeStage[chartType] ?? {});
+  const shownTotal = all ? figures?.open : Object.values(shownStages).reduce((sum, n) => sum + (n ?? 0), 0);
+  const allStages = all ? stagesOfAll(statistics.data) : [];
+  const chartName = all ? ALL_DOMAINS_NAME : typeName(chartType);
+  const goStage = (id) => router.push(`/requests?view=open&types=${chartType}&stage=${id}`);
+  // what is drawn from the statistics alone waits for them, and says so when they did not come
+  const needsFigures = (draw) => {
+    if (statistics.isPending) return <Loading rows={5} />;
+    if (statistics.isError) return <ErrorNotice error={statistics.error} title="לא ניתן לטעון את נתוני התחומים." onRetry={() => void statistics.refetch()} />;
+    return draw();
+  };
 
   const tiles = [];
   for (const domain of domains) {
@@ -145,21 +165,18 @@ export function HomeScreen() {
         <Card
           className="home-card home-chart home-donut"
           title={
-            <span key={chartType ?? 'none'} className={`chart-fade${fading ? ' out' : ''}`}>
-              {chartType === null ? 'קריאות פתוחות לפי שלב' : (
-                <>
-                  <DomainIcon bookingTypeId={chartType} />
-                  {`${typeName(chartType)}: ${shownTotal} קריאות פתוחות`}
-                </>
-              )}
+            <span key={chartType} className={`chart-fade${fading ? ' out' : ''}`}>
+              {all ? null : <DomainIcon bookingTypeId={chartType} />}
+              {shownTotal === undefined ? chartName : `${chartName}: ${shownTotal} קריאות פתוחות`}
             </span>
           }
+          hint={figures ? `מתוך ${figures.total} קריאות, ${figures.closed} נסגרו` : undefined}
         >
-          <div key={chartType ?? 'none'} className={`chart-fade${fading ? ' out' : ''}`}>
-            {chartType === null ? (
-              <EmptyState title="אין קריאות פתוחות" />
+          <div key={chartType} className={`chart-fade${fading ? ' out' : ''}`}>
+            {all ? (
+              needsFigures(() => <DomainsList domains={rankedDomains(statistics.data)} typeName={typeName} onPick={setPickedType} />)
             ) : (
-              <StageDonut stages={shownStages} bookingTypeId={chartType} onPick={(id) => router.push(`/requests?view=open&types=${chartType}&stage=${id}`)} />
+              <StageDonut stages={shownStages} bookingTypeId={chartType} onPick={goStage} />
             )}
           </div>
         </Card>
@@ -168,41 +185,50 @@ export function HomeScreen() {
       <Card
         className="home-card home-chart home-cols"
         title={
-          <span key={chartType ?? 'none'} className={`chart-fade${fading ? ' out' : ''}`}>
-            {chartType === null ? 'קריאות פתוחות לפי שלב' : (
-              <>
-                <DomainIcon bookingTypeId={chartType} />
-                {`${typeName(chartType)}: ${shownTotal} קריאות פתוחות לפי שלב`}
-              </>
-            )}
+          <span key={`${chartType}-${chartView}`} className={`chart-fade${fading ? ' out' : ''}`}>
+            {all ? null : <DomainIcon bookingTypeId={chartType} />}
+            {byStatus ? `${chartName}: כל הקריאות לפי סטטוס` : shownTotal === undefined ? `${chartName}: קריאות פתוחות לפי שלב` : `${chartName}: ${shownTotal} קריאות פתוחות לפי שלב`}
           </span>
         }
-        hint="בחירת תחום למטה משנה את שני הגרפים, לחיצה על עמודה פותחת את הקריאות"
+        hint={`בחירת תחום למטה משנה את שני הגרפים, לחיצה על ${byStatus ? 'סטטוס' : 'עמודה'} פותחת את הקריאות`}
+        tools={<Seg label="תצוגת הגרף" options={CHART_VIEWS} value={chartView} onChange={setChartView} />}
       >
         <div className="hcols">
           <div className="hcols-main">
-            <div key={`legend-${chartType ?? 'none'}`} className={`legend hcols-legend chart-fade${fading ? ' out' : ''}`}>
-              {CHART_STAGE_ORDER.filter((id) => shownStages[id] > 0).map((id) => (
-                <span key={id}>
-                  <i style={{ background: STAGE_COLOR[id] }} />
-                  {chartStageLabel(id, chartType)}
-                </span>
-              ))}
-            </div>
-            <div key={`chart-${chartType ?? 'none'}`} className={`chart-fade hcols-chart${fading ? ' out' : ''}`}>
-              {chartType === null ? (
-                <EmptyState title="אין קריאות פתוחות" />
+            {/* the stages of one domain have a legend; the columns of all of them, and the statuses, carry their own names */}
+            {all || byStatus ? null : (
+              <div key={`legend-${chartType}`} className={`legend hcols-legend chart-fade${fading ? ' out' : ''}`}>
+                {CHART_STAGE_ORDER.filter((id) => shownStages[id] > 0).map((id) => (
+                  <span key={id}>
+                    <i style={{ background: STAGE_COLOR[id] }} />
+                    {chartStageLabel(id, chartType)}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div key={`chart-${chartType}-${chartView}`} className={`chart-fade hcols-chart${fading ? ' out' : ''}`}>
+              {byStatus ? (
+                needsFigures(() => (
+                  <div className="scroll-y home-statuses">
+                    <StatusBars counts={figures?.by_status ?? {}} onStatus={(id) => router.push(statusHref(id, chartType))} empty="אין קריאות" />
+                  </div>
+                ))
+              ) : all ? (
+                needsFigures(() => (allStages.length ? <Columns items={allStages} onPick={(stage) => router.push(stageHref(stage))} /> : <EmptyState title="אין קריאות פתוחות" />))
               ) : (
-                <StageColumns stages={shownStages} bookingTypeId={chartType} onPick={(id) => router.push(`/requests?view=open&types=${chartType}&stage=${id}`)} />
+                <StageColumns stages={shownStages} bookingTypeId={chartType} onPick={goStage} />
               )}
             </div>
           </div>
           <div className="hcols-domains" role="group" aria-label="בחירת תחום">
+            <button type="button" aria-pressed={pickedType === ALL_DOMAINS} onClick={() => setPickedType(ALL_DOMAINS)}>
+              {ALL_DOMAINS_NAME}
+            </button>
             {domains.map((domain) => (
               <button
                 key={domain.booking_type_id}
                 type="button"
-                aria-pressed={shownType === domain.booking_type_id}
+                aria-pressed={pickedType === domain.booking_type_id}
                 onClick={() => setPickedType(domain.booking_type_id)}
               >
                 <DomainIcon bookingTypeId={domain.booking_type_id} />

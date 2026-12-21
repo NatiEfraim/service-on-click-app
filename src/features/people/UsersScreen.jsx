@@ -15,7 +15,7 @@ import { NewUserDialog } from './NewUserDialog';
 import { PeopleTable } from './PeopleTable';
 import { PermissionsDialog } from './PermissionsDialog';
 import { UserDetailsDialog } from './UserDetailsDialog';
-import { campHoldersOnly, campUsersOnly, managerScope, PAGE_SIZE } from './people';
+import { campHoldersOnly, campUsersOnly, managerScope, PAGE_SIZE, totalText } from './people';
 import { usePeopleInfinite, useRoleHolders } from './queries';
 import { LOAD_AHEAD_PX } from '@/features/queue/constants';
 import { matchesSearch, parseSearch } from './search';
@@ -40,7 +40,7 @@ export function UsersScreen() {
 
   const shownHolders = useMemo(() => (holders.data ? (me.is_super_admin ? holders.data : campHoldersOnly(holders.data, managerScope(me))) : null), [holders.data, me]);
   const holderRows = useMemo(() => (shownHolders ?? []).filter((person) => matchesSearch(person, typed)), [shownHolders, typed]);
-  const allRows = useMemo(() => (everyone.data ? (me.is_super_admin ? everyone.data : campUsersOnly(everyone.data, managerScope(me))) : []), [everyone.data, me]);
+  const allRows = useMemo(() => (everyone.data ? (me.is_super_admin ? everyone.data.rows : campUsersOnly(everyone.data.rows, managerScope(me))) : []), [everyone.data, me]);
 
   const card = useRef(null);
   useFitToWindow(card);
@@ -56,7 +56,7 @@ export function UsersScreen() {
   const openPermissions = (row) => setPermissionsFor(targetOf(row));
   const openDetails = (row) => setDetailsFor(targetOf(row));
 
-  const count = tab === 'holders' ? (holders.isSuccess ? `${holderRows.length} ${holderRows.length === 1 ? 'בעל תפקיד' : 'בעלי תפקידים'}` : '') : everyone.isSuccess ? `${allRows.length}${hasNextPage ? '+' : ''} משתמשים` : '';
+  const count = tab === 'holders' ? totalText(holders.isSuccess ? holderRows.length : null, 'בעל תפקיד', 'בעלי תפקידים') : totalText(everyone.data?.total, 'משתמש', 'משתמשים');
 
   return (
     <div>

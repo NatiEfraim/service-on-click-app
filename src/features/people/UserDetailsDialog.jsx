@@ -14,14 +14,18 @@ import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { invalidatePeople, usePerson } from './queries';
 
-/** Everything the new-user form shows, locked; only the phone, and the rank while Vatican gives none, can change. */
+/**
+ * Everything the new-user form shows, locked; only the phone, and the rank while Vatican gives none, can change. For a
+ * person nobody changes from here (a super admin: can_manage false) those two are locked as well.
+ */
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
   const formId = useId();
   const person = usePerson(target);
   const user = person.data;
-  const rankEditable = Boolean(user) && !user.is_rank_from_vatican;
+  const seenOnly = user?.can_manage === false;
+  const rankEditable = Boolean(user) && !user.is_rank_from_vatican && !seenOnly;
 
   // null = untouched: the field shows what the server has.
   const [editedPhone, setPhone] = useState(null);
@@ -53,7 +57,7 @@ export function UserDetailsDialog({ target, onClose }) {
 
   function submit(event) {
     event.preventDefault();
-    if (!user || person.isError || person.isPending || mutation.isPending) return;
+    if (!user || seenOnly || person.isError || person.isPending || mutation.isPending) return;
     const badPhone = phoneError(phone);
     setErrors(badPhone ? { phone: badPhone } : {});
     setFormError('');
@@ -77,7 +81,7 @@ export function UserDetailsDialog({ target, onClose }) {
       dirty={phoneChanged || rankChanged}
       busy={mutation.isPending}
       submitLabel="שמירה"
-      submitDisabled={!user || person.isError || person.isPending}
+      submitDisabled={!user || seenOnly || person.isError || person.isPending}
       formId={formId}
     >
       {person.isPending ? (
@@ -88,6 +92,7 @@ export function UserDetailsDialog({ target, onClose }) {
         <Notice tone="warn">המשתמש לא נמצא.</Notice>
       ) : (
         <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
+          {seenOnly ? <Notice tone="info">מנהל מערכת מוצג לצפייה בלבד: לא ניתן לעדכן את הפרטים, התפקידים וההרשאות שלו.</Notice> : null}
           <div className="cols2">
             <Field label="מספר אישי">
               <input className="input" value={user.personal_number ?? ''} disabled dir="rtl" />
@@ -104,7 +109,7 @@ export function UserDetailsDialog({ target, onClose }) {
           <div className="cols2">
             <PhoneField
               value={phone}
-              disabled={mutation.isPending}
+              disabled={seenOnly || mutation.isPending}
               onChange={(digits) => {
                 setPhone(digits);
                 setErrors((current) => ({ ...current, phone: undefined }));
@@ -112,17 +117,23 @@ export function UserDetailsDialog({ target, onClose }) {
               a11y={a11y('phone')}
               error={fieldError('phone')}
             />
-            <RankField
-              vaticanRank={rankEditable ? null : user.rank_name ?? ''}
-              value={rankId}
-              disabled={mutation.isPending}
-              onChange={(value) => {
-                setRankId(value);
-                setErrors((current) => ({ ...current, rankId: undefined }));
-              }}
-              a11y={a11y('rankId')}
-              error={fieldError('rankId')}
-            />
+            {seenOnly ? (
+              <Field label="דרגה">
+                <input className="input" value={user.rank_name ?? 'ללא דרגה'} disabled />
+              </Field>
+            ) : (
+              <RankField
+                vaticanRank={rankEditable ? null : user.rank_name ?? ''}
+                value={rankId}
+                disabled={mutation.isPending}
+                onChange={(value) => {
+                  setRankId(value);
+                  setErrors((current) => ({ ...current, rankId: undefined }));
+                }}
+                a11y={a11y('rankId')}
+                error={fieldError('rankId')}
+              />
+            )}
           </div>
 
           <div className="cols2">

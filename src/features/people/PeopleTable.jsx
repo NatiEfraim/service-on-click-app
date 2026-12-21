@@ -13,16 +13,19 @@ const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשו
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
 const NO_DEPARTMENT = 'טרם שוייך למחלקה';
 const NO_UNIT = 'ללא שיוך ליחידה';
+const SEEN_ONLY = 'מנהל מערכת - צפייה בלבד. לא ניתן לעדכן אותו או לשנות את התפקידים וההרשאות שלו';
 
+// the same chip for everybody; for a רמ"ד תו"ב the department is a must, so a missing one is a warning
 function PersonDepartment({ department, officer }) {
-  const name = department ? department.name ?? 'מחלקה' : null;
-  if (!officer) return <span className="small muted">{name ?? NO_DEPARTMENT}</span>;
-  return name ? (
-    <Chip tone="acc" title={OFFICER_TIP}>
-      {name}
-    </Chip>
-  ) : (
-    <Chip tone="warn" title={OFFICER_MISSING}>
+  if (department) {
+    return (
+      <Chip tone="acc" title={officer ? OFFICER_TIP : undefined}>
+        {department.name ?? 'מחלקה'}
+      </Chip>
+    );
+  }
+  return (
+    <Chip tone={officer ? 'warn' : ''} title={officer ? OFFICER_MISSING : undefined}>
       {NO_DEPARTMENT}
     </Chip>
   );
@@ -122,6 +125,8 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
           <Button
             size="sm"
             aria-label={`הרשאות של ${labelOf(row)}`}
+            disabled={!row.canManage}
+            data-tip={row.canManage ? undefined : SEEN_ONLY}
             onClick={(event) => {
               event.stopPropagation();
               onOpen(row);
@@ -134,5 +139,5 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
     },
   ].filter(Boolean);
 
-  return <DataTable {...tableProps} columns={columns} rows={rows} rowKey={(row) => row.uuid} rowProps={(row) => ({ className: 'clk', onClick: () => onOpen(row) })} />;
+  return <DataTable {...tableProps} columns={columns} rows={rows} rowKey={(row) => row.uuid} rowProps={(row) => ({ className: 'clk', onClick: () => (row.canManage ? onOpen(row) : onDetails(row)) })} />;
 }
