@@ -22,6 +22,7 @@ const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשו
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
 const NO_DEPARTMENT = "טרם שוייך למחלקה";
 const NO_UNIT = "ללא שיוך ליחידה";
+const SEEN_ONLY = 'מנהל מערכת - צפייה בלבד. לא ניתן לעדכן אותו או לשנות את התפקידים וההרשאות שלו';
 
 // the role chips of one row, in the order they show; one chip per role, keyed by role only, so a grant whose
 // domains change updates in place (its label re-enters) instead of a leaving chip and a new one sitting side by side
@@ -51,6 +52,7 @@ function roleChipsOf(row, typeName) {
   ].filter(Boolean);
 }
 
+// the same chip for everybody; for a רמ"ד תו"ב the department is a must, so a missing one is a warning
 function PersonDepartment({ department, officer }) {
   if (department)
     return (
@@ -58,12 +60,10 @@ function PersonDepartment({ department, officer }) {
         {department.name ?? "מחלקה"}
       </Chip>
     );
-  return officer ? (
-    <Chip tone="warn" title={OFFICER_MISSING}>
+  return (
+    <Chip tone={officer ? "warn" : ""} title={officer ? OFFICER_MISSING : undefined}>
       {NO_DEPARTMENT}
     </Chip>
-  ) : (
-    <span className="small muted">{NO_DEPARTMENT}</span>
   );
 }
 
@@ -170,6 +170,8 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
             size="sm"
             data-tour="people-permissions"
             aria-label={`הרשאות של ${labelOf(row)}`}
+            disabled={!row.canManage}
+            data-tip={row.canManage ? undefined : SEEN_ONLY}
             onClick={(event) => {
               event.stopPropagation();
               onOpen(row);
@@ -192,7 +194,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
       rowKey={(row) => row.uuid}
       rowProps={(row) => ({
         className: `clk ${motion.washClass(row)}`.trim(),
-        onClick: () => onOpen(row),
+        onClick: () => (row.canManage ? onOpen(row) : onDetails(row)),
       })}
     />
   );

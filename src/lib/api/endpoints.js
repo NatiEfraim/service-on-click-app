@@ -63,6 +63,8 @@ export const bookingsApi = {
 
 export const insightsApi = {
   overview: (signal) => getData(`${APPROVER}/overview`, undefined, signal),
+  /** Every domain the person has on the main screen, with its figures: { totals, booking_types }. */
+  statistics: (signal) => getData(`${APPROVER}/statistics`, undefined, signal),
   home: (signal) => getData(`${ADMIN}/home`, undefined, signal),
   barberDashboard: (signal) => getData(`${APPROVER}/dashboard/barber-booking`, undefined, signal),
   domainDashboard: (params, signal) => getData(`${APPROVER}/domain-dashboard`, params, signal),
@@ -115,15 +117,20 @@ export const selectsApi = {
   },
 };
 
+// One space between the words: the server matches word by word, and drops the spaces itself when it does not.
+const usersPath = (identifier) => {
+  const id = identifier.trim().replace(/\s+/g, ' ');
+  return `/users${id ? `/${encodeURIComponent(id)}` : ''}`;
+};
+const pageParam = (page) => ({ page: page > 1 ? page : undefined });
+
 export const peopleApi = {
   lookupVatican: async (personalNumber, signal) =>
     validateVaticanPerson(await getData('/users/lookup-vatican', { personal_number: personalNumber }, signal), personalNumber),
   /** filters: { roles: ['approver', ...], unit_id, department_id } - cut by the server, on top of the search. */
-  users: async (identifier = '', page = 1, signal, filters = {}) => {
-    // One space between the words: the server matches word by word, and drops the spaces itself when it does not.
-    const id = identifier.trim().replace(/\s+/g, ' ');
-    return getData(`/users${id ? `/${encodeURIComponent(id)}` : ''}`, { page: page > 1 ? page : undefined, ...filters }, signal);
-  },
+  users: async (identifier = '', page = 1, signal, filters = {}) => getData(usersPath(identifier), { ...pageParam(page), ...filters }, signal),
+  /** The same page with how many people there are in all: { data, meta: { total, page, last_page, per_page } }. */
+  usersPage: (identifier = '', page = 1, signal, filters = {}) => getPage(usersPath(identifier), { ...pageParam(page), ...filters }, signal),
   createUser: (body) => send('post', '/users', body),
   approvers: (identifier = '', signal, page = 1, filters = {}) =>
     getData(`${ADMIN}/get-approvers`, { identifier: identifier.trim(), page: page > 1 ? page : undefined, ...filters }, signal),

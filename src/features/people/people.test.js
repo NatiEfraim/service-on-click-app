@@ -55,6 +55,7 @@ describe('personFromUser', () => {
   it('marks the super admin and copes with a person known by ID number only', () => {
     const person = personFromUser(user({ name: null, personal_number: null, roles: [{ id: 1, name: 'super_admin', display_name: 'מנהל מערכת' }] }));
     expect(person.isSuperAdmin).toBe(true);
+    expect(person.canManage).toBe(true);
     expect(person.name).toBeNull();
     expect(person.personalNumber).toBeNull();
     expect(person.personalId).toBe('315552810');
@@ -77,6 +78,18 @@ describe('mergeRoleHolders', () => {
     expect(rows.find((row) => row.uuid === '3')?.grants.map((grant) => grant.role)).toEqual(['commander', 'vice_approver']);
     expect(rows.find((row) => row.uuid === '1')?.grants).toEqual([{ role: 'commander', bookingTypeIds: null }]);
     expect(rows.every((row) => row.affiliation === null)).toBe(true);
+  });
+
+  it('shows a super admin of the commanders list as one, to be seen only and with no command of a domain', () => {
+    const root = { ...admin('9', 'שירה'), is_super_admin: true, can_manage: false };
+    const rows = mergeRoleHolders([{ ...approver('8', 'גיל', [['approver', 1]]), is_super_admin: true, can_manage: false }], [root, { ...admin('1', 'נתנאל'), is_super_admin: false, can_manage: true }, { ...admin('8', 'גיל'), is_super_admin: true, can_manage: false }]);
+    const by = (uuid) => rows.find((row) => row.uuid === uuid);
+    expect(rows).toHaveLength(3);
+    expect(by('9')).toMatchObject({ isSuperAdmin: true, canManage: false, grants: [] });
+    expect(by('1')).toMatchObject({ isSuperAdmin: false, canManage: true, grants: [{ role: 'commander', bookingTypeIds: null }] });
+    // a super admin who also holds a role keeps it, and is still no commander
+    expect(by('8')).toMatchObject({ isSuperAdmin: true, canManage: false });
+    expect(by('8').grants.map((grant) => grant.role)).toEqual(['approver']);
   });
 
   it('does not repeat a commander twice', () => {
@@ -219,17 +232,17 @@ describe('campHoldersOnly (a camp commander sees only the מפקדת מחנה ro
 });
 
 describe('campUsersOnly (everyone, as a camp commander sees them)', () => {
-  const person = (uuid, grants, isSuperAdmin = false) => ({ uuid, name: uuid, grants, isSuperAdmin });
+  const person = (uuid, grants) => ({ uuid, name: uuid, grants });
 
-  it('keeps people with no role and people with a camp role, drops topic-only people and super admins', () => {
+  it('drops nobody - the server sent only the people under them, and counted them - and shows only the camp roles', () => {
     const rows = campUsersOnly([
       person('none', []),
-      person('ict', [{ role: 'ict_handler', bookingTypeIds: [20] }]),
       person('mixed', [{ role: 'approver', bookingTypeIds: [1, 14] }]),
-      person('root', [], true),
+      // a requester of the תקשוב types only: under every commander, with nothing to show in the camp's domains
+      person('requester', [{ role: 'user', bookingTypeIds: [20, 21] }]),
     ]);
-    expect(rows.map((row) => row.uuid)).toEqual(['none', 'mixed']);
-    expect(rows[1].grants).toEqual([{ role: 'approver', bookingTypeIds: [1] }]);
+    expect(rows.map((row) => row.uuid)).toEqual(['none', 'mixed', 'requester']);
+    expect(rows.map((row) => row.grants)).toEqual([[], [{ role: 'approver', bookingTypeIds: [1] }], []]);
   });
 });
 

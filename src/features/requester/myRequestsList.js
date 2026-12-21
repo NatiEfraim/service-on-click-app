@@ -1,4 +1,5 @@
 import { OPEN_STATUS_IDS } from '@/lib/api/endpoints';
+import { parseServerDate } from '@/lib/format';
 import { counterOf } from './requesterData';
 
 // Filtering and sorting for the requester's own request list (buckets, search, sort orders).
@@ -28,7 +29,9 @@ export function dayOf(value) {
   return iso ? iso[1] : '';
 }
 
-export const byOpened = (a, b) => dayOf(a.createdAt).localeCompare(dayOf(b.createdAt)) || String(a.serial).localeCompare(String(b.serial), undefined, { numeric: true });
+const openedMs = (row) => (row.createdAt ? parseServerDate(row.createdAt).getTime() || 0 : 0);
+
+export const byOpened = (a, b) => openedMs(a) - openedMs(b) || String(a.serial).localeCompare(String(b.serial), undefined, { numeric: true });
 
 export const SORTS = [
   { value: 'new', label: 'החדשות קודם', compare: (a, b) => byOpened(b, a) },

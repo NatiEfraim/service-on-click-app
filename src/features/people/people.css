@@ -10,7 +10,7 @@
 .ppl-roles { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .ppl-roles .chip { white-space: normal; }
 .ppl-act { text-align: end; white-space: nowrap; }
-.ppl-act .btn + .btn { margin-inline-start: 6px; }
+.ppl-act > * + * { margin-inline-start: 6px; }
 .ppl-count { font-size: 13px; color: var(--mute); }
 
 /* ---------- permissions dialog */

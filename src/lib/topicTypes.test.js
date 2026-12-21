@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { routeFor, routePosition } from '@/features/bookings/route';
-import { ICT_TYPES, INFOSEC_TYPES, isTopicType, topicBooking, topicHandlerName, topicHandlerRole, topicOf, topicStatusLabel } from './topicTypes';
+import { ICT_TYPES, INFOSEC_TYPES, isTopicType, topicBooking, TOPIC_HANDLER_TYPES, topicHandlerName, topicHandlerQuery, topicHandlerRole, topicOf, topicStatusLabel } from './topicTypes';
 
 describe('the topics', () => {
   it('are ביטחון מידע (14-16) and תקשוב (20-26, the service desk); the removed "permissions" kinds are gone', () => {
@@ -109,5 +109,19 @@ describe('topicBooking', () => {
   it('leaves any other booking as it is', () => {
     const other = { booking_type_id: 1, status_label: 'x' };
     expect(topicBooking(other)).toBe(other);
+  });
+});
+
+describe('topicHandlerQuery (the officer\'s one stage, as the calls list is asked for it)', () => {
+  it('asks by the types the officer handles and the statuses a request has while it is with them', () => {
+    expect(TOPIC_HANDLER_TYPES).toEqual([15, 16]);
+    expect(topicHandlerQuery()).toEqual({ types: '15,16', stage: '', statuses: '1,2,15,16' });
+    expect(topicHandlerQuery('15')).toEqual({ types: '15', stage: '', statuses: '1,2,15,16' });
+    expect(topicHandlerQuery('1,16')).toEqual({ types: '16', stage: '', statuses: '1,2,15,16' });
+  });
+
+  it('keeps a status picked beside the stage, and an impossible pair stays empty', () => {
+    expect(topicHandlerQuery('15', '15')).toEqual({ types: '15', stage: '', statuses: '15' });
+    expect(topicHandlerQuery('15', '3')).toEqual({ types: '15', stage: 'approver', statuses: '3' });
   });
 });

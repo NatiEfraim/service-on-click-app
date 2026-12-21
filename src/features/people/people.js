@@ -10,6 +10,7 @@ const departmentOf = (row) => (row.department_id == null ? null : { id: row.depa
 export function personFromUser(user) {
   return {
     uuid: user.uuid,
+    canManage: user.can_manage !== false,
     name: user.name,
     personalNumber: user.personal_number,
     personalId: user.personal_id,
@@ -45,7 +46,9 @@ const holderRow = (row, grants, phone) => ({
   phone,
   affiliation: row.unit_name == null ? null : { unitName: row.unit_name },
   department: departmentOf(row),
-  isSuperAdmin: false,
+  isSuperAdmin: row.is_super_admin === true,
+  // false = shown to be seen only: a super admin, whom nobody changes from here
+  canManage: row.can_manage !== false,
   grants,
   exportedRole: row.is_exported_role,
 });
@@ -59,7 +62,10 @@ export function mergeRoleHolders(approvers, admins) {
 
   for (const row of admins) {
     const existing = people.get(row.uuid);
-    if (existing) {
+    if (row.is_super_admin) {
+      // the "מנהל מערכת" chip says it all: they command no domain of their own
+      if (!existing) people.set(row.uuid, holderRow(row, []));
+    } else if (existing) {
       if (!existing.grants.some((grant) => grant.role === 'commander')) existing.grants = [commanderGrant(), ...existing.grants];
       if (row.is_exported_role === false) existing.exportedRole = false;
     } else {
@@ -100,12 +106,12 @@ export function campHoldersOnly(holders, keep = isCampType) {
   return holders.map((person) => ({ ...person, grants: campGrants(person.grants, keep) })).filter((person) => person.grants.length);
 }
 
+/**
+ * Everyone, as a commander sees them. Who is under them is the server's decision (and its total counts exactly these
+ * people), so nobody is dropped here: only the roles shown are cut to the commander's own domains.
+ */
 export function campUsersOnly(people, keep = isCampType) {
-  return people
-    .filter((person) => !person.isSuperAdmin)
-    .map((person) => ({ ...person, grants: campGrants(person.grants, keep), hadRoles: person.grants.length > 0 }))
-    .filter((person) => !person.hadRoles || person.grants.length)
-    .map(({ hadRoles: _hadRoles, ...person }) => person);
+  return people.map((person) => ({ ...person, grants: campGrants(person.grants, keep) }));
 }
 
 const isCampType = (id) => !isTopicType(id);
@@ -126,6 +132,14 @@ function campGrants(grants, keep) {
   return grants
     .map((grant) => (grant.bookingTypeIds === null ? grant : { ...grant, bookingTypeIds: grant.bookingTypeIds.filter(keep) }))
     .filter((grant) => grant.bookingTypeIds === null || grant.bookingTypeIds.length);
+}
+
+const COUNT = new Intl.NumberFormat('he-IL');
+
+/** "סה״כ 1,248 משתמשים" - how many there are in all, not how many are loaded so far. '' while it is not known. */
+export function totalText(total, one, many) {
+  if (total === null || total === undefined) return '';
+  return total === 1 ? `סה"כ ${one} אחד` : `סה"כ ${COUNT.format(total)} ${many}`;
 }
 
 export const COMMANDER_LOOKUPS_MAX = 12;

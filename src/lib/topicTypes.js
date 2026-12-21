@@ -17,6 +17,27 @@ export function topicHandlerRole(bookingTypeId) {
   return topicOf(bookingTypeId) === 'infosec' ? 'infosec_officer' : null;
 }
 
+/** The types one officer handles from the request to the approval, and the statuses of a request that is with them. */
+export const TOPIC_HANDLER_TYPES = INFOSEC_TYPES.filter((id) => topicHandlerRole(id) !== null);
+const TOPIC_HANDLER_STATUSES = [1, 2, 15, 16];
+
+/**
+ * The officer's one stage, as the calls list is asked for it: to the server it is two stages (vice_approver, approver) and
+ * it takes one at a time, so the requests are asked for by their types and statuses.
+ */
+export function topicHandlerQuery(types = '', statuses = '') {
+  const picked = (list, own) => {
+    const chosen = String(list ?? '').split(',').filter(Boolean).map(Number);
+    return chosen.length ? own.filter((id) => chosen.includes(id)) : own;
+  };
+  const within = picked(statuses, TOPIC_HANDLER_STATUSES);
+  return {
+    types: picked(types, TOPIC_HANDLER_TYPES).join(','),
+    // a status that is not of this stage is asked together with the stage: nothing is in both, so the list is empty
+    ...(within.length ? { stage: '', statuses: within.join(',') } : { stage: 'approver', statuses }),
+  };
+}
+
 const HANDLER_NAME = { infosec_officer: 'קצין ביטחון מידע' };
 
 export function topicHandlerName(bookingTypeId) {
