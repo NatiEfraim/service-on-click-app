@@ -25,7 +25,7 @@ export const CONFIG_GETS = [
   /^\/bookings-admin-management\/users\/ranks$/,
   /^\/requester\/ranks$/,
   /^\/bookings-admin-management\/home$/,
-  /^\/bookings-approver-management\/(domain-dashboard|bottlenecks|dashboard\/barber-booking)$/,
+  /^\/bookings-approver-management\/(statistics|domain-dashboard|bottlenecks|dashboard\/barber-booking)$/,
 ];
 const pathOf = (url = '') => url.split('?')[0].replace(/^\/api/, '');
 export const isConfigGet = (method, url) => String(method ?? 'get').toLowerCase() === 'get' && CONFIG_GETS.some((pattern) => pattern.test(pathOf(url)));
