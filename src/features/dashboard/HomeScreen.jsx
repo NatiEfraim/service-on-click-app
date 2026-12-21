@@ -14,16 +14,15 @@ import { keys } from '@/lib/api/keys';
 import { domainColor, STAGE_COLOR } from '@/lib/labels';
 import { CHART_STAGE_ORDER, chartStageCounts, chartStageLabel } from './constants';
 import { useSession } from '@/providers/SessionProvider';
-import { StageDonut } from './StageDonut';
+import { Donut } from './Donut';
 import { Columns, StageColumns } from './StageBars';
 import { GroupTile } from './GroupTile';
 import { InlineCategoryGroup } from './CategoryTileControls';
 import Link from 'next/link';
 import { TileBody } from './TileBody';
 import { ICT_TYPES, INFOSEC_TYPES } from '@/lib/topicTypes';
-import { DomainsList } from './DomainsList';
 import { StatusBars } from './StatusBars';
-import { ALL_DOMAINS, ALL_DOMAINS_NAME, figuresOf, rankedDomains, stageHref, stagesOfAll, statusHref } from './statistics';
+import { ALL_DOMAINS, ALL_DOMAINS_NAME, figuresOf, stageHref, stageItems, statusHref, statusItems } from './statistics';
 
 const CHART_FADE_MS = 130;
 
@@ -61,7 +60,7 @@ function homeFromOverview(overview, typeIds, typeName) {
 
 export function HomeScreen() {
   const router = useRouter();
-  const { me, typeName } = useSession();
+  const { me, typeName, catalog } = useSession();
   const fullHome = me.is_super_admin || me.is_admin;
   const query = useQuery(
     fullHome
@@ -73,7 +72,7 @@ export function HomeScreen() {
   // ALL_DOMAINS or a domain's number
   const [pickedType, setPickedType] = useState(ALL_DOMAINS);
   const [chartType, setChartType] = useState(ALL_DOMAINS);
-  const [chartView, setChartView] = useState('stage');
+  const [chartView, setChartView] = useState('status');
   const [fading, setFading] = useState(false);
   const pendingType = useRef(null);
   useEffect(() => {
@@ -106,9 +105,10 @@ export function HomeScreen() {
   const figures = figuresOf(statistics.data, chartType);
   const shownStages = all ? {} : chartStageCounts(chartType, byTypeStage[chartType] ?? {});
   const shownTotal = all ? figures?.open : Object.values(shownStages).reduce((sum, n) => sum + (n ?? 0), 0);
-  const allStages = all ? stagesOfAll(statistics.data) : [];
+  const stages = stageItems(all ? statistics.data?.booking_types : [{ booking_type_id: chartType, by_stage: byTypeStage[chartType] ?? {} }]);
   const chartName = all ? ALL_DOMAINS_NAME : typeName(chartType);
-  const goStage = (id) => router.push(`/requests?view=open&types=${chartType}&stage=${id}`);
+  const goStage = (stage) => router.push(stageHref(stage));
+  const goStatus = (id) => router.push(statusHref(id, chartType));
   // what is drawn from the statistics alone waits for them, and says so when they did not come
   const needsFigures = (draw) => {
     if (statistics.isPending) return <Loading rows={5} />;
@@ -165,18 +165,20 @@ export function HomeScreen() {
         <Card
           className="home-card home-chart home-donut"
           title={
-            <span key={chartType} className={`chart-fade${fading ? ' out' : ''}`}>
+            <span key={`${chartType}-${chartView}`} className={`chart-fade${fading ? ' out' : ''}`}>
               {all ? null : <DomainIcon bookingTypeId={chartType} />}
-              {shownTotal === undefined ? chartName : `${chartName}: ${shownTotal} קריאות פתוחות`}
+              {byStatus ? (figures ? `${chartName}: ${figures.total} קריאות לפי סטטוס` : chartName) : shownTotal === undefined ? chartName : `${chartName}: ${shownTotal} קריאות פתוחות`}
             </span>
           }
-          hint={figures ? `מתוך ${figures.total} קריאות, ${figures.closed} נסגרו` : undefined}
+          hint={figures ? (byStatus ? `${figures.open} פתוחות, ${figures.closed} נסגרו` : `מתוך ${figures.total} קריאות, ${figures.closed} נסגרו`) : undefined}
         >
-          <div key={chartType} className={`chart-fade${fading ? ' out' : ''}`}>
-            {all ? (
-              needsFigures(() => <DomainsList domains={rankedDomains(statistics.data)} typeName={typeName} onPick={setPickedType} />)
+          <div key={`${chartType}-${chartView}`} className={`chart-fade${fading ? ' out' : ''}`}>
+            {byStatus ? (
+              needsFigures(() => <Donut items={statusItems(figures?.by_status, catalog)} name={chartName} caption="קריאות" of="מהקריאות" empty="אין קריאות" onPick={(status) => goStatus(status.id)} />)
+            ) : all ? (
+              needsFigures(() => <Donut items={stages} name={chartName} onPick={goStage} />)
             ) : (
-              <StageDonut stages={shownStages} bookingTypeId={chartType} onPick={goStage} />
+              <Donut items={stages} name={chartName} empty="אין קריאות פתוחות בתחום זה" onPick={goStage} />
             )}
           </div>
         </Card>
@@ -210,13 +212,13 @@ export function HomeScreen() {
               {byStatus ? (
                 needsFigures(() => (
                   <div className="scroll-y home-statuses">
-                    <StatusBars counts={figures?.by_status ?? {}} onStatus={(id) => router.push(statusHref(id, chartType))} empty="אין קריאות" />
+                    <StatusBars counts={figures?.by_status ?? {}} onStatus={goStatus} empty="אין קריאות" />
                   </div>
                 ))
               ) : all ? (
-                needsFigures(() => (allStages.length ? <Columns items={allStages} onPick={(stage) => router.push(stageHref(stage))} /> : <EmptyState title="אין קריאות פתוחות" />))
+                needsFigures(() => (stages.length ? <Columns items={stages} onPick={goStage} /> : <EmptyState title="אין קריאות פתוחות" />))
               ) : (
-                <StageColumns stages={shownStages} bookingTypeId={chartType} onPick={goStage} />
+                <StageColumns stages={shownStages} bookingTypeId={chartType} onPick={(id) => goStage({ id, types: [chartType] })} />
               )}
             </div>
           </div>

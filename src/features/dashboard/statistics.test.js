@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ALL_DOMAINS, figuresOf, rankedDomains, stageHref, stagesOfAll, statusHref } from './statistics';
+import { ALL_DOMAINS, figuresOf, stageHref, stageItems, statusHref, statusItems } from './statistics';
 
 const type = (id, by_stage, by_status, extra = {}) => {
   const total = Object.values(by_status).reduce((sum, n) => sum + n, 0);
@@ -34,21 +34,8 @@ describe('figuresOf', () => {
   });
 });
 
-describe('rankedDomains', () => {
-  it('puts the domains with the most open requests first, and keeps every domain, an empty one too', () => {
-    expect(rankedDomains(statistics).map((domain) => domain.booking_type_id)).toEqual([1, 15, 5, 8, 13]);
-    expect(rankedDomains(undefined)).toEqual([]);
-  });
-
-  it('leaves the answer of the server as it was', () => {
-    const before = statistics.booking_types.map((domain) => domain.booking_type_id);
-    rankedDomains(statistics);
-    expect(statistics.booking_types.map((domain) => domain.booking_type_id)).toEqual(before);
-  });
-});
-
-describe('stagesOfAll', () => {
-  const stages = stagesOfAll(statistics);
+describe('stageItems', () => {
+  const stages = stageItems(statistics.booking_types);
   const by = (id) => stages.find((stage) => stage.id === id);
 
   it('adds the domains up by stage, and remembers which domains each stage is of', () => {
@@ -68,8 +55,35 @@ describe('stagesOfAll', () => {
 
   it('shows no empty stage, and nothing at all without open requests', () => {
     expect(stages.every((stage) => stage.count > 0 && stage.color)).toBe(true);
-    expect(stagesOfAll({ booking_types: [type(13, {}, {})] })).toEqual([]);
-    expect(stagesOfAll(undefined)).toEqual([]);
+    expect(stageItems([type(13, {}, {})])).toEqual([]);
+    expect(stageItems(undefined)).toEqual([]);
+  });
+
+  it('gives one domain the same: an approved appointment is one of its open requests', () => {
+    const barber = stageItems([{ booking_type_id: 5, by_stage: { barber: 1, closed: 1 } }]);
+    expect(barber.map(({ label, count, types }) => [label, count, types])).toEqual([['ממתין לספר', 1, [5]], ['תור שאושר', 1, [5]]]);
+    expect(stageHref(barber[1])).toBe('/requests?view=open&types=5&statuses=11');
+  });
+});
+
+describe('statusItems', () => {
+  const catalog = { statuses: [{ id: 1, display_name: 'ההזמנה נשלחה' }, { id: 5, display_name: 'סיום טיפול' }, { id: 15, display_name: 'הועברה לאישור סופי' }] };
+
+  it('names every status by its display_name, the most requests first', () => {
+    expect(statusItems({ 1: 7, 5: 9, 15: 0 }, catalog)).toEqual([
+      { id: 5, label: 'סיום טיפול', count: 9, color: 'var(--ok)' },
+      { id: 1, label: 'ההזמנה נשלחה', count: 7, color: 'var(--warn)' },
+    ]);
+  });
+
+  it('adds up to every request of the figures, open and closed', () => {
+    const figures = figuresOf(statistics, ALL_DOMAINS);
+    expect(statusItems(figures.by_status, catalog).reduce((sum, status) => sum + status.count, 0)).toBe(figures.total);
+  });
+
+  it('copes with a status the catalog does not name, and with figures that have not arrived', () => {
+    expect(statusItems({ 77: 2 }, catalog)).toMatchObject([{ id: 77, label: 'סטטוס 77' }]);
+    expect(statusItems(undefined, undefined)).toEqual([]);
   });
 });
 
