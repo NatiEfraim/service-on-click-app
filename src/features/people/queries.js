@@ -39,17 +39,18 @@ export function useRoleHolders(enabled, query = '', filters = {}) {
   });
 }
 
-const toRows = (users) => users.map(personFromUser);
+const rowsOf = (page) => page?.data ?? [];
 
+/** data: { rows: the people loaded so far, total: how many there are in all (null when the server does not say) }. */
 export function usePeopleInfinite(identifier, enabled, filters = {}) {
   return useInfiniteQuery({
     queryKey: keys.users({ identifier, filters }, 'infinite'),
     enabled,
-    queryFn: async ({ pageParam, signal }) => (await peopleApi.users(identifier, pageParam, signal, filters)) ?? [],
+    queryFn: ({ pageParam, signal }) => peopleApi.usersPage(identifier, pageParam, signal, filters),
     initialPageParam: 1,
-    getNextPageParam: (last, pages) => (last.length >= PAGE_SIZE ? pages.length + 1 : undefined),
+    getNextPageParam: (last, pages) => (rowsOf(last).length >= PAGE_SIZE ? pages.length + 1 : undefined),
     placeholderData: (previous) => previous,
-    select: (data) => toRows(data.pages.flat()),
+    select: (data) => ({ rows: data.pages.flatMap(rowsOf).map(personFromUser), total: data.pages.at(-1)?.meta?.total ?? null }),
   });
 }
 

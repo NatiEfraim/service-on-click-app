@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dmyToIso, fmtAgo, fmtDate, fmtHours, fmtLongHours, initials, parseServerDate, toDayString } from './format';
+import { dmyToIso, fmtAgo, fmtDate, fmtHours, fmtLongHours, hoursText, initials, minutesText, parseServerDate, toDayString } from './format';
 
 describe('parseServerDate', () => {
   it('reads the audit log timestamp (no zone) as UTC, not local time', () => {
@@ -35,8 +35,8 @@ describe('fmtDate', () => {
 
 describe('durations', () => {
   it('picks minutes, hours or days by size', () => {
-    expect(fmtHours(0.5)).toBe("30 דק'");
-    expect(fmtHours(3.34)).toBe("3.3 ש'");
+    expect(fmtHours(0.5)).toBe('30 דקות');
+    expect(fmtHours(3.34)).toBe('3.3 שעות');
     expect(fmtHours(72)).toBe('3 ימים');
     expect(fmtHours(null)).toBe('—');
   });
@@ -49,9 +49,21 @@ describe('durations', () => {
   it('says how long ago', () => {
     const now = Date.parse('2026-11-01T12:00:00Z');
     expect(fmtAgo('2026-11-01T11:59:40Z', now)).toBe('עכשיו');
-    expect(fmtAgo('2026-11-01T11:30:00Z', now)).toBe("לפני 30 דק'");
-    expect(fmtAgo('2026-11-01T06:00:00Z', now)).toBe("לפני 6 ש'");
+    expect(fmtAgo('2026-11-01T11:30:00Z', now)).toBe('לפני 30 דקות');
+    expect(fmtAgo('2026-11-01T06:00:00Z', now)).toBe('לפני 6 שעות');
     expect(fmtAgo('2026-10-25T12:00:00Z', now)).toBe('לפני 7 ימים');
+  });
+
+  it('writes hours and minutes in words, one of them in the singular', () => {
+    expect([hoursText(0), hoursText(1), hoursText(167)]).toEqual(['0 שעות', 'שעה', '167 שעות']);
+    expect([minutesText(1), minutesText(45)]).toEqual(['דקה', '45 דקות']);
+    expect(fmtLongHours(1)).toBe('שעה');
+    expect(fmtAgo('2026-11-01T11:00:00Z', Date.parse('2026-11-01T12:00:00Z'))).toBe('לפני שעה');
+  });
+
+  it('never shortens a unit of time', () => {
+    const shown = [0, 0.02, 0.5, 1, 3.34, 47.9, 48, 500].flatMap((hours) => [fmtHours(hours), fmtLongHours(hours)]);
+    for (const text of shown) expect(text).not.toMatch(/['׳]/);
   });
 });
 

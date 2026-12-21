@@ -26,6 +26,7 @@ const SAVED_TOAST = { details: 'פרטי המשתמש עודכנו.', department
  * (Vatican never sets it). The department lists the active departments of the user's unit; a control officer
  * (רמ"ד תו"ב) may only pick one shared with the app. The unit stays read-only. Saving sends the phone / rank first, then
  * the department; if the second step fails the first stays saved and the dialog says which part failed.
+ * For a person nobody changes from here (a super admin: can_manage false) all of it is locked.
  */
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
@@ -34,7 +35,8 @@ export function UserDetailsDialog({ target, onClose }) {
   const formId = useId();
   const person = usePerson(target);
   const user = person.data;
-  const rankEditable = Boolean(user) && !user.is_rank_from_vatican;
+  const seenOnly = user?.can_manage === false;
+  const rankEditable = Boolean(user) && !user.is_rank_from_vatican && !seenOnly;
 
   // null = untouched: the field shows what the server has.
   const [editedPhone, setPhone] = useState(null);
@@ -93,7 +95,7 @@ export function UserDetailsDialog({ target, onClose }) {
 
   function submit(event) {
     event.preventDefault();
-    if (!user || person.isError || person.isPending || mutation.isPending) return;
+    if (!user || seenOnly || person.isError || person.isPending || mutation.isPending) return;
     const badPhone = phoneError(phone);
     const badDepartment = departmentChanged ? departmentProblem({ chosen: chosenDepartment, departments, options, knowsShared, officer }) : null;
     const problems = {};
@@ -125,7 +127,7 @@ export function UserDetailsDialog({ target, onClose }) {
       dirty={detailsChanged || departmentChanged}
       busy={mutation.isPending}
       submitLabel="שמירה"
-      submitDisabled={!user || person.isError || person.isPending}
+      submitDisabled={!user || seenOnly || person.isError || person.isPending}
       formId={formId}
     >
       {person.isPending ? (
@@ -137,6 +139,7 @@ export function UserDetailsDialog({ target, onClose }) {
       ) : (
         <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
           {awaitsExport(user.is_exported_role) ? <div><PendingExportTag /></div> : null}
+          {seenOnly ? <Notice tone="info">מנהל מערכת מוצג לצפייה בלבד: לא ניתן לעדכן את הפרטים, התפקידים וההרשאות שלו.</Notice> : null}
           <div className="cols2">
             <Field label="מספר אישי">
               <input className="input" value={user.personal_number ?? ''} disabled dir="rtl" />
@@ -153,7 +156,7 @@ export function UserDetailsDialog({ target, onClose }) {
           <div className="cols2">
             <PhoneField
               value={phone}
-              disabled={mutation.isPending}
+              disabled={seenOnly || mutation.isPending}
               onChange={(digits) => {
                 setPhone(digits);
                 setErrors((current) => ({ ...current, phone: undefined }));
@@ -161,17 +164,23 @@ export function UserDetailsDialog({ target, onClose }) {
               a11y={a11y('phone')}
               error={fieldError('phone')}
             />
-            <RankField
-              vaticanRank={rankEditable ? null : user.rank_name ?? ''}
-              value={rankId}
-              disabled={mutation.isPending}
-              onChange={(value) => {
-                setRankId(value);
-                setErrors((current) => ({ ...current, rankId: undefined }));
-              }}
-              a11y={a11y('rankId')}
-              error={fieldError('rankId')}
-            />
+            {seenOnly ? (
+              <Field label="דרגה">
+                <input className="input" value={user.rank_name ?? 'ללא דרגה'} disabled />
+              </Field>
+            ) : (
+              <RankField
+                vaticanRank={rankEditable ? null : user.rank_name ?? ''}
+                value={rankId}
+                disabled={mutation.isPending}
+                onChange={(value) => {
+                  setRankId(value);
+                  setErrors((current) => ({ ...current, rankId: undefined }));
+                }}
+                a11y={a11y('rankId')}
+                error={fieldError('rankId')}
+              />
+            )}
           </div>
 
           <div className="cols2">
@@ -186,7 +195,7 @@ export function UserDetailsDialog({ target, onClose }) {
                 options={options}
                 currentOutside={currentOutside}
                 officer={officer}
-                disabled={mutation.isPending}
+                disabled={seenOnly || mutation.isPending}
                 onChange={(value) => {
                   setDepartment(value);
                   setErrors((current) => ({ ...current, department: undefined }));

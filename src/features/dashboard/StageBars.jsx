@@ -7,8 +7,9 @@ import { EmptyState } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
 import { useChartTooltip } from '@/components/ui/ChartTooltip';
 
-import { STAGE_COLOR, STAGE_SHORT } from '@/lib/labels';
+import { STAGE_COLOR } from '@/lib/labels';
 import { CHART_STAGE_ORDER, chartStageCounts, chartStageLabel, workflowColumns } from './constants';
+import { stageHref } from './statistics';
 import { useSession } from '@/providers/SessionProvider';
 
 export function StageBars({ byTypeStage, onlyTypes, onPickType, pickedType }) {
@@ -49,7 +50,7 @@ export function StageBars({ byTypeStage, onlyTypes, onPickType, pickedType }) {
                       sub: `${typeName(row.type)} · ${Math.round((row.stages[id] / row.total) * 100)}% מהפתוחות · לחיצה פותחת אותן`,
                     })}
                     aria-label={`${typeName(row.type)} - ${chartStageLabel(id, row.type)}: ${row.stages[id]}`}
-                    onClick={() => router.push(`/requests?view=open&types=${row.type}&stage=${id}`)}
+                    onClick={() => router.push(stageHref({ id, types: [row.type] }))}
                   />
                 ))}
               </span>
@@ -70,7 +71,7 @@ export function StageBars({ byTypeStage, onlyTypes, onPickType, pickedType }) {
           {usedStages.map((id) => (
             <span key={id}>
               <i style={{ background: STAGE_COLOR[id] }} />
-              {STAGE_SHORT[id]}
+              {chartStageLabel(id)}
             </span>
           ))}
         </div>
@@ -81,7 +82,7 @@ export function StageBars({ byTypeStage, onlyTypes, onPickType, pickedType }) {
           <StageColumns
             stages={chartRow.stages}
             bookingTypeId={chartRow.type}
-            onPick={(id) => router.push(`/requests?view=open&types=${chartRow.type}&stage=${id}`)}
+            onPick={(id) => router.push(stageHref({ id, types: [chartRow.type] }))}
           />
         </Modal>
       ) : null}
@@ -91,28 +92,24 @@ export function StageBars({ byTypeStage, onlyTypes, onPickType, pickedType }) {
 
 export function StageColumns({ stages, onPick, bookingTypeId }) {
   const { catalog } = useSession();
-  const shown = workflowColumns(bookingTypeId, catalog, stages, CHART_STAGE_ORDER);
-  const tallest = Math.max(1, ...shown.map((id) => stages[id] ?? 0));
+  const items = workflowColumns(bookingTypeId, catalog, stages, CHART_STAGE_ORDER)
+    .map((id) => ({ id, label: chartStageLabel(id, bookingTypeId), count: stages[id] ?? 0, color: STAGE_COLOR[id] }));
+  return <Columns items={items} onPick={(item) => onPick(item.id)} />;
+}
+
+/** One column per item, its count above it and its name below. items: [{ id, label, count, color }]. */
+export function Columns({ items, onPick }) {
+  const tallest = Math.max(1, ...items.map((item) => item.count));
 
   return (
     <div className="vbars">
-      {shown.map((id) => {
-        const count = stages[id] ?? 0;
-        return (
-          <button
-            key={id}
-            type="button"
-            className="vbar"
-            disabled={count === 0}
-            aria-label={`${chartStageLabel(id, bookingTypeId)}: ${count}`}
-            onClick={() => onPick(id)}
-          >
-            <b className="num">{count}</b>
-            <span className="col" style={{ height: `${(count / tallest) * 100}%`, background: STAGE_COLOR[id] }} />
-            <span className="lab">{chartStageLabel(id, bookingTypeId)}</span>
-          </button>
-        );
-      })}
+      {items.map((item) => (
+        <button key={item.id} type="button" className="vbar" disabled={item.count === 0} aria-label={`${item.label}: ${item.count}`} onClick={() => onPick(item)}>
+          <b className="num">{item.count}</b>
+          <span className="col" style={{ height: `${(item.count / tallest) * 100}%`, background: item.color }} />
+          <span className="lab">{item.label}</span>
+        </button>
+      ))}
     </div>
   );
 }

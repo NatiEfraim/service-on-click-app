@@ -17,7 +17,7 @@ import { PeopleTable } from './PeopleTable';
 import { NO_FILTERS, peopleParams } from './constants';
 import { PermissionsDialog } from './PermissionsDialog';
 import { UserDetailsDialog } from './UserDetailsDialog';
-import { campHoldersOnly, campUsersOnly, managerScope, PAGE_SIZE } from './people';
+import { campHoldersOnly, campUsersOnly, managerScope, PAGE_SIZE, totalText } from './people';
 import { usePeopleInfinite, useRoleHolders } from './queries';
 import { LOAD_AHEAD_PX } from '@/features/queue/constants';
 import { parseSearch } from './search';
@@ -46,7 +46,7 @@ export function UsersScreen() {
 
   const shownHolders = useMemo(() => (holders.data ? (me.is_super_admin ? holders.data : campHoldersOnly(holders.data, managerScope(me))) : null), [holders.data, me]);
   const holderRows = shownHolders ?? [];
-  const allRows = useMemo(() => (everyone.data ? (me.is_super_admin ? everyone.data : campUsersOnly(everyone.data, managerScope(me))) : []), [everyone.data, me]);
+  const allRows = useMemo(() => (everyone.data ? (me.is_super_admin ? everyone.data.rows : campUsersOnly(everyone.data.rows, managerScope(me))) : []), [everyone.data, me]);
 
   const card = useRef(null);
   useFitToWindow(card);
@@ -63,7 +63,8 @@ export function UsersScreen() {
   const openPermissions = (row) => setPermissionsFor(targetOf(row));
   const openDetails = (row) => setDetailsFor(targetOf(row));
 
-  const count = tab === 'holders' ? (holders.isSuccess ? `${holderRows.length}${hasNextPage ? '+' : ''} ${holderRows.length === 1 ? 'בעל תפקיד' : 'בעלי תפקידים'}` : '') : everyone.isSuccess ? `${allRows.length}${hasNextPage ? '+' : ''} משתמשים` : '';
+  const holdersCount = hasNextPage ? `${holderRows.length}+ בעלי תפקידים` : totalText(holderRows.length, 'בעל תפקיד', 'בעלי תפקידים');
+  const count = tab === 'holders' ? (holders.isSuccess ? holdersCount : '') : totalText(everyone.data?.total, 'משתמש', 'משתמשים');
 
   return (
     <div>
