@@ -9,6 +9,7 @@ import {
   cleanApplicationName,
   cleanNameEn,
   CODE_ERROR,
+  DEPARTMENT_NAME_ERROR,
   isUnnamed,
   NAME_CHARS_ERROR,
   NAME_EN_ERROR,
@@ -16,6 +17,7 @@ import {
   nameError,
   NO_VATICAN_LINK,
   rowIdIsDefault,
+  suggestedApplicationName,
   validateDepartment,
   validateApplicationFields,
   validateUnit,
@@ -73,6 +75,13 @@ describe('validateUnit', () => {
     expect(validateUnit({ code: 'T', name: ' nasa ' }, OTHERS).name).toBe('כבר קיימת יחידה בשם זה');
   });
 
+  it('checks a name from Vatican for its length alone', () => {
+    const name = 'מרכז אימונים (צפון), ' + 'א'.repeat(40);
+    expect(validateUnit({ code: 'T', name }, OTHERS).name).toBe(NAME_LENGTH_ERROR);
+    expect(validateUnit({ code: 'T', name }, OTHERS, true)).toEqual({});
+    expect(validateUnit({ code: 'T', name: ' ' }, OTHERS, true).name).toBe(NAME_LENGTH_ERROR);
+  });
+
   it('reports both problems at once', () => {
     expect(Object.keys(validateUnit({ code: '', name: 'x' }, OTHERS)).sort()).toEqual(['code', 'name']);
   });
@@ -85,8 +94,24 @@ describe('validateDepartment', () => {
     expect(validateDepartment('logistics', ['Logistics'])).toBe('כבר קיימת ביחידה מחלקה בשם זה');
   });
 
-  it('uses the name rules', () => {
+  it('wants 2 to 40 characters', () => {
     expect(validateDepartment('א', [])).toBe(NAME_LENGTH_ERROR);
+    expect(validateDepartment('א'.repeat(41), [])).toBe(NAME_LENGTH_ERROR);
+    expect(validateDepartment('א'.repeat(40), [])).toBeNull();
+  });
+
+  it('takes only what the org file may carry', () => {
+    for (const name of ['לוגיסטיקה / רכש', 'אגף א\'-ב', 'צוות "אלפא" 2.0', 'LOG_1', 'מטה (צפון)', 'א: ב! @#$%']) {
+      expect(validateDepartment(name, []), name).toBeNull();
+    }
+    for (const name of ['רכש, לוגיסטיקה', 'רכש & לוגיסטיקה', 'רכש*', 'חִינוּךְ', 'בית־ספר', 'רכש\tמטה']) {
+      expect(validateDepartment(name, []), name).toBe(DEPARTMENT_NAME_ERROR);
+    }
+  });
+
+  it('reads ׳ and ״ as \' and "', () => {
+    expect(validateDepartment('לי״ד', [])).toBeNull();
+    expect(validateDepartment('לי״ד', ['לי"ד'])).toBe('כבר קיימת ביחידה מחלקה בשם זה');
   });
 });
 
@@ -107,6 +132,12 @@ describe('validateApplicationFields', () => {
   it('refuses an application name with a character outside the list or longer than 40', () => {
     expect(validateApplicationFields({ applicationName: 'שם*אסור' }).application_name).toBe(APPLICATION_NAME_ERROR);
     expect(validateApplicationFields({ applicationName: 'a'.repeat(41) }).application_name).toBe(APPLICATION_NAME_ERROR);
+  });
+
+  it('refuses an application name another row answers to, whatever the letter case or the marks', () => {
+    expect(validateApplicationFields({ applicationName: 'log', takenNames: ['LOG'] }).application_name).toBe('השם באפליקציה log כבר בשימוש');
+    expect(validateApplicationFields({ applicationName: 'לי״ד', takenNames: ['לי"ד'] }).application_name).toBe('השם באפליקציה לי"ד כבר בשימוש');
+    expect(validateApplicationFields({ applicationName: '', takenNames: ['LOG'] })).toEqual({});
   });
 
   it('wants a whole number from 1 to 9999 for application_id', () => {
@@ -146,6 +177,7 @@ describe('the export-field input cleaners', () => {
   it('keep only what the server accepts, at the length it accepts', () => {
     expect(cleanNameEn('North Wing 2.0!@')).toBe('North Wing 2.0');
     expect(cleanApplicationName('לוג 1*' + 'a'.repeat(50))).toBe(('לוג 1' + 'a'.repeat(50)).slice(0, 40));
+    expect(cleanApplicationName('חט״ל 99, ג׳ (צפון)')).toBe('חט"ל 99 ג\' (צפון)');
     expect(cleanApplicationId('12a34567890')).toBe('1234');
   });
 
@@ -157,6 +189,23 @@ describe('the export-field input cleaners', () => {
     expect(cleanApplicationId('00')).toBe('0');
     expect(cleanApplicationId('10')).toBe('10');
     expect(cleanApplicationId('')).toBe('');
+  });
+});
+
+describe('suggestedApplicationName', () => {
+  it('goes along with the name of a new row, in the characters the org file may carry', () => {
+    expect(suggestedApplicationName({ name: '' })).toBe('');
+    expect(suggestedApplicationName({ name: 'חט״ל 99, צפון' })).toBe('חט"ל 99 צפון');
+  });
+
+  it('goes along with a rename while the two were the same, or it was empty', () => {
+    expect(suggestedApplicationName({ name: 'רכש', startName: 'לוגיסטיקה', saved: 'לוגיסטיקה' })).toBe('רכש');
+    expect(suggestedApplicationName({ name: 'רכש', startName: 'לוגיסטיקה', saved: '' })).toBe('רכש');
+  });
+
+  it('keeps a name of its own, and an empty one nobody renamed', () => {
+    expect(suggestedApplicationName({ name: 'חט"ל 99', startName: 'חט"ל', saved: 'H' })).toBe('H');
+    expect(suggestedApplicationName({ name: 'לוגיסטיקה', startName: 'לוגיסטיקה', saved: '' })).toBe('');
   });
 });
 

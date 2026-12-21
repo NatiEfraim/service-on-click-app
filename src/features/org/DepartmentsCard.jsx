@@ -41,7 +41,7 @@ export function DepartmentsCard({ unit }) {
   const columns = [
     {
       id: 'name',
-      header: 'שם המחלקה',
+      header: 'שם המחלקה (פנימי)',
       sortValue: (department) => department.name,
       cell: (department) => (
         <span className="org-name">
@@ -59,10 +59,11 @@ export function DepartmentsCard({ unit }) {
         </span>
       ),
     },
-    { id: 'users', header: 'משתמשים', className: 'num', sortValue: (department) => department.users, cell: (department) => department.users },
+    { id: 'users', header: 'משתמשים', className: 'mid', sortValue: (department) => department.users, cell: (department) => department.users },
     {
       id: 'state',
       header: 'מצב',
+      className: 'mid',
       sortValue: (department) => (department.is_active ? 0 : 1),
       cell: (department) => (department.is_active ? <Chip tone="ok">פעילה</Chip> : <Chip>מושבתת</Chip>),
     },
