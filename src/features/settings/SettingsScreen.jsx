@@ -53,7 +53,9 @@ export function SettingsScreen() {
   const ownsType = (me.route_owner_booking_types ?? []).map(Number).includes(bookingTypeId);
   const seesForm = webForm && (me.is_super_admin || ownsType);
   if (!seesForm) hidden.add('form');
-  if (!webForm) hidden.add('options');
+  // A camp form's options: the super admin alone manages them (2026-12-20), and they travel to the mobile app in the
+  // form fields file. Nobody else sees this tab on a camp type.
+  if (!webForm && !me.is_super_admin) hidden.add('options');
   if (webForm) hidden.add('target');
   if (query.data) {
     const references = query.data.system_references ?? [];

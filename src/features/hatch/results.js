@@ -67,6 +67,23 @@ export function orgLines(data) {
   return lines;
 }
 
+const FORMS = { many: 'טפסים', one: 'טופס אחד', sentOne: 'נשלח' };
+const FIELDS = { many: 'שדות', one: 'שדה אחד' };
+const OPTIONS = { many: 'אפשרויות', one: 'אפשרות אחת' };
+// "ו" joins a word directly and a number with a hyphen
+const andThen = (text) => (/^\d/.test(text) ? `ו-${text}` : `ו${text}`);
+
+// The camp forms file (2026-12-20): one object per camp booking type whose options the super admin changed, with all
+// its fields and their options (a removed option goes out as removed)
+export function formFieldsLines(data) {
+  const lines = exportLines(data, FORMS, 'booking_types');
+  const built = data?.result?.built;
+  if (built?.written && built.form_fields != null) {
+    lines.push({ tone: 'info', text: `כולל ${counted(built.form_fields, FIELDS)} ${andThen(counted(built.option_fields ?? 0, OPTIONS))}.` });
+  }
+  return lines;
+}
+
 export function importLines(data) {
   if (!data) return [{ tone: 'bad', text: SERVER_ERROR }];
   const lines = channelLine(data, 'import');

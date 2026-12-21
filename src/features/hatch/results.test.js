@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportLines, importLines, importSucceeded, orgLines } from './results';
+import { exportLines, formFieldsLines, importLines, importSucceeded, orgLines } from './results';
 
 const texts = (lines) => lines.map((line) => line.text);
 const tones = (lines) => lines.map((line) => line.tone);
@@ -80,5 +80,34 @@ describe('orgLines', () => {
   });
   it('other cards keep their plural wording for one', () => {
     expect(texts(exportLines({ result: { built: { written: true, users: 1 } } }, 'משתמשים', 'users'))).toContain('נשלחו 1 משתמשים.');
+  });
+});
+
+describe('formFieldsLines', () => {
+  const run = (built) => texts(formFieldsLines({ enabled: true, channel: 'ftp', result: { built, file: 'f.json', marked: 2, errors: [] } }));
+  it('reports the forms with their fields and options when written', () => {
+    const lines = run({ written: true, booking_types: 2, form_fields: 14, option_fields: 87, in_file: 3 });
+    expect(lines).toContain('נשלחו 2 טפסים בקובץ f.json.');
+    expect(lines).toContain('בקובץ של היום: 3 טפסים.');
+    expect(lines).toContain('כולל 14 שדות ו-87 אפשרויות.');
+    expect(lines).toContain('סומנו כנשלחו: 2.');
+  });
+  it('uses the singular for one form, one field and one option', () => {
+    const lines = run({ written: true, booking_types: 1, form_fields: 1, option_fields: 1, in_file: 1 });
+    expect(lines).toContain('נשלח טופס אחד בקובץ f.json.');
+    expect(lines).toContain('בקובץ של היום: טופס אחד.');
+    expect(lines).toContain('כולל שדה אחד ואפשרות אחת.');
+  });
+  it('nothing waiting, or the same file again, has no counts line', () => {
+    expect(run({ written: false, reason: 'nothing_waiting' })).toContain('אין טפסים בהמתנה.');
+    const same = run({ written: false, reason: 'unchanged', booking_types: 1, form_fields: 5, option_fields: 9 });
+    expect(same.join(' ')).toContain('הקובץ זהה לשליחה האחרונה');
+    expect(same.join(' ')).not.toContain('כולל');
+  });
+  it('the bucket run says the same', () => {
+    const lines = texts(formFieldsLines({ enabled: true, queued: false, channel: 'bucket', result: { built: { written: true, booking_types: 9, form_fields: 107, option_fields: 362 }, errors: [] } }));
+    expect(lines).toContain('מסלול: ייצוא ישירות ל-bucket');
+    expect(lines).toContain('נשלחו 9 טפסים.');
+    expect(lines).toContain('כולל 107 שדות ו-362 אפשרויות.');
   });
 });

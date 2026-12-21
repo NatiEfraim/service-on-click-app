@@ -6,7 +6,7 @@ import { Field } from '@/components/ui/Field';
 import { PageHead } from '@/components/ui/PageHead';
 import { hatchApi } from '@/lib/api/endpoints';
 import { useSession } from '@/providers/SessionProvider';
-import { exportLines, importLines, importSucceeded, orgLines } from './results';
+import { exportLines, formFieldsLines, importLines, importSucceeded, orgLines } from './results';
 import { HatchCard } from './HatchCard';
 
 export function HatchScreen() {
@@ -59,6 +59,13 @@ export function HatchScreen() {
           button="שלח קובץ יחידות ומחלקות"
           run={hatchApi.exportOrg}
           read={orgLines}
+        />
+        <HatchCard
+          title="קובץ טפסים"
+          hint="טפסי מפקדת המחנה שאפשרויות הבחירה שלהם השתנו וטרם נשלחו"
+          button="שלח קובץ טפסים"
+          run={hatchApi.exportFormFields}
+          read={formFieldsLines}
         />
       </div>
       </section>

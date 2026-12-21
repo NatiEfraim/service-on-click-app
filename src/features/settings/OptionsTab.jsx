@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
 import { SideNav } from '@/components/ui/SideNav';
 
+import { isTopicType } from '@/lib/topicTypes';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { buildOptionTree, choiceFields, countOptions } from './options';
 import { FieldOptionsEditor } from './FieldOptionsEditor';
@@ -43,6 +44,10 @@ export function OptionsTab({ unitId, bookingTypeId, settings }) {
   if (!current) return <EmptyState title="אין שדות בחירה בטופס זה" />;
 
   const canEdit = Boolean(shown.can_manage_options);
+  // A camp form's options also reach the mobile app (the form fields file), and a removed one is only switched off there.
+  const editHint = isTopicType(bookingTypeId)
+    ? 'אפשר להוסיף, לשנות שם ולהסיר אפשרויות. אפשרות שכבר נבחרה בקריאות מועברת לארכיון ולא נמחקת.'
+    : 'אפשר להוסיף, לשנות שם ולהסיר אפשרויות. כל שינוי נשלח גם לאפליקציה, ואפשרות שהוסרה מועברת לארכיון ולא נמחקת.';
   const select = (id) => setParams({ field: String(id) });
 
   const shownSubs = subFields(shown.id);
@@ -77,7 +82,7 @@ export function OptionsTab({ unitId, bookingTypeId, settings }) {
             </h3>
           </div>
           <span className="small muted">
-            {shownSubs.length ? 'בחרו שדה כדי לצפות באפשרויות הבחירה שלו.' : canEdit ? 'אפשר להוסיף, לשנות שם ולהסיר אפשרויות. אפשרות שכבר נבחרה בקריאות מועברת לארכיון ולא נמחקת.' : 'אפשרויות הבחירה בשדה זה מוצגות לצפייה.'}
+            {shownSubs.length ? 'בחרו שדה כדי לצפות באפשרויות הבחירה שלו.' : canEdit ? editHint : 'אפשרויות הבחירה בשדה זה מוצגות לצפייה.'}
           </span>
         </div>
         {shownSubs.length ? (

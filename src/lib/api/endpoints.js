@@ -211,6 +211,8 @@ export const hatchApi = {
   exportUsers: (body) => hatchRun('export-users', body),
   exportSystemReferences: (body) => hatchRun('export-system-references', body),
   exportOrg: (body) => hatchRun('export-org', body),
+  // The camp forms whose options the super admin changed (2026-12-20)
+  exportFormFields: (body) => hatchRun('export-form-fields', body),
   importBookingJson: (body) => hatchRun('import-booking-json', body),
   importApplicationLogJson: (body) => hatchRun('import-application-log-json', body),
   importFiles: (body) => hatchRun('import-files', body),
