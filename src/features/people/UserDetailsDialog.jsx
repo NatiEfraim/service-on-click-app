@@ -2,11 +2,13 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { Select } from '@/components/ui/Select';
+import { useVaticanUnits } from '@/features/org/VaticanUnitSelect';
 import { toApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
@@ -18,13 +20,15 @@ import { DETAILS_VIEW_ONLY, ownUnitDepartments, PHONE_LOCKED_HINT } from './user
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { invalidatePeople, usePerson } from './queries';
+import { UNIT_ADD_FIRST_HINT, UNIT_FROM_VATICAN_HINT, unitChoices } from './unitChoices';
 
 /**
  * Everything the new-user form shows. Only the super admin changes it (2026-12-22); anyone else sees it all locked, without
  * a save button, and changes roles in the permissions dialog alone. The super admin may change:
  * - the phone and the rank, only while they are empty (a rank from Vatican, or a phone already there, stays as it is);
- * - the unit (Vatican sets it only when there is none: moving a person between units is the super admin's call), and the
- *   department, picked from the departments of the chosen unit; a unit with none yet leaves it locked with
+ * - the unit, only while it is not Vatican's (a unit linked to Vatican, is_unit_from_vatican, is locked); it is picked out
+ *   of every unit Vatican sent, those not in the system yet shown but not pickable (unitChoices);
+ * - the department, picked from the departments of the chosen unit; a unit with none yet leaves it locked with
  *   NO_DEPARTMENTS_YET.
  * A super admin (can_manage false: their roles and permissions are to be seen only) is shown to the super admin alone.
  */
@@ -39,6 +43,10 @@ export function UserDetailsDialog({ target, onClose }) {
   const superAdmin = user?.can_manage === false;
   const rankEditable = Boolean(user) && !user.is_rank_from_vatican;
   const phoneLocked = Boolean(user) && String(user.phone ?? '').trim() !== '';
+  const unitFromVatican = Boolean(user?.is_unit_from_vatican);
+  const unitEditable = canEdit && Boolean(user) && !unitFromVatican;
+  const vaticanUnits = useVaticanUnits(unitEditable);
+  const units = useMemo(() => unitChoices(catalog?.units, vaticanUnits.data), [catalog?.units, vaticanUnits.data]);
 
   // null = untouched: the field shows what the server has.
   const [editedPhone, setPhone] = useState(null);
@@ -56,7 +64,7 @@ export function UserDetailsDialog({ target, onClose }) {
   const savedDepartment = user?.department_id == null ? '' : String(user.department_id);
   const unitId = editedUnit ?? savedUnit;
   const departmentId = editedDepartment ?? savedDepartment;
-  const unitChanged = canEdit && unitId !== '' && unitId !== savedUnit;
+  const unitChanged = unitEditable && unitId !== '' && unitId !== savedUnit;
   const departmentChanged = canEdit && Boolean(user) && departmentId !== savedDepartment;
   const departmentChoice = ownUnitDepartments(user, catalog, savedDepartment, unitId === '' ? null : Number(unitId));
   const noDepartmentOption = !departmentChoice.mustHave
@@ -177,22 +185,27 @@ export function UserDetailsDialog({ target, onClose }) {
           </div>
 
           <div className="cols2">
-            {canEdit ? (
-              <Field label="יחידה">
-                <Select
-                  className="input"
-                  options={catalog?.units ?? []}
+            {unitEditable ? (
+              <Field as="div" label="יחידה" hint={UNIT_ADD_FIRST_HINT}>
+                <SearchSelect
                   value={unitId}
+                  options={units}
+                  optionValue={(choice) => choice.value}
+                  optionLabel={(choice) => choice.label}
+                  optionDisabled={(choice) => !choice.inSystem}
                   disabled={mutation.isPending}
-                  onChange={(event) => {
-                    setUnitId(event.target.value);
-                    setDepartmentId(event.target.value === savedUnit ? savedDepartment : '');
+                  placeholder={vaticanUnits.isPending ? 'טוען את רשימת היחידות…' : 'בחרו יחידה'}
+                  searchPlaceholder="חיפוש לפי שם יחידה"
+                  emptyText="לא נמצאו יחידות"
+                  onChange={(value) => {
+                    setUnitId(value);
+                    setDepartmentId(value === savedUnit ? savedDepartment : '');
                     setFormError('');
                   }}
                 />
               </Field>
             ) : (
-              <Field label="יחידה" hint="היחידה מגיעה מ־Vatican.">
+              <Field label="יחידה" hint={unitFromVatican ? UNIT_FROM_VATICAN_HINT : undefined}>
                 <input className="input" value={user.unit_name ?? ''} disabled />
               </Field>
             )}

@@ -24,6 +24,8 @@ export function SearchSelect({
   options,
   optionValue = (item) => item.value,
   optionLabel = (item) => item.label,
+  // An option shown but not pickable (greyed out), e.g. a unit not in the system yet.
+  optionDisabled = () => false,
   placeholder = 'בחרו',
   searchPlaceholder = 'חיפוש',
   emptyText = 'לא נמצאו תוצאות',
@@ -109,7 +111,7 @@ export function SearchSelect({
       setActive((at) => Math.min(Math.max(at + step, 0), Math.max(shown.length - 1, 0)));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (shown[active]) pick(shown[active]);
+      if (shown[active] && !optionDisabled(shown[active])) pick(shown[active]);
     }
   }
 
@@ -159,15 +161,18 @@ export function SearchSelect({
           {shown.map((item, index) => {
             const key = String(optionValue(item));
             const isSelected = selected !== null && key === String(optionValue(selected));
+            const off = Boolean(optionDisabled(item));
             return (
               <button
                 key={key}
                 type="button"
                 role="option"
                 aria-selected={isSelected}
+                aria-disabled={off || undefined}
+                disabled={off}
                 className={['search-select-option', index === active ? 'is-active' : ''].filter(Boolean).join(' ')}
                 onMouseEnter={() => setActive(index)}
-                onClick={() => pick(item)}
+                onClick={() => (off ? undefined : pick(item))}
               >
                 {optionLabel(item)}
               </button>

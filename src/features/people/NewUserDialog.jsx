@@ -2,8 +2,10 @@
 
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { Select } from '@/components/ui/Select';
-import { useId, useState } from 'react';
+import { useVaticanUnits } from '@/features/org/VaticanUnitSelect';
+import { useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
@@ -21,6 +23,7 @@ import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { lookupState } from './vaticanLookup';
 import { userDetails } from './userDetails';
+import { UNIT_ADD_FIRST_HINT, UNIT_FROM_VATICAN_HINT, unitChoices, vaticanUnitOf } from './unitChoices';
 
 export function NewUserDialog({ onClose, onCreated }) {
   const client = useQueryClient();
@@ -59,7 +62,12 @@ export function NewUserDialog({ onClose, onCreated }) {
   // Vatican's rank is kept as is; without one, a rank picked here is set right after the user is created.
   const vaticanRank = person?.rank?.name?.trim() || null;
 
-  const unitId = me.is_super_admin ? chosenUnit : me.user.unit_id;
+  // Vatican's unit, when it gives one we know: locked to it, or - only on Vatican's list - the creation waits until it is
+  // added to the system. Otherwise the super admin picks out of every unit Vatican sent (2026-12-22).
+  const vaticanUnit = vaticanUnitOf(person);
+  const vaticanUnits = useVaticanUnits(Boolean(me.is_super_admin) && ready && !vaticanUnit.locked);
+  const units = useMemo(() => unitChoices(catalog.units, vaticanUnits.data), [catalog.units, vaticanUnits.data]);
+  const unitId = vaticanUnit.locked ? vaticanUnit.unitId : me.is_super_admin ? chosenUnit : me.user.unit_id;
   const departments = catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
 
   const mutation = useMutation({
@@ -97,6 +105,10 @@ export function NewUserDialog({ onClose, onCreated }) {
   function submit(event) {
     event.preventDefault();
     if (!ready || lookup.isFetching || mutation.isPending) return;
+    if (vaticanUnit.problem) {
+      setFormError(vaticanUnit.problem);
+      return;
+    }
     const input = { fullName: details.fullName, personalNumber: person?.personal_number ?? personalNumber, phone: details.phone };
     const found = validateNewUser(input);
     if (!details.firstName.trim()) found.firstName = 'יש להזין שם פרטי';
@@ -108,7 +120,7 @@ export function NewUserDialog({ onClose, onCreated }) {
     if (Object.keys(found).length) return;
     mutation.mutate({
       body: toNewUserBody(input, {
-        unitId: me.is_super_admin ? chosenUnit : undefined,
+        unitId: me.is_super_admin ? unitId : undefined,
         departmentId: departmentId ? Number(departmentId) : null,
       }),
       rank: !vaticanRank && rankId !== '' ? Number(rankId) : null,
@@ -183,18 +195,31 @@ export function NewUserDialog({ onClose, onCreated }) {
         </div>
 
         <div className="cols2">
-          {me.is_super_admin ? (
-            <Field label="יחידה">
-              <Select
-                className="input"
-                value={chosenUnit}
-                onChange={(event) => {
-                  setChosenUnit(Number(event.target.value));
+          {!me.is_super_admin ? null : vaticanUnit.locked ? (
+            <div>
+              <Field label="יחידה" hint={vaticanUnit.problem ? undefined : UNIT_FROM_VATICAN_HINT}>
+                <input className="input" value={vaticanUnit.name ?? ''} disabled />
+              </Field>
+              <FormError>{vaticanUnit.problem}</FormError>
+            </div>
+          ) : (
+            <Field as="div" label="יחידה" hint={UNIT_ADD_FIRST_HINT}>
+              <SearchSelect
+                value={String(chosenUnit)}
+                options={units}
+                optionValue={(choice) => choice.value}
+                optionLabel={(choice) => choice.label}
+                optionDisabled={(choice) => !choice.inSystem}
+                placeholder={vaticanUnits.isPending ? 'טוען את רשימת היחידות…' : 'בחרו יחידה'}
+                searchPlaceholder="חיפוש לפי שם יחידה"
+                emptyText="לא נמצאו יחידות"
+                onChange={(value) => {
+                  setChosenUnit(Number(value));
                   setDepartmentId('');
                 }}
-                options={catalog.units} optionLabel={(unit) => unit.name} />
+              />
             </Field>
-          ) : null}
+          )}
           {SHOW_DEPARTMENTS ? (
           <div>
             <Field label="מחלקה">
