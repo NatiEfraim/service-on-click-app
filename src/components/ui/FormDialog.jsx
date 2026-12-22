@@ -17,6 +17,7 @@ export function FormDialog({
   formId,
   wide,
   initialFocus,
+  readOnly = false,
   children,
 }) {
   const confirm = useConfirm();
@@ -48,19 +49,23 @@ export function FormDialog({
       wide={wide}
       initialFocus={initialFocus}
       footer={
-        <>
-          <Button
-            variant={submitVariant}
-            loading={busy}
-            disabled={submitDisabled}
-            {...(formId ? { type: 'submit', form: formId } : { onClick: onSubmit })}
-          >
-            {submitLabel}
-          </Button>
-          <Button onClick={requestClose} disabled={busy}>
-            ביטול
-          </Button>
-        </>
+        readOnly ? (
+          <Button onClick={requestClose}>סגירה</Button>
+        ) : (
+          <>
+            <Button
+              variant={submitVariant}
+              loading={busy}
+              disabled={submitDisabled}
+              {...(formId ? { type: 'submit', form: formId } : { onClick: onSubmit })}
+            >
+              {submitLabel}
+            </Button>
+            <Button onClick={requestClose} disabled={busy}>
+              ביטול
+            </Button>
+          </>
+        )
       }
     >
       {children}

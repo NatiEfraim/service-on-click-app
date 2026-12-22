@@ -1,8 +1,6 @@
 'use client';
 
-import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Select } from '@/components/ui/Select';
 import { useId, useMemo, useState } from 'react';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { EmptyState, ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
@@ -21,8 +19,6 @@ import {
   callerFrom,
   cellKey,
   controlOfficerTypesOf,
-  DEPARTMENT_MUST_BE_SHARED,
-  DEPARTMENT_REQUIRED,
   departmentRequiredRoles,
   needsDepartment,
   pendingChanges,
@@ -36,11 +32,12 @@ import { SAVED_PART_LABEL } from './constants';
 import { Reveal } from '@/components/ui/Reveal';
 import { SaveFailure, savePermissionsPlan, successMessage } from './savePermissions';
 import { useMatrixFit } from './useMatrixFit';
+import { officerDepartmentProblem } from './userDepartment';
 
 export function PermissionsDialog({ target, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
-  const { me, catalog, typeName, unitName, departmentName } = useSession();
+  const { me, catalog, typeName, unitName } = useSession();
   const caller = useMemo(() => callerFrom(me), [me]);
   const ids = useId();
 
@@ -74,8 +71,6 @@ export function PermissionsDialog({ target, onClose }) {
     setEdits((current) => ({ ...current, [cellKey(REQUESTER, row.bookingTypeId)]: value }));
     setFormError('');
   };
-  const [departmentEdit, setDepartmentEdit] = useState(null);
-  const [unitEdit, setUnitEdit] = useState(null);
   const [reason, setReason] = useState('');
   const [reasonProblem, setReasonProblem] = useState('');
   const [formError, setFormError] = useState('');
@@ -103,56 +98,12 @@ export function PermissionsDialog({ target, onClose }) {
 
   const approverUser = approver.data?.user ?? null;
   const adminUser = admin.data?.user ?? null;
-  const canEditUnit = Boolean(admin.data?.can_edit_unit);
-  const units = admin.data?.units ?? [];
 
   const currentUnitId = personData?.unit_id ?? approverUser?.unit_id ?? adminUser?.unit_id ?? null;
   const currentDepartment = personData?.department_id ?? approverUser?.department_id ?? adminUser?.department_id ?? null;
 
-  const chosenUnitId = !canEditUnit || unitEdit === null ? currentUnitId : Number(unitEdit);
-  const unitChanged = canEditUnit && chosenUnitId !== currentUnitId;
-
-  const departmentsOf = (unitId) => {
-    if (unitId === null) return [];
-    if (canEditUnit) {
-      const unit = units.find((item) => item.id === unitId);
-      return (unit?.departments ?? []).map((department) => {
-        const known = catalog.departments?.find((entry) => entry.id === department.id);
-        return { id: department.id, name: department.name, is_shared: known?.is_shared, is_active: known?.is_active };
-      });
-    }
-    return catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
-  };
-
-  const chosenDepartment = departmentEdit === null ? currentDepartment : departmentEdit === '' ? null : Number(departmentEdit);
-  const departmentChanged = chosenDepartment !== currentDepartment;
-  const orgChanged = unitChanged || departmentChanged;
-  const changeCount = changes.length + (orgChanged ? 1 : 0);
-
   const requiredRoles = useMemo(() => departmentRequiredRoles(approver.data), [approver.data]);
   const officerAfterSave = matrix ? needsDepartment(matrix, edits, requiredRoles) : false;
-
-  const departments = departmentsOf(chosenUnitId);
-  const knowsShared = departments.some((department) => department.is_shared !== undefined);
-  // every user belongs to a department; only a unit that has none leaves it empty
-  const departmentMissing = chosenDepartment === null && departments.length > 0;
-  const options = officerAfterSave && knowsShared ? departments.filter((department) => department.is_shared) : departments;
-  const currentOutside =
-    !unitChanged && currentDepartment !== null && !options.some((department) => department.id === currentDepartment)
-      ? {
-          id: currentDepartment,
-          name: personData?.department_name ?? approverUser?.department_name ?? adminUser?.department_name ?? departmentName(currentDepartment) ?? 'מחלקה',
-          why: departments.some((department) => department.id === currentDepartment) ? 'לא מוכרת לאפליקציה' : 'מושבתת',
-        }
-      : null;
-
-  const selectUnit = (value) => {
-    setUnitEdit(value);
-    const list = departmentsOf(Number(value));
-    const keep = chosenDepartment !== null && list.some((department) => department.id === chosenDepartment);
-    setDepartmentEdit(keep ? String(chosenDepartment) : '');
-    setFormError('');
-  };
 
   async function reload() {
     await Promise.all([person.refetch(), approver.refetch(), me.is_super_admin ? admin.refetch() : Promise.resolve()]);
@@ -192,29 +143,19 @@ export function PermissionsDialog({ target, onClose }) {
     const permissionsChange = changes.length > 0;
     const problem = reasonError(reason, permissionsChange);
     setReasonProblem(problem ?? '');
-    if (!permissionsChange && !orgChanged) {
+    if (!permissionsChange) {
       setFormError('לא בוצע שינוי.');
       return;
     }
-    if (departmentMissing) {
-      setFormError('יש לבחור מחלקה למשתמש.');
+    const departmentProblem = officerAfterSave
+      ? officerDepartmentProblem({ unitId: currentUnitId, departmentId: currentDepartment, catalog, superAdmin: me.is_super_admin })
+      : null;
+    if (departmentProblem) {
+      setFormError(departmentProblem);
       return;
-    }
-    if (officerAfterSave) {
-      if (chosenDepartment === null) {
-        setFormError(DEPARTMENT_REQUIRED);
-        return;
-      }
-      if (knowsShared && !options.some((department) => department.id === chosenDepartment)) {
-        setFormError(DEPARTMENT_MUST_BE_SHARED);
-        return;
-      }
     }
     if (problem) return;
     mutation.mutate({
-      unit: canEditUnit && orgChanged ? { unitId: chosenUnitId, departmentId: chosenDepartment } : null,
-      department: !canEditUnit && departmentChanged ? chosenDepartment : undefined,
-      officer: officerAfterSave,
       approver: approverAssignments(matrix, edits),
       admin: adminAssignments(matrix, edits),
       reason: reason.trim() || null,
@@ -231,7 +172,7 @@ export function PermissionsDialog({ target, onClose }) {
 
   return (
     <FormDialog
-      dirty={changes.length > 0 || orgChanged || reason.trim() !== ''}
+      dirty={changes.length > 0 || reason.trim() !== ''}
       title={`הרשאות: ${displayName}`}
       wide
       onClose={onClose}
@@ -265,51 +206,6 @@ export function PermissionsDialog({ target, onClose }) {
                 ) : null}
               </span>
             </div>
-            {SHOW_DEPARTMENTS ? (
-            <>
-            {canEditUnit ? (
-            <Field label="יחידה">
-              <Select
-                className="input"
-                options={units}
-                value={unitEdit ?? (currentUnitId === null ? '' : String(currentUnitId))}
-                disabled={busy}
-                onChange={(event) => selectUnit(event.target.value)}
-              />
-            </Field>
-            ) : null}
-            <Field label={officerAfterSave ? 'מחלקה (חובה, משותפת לרמ"ד תו"ב)' : 'מחלקה'}>
-              <Select
-                className="input"
-                value={departmentEdit ?? (currentDepartment === null ? '' : String(currentDepartment))}
-                disabled={busy}
-                aria-required={departments.length > 0 ? 'true' : undefined}
-                onChange={(event) => {
-                  setDepartmentEdit(event.target.value);
-                  setFormError('');
-                }}
-              >
-                {departments.length === 0 ? (
-                  <option value="">ללא מחלקה</option>
-                ) : chosenDepartment === null ? (
-                  <option value="" disabled>
-                    יש לבחור מחלקה
-                  </option>
-                ) : null}
-                {currentOutside ? (
-                  <option value={currentOutside.id} disabled={officerAfterSave}>
-                    {currentOutside.name} ({currentOutside.why})
-                  </option>
-                ) : null}
-                {options.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            </>
-            ) : null}
           </div>
 
           {ownRowClosed ? <Notice tone="warn">לא ניתן לשנות את ההרשאות של עצמך.</Notice> : null}
@@ -322,8 +218,8 @@ export function PermissionsDialog({ target, onClose }) {
             <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>
           )}
 
-          <p className={`ppl-summary${changeCount ? ' has' : ''}`} role="status">
-            {changeCount ? `${changeCount} שינויים ממתינים לשמירה.` : 'לא סומנו שינויים.'}
+          <p className={`ppl-summary${changes.length ? ' has' : ''}`} role="status">
+            {changes.length ? `${changes.length} שינויים ממתינים לשמירה.` : 'לא סומנו שינויים.'}
           </p>
 
           <Reveal open={changes.length > 0} className="ppl-reason-reveal" innerClassName="ppl-reason">

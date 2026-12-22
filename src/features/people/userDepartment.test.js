@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DEPARTMENT_MUST_BE_SHARED } from './permissions';
-import { NO_DEPARTMENTS_YET, ownUnitDepartments } from './userDepartment';
+import {
+  DEPARTMENT_SET_BY_SUPER_ADMIN,
+  DEPARTMENT_SET_IN_DETAILS,
+  NO_DEPARTMENTS_YET,
+  OFFICER_WITHOUT_DEPARTMENT,
+  officerDepartmentProblem,
+  ownUnitDepartments,
+} from './userDepartment';
 
 const catalog = {
   departments: [
@@ -35,5 +42,34 @@ describe('ownUnitDepartments', () => {
     const choice = ownUnitDepartments({ unit_id: 7, department_name: 'סגורה', permissions: [] }, catalog, '10');
     expect(choice.options[0]).toEqual({ id: 10, name: 'סגורה (לא זמינה לבחירה)' });
     expect(choice.options.map((department) => department.id)).toEqual([10, 1, 9]);
+  });
+
+  it('offers the departments of the unit the super admin moves the person to, without the saved one', () => {
+    const choice = ownUnitDepartments({ unit_id: 7, department_name: 'סגורה', permissions: [] }, catalog, '10', 8);
+    expect(choice.options.map((department) => department.id)).toEqual([20]);
+    expect(ownUnitDepartments({ unit_id: 7, permissions: [] }, catalog, '1', 99).hint).toBe(NO_DEPARTMENTS_YET);
+  });
+});
+
+describe('officerDepartmentProblem', () => {
+  const ask = (departmentId, superAdmin = false) => officerDepartmentProblem({ unitId: 7, departmentId, catalog, superAdmin });
+
+  it('passes a shared, active department of the person’s unit', () => {
+    expect(ask(1)).toBeNull();
+  });
+
+  it('says the department is missing, and who sets it in the details dialog', () => {
+    expect(ask(null)).toBe(`${OFFICER_WITHOUT_DEPARTMENT}. ${DEPARTMENT_SET_BY_SUPER_ADMIN}`);
+    expect(ask(null, true)).toBe(`${OFFICER_WITHOUT_DEPARTMENT}. ${DEPARTMENT_SET_IN_DETAILS}`);
+  });
+
+  it('refuses a department the app does not know, or one switched off', () => {
+    expect(ask(9)).toBe(`${DEPARTMENT_MUST_BE_SHARED}. ${DEPARTMENT_SET_BY_SUPER_ADMIN}`);
+    expect(ask(10, true)).toBe(`${DEPARTMENT_MUST_BE_SHARED}. ${DEPARTMENT_SET_IN_DETAILS}`);
+  });
+
+  it('checks only that there is one when the catalog does not say which are shared', () => {
+    const plain = { departments: [{ id: 3, unit_id: 7, name: 'כלשהי', is_active: true }] };
+    expect(officerDepartmentProblem({ unitId: 7, departmentId: 3, catalog: plain, superAdmin: false })).toBeNull();
   });
 });
