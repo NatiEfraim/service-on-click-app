@@ -87,9 +87,12 @@ export function UsersScreen() {
           <span className="ppl-count" aria-live="polite">
             {count}
           </span>
-          <Button size="sm" variant="primary" icon="plus" data-tour="new-user" onClick={() => setCreating(true)}>
-            משתמש חדש
-          </Button>
+          {/* A new person, from Vatican's details, is the super admin's alone (2026-12-22); the API refuses anyone else. */}
+          {me.is_super_admin ? (
+            <Button size="sm" variant="primary" icon="plus" data-tour="new-user" onClick={() => setCreating(true)}>
+              משתמש חדש
+            </Button>
+          ) : null}
         </div>
 
         <FadeIn key={tab} className="fit-fill">
@@ -156,7 +159,7 @@ export function UsersScreen() {
         </FadeIn>
       </section>
 
-      {creating ? (
+      {creating && me.is_super_admin ? (
         <NewUserDialog
           onClose={() => setCreating(false)}
           onCreated={(user) => {
