@@ -365,7 +365,6 @@ describe('the clearance grant: the unit from Vatican, and the department that fo
   const raw = [
     { id: 1, field_name: 'personal_number', lookup_source: 'person', position: 10 },
     { id: 2, field_name: 'phone', autofill_key: 'phone', autofill_locked: false, position: 50 },
-    // the API makes the unit last, so its id is the highest; the position places it
     { id: 9, field_name: 'unit', field_display_name: 'יחידה', autofill_key: 'unit', options_source: 'vatican_units', position: 55, options: ['חט"ל 99', 'מרכז 7149'].map((name) => option(name)) },
     { id: 3, field_name: 'department', autofill_key: 'department', options_source: 'vatican_unit_departments', depends_on: { field: 'unit' }, position: 60, options: [option('נס"א', 'חט"ל 99'), option('משקים ומטה', 'חט"ל 99'), option('תוא"ם', 'מקטנא"ר 58')] },
     { id: 4, field_name: 'rank', autofill_key: 'rank', position: 80 },

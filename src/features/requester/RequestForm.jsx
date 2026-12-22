@@ -34,7 +34,6 @@ import { RequestSummary, TicketTear } from './RequestSummary';
 const LOOKUP_DELAY_MS = 500;
 const PERSONAL_NUMBER = /^\d{5,9}$/;
 
-/** What to say under a field that the person was found without; nothing for a field that needs no explaining. */
 function missingNote(field) {
   if (field.autofillKey === 'rank') return 'דרגה לא התקבלה מהוותיקן - נא להזין ידנית';
   if (field.optionsSource === VATICAN_UNITS) return 'יחידה לא התקבלה מהוותיקן - נא לבחור יחידה';
@@ -44,9 +43,7 @@ function missingNote(field) {
 
 export function RequestForm({ found, onHome, onDone }) {
   const { topic, group, type } = found;
-  // "order again": the earlier request's values, read once when the form opens and filled in when the fresh form arrives
   const [repeatFrom] = useState(() => peekRepeat(type.id));
-  // a repeat always loads the form fresh, so the carried values match its current fields; otherwise the cache is fine
   const form = useQuery({
     queryKey: [...REQUESTER_KEY, 'form', type.id],
     queryFn: ({ signal }) => fetchForm(type.id, signal),
@@ -59,10 +56,8 @@ export function RequestForm({ found, onHome, onDone }) {
   const attachmentsNote = form.data?.attachmentsNote ?? [];
   const attachmentsTemplateUrl = form.data?.attachmentsTemplateUrl ?? null;
   const client = useQueryClient();
-  // what was filled in before a refresh or leaving the form; "order again" starts from the earlier request instead
   const { draft, save, discard } = useRequestDraft(type.id, Boolean(repeatFrom));
   const [values, setValues] = useState(() => draft?.values ?? {});
-  // "summary before send": a valid form first shows a read-only review; sending happens from there
   const [reviewing, setReviewing] = useState(false);
   const reviewSince = useRef(0);
   const [repeated, setRepeated] = useState(null);
@@ -84,16 +79,13 @@ export function RequestForm({ found, onHome, onDone }) {
 
   const lookupField = fields.find((field) => field.lookupSource === 'person') ?? null;
   const [lookup, setLookup] = useState(() => draft?.lookup ?? { state: 'idle', message: '' });
-  // a restored number was already looked up: looking again would overwrite what was corrected by hand
   const lookedUp = useRef(draft?.lookedUp ?? '');
   const lookupVersion = useRef(0);
   const submitting = useRef(false);
   useEffect(() => () => { lookupVersion.current += 1; }, []);
   const lookupValue = lookupField ? String(values[lookupField.id] ?? '').trim() : '';
-  // ids of the fields the person was found without (missingNote)
   const [missing, setMissing] = useState(() => draft?.missing ?? []);
 
-  // unsent input, for the draft's "files were attached" and for asking before leaving
   const [edited, setEdited] = useState(false);
   const attachments = useRequestFiles(allowsFiles, () => {
     setEdited(true);
@@ -145,7 +137,6 @@ export function RequestForm({ found, onHome, onDone }) {
   };
   useEffect(() => {
     if (!lookupField || !PERSONAL_NUMBER.test(lookupValue)) return undefined;
-    // a draft from before the form got its present fields and locks: looked up again, or a new field would stay empty beside the locked ones
     if (draft && draft.shape !== shape && lookedUp.current === draft.lookedUp) lookedUp.current = '';
     const timer = window.setTimeout(() => void runLookup(lookupValue), LOOKUP_DELAY_MS);
     return () => window.clearTimeout(timer);
@@ -153,7 +144,6 @@ export function RequestForm({ found, onHome, onDone }) {
 
   const [attempts, setAttempts] = useState(0);
   const jumpToError = useRef(false);
-  // after a send attempt that found problems: bring the first one into view and put the cursor in it
   useEffect(() => {
     if (!jumpToError.current) return;
     jumpToError.current = false;
@@ -236,7 +226,6 @@ export function RequestForm({ found, onHome, onDone }) {
     setTouched(true);
     setAttempts((count) => count + 1);
     if (reviewing) {
-      // a double click / double Enter on "המשך לסיכום" must not fall through into sending
       if (event.timeStamp - reviewSince.current < 400) return;
       confirmSend();
       return;
@@ -253,7 +242,6 @@ export function RequestForm({ found, onHome, onDone }) {
     submitting.current = true;
     send.mutate();
   };
-  // Escape in the summary goes back to editing (unless a dialog above it took the key)
   useEffect(() => {
     if (!reviewing) return undefined;
     const onKey = (event) => {
@@ -321,7 +309,7 @@ export function RequestForm({ found, onHome, onDone }) {
               />
             ) : (
             <div className="rq-fields" data-flash={attempts % 2} style={{ '--rq-cols': columns }}>
-              {/* eslint-disable-next-line react-hooks/refs -- false positive: lookedUp is read only in the onChange/onBlur handlers */}
+              {/* eslint-disable-next-line react-hooks/refs */}
               {fields.map((field) => {
                 const error = serverErrors[field.id] || (touched ? errors[field.id] : '');
                 const isLookup = lookupField !== null && field.id === lookupField.id;

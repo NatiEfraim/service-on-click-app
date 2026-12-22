@@ -1,4 +1,3 @@
-// TEMPORARY preview of the 500 page scene. Development only; remove when done.
 import { notFound } from 'next/navigation';
 import OfflineStatusPage from '@/components/ui/status/OfflineStatusPage';
 

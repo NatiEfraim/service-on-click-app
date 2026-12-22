@@ -12,11 +12,6 @@ const iconFor = (file) => {
   return 'file';
 };
 
-/**
- * A place to drop files or pick them (a button opens the file picker), and the list of the picked ones, each with its
- * size and a button that takes it off. `onAdd(fileList)` gets what was dropped or picked (the caller checks it);
- * `onRemove(file)`; `size(bytes)` writes a file's size. Styles: components.css (.file-drop, .file-list).
- */
 export function FileDrop({ files, onAdd, onRemove, accept, multiple = true, hint, buttonLabel = 'בחירת קבצים', disabled = false, size }) {
   const picker = useRef(null);
   const [over, setOver] = useState(false);

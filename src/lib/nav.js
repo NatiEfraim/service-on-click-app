@@ -4,7 +4,6 @@ import { isTopicType } from '@/lib/topicTypes';
 
 export const ORG_LABEL = SHOW_DEPARTMENTS ? 'יחידות ומחלקות' : 'יחידות';
 
-/** Every permission of the person: their own unit's and those they hold in other units (all_permissions, 2026-12-20). */
 export function allPermissions(me) {
   return me.all_permissions ?? me.permissions ?? [];
 }
@@ -13,7 +12,6 @@ export function canAct(me) {
   return me.is_super_admin || allPermissions(me).some((permission) => /^(admin|admin_ict|admin_infosec|approver|vice_approver|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_\d+$/.test(permission));
 }
 
-/** The units the person holds roles in besides their own: [{ unit_id, unit_name, department_id, department_name, permissions }]. */
 export function otherUnitsOf(me) {
   return me.unit_roles ?? [];
 }
@@ -22,7 +20,6 @@ export function isCommander(me) {
   return Boolean(me.is_admin || me.is_ict_admin || me.is_infosec_admin);
 }
 
-/** Who has a "waiting for me" list: the requests screen's mine tab and the palette's quick action. */
 export function hasOwnQueue(me) {
   return canAct(me) || Boolean(me.is_handler_only);
 }
@@ -45,7 +42,6 @@ export function commandedTypeIds(me) {
   return [...new Set([...(me.commanded_booking_types ?? []).map(Number), ...ids.filter((id) => !isTopicType(id)), ...officer])];
 }
 
-/** The camp types a person is vice approver of: they open those types' settings too (2026-12-22). */
 export function viceApprovedCampTypeIds(me) {
   const ids = (me.permissions ?? []).map((permission) => /^vice_approver_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
   return [...new Set(ids.filter((id) => !isTopicType(id)))];
@@ -69,7 +65,6 @@ export function buildNav(me) {
     entries.push({ kind: 'link', id: 'reports', href: '/reports', label: 'דו"חות' });
   }
 
-  // a vice approver counts as a handler, yet opens the settings of their camp types: the domains link alone, then
   const items = [];
   if (canOpenDomains(me)) items.push({ id: 'domains', href: '/manage/domains', label: 'תחומי שירות', description: me.is_super_admin ? 'מסלולי אישור, הגדרות, טופס ויעד טיפול' : 'ההגדרות והטופס של התחומים שבאחריותך', also: ['/manage/settings'] });
   if (!handlerOnly) {
@@ -91,7 +86,6 @@ export function buildNav(me) {
     entries.push({ kind: 'link', id: 'sync', href: '/sync', label: 'סנכרון עם האפליקציה' });
   }
 
-  // not a screen: opens the tutorials picker (features/tutorials)
   entries.push({ kind: 'action', id: 'tutorials', label: 'מדריכים' });
 
   return entries;
@@ -113,7 +107,6 @@ export function requestsHref(me) {
     : '/requests?view=open';
 }
 
-// Paths a requester-only user (no management role) may open: the requester home, whose views live in ?rq=.
 export function isRequesterPath(pathname) {
   return pathname === '/' || pathname === '';
 }

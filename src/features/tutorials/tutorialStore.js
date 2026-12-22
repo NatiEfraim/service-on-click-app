@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from 'react';
 
-// per user: { welcomed: boolean, done: string[] }
 const keyFor = (userId) => `tutorials-v1:${userId}`;
 const EMPTY = { welcomed: false, done: [] };
 
@@ -40,7 +39,6 @@ export function markDone(userId, tutorialId) {
   if (!current.done.includes(tutorialId)) write(userId, { ...current, done: [...current.done, tutorialId] });
 }
 
-/** tests only */
 export function resetProgressCache() {
   cache.clear();
 }
@@ -50,7 +48,6 @@ function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 
-// server snapshot: "welcomed" so nothing auto-opens before the browser storage is read
 const SERVER = { welcomed: true, done: [] };
 const NOBODY = SERVER;
 
@@ -58,7 +55,6 @@ export function useProgress(userId) {
   return useSyncExternalStore(subscribe, () => (userId ? readProgress(userId) : NOBODY), () => SERVER);
 }
 
-// who asked for the picker: the nav button and the host live in different places of the top bar
 let pickerOpen = false;
 const pickerListeners = new Set();
 export function setTutorialsOpen(open) {
@@ -76,5 +72,4 @@ export function useTutorialsOpen() {
   );
 }
 
-/** For tests: the stored progress of one user. */
 export const progressOf = (userId) => readProgress(userId);

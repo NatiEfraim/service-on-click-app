@@ -1,7 +1,5 @@
 import { isTopicType } from '@/lib/topicTypes';
 
-// "Order again" (הזמן שוב): only for requests outside מפקדת מחנה. The camp types are exactly the non-topic ones
-// (CategoryGroup.sectionOf -> 'service', people.js isCampType = !isTopicType), so the topic types are the ones allowed.
 let pending = null;
 const REPEAT_TTL_MS = 5 * 60_000;
 
@@ -23,12 +21,10 @@ export function rememberRepeat(typeId, fields) {
   return true;
 }
 
-// The remembered values for this type, without using them up (the form clears them when it closes).
 export function peekRepeat(typeId) {
   return pending && pending.typeId === Number(typeId) && pending.expires > Date.now() ? pending.fields : null;
 }
 
-// Only free-text values carry over; dates, choices, lookups, personal and handler fields are filled again.
 export function repeatValues(fields, previous = []) {
   const result = {};
   for (const field of fields) {

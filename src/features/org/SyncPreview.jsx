@@ -1,4 +1,3 @@
-/** What pulling a unit's people would do (POST vatican/sync-users/preview), shown before it is confirmed. */
 export function SyncPreview({ counts }) {
   const lines = [
     [counts.created, 'משתמשים חדשים ייווצרו'],

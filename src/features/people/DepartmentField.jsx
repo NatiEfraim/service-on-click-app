@@ -4,12 +4,6 @@ import { Field } from '@/components/ui/Field';
 import { Fold } from '@/components/ui/Fold';
 import { Select } from '@/components/ui/Select';
 
-/**
- * The user's department picker. `departments` is the unit's full list, `options` what may be chosen (see
- * departmentChoices); `currentOutside` shows the current department when it is not among them, disabled for an officer.
- * a11y and error come from fieldErrors() of the form; the error folds and fades in / out (Fold, like FormError).
- * label: overrides the default label (e.g. inside a panel whose title already says what the department is for).
- */
 export function DepartmentField({ value, chosen, departments, options, currentOutside, officer, disabled, onChange, a11y, error, label }) {
   const field = (
       <Field tour="department-field" label={label ?? (officer ? 'מחלקה (חובה, משותפת לרמ"ד תו"ב)' : 'מחלקה')}>
@@ -41,7 +35,6 @@ export function DepartmentField({ value, chosen, departments, options, currentOu
         </Select>
       </Field>
   );
-  // without an error slot it is a bare Field, so it sits in a grid exactly like the field it replaced
   return error === undefined ? field : (
     <div className="dept-field">
       {field}

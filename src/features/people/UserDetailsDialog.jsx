@@ -2,11 +2,13 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { Select } from '@/components/ui/Select';
+import { useVaticanUnits } from '@/features/org/VaticanUnitSelect';
 import { toApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
@@ -20,6 +22,7 @@ import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { invalidatePeople, usePerson } from './queries';
 import { DetailsSaveFailure, saveUserDetails } from './userDetails';
+import { UNIT_ADD_FIRST_HINT, UNIT_FROM_VATICAN_HINT, unitChoices } from './unitChoices';
 
 const SAVED_TOAST = {
   details: 'פרטי המשתמש עודכנו.',
@@ -30,17 +33,6 @@ const SAVED_TOAST = {
 };
 const FAILED = { details: 'עדכון פרטי המשתמש נכשל.', department: 'עדכון המחלקה נכשל.', unit: 'עדכון היחידה נכשל.' };
 
-/**
- * Everything the new-user form shows. Only the super admin changes it (2026-12-22); anyone else sees it all locked, without
- * a save button, and changes roles in the permissions dialog alone. The super admin may change:
- * - the phone and the rank, only while they are empty (a rank from Vatican, or a phone already there, stays as it is);
- * - the unit (Vatican sets it only when there is none: moving a person between units is the super admin's call), and the
- *   department (Vatican never sets it), from the active departments of the chosen unit; a control officer (רמ"ד תו"ב)
- *   may only pick one shared with the app, and a unit with none yet leaves it locked with NO_DEPARTMENTS_YET.
- * Saving sends the phone / rank first, then the unit or the department; if the second step fails the first stays saved
- * and the dialog says which part failed.
- * A super admin (can_manage false: their roles and permissions are to be seen only) is shown to the super admin alone.
- */
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -52,8 +44,11 @@ export function UserDetailsDialog({ target, onClose }) {
   const superAdmin = user?.can_manage === false;
   const rankEditable = Boolean(user) && !user.is_rank_from_vatican;
   const phoneLocked = Boolean(user) && String(user.phone ?? '').trim() !== '';
+  const unitFromVatican = Boolean(user?.is_unit_from_vatican);
+  const unitEditable = canEdit && Boolean(user) && !unitFromVatican;
+  const vaticanUnits = useVaticanUnits(unitEditable);
+  const units = useMemo(() => unitChoices(catalog?.units, vaticanUnits.data), [catalog?.units, vaticanUnits.data]);
 
-  // null = untouched: the field shows what the server has.
   const [editedPhone, setPhone] = useState(null);
   const [editedRank, setRankId] = useState(null);
   const [editedUnit, setUnitId] = useState(null);
@@ -69,7 +64,7 @@ export function UserDetailsDialog({ target, onClose }) {
   const detailsChanged = phoneChanged || rankChanged;
 
   const currentUnit = user?.unit_id ?? null;
-  const chosenUnit = canEdit && editedUnit ? Number(editedUnit) : currentUnit;
+  const chosenUnit = unitEditable && editedUnit ? Number(editedUnit) : currentUnit;
   const unitChanged = Boolean(user) && chosenUnit !== currentUnit;
   const currentDepartment = user?.department_id ?? null;
   const chosenDepartment = editedDepartment === null ? currentDepartment : editedDepartment === '' ? null : Number(editedDepartment);
@@ -106,8 +101,6 @@ export function UserDetailsDialog({ target, onClose }) {
         const sent = [plan?.body && 'phone' in plan.body && 'הטלפון', plan?.body && 'rank_id' in plan.body && 'הדרגה'].filter(Boolean);
         const notSaved = failure.failed === 'unit' ? 'היחידה' : 'המחלקה';
         setAlreadySaved(`${sent.join(' ו') || 'הפרטים'} ${sent.length === 1 ? 'נשמר' : 'נשמרו'}; רק ${notSaved} לא עודכנה.`);
-        // the saved phone / rank become the server's values (the person query is refetched first, since
-        // invalidatePeople skips it); the unit / department edit stays for another try
         await Promise.all([invalidatePeople(client), person.refetch()]);
         setPhone(null);
         setRankId(null);
@@ -209,23 +202,28 @@ export function UserDetailsDialog({ target, onClose }) {
           </div>
 
           <div className="cols2">
-            {canEdit ? (
-              <Field label="יחידה" error={fieldError('unit')}>
-                <Select
-                  className="input"
-                  options={catalog?.units ?? []}
+            {unitEditable ? (
+              <Field as="div" label="יחידה" hint={UNIT_ADD_FIRST_HINT} error={fieldError('unit')}>
+                <SearchSelect
                   value={chosenUnit === null ? '' : String(chosenUnit)}
+                  options={units}
+                  optionValue={(choice) => choice.value}
+                  optionLabel={(choice) => choice.label}
+                  optionDisabled={(choice) => !choice.inSystem}
                   disabled={mutation.isPending}
+                  placeholder={vaticanUnits.isPending ? 'טוען את רשימת היחידות…' : 'בחרו יחידה'}
+                  searchPlaceholder="חיפוש לפי שם יחידה"
+                  emptyText="לא נמצאו יחידות"
                   {...a11y('unit')}
-                  onChange={(event) => {
-                    setUnitId(event.target.value);
-                    setDepartment(Number(event.target.value) === currentUnit && currentDepartment !== null ? String(currentDepartment) : '');
+                  onChange={(value) => {
+                    setUnitId(value);
+                    setDepartment(Number(value) === currentUnit && currentDepartment !== null ? String(currentDepartment) : '');
                     setErrors((current) => ({ ...current, unit: undefined, department: undefined }));
                   }}
                 />
               </Field>
             ) : (
-              <Field label="יחידה" hint="היחידה מגיעה מ־Vatican.">
+              <Field label="יחידה" hint={unitFromVatican ? UNIT_FROM_VATICAN_HINT : undefined}>
                 <input className="input" value={user.unit_name ?? ''} disabled />
               </Field>
             )}

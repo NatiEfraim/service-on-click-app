@@ -19,7 +19,7 @@ describe('tutorialsFor', () => {
     expect(ids(makeMe())).toEqual(['welcome', 'open-request']);
   });
   it('gives an approver the handling tutorial, not closing', () => {
-    expect(ids(makeMe({ permissions: ['approver_3'] }))).toEqual(['welcome', 'open-request', 'handle-request', 'domains']); // an approver opens the domains of the types he approves
+    expect(ids(makeMe({ permissions: ['approver_3'] }))).toEqual(['welcome', 'open-request', 'handle-request', 'domains']);
   });
   it('gives a handler-only user closing, without opening requests', () => {
     expect(ids(makeMe({ is_handler_only: true }))).toEqual(['welcome', 'close-request']);

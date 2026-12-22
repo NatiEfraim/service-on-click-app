@@ -6,12 +6,6 @@ import { ROLE_NAME } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { NO_FILTERS, ROLE_FILTERS } from './constants';
 
-/**
- * Role, unit and department filters of the people screens (the server does the cutting). The unit shows for the super
- * admin only: any other manager sees their own unit. The department list follows the unit.
- * filters: { role, unit, department } as strings; onChange gets the new object.
- */
-// a searchable filter whose first choice is "everything" (the empty value)
 function FilterSelect({ all, options, ...props }) {
   return <SearchSelect className="ppl-filter" searchPlaceholder="חיפוש" options={[{ value: '', label: all }, ...options]} {...props} />;
 }

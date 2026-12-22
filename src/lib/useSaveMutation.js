@@ -14,9 +14,6 @@ export async function handleWriteError(error, toast, reload) {
   return apiError;
 }
 
-// inlineErrors: every failure (stale / denied included) goes to onFailed instead of a toast; a stale one still reloads,
-// and onSaved runs before the reload (so an inline error clears at once).
-// failText: the message for an unknown (non-API) error.
 export function useSaveMutation({ mutationFn, success, reload, onSaved, onFailed, onHandled, inlineErrors = false, failText }) {
   const toast = useToast();
   return useMutation({
@@ -24,7 +21,6 @@ export function useSaveMutation({ mutationFn, success, reload, onSaved, onFailed
     onSuccess: async (result, variables) => {
       const message = typeof success === 'function' ? success(result, variables) : success;
       if (message) toast(message, 'ok');
-      // inline-error screens clear their notice right away, not after the reload.
       if (inlineErrors) onSaved?.(result, variables);
       await reload?.();
       if (!inlineErrors) onSaved?.(result, variables);

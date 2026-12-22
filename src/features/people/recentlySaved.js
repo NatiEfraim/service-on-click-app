@@ -1,13 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
-// Users whose permissions were just saved in this tab. The users table animates a row's chip change only for these,
-// so a refetch that changes other rows (another admin, a renamed domain) stays still. Marks expire on their own.
 const MARK_MS = 10000;
 const marks = new Map();
 
-// "Pending" is separate from "freshly saved": a saved row whose new roles are still on their way (its roles cell
-// shows a spinner). It ends when the refetched rows for it land, when the refetch settles (also with no change or on
-// error), or after MARK_MS. Subscribers hear every change (useSyncExternalStore).
 const pending = new Map();
 const listeners = new Set();
 function notify() {
@@ -46,8 +41,6 @@ export function resolvePending(uuid) {
   notify();
 }
 
-// the refetch settled: wait one task first, so the query's own (setTimeout-batched) render with the new rows lands
-// before the spinner goes, and the old chips never flash back at full strength
 export function settlePending(uuid) {
   setTimeout(() => resolvePending(uuid), 0);
 }

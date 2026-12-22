@@ -33,7 +33,7 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
   const readySerial = ready?.serial_number ?? null;
   useEffect(() => {
     if (ready) record(ready);
-  }, [readySerial]); // eslint-disable-line react-hooks/exhaustive-deps -- once per opened request
+  }, [readySerial]); // eslint-disable-line react-hooks/exhaustive-deps
   const deniedHere = query.isError && Boolean(query.error?.denied);
   useEffect(() => {
     if (deniedHere) forget(bookingKey);
@@ -44,7 +44,7 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
   const switching = shown !== null && !isBookingKey(shown, bookingKey);
   useEffect(() => {
     if (!switching) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- drawer swap state machine, timed against SWAP_OUT_MS
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (ready && ready !== shown && (shown === null || ready.serial_number === shown.serial_number)) setShown(ready);
       setLeaving(false);
       return undefined;
@@ -61,8 +61,6 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
     return () => clearTimeout(timer);
   }, [switching, ready, shown, leaving]);
 
-  // After a decision (not a hold) the drawer moves on to the next booking of the list it was opened from,
-  // read before the list refreshes and drops the decided row. Opened from anywhere else, it stays put.
   const list = useDrawerList();
   const placeRef = useRef(null);
   const place = placeInList(list, bookingKey);
@@ -84,7 +82,7 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
 
   const lostAccess = query.isError && Boolean(query.error?.denied) && isBookingKey(shown, bookingKey);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- close once when access is lost, as before
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (lostAccess) onDecision();
   }, [lostAccess]); // eslint-disable-line react-hooks/exhaustive-deps
 

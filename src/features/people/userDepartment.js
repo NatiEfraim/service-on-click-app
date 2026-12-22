@@ -1,6 +1,5 @@
 import { DEPARTMENT_MUST_BE_SHARED } from './permissions';
 
-/** The control-officer permissions: a person holding one sits only in a department the app knows (DepartmentRules). */
 const CONTROL_OFFICER_PERMISSION = /^(transportation_control_officer|out_unit_food_control_officer)_\d+$/;
 
 export const NO_DEPARTMENTS_YET = 'עדין לא הוגדר במערכת מחלקות עבור יחידה זאת';
@@ -13,12 +12,6 @@ export const DEPARTMENT_SET_BY_SUPER_ADMIN = 'את המחלקה מעדכן מנ�
 const activeDepartmentsOf = (catalog, unitId) =>
   (catalog?.departments ?? []).filter((department) => department.unit_id === unitId && department.is_active !== false);
 
-/**
- * The department select of a person: the active departments of unitId, the person's own unit unless the super admin moves
- * them to another one (the catalog holds those of the actor's unit, and every unit for the super admin). A control officer
- * (רמ"ד תו"ב) is offered only the departments the app knows, and is never left without one. In the person's own unit the
- * saved department stays listed even when it may no longer be picked, so the select shows what is saved.
- */
 export function ownUnitDepartments(user, catalog, savedDepartment, unitId = user?.unit_id) {
   if (!user) return { options: [], hint: undefined, mustHave: false };
   const all = activeDepartmentsOf(catalog, unitId);

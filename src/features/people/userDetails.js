@@ -9,7 +9,6 @@ export function userDetails(person, draft) {
   return result;
 }
 
-/** Thrown by saveUserDetails when a step fails: `saved` lists the steps that went through before it ('details'). */
 export class DetailsSaveFailure extends Error {
   constructor(cause, failed, saved) {
     super(cause?.message ?? 'השמירה נכשלה.');
@@ -19,11 +18,6 @@ export class DetailsSaveFailure extends Error {
   }
 }
 
-/**
- * Saves the details dialog one step after the other: the phone / rank (body, or null to skip), then either the unit
- * together with its department (unitId, or undefined to skip) or the department alone (departmentId, or undefined to
- * skip). Returns the server messages of the steps that ran.
- */
 export async function saveUserDetails(api, uuid, { body, unitId, departmentId }) {
   const saved = [];
   const messages = [];

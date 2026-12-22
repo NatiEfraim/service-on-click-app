@@ -30,7 +30,6 @@ export function userRoles(me) {
     if (typeId != null && !entry.typeIds.includes(typeId)) entry.typeIds.push(typeId);
     byLabel.set(label, entry);
   };
-  // /me retains the real account's roles while permissions reflect the borrowed view.
   if (!me.view_as) for (const role of me.roles ?? []) add(role, null);
   for (const permission of me.permissions ?? []) {
     const match = PERMISSION.exec(permission);

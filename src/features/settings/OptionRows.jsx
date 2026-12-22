@@ -6,7 +6,6 @@ import { Chip } from '@/components/ui/Chips';
 import { OPTION_FIELD_TYPES } from '@/lib/labels';
 import { EASE_IN, prefersReducedMotion } from '@/lib/motion';
 
-// a removed option fades out and its row folds shut before the list reloads without it
 export async function collapseOptionRow(optionId) {
   const row = document.querySelector(`[data-option-row="${optionId}"]`);
   if (!row || prefersReducedMotion()) return;

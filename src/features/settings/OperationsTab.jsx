@@ -14,7 +14,6 @@ import { Switch } from '@/components/ui/Switch';
 import { useReloadSettings } from './useSettings';
 import { Field } from '@/components/ui/Field';
 
-/** One setting's fields. The draft and its problems belong to the tab, which saves every changed setting at once. */
 function RefRow({ reference, draft, problems = {}, dirty, readOnly, onChange }) {
   return (
     <div className={`setting${dirty && !readOnly ? ' dirty' : ''}${readOnly ? ' st-locked-row' : ''}`}>
@@ -70,21 +69,14 @@ function RefRow({ reference, draft, problems = {}, dirty, readOnly, onChange }) 
   );
 }
 
-/**
- * The domain's operation settings, saved together: any setting can be changed, and the one save button (always shown,
- * pressable once something changed) sends every changed setting in one request; the server saves them all or none.
- */
 export function OperationsTab({ unitId, bookingTypeId, settings, ownUnit, onDirtyChange }) {
   const references = settings.system_references.filter((reference) => !isDatesReference(reference));
-  // can_edit_references: whoever runs the type, in their own unit (the API decides); an older API knew only the super admin
   const canEdit = Boolean(settings.can_edit_references ?? (settings.can_edit_global && ownUnit));
   const reload = useReloadSettings(unitId, bookingTypeId);
-  // id -> draft, only for the settings that were touched; the others show the server's value
   const [drafts, setDrafts] = useState({});
   const [problems, setProblems] = useState({});
   const [error, setError] = useState('');
 
-  // the server's values changed (a save, or someone else's): drop drafts that were made against older values
   const serverKey = JSON.stringify(references.map((reference) => [reference.id, reference.value]));
   const [seenKey, setSeenKey] = useState(serverKey);
   if (serverKey !== seenKey) {
@@ -96,7 +88,6 @@ export function OperationsTab({ unitId, bookingTypeId, settings, ownUnit, onDirt
   const draftOf = (reference) => drafts[reference.id] ?? draftFromValue(reference.value);
   const changed = references.filter((reference) => drafts[reference.id] && isDraftDirty(reference.value, drafts[reference.id]));
 
-  // the screen warns before these changes are lost (useLeaveGuard); leaving the tab clears it
   const hasChanges = changed.length > 0;
   useEffect(() => {
     onDirtyChange?.(hasChanges);

@@ -1,7 +1,3 @@
-// Pure diff of a user's role chips between two renders of the users table.
-// A chip is { key, tone, label, title }. The key names the slot (one per role); a chip that keeps its key but gets a
-// new label counts as added, so it re-enters in place rather than leaving beside its replacement.
-
 export function diffChips(prev, next) {
   const before = new Map(prev.map((chip) => [chip.key, chip]));
   const after = new Set(next.map((chip) => chip.key));
@@ -11,7 +7,6 @@ export function diffChips(prev, next) {
   };
 }
 
-// Merges leaving chips back in at their old place so they can fade out where they stood.
 export function withLeaving(next, removed) {
   const out = next.map((chip) => ({ ...chip, leaving: false }));
   for (const { chip, index } of removed) {
@@ -21,9 +16,6 @@ export function withLeaving(next, removed) {
   return out;
 }
 
-// Rows whose chips changed since the last seen snapshot and that pass isEligible (a save in this tab just touched
-// them). Rows never seen before (first load, paging in new rows) are not changes; every visible row's snapshot is
-// refreshed either way, so a change made elsewhere (another admin, a renamed domain) is absorbed silently.
 export function changedRows(snapshot, rows, chipsOf, isEligible = () => true) {
   const next = new Map(snapshot);
   const changes = new Map();

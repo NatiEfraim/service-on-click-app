@@ -5,7 +5,6 @@ import { MAX_FILE_BYTES, MAX_FILES } from './requesterData';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
 
-/** The request form's attachments. They are dropped when the form stops allowing files; `onAdd` runs on every pick. */
 export function useRequestFiles(allowed, onAdd) {
   const [files, setFiles] = useState([]);
   const [note, setNote] = useState('');

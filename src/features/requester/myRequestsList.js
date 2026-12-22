@@ -2,8 +2,6 @@ import { OPEN_STATUS_IDS } from '@/lib/api/endpoints';
 import { parseServerDate } from '@/lib/format';
 import { counterOf } from './requesterData';
 
-// Filtering and sorting for the requester's own request list (buckets, search, sort orders).
-
 export const BUCKETS = [
   { id: 'open', label: 'קריאות פתוחות' },
   { id: 'action', label: 'נדרשת פעולה ממך' },

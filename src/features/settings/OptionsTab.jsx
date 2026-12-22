@@ -31,7 +31,7 @@ export function OptionsTab({ unitId, bookingTypeId, settings }) {
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!current || current.id === shownId) return undefined;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the 140ms swap-out when the field changes
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLeaving(true);
     const timer = setTimeout(() => {
       setShownId(current.id);
@@ -44,7 +44,6 @@ export function OptionsTab({ unitId, bookingTypeId, settings }) {
   if (!current) return <EmptyState title="אין שדות בחירה בטופס זה" />;
 
   const canEdit = Boolean(shown.can_manage_options);
-  // A camp form's options also reach the mobile app (the form fields file), and a removed one is only switched off there.
   const editHint = isTopicType(bookingTypeId)
     ? 'אפשר להוסיף, לשנות שם ולהסיר אפשרויות. אפשרות שכבר נבחרה בקריאות מועברת לארכיון ולא נמחקת.'
     : 'אפשר להוסיף, לשנות שם ולהסיר אפשרויות. כל שינוי נשלח גם לאפליקציה, ואפשרות שהוסרה מועברת לארכיון ולא נמחקת.';

@@ -32,10 +32,6 @@ function requestItems(rows) {
   }));
 }
 
-/**
- * One search box over requests, screens, quick filtered lists, saved views and recently opened requests.
- * Opened from the keyboard many times a day, so it opens and closes with no motion.
- */
 export function CommandPalette({ onClose }) {
   const { me } = useSession();
   const router = useRouter();
@@ -59,7 +55,6 @@ export function CommandPalette({ onClose }) {
     if (!typed) return rankItems(staticItems.filter((item) => item.group === 'recent' || item.group === 'actions' || item.group === 'views'), '');
     const extra = [];
     if (serial) extra.push({ id: `open:${serial}`, group: 'open', always: true, label: `פתיחת קריאה ${serial}`, bookingKey: serial });
-    // the server's matches only count while they answer what is typed now
     if (query === typed && search.data?.data) extra.push(...requestItems(search.data.data).filter((item) => String(item.row.serial_number) !== serial));
     return rankItems([...extra, ...staticItems], typed);
   }, [text, query, serial, search.data, staticItems]);

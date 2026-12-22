@@ -333,6 +333,8 @@ select.input.requests-sort-select { font-size: 14px; gap: 10px; }
   cursor: pointer;
 }
 .search-select-option.is-active { background: var(--surface-2); color: var(--ink); }
+.search-select-option:disabled { opacity: .55; cursor: not-allowed; }
+.search-select-option:disabled.is-active { background: transparent; color: var(--ink-2); }
 .search-select-option[aria-selected="true"] {
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
   background: var(--accent-wash);

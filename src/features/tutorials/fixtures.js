@@ -1,11 +1,6 @@
 import { isConfigGet, rememberedConfig, TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
 import { createAdminWorld, routeAdmin } from './adminFixtures';
 
-/*
- * The dummy world a tutorial runs in: bookings, the requester catalog and form, and the answers the screens ask for.
- * routeRequest answers one request from it; writes change only this in-memory copy.
- */
-
 export const tutorialUuid = (n) => `${TUTORIAL_ID_MARK}${String(n).padStart(12, '0')}`;
 
 export const REQUEST_TYPE_ID = 9101;
@@ -35,10 +30,6 @@ const HANDLER_ACTIONS = [
   { status_id: 7, label: 'ביטול קריאה', direction: 'reject', comment_required: true },
 ];
 const step = (status_id, label, direction = 'forward', comment_required = false) => ({ status_id, label, direction, comment_required });
-/**
- * The dummy card of the handling tutorial, per handling role (tutorials.js handlingRole): where the request stands and
- * the actions the real card offers that role there. NEXT: the actions once one was taken.
- */
 export const HANDLING = {
   approver: { status: 2, stage: ['approver', 'מפקד תחום'], actions: APPROVER_ACTIONS },
   desk: { status: 1, stage: ['service_desk_queue', 'תור המוקד'], actions: [step(151, 'העבר לטיפול המוקד')] },
@@ -58,10 +49,6 @@ const PEOPLE = [
   ['דנה מזרחי', '0000003', 'הסעה לאימון', 5],
 ];
 
-/**
- * flow: 'approve' (bookings waiting for the user's decision) or 'close' (bookings in handling).
- * typeId / typeLabel / unitId: a real type and unit of the user, so the route and chips draw as usual.
- */
 export function createTutorialDb({ flow = 'approve', typeId = 1, typeLabel = 'שירות', unitId = null, statusLabel = () => null, userName = 'משתמש', role = 'approver', ...adminOptions } = {}) {
   const label = (id) => statusLabel(id) ?? FALLBACK_LABELS[id] ?? '';
   const handling = flow === 'close' ? HANDLING.close : (HANDLING[role] ?? HANDLING.approver);
@@ -98,7 +85,6 @@ export function createTutorialDb({ flow = 'approve', typeId = 1, typeLabel = 'ש
     actions: handling.actions.map(action),
     title,
   }));
-  // the requester home's own requests: one in handling, one waiting for the user, one done
   const sent = [
     { uuid: tutorialUuid(901), serial_number: 24001101, typeId: REQUEST_TYPE_ID, statusId: 2, created_at: ago(30) },
     { uuid: tutorialUuid(902), serial_number: 24001087, typeId: REQUEST_TYPE_ID + 1, statusId: 8, created_at: ago(80) },
@@ -107,7 +93,6 @@ export function createTutorialDb({ flow = 'approve', typeId = 1, typeLabel = 'ש
   return { flow, label, bookings, sent, userName, nextSerial: 24001190, admin: createAdminWorld({ typeId, unitId, ...adminOptions }) };
 }
 
-// the parts of the dummy world a step can change: kept per step, so going back restores that step's world exactly
 const STATE_KEYS = ['bookings', 'sent', 'nextSerial', 'admin'];
 export function snapshotDb(db) {
   return structuredClone(Object.fromEntries(STATE_KEYS.map((key) => [key, db[key]])));
@@ -170,7 +155,6 @@ const REQUESTER_CATALOG = {
       display_name: 'מחשוב ותקשוב',
       position: 1,
       groups: [
-        // one type per group: a group of several starts folded (CategoryGroup) and would hide the type to click
         { id: 1, display_name: 'ציוד', position: 1, booking_types: [{ id: REQUEST_TYPE_ID, name: 'tutorial_equipment', display_name: 'ציוד מחשוב', description: 'מחשב, מסך, מקלדת ועכבר', position: 1 }] },
         { id: 2, display_name: 'תקשורת', position: 2, booking_types: [{ id: REQUEST_TYPE_ID + 1, name: 'tutorial_phone', display_name: 'טלפון', description: 'מכשיר חדש או תיקון', position: 1 }] },
       ],
@@ -211,7 +195,6 @@ function myBookings(db) {
 const ok = (data) => ({ status: 200, data });
 const page = (rows) => ok({ data: rows, meta: { total: rows.length, page: 1, last_page: 1, per_page: Math.max(rows.length, 20) } });
 
-/** One request ({ method, url, params, data }) against the dummy world: { status, data }. Never touches the network. */
 export function routeRequest(db, { method = 'get', url = '', params, data } = {}) {
   const verb = method.toLowerCase();
   const path = url.split('?')[0].replace(/^\/api/, '');
@@ -247,11 +230,9 @@ export function routeRequest(db, { method = 'get', url = '', params, data } = {}
       const row = db.sent.find((item) => item.uuid === m[1]);
       return row ? ok({ data: { ...myBookings(db).find((item) => item.uuid === row.uuid), user: { full_name: db.userName, personal_id: '0000001', phone: '' }, booking_values: [{ field_name: 'details', field_display_name: 'פירוט הבקשה', value: 'מחשב נייד לעובד חדש' }], attachments: [], comments: [], history: [] } }) : { status: 404, data: { message: 'הקריאה לא נמצאה.' } };
     }
-    // anything else a screen asks for while the tutorial runs: an empty answer
     return page([]);
   }
 
-  // writes: applied to the dummy world only
   if ((m = /\/bookings-approver-management\/bookings\/([^/]+)\/status$/.exec(path))) {
     return changeStatus(db, m[1], typeof data === 'string' ? JSON.parse(data) : data);
   }
@@ -264,7 +245,6 @@ export function routeRequest(db, { method = 'get', url = '', params, data } = {}
   return ok({ message: 'בוצע (הדרכה, שום דבר לא נשמר).', data: null });
 }
 
-/** An axios adapter over routeRequest: answers after a short pause, as a server would, and never sends anything. */
 export function createTutorialAdapter(db, { delay = 250 } = {}) {
   return (config) => {
     const answer = routeRequest(db, config);

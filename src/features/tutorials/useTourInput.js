@@ -11,11 +11,6 @@ export function allowedTarget(node, target, tour) {
   return Boolean(node?.nodeType === 1 && (tour?.querySelector('.tour-bubble')?.contains(node) || tour?.querySelector('.tour-banner')?.contains(node) || target?.contains(node)));
 }
 
-/**
- * Inert sibling branches, including newly mounted portals; keep only this step's control and tour controls live.
- * Only branches that were not inert already are touched, and each is marked, so giving them back never undoes an
- * inert another component set.
- */
 export function isolateBranches(root, allowed, marked) {
   for (const child of root.children) {
     if (allowed.includes(child)) continue;
@@ -28,7 +23,6 @@ export function isolateBranches(root, allowed, marked) {
   }
 }
 
-/** Gives back what the tour made inert: only nodes it still marks, and only those not wanted inert now (keep). */
 export function releaseBranches(marked, keep = new Set()) {
   for (const node of [...marked]) {
     if (keep.has(node)) continue;
@@ -46,7 +40,6 @@ export function useTourInput({ tourRef, selector, step, ready, onExit, onClick }
     const marked = new Set();
     const restore = () => releaseBranches(marked);
     const target = () => ready && interactive(step) ? document.querySelector(selector) : null;
-    // re-run on every page change: newly mounted branches go inert, branches now holding the control come back
     const isolate = () => {
       const allowed = [tour, target()].filter(Boolean);
       releaseBranches(marked, new Set([...marked].filter((node) => !allowed.some((item) => node.contains(item)))));
@@ -75,7 +68,6 @@ export function useTourInput({ tourRef, selector, step, ready, onExit, onClick }
         return;
       }
       if (!allowedTarget(event.target, target(), tour) || event.ctrlKey || event.metaKey || event.altKey) return block(event);
-      // Enter / Space on a spotlit control that is not a real button (a table row, a card) presses it
       const control = target();
       if (step.click && event.type === 'keydown' && (event.key === 'Enter' || event.key === ' ') && control && document.activeElement === control && !control.matches(NATIVE_PRESS)) {
         block(event);

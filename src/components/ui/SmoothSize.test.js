@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { naturalHeight } from './SmoothSize';
 
-// a fake box whose height counts only its children that are not display:none (one line of 24px per 3 chips)
 function box(chips) {
   const nodes = chips.map((leaving) => ({ leaving, style: { display: leaving === 'shown-none' ? 'none' : '' } }));
   return {
@@ -13,7 +12,7 @@ function box(chips) {
 
 describe('naturalHeight', () => {
   it('measures the settled height without the leaving children, and puts them back', () => {
-    const el = box([false, true, true, true, false]); // 5 chips (2 lines), 3 leaving → 2 stay (1 line)
+    const el = box([false, true, true, true, false]);
     expect(naturalHeight(el, '.ppl-chip-out')).toBe(24);
     expect(el.nodes.map((node) => node.style.display)).toEqual(['', '', '', '', '']);
   });

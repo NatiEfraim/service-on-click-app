@@ -25,7 +25,6 @@ import { useBookingPages } from '@/features/bookings/useBookingPages';
 
 const PER_PAGE = 25;
 const MIN_TABLE_HEIGHT = 320;
-// serial, domain, status, requester, personal number, unit, created, status changed (fixed, so later pages cannot re-size them)
 const COLUMN_WIDTHS = ['10%', '11%', '11%', '15%', '10%', '13%', '15%', '15%'];
 const EMPTY = { booking_type_id: '', status_id: '', from_created_at: '', to_created_at: '' };
 const CENTER = { textAlign: 'center' };
@@ -69,7 +68,6 @@ export function BookingsReportScreen() {
 
   const exporting = useMutation({
     mutationFn: () => bookingsReportApi.exportExcel(sent),
-    // in a tutorial nothing is built or downloaded (lib/api/endpoints.js)
     onSuccess: ({ blob, fileName, tutorial }) => (tutorial ? toast('בהדרכה לא מורידים קובץ. כאן הדו"ח היה יורד כקובץ אקסל.', 'ok') : downloadBlob(blob, fileName)),
   });
 

@@ -2,8 +2,10 @@
 
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { Select } from '@/components/ui/Select';
-import { useId, useState } from 'react';
+import { useVaticanUnits } from '@/features/org/VaticanUnitSelect';
+import { useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
@@ -23,6 +25,7 @@ import { lookupState } from './vaticanLookup';
 import { userDetails } from './userDetails';
 import { catalogDepartmentsOf } from './departmentOptions';
 import { BASE_UNIT_ID } from '@/features/org/rules';
+import { UNIT_ADD_FIRST_HINT, UNIT_FROM_VATICAN_HINT, unitChoices, vaticanUnitOf } from './unitChoices';
 
 export function NewUserDialog({ onClose, onCreated }) {
   const client = useQueryClient();
@@ -34,6 +37,7 @@ export function NewUserDialog({ onClose, onCreated }) {
   const [surname, setSurname] = useState('');
   const [personalNumber, setPersonalNumber] = useState('');
   const [phone, setPhone] = useState('');
+  const [chosenUnit, setChosenUnit] = useState(BASE_UNIT_ID);
   const [departmentId, setDepartmentId] = useState('');
   const [rankId, setRankId] = useState('');
   const [errors, setErrors] = useState({});
@@ -57,15 +61,13 @@ export function NewUserDialog({ onClose, onCreated }) {
   const lookupError = settled && lookup.isError && !notFound
     ? lookup.error.status === 503 ? 'לא ניתן לגשת ל־Vatican כרגע, נסו שוב בעוד כמה דקות.' : lookup.error.message
     : '';
-  // Vatican's rank is kept as is; without one, a rank picked here is set right after the user is created.
-  // (the server sends the rank as its name; an object with a name is read too)
   const vaticanRank = (typeof person?.rank === 'string' ? person.rank : person?.rank?.name)?.trim() || null;
 
-  // every user belongs to חט"ל; the unit is shown, never chosen
-  const unitId = me.is_super_admin ? BASE_UNIT_ID : me.user.unit_id;
-  const unitLabel = catalog.units.find((unit) => unit.id === BASE_UNIT_ID)?.name ?? 'חט"ל';
+  const vaticanUnit = vaticanUnitOf(person);
+  const vaticanUnits = useVaticanUnits(Boolean(me.is_super_admin) && ready && !vaticanUnit.locked);
+  const units = useMemo(() => unitChoices(catalog.units, vaticanUnits.data), [catalog.units, vaticanUnits.data]);
+  const unitId = vaticanUnit.locked ? vaticanUnit.unitId : me.is_super_admin ? chosenUnit : me.user.unit_id;
   const departments = catalogDepartmentsOf(catalog, unitId);
-  // Vatican's department, when it is one of the unit's: taken as it is and locked; otherwise it is picked here
   const vaticanDepartment = departments.find((department) => department.name === person?.department?.trim()) ?? null;
   const pickedDepartment = vaticanDepartment ? String(vaticanDepartment.id) : departmentId;
 
@@ -104,18 +106,18 @@ export function NewUserDialog({ onClose, onCreated }) {
   function submit(event) {
     event.preventDefault();
     if (!ready || lookup.isFetching || mutation.isPending) return;
+    if (vaticanUnit.problem) return;
     const input = { fullName: details.fullName, personalNumber: person?.personal_number ?? personalNumber, phone: details.phone };
     const found = validateNewUser(input);
     if (!details.firstName.trim()) found.firstName = 'יש להזין שם פרטי';
     if (!details.surname.trim()) found.surname = 'יש להזין שם משפחה';
-    // every user belongs to a department; only a unit that has none leaves it empty
     if (SHOW_DEPARTMENTS && !pickedDepartment && departments.length > 0) found.departmentId = 'יש לבחור מחלקה';
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length) return;
     mutation.mutate({
       body: toNewUserBody(input, {
-        unitId: me.is_super_admin ? BASE_UNIT_ID : undefined,
+        unitId: me.is_super_admin ? unitId : undefined,
         departmentId: pickedDepartment ? Number(pickedDepartment) : null,
       }),
       rank: !vaticanRank && rankId !== '' ? Number(rankId) : null,
@@ -143,6 +145,7 @@ export function NewUserDialog({ onClose, onCreated }) {
               onChange={(event) => {
                 setPersonalNumber(digitsOnly(event.target.value, PERSONAL_NUMBER_MAX));
                 setFirstName(''); setSurname(''); setPhone(''); setDepartmentId(''); setRankId('');
+                setChosenUnit(BASE_UNIT_ID);
                 setErrors({}); setFormError('');
               }} {...a11y('personalNumber')} />
           </Field>
@@ -189,9 +192,31 @@ export function NewUserDialog({ onClose, onCreated }) {
         </div>
 
         <div className="cols2">
-          <Field label="יחידה">
-            <input className="input" value={unitLabel} disabled />
-          </Field>
+          {!me.is_super_admin ? null : vaticanUnit.locked ? (
+            <div>
+              <Field label="יחידה" hint={vaticanUnit.problem ? undefined : UNIT_FROM_VATICAN_HINT}>
+                <input className="input" value={vaticanUnit.name ?? ''} disabled />
+              </Field>
+              <FormError>{vaticanUnit.problem}</FormError>
+            </div>
+          ) : (
+            <Field as="div" label="יחידה" hint={UNIT_ADD_FIRST_HINT}>
+              <SearchSelect
+                value={String(chosenUnit)}
+                options={units}
+                optionValue={(choice) => choice.value}
+                optionLabel={(choice) => choice.label}
+                optionDisabled={(choice) => !choice.inSystem}
+                placeholder={vaticanUnits.isPending ? 'טוען את רשימת היחידות…' : 'בחרו יחידה'}
+                searchPlaceholder="חיפוש לפי שם יחידה"
+                emptyText="לא נמצאו יחידות"
+                onChange={(value) => {
+                  setChosenUnit(Number(value));
+                  setDepartmentId('');
+                }}
+              />
+            </Field>
+          )}
           {SHOW_DEPARTMENTS ? (
           <div>
             <Field label="מחלקה">

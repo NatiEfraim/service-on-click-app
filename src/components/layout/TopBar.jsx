@@ -29,7 +29,6 @@ export function TopBar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [choosingView, setChoosingView] = useState(false);
   const nav = buildNav(me);
-  // the tutorials' dummy bookings borrow a real type and unit of this user, so routes and chips draw as usual
   const tutorialData = useCallback(() => {
     const type = catalog.booking_types.find((item) => me.managed_booking_types.includes(item.id)) ?? catalog.booking_types[0];
     const unitId = me.user?.unit_id ?? null;
@@ -47,7 +46,6 @@ export function TopBar() {
   }, [catalog, me]);
   const hasQueue = nav.some((entry) => entry.kind === 'link' && entry.counter === 'queue');
 
-  // with browser alerts on, the count is refreshed every minute, also while the tab is in the background
   const alerts = useWaitingAlertsSetting();
   const overview = useQuery({
     queryKey: keys.overview,
@@ -107,7 +105,6 @@ export function TopBar() {
           <span ref={indicatorRef} className="nav-indicator" aria-hidden="true" />
           {nav.map((entry) =>
             entry.kind === 'action' ? (
-              // shares the menu button look (.dd > button); opens the tutorials picker
               <div key={entry.id} className="dd" data-tour={`nav-${entry.id}`}>
                 <button type="button" onClick={() => {
                   setMenuOpen(false);

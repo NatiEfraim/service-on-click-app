@@ -58,7 +58,6 @@ export function SmoothSize({ children, as: Tag = 'div', easing = EASE_OUT, durat
   );
 }
 
-// the height the element takes on its own, with any "except" children (e.g. chips that are leaving) left out
 export function naturalHeight(el, except) {
   const hidden = except ? [...el.querySelectorAll(except)] : [];
   const display = hidden.map((node) => node.style.display);
@@ -68,22 +67,11 @@ export function naturalHeight(el, except) {
   return height;
 }
 
-// what a key change does: a change to null while a glide runs keeps it running (its onfinish records the end height);
-// a change to null otherwise only records; any other change glides, from the height on screen if one is running
 export function heightStep(key, gliding) {
   if (key == null) return gliding ? "keep" : "record";
   return "glide";
 }
 
-/*
- * Glides an element from the height it had to the height it has now, each time key changes (measured in the commit,
- * before paint: one owner, one animation, no ResizeObserver chain). A change of key while a glide runs continues from
- * the height on screen. key null/undefined: only record the height (no glide).
- * track: keep the recorded height current through ResizeObserver between keys, so a change that should not glide
- *   (another refetch, a window resize) never becomes the "from" of the next glide.
- * except: a selector of children left out of the target height (they are on their way out and clip while it glides).
- * Reduced motion: no glide.
- */
 export function useSmoothHeight(ref, key, { track = false, except } = {}) {
   const last = useRef(null);
   const running = useRef(null);

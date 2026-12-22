@@ -14,12 +14,9 @@ function hintedFrom(target) {
   return el && el.getAttribute('data-tip') ? el : null;
 }
 
-// Pure placement: centred above the anchor's box (the tip never covers its own control), below only when there is no
-// room above; clamped to the window. a, t: {top,bottom,left,width|height} rects; view: window width.
 export function placeTip(a, t, viewWidth, viewHeight = Infinity) {
   const roomAbove = a.top - GAP - EDGE;
   const roomBelow = viewHeight - EDGE - a.bottom - GAP;
-  // above if it fits; else below if it fits; else whichever side has more room
   const above = t.height <= roomAbove || (t.height > roomBelow && roomAbove >= roomBelow);
   const top = above ? a.top - GAP - t.height : a.bottom + GAP;
   const centre = a.left + a.width / 2;
@@ -103,11 +100,10 @@ export function TooltipHost() {
       return undefined;
     }
     if (!hint.anchor.isConnected) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- drop a hint whose anchor left the DOM (DOM check, so it runs after commit)
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setHint(null);
       return undefined;
     }
-    // placed once, before paint, against the control's box: the tip stays put while the pointer moves over it
     setSpot({ ...place(hint.anchor, tipRef.current), hint });
     const anchor = hint.anchor;
     const before = anchor.getAttribute('aria-describedby');
@@ -120,7 +116,6 @@ export function TooltipHost() {
     };
   }, [hint, id]);
 
-  // a spot belongs to the hint it was measured for: a new hint (anchor B inside the grace window) starts hidden at 0,0
   const spot = placed?.hint === hint ? placed : null;
   if (!isClient || !hint) return null;
   return createPortal(

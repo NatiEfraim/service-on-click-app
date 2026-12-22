@@ -101,12 +101,7 @@ export function choicePath(options, id) {
   return [];
 }
 
-/**
- * The unit of the clearance grant: any unit Vatican knows, by the name Vatican gives it. The form keeps the name itself, so it is a
- * text field with a list to choose from, and a name that is not in the list (yet) still stands.
- */
 export const VATICAN_UNITS = 'vatican_units';
-/** Its department: one of the departments that unit has in this system, typed when it has none. */
 export const VATICAN_DEPARTMENTS = 'vatican_unit_departments';
 
 export function autofillValue(field, looked) {
@@ -117,10 +112,6 @@ export function autofillValue(field, looked) {
   return match ? String(match.id) : null;
 }
 
-/**
- * What the person the lookup found fills in: the values by field id, and which fields they lock. A field that follows another one (the
- * department its unit) is filled only together with it, from the choices it then has.
- */
 export function fillFromPerson(allFields, values, person) {
   const filled = {};
   const fill = (fields) => {
@@ -228,11 +219,6 @@ export function todayIso(now = new Date()) {
 const heldValue = (field, values) => (field.kind === 'select' ? choicePath(field.options, values[field.id]).at(-1)?.name : values[field.id]);
 const parentOf = (field, fields) => fields.find((other) => other.fieldName === field.dependsOn.field);
 
-/**
- * The fields to show, each as the other answers make it: a field that depends on another appears with it, and a department offers only the
- * departments of the chosen unit. The clearance grant's department (VATICAN_DEPARTMENTS) keeps its place and waits there for the unit
- * (waitsFor: the unit's label); for a unit without departments it is a text field.
- */
 export function shownFields(fields, values) {
   if (!fields.some((field) => field.dependsOn)) return fields;
   return fields
@@ -270,7 +256,6 @@ export async function fetchForm(typeId, signal) {
   };
 }
 
-/** The unanswered submission: sending the same content again reuses its key, so the server makes one booking. */
 let unanswered = null;
 
 function requestKey(typeId, body) {
@@ -279,10 +264,6 @@ function requestKey(typeId, body) {
   return unanswered.key;
 }
 
-/**
- * order: the field ids as the form shows them. An object lists numeric keys by size, and a request is kept, and shown to whoever handles
- * it, in the order it was sent - so a field added to the form later would always come last.
- */
 export async function submitRequest(typeId, values, files, typed = {}, order = Object.keys(values)) {
   const body = new FormData();
   for (const fieldId of order) {
@@ -310,7 +291,6 @@ const PAGE_SIZE = 20;
 
 export async function fetchMyRequests(signal, { openOnly = false } = {}) {
   const bookings = [];
-  // every page: the panel's filters, sorting and counts work on the whole list
   for (let page = 1; ; page += 1) {
     const rows = (await requesterApi.myBookings(page, openOnly ? OPEN_STATUS_IDS : null, signal)).data ?? [];
     bookings.push(...rows);

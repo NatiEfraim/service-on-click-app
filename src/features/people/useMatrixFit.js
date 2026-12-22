@@ -2,11 +2,6 @@ import { useLayoutEffect, useRef } from 'react';
 
 const ROOM_SLACK_PX = 6;
 
-/**
- * Caps the permissions matrix's height so the whole dialog fits in 88% of the window,
- * re-measuring on resize and when the header, summary or reason fold change size.
- * Returns the ref for the matrix wrapper. `ready` re-runs the effect once the matrix exists.
- */
 export function useMatrixFit(ready) {
   const matrixWrap = useRef(null);
   useLayoutEffect(() => {

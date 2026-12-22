@@ -14,7 +14,6 @@ export function HighlightedName({ text, range }) {
   return match ? <>{before}<mark className="rq-hit-mark">{match}</mark>{after}</> : text;
 }
 
-// The search above the topic cards: while there is text it shows the matching types of all topics instead of them.
 export function TypeFinder({ topics, onOpenType, children }) {
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
@@ -23,7 +22,6 @@ export function TypeFinder({ topics, onOpenType, children }) {
   const searching = text.trim() !== '';
   const current = Math.min(active, Math.max(0, hits.length - 1));
   const list = useRef(null);
-  // keeps the option picked with the arrows in view inside the scrolling results
   useEffect(() => {
     list.current?.children[current]?.scrollIntoView({ block: 'nearest' });
   }, [current]);
@@ -58,7 +56,6 @@ export function TypeFinder({ topics, onOpenType, children }) {
         aria-autocomplete="list"
         aria-activedescendant={searching && hits[current] ? `${listId}-${hits[current].type.id}` : undefined}
       />
-      {/* the cards and the results swap with a fade, and the height between them glides: nothing below jumps */}
       <SmoothSize>
       {searching ? (
         <FadeIn key="hits" rise={false} className="card rq-finder-results">

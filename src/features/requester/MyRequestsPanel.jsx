@@ -145,7 +145,7 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   const linkReady = Boolean(openId) && requests.isSuccess && (Boolean(linked) || !requests.isFetching);
   useEffect(() => {
     if (!linkReady) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- open the linked request once the list has loaded
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (linked) open(linked);
     onOpened();
   }, [openId, linkReady]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -206,7 +206,6 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   const sentIndex = full && sent != null ? sorted.findIndex((row) => String(row.serial) === String(sent)) : -1;
   const rows = sentIndex > 0 ? [sorted[sentIndex], ...sorted.slice(0, sentIndex), ...sorted.slice(sentIndex + 1)] : sorted;
 
-  // the full list is drawn in steps as it is scrolled; a row opened further down is always drawn
   const [limit, setLimit] = useState(RENDER_STEP);
   const openedIndex = opened ? rows.findIndex((row) => row.id === opened.id) : -1;
   const drawn = full ? rows.slice(0, Math.max(limit, openedIndex + 1)) : rows;

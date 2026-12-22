@@ -67,7 +67,6 @@ function ManageDialog({ views, onRename, onRemove, onClose }) {
   );
 }
 
-/** The user's named filter combinations: one click applies one; the current filters can be saved under a name. */
 export function SavedViews() {
   const router = useRouter();
   const pathname = usePathname();

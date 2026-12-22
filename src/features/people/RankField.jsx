@@ -9,10 +9,6 @@ import { keys } from '@/lib/api/keys';
 
 const NO_RANK = { id: '', name: 'ללא דרגה' };
 
-/**
- * A person's rank. Given by Vatican (vaticanRank, its name; null = none) it is shown locked, and so is rankName when readOnly;
- * otherwise it is picked from the active ranks, 'ללא דרגה' included. value / onChange carry the rank id ('' = none).
- */
 export function RankField({ vaticanRank, value, onChange, disabled, readOnly = false, rankName, a11y, error }) {
   const editable = vaticanRank == null && !readOnly;
   const ranks = useQuery({ queryKey: keys.userRanks, queryFn: ({ signal }) => peopleApi.ranks(signal), enabled: editable, staleTime: 5 * 60_000 });

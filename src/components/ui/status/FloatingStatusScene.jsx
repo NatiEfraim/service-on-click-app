@@ -17,7 +17,6 @@ const ICONS = [
 ];
 const FLOATING_ICONS = Array.from({ length: 64 }, (_, i) => ICONS[(i * 7) % ICONS.length]);
 
-/** 403 and 404 share the same zero-gravity scene, with their own message, context and recovery actions. */
 export function FloatingStatusScene({ statusCode = 403, lead, roleLabel, unitLabel, address, actions, standalone = false }) {
   const stage = useRef(null), copy = useRef(null), physics = useRef(null);
   const [paused, setPaused] = useState(false);

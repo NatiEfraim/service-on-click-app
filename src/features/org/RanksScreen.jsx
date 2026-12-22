@@ -16,7 +16,6 @@ import { keys } from '@/lib/api/keys';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import './org.css';
 
-// The ranks come from Vatican every night (vatican:sync-ranks); view only.
 const FILTERS = {
   all: () => true,
   people: (rank) => rank.users_count > 0,
@@ -27,7 +26,6 @@ const plain = (text) => String(text ?? '').replace(/["'״׳]/g, '').trim();
 export function RanksScreen() {
   const ranks = useQuery({ queryKey: keys.ranks, queryFn: ({ signal }) => orgApi.ranks(signal) });
   const [filter, setFilter] = useState('all');
-  // the card always reaches the window's bottom and the table scrolls inside it: switching filters never resizes the page
   const card = useRef(null);
   useFitToWindow(card, 320, true, { fill: true });
   const [query, setQuery] = useState('');
@@ -38,7 +36,6 @@ export function RanksScreen() {
     const wanted = plain(query);
     return all.filter((rank) => FILTERS[filter](rank) && (!wanted || plain(rank.name).includes(wanted)));
   }, [all, filter, query]);
-  // a filter switch fades the old rows out, then the new ones in; search typing keeps the key, so it passes straight through
   const view = useMemo(() => ({ filter, rows }), [filter, rows]);
   const { shown, shownKey, out } = useSwapOut(view, (value) => value.filter);
   const fade = `swap-fade${out ? ' out' : ''}`;

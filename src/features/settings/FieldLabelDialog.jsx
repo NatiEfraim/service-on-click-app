@@ -9,8 +9,6 @@ import { selectsApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { FIELD_NAME_MAX, fieldNameError } from './fieldRules';
 
-// A field's name and, where the screen knows it (field.required is set), whether the requester must fill it.
-// One call saves both; is_required is sent only when it changed, so a rename alone posts what it always posted.
 export function FieldLabelDialog({ isSuper, field, others = [], reload, onClose }) {
   const withRequired = typeof field.required === 'boolean';
   const canRename = field.canRename !== false;

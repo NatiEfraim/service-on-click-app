@@ -39,7 +39,6 @@ export function FieldOptionsEditor({ unitId, bookingTypeId, settings, field, can
   async function askRemove(node) {
     const ok = await confirm({
       title: 'הסרת אפשרות',
-      // A camp option is never deleted: it is switched off, and the mobile app gets it as removed.
       body: campForm
         ? `להסיר את "${node.option.name}"? היא תוסר מהטופס כאן ובאפליקציה. ערכים שכבר נבחרו בקריאות קיימות יישארו.`
         : `להסיר את "${node.option.name}"? אם היא נבחרה בקריאות קיימות היא תוסר מהטופס בלבד והערכים שנשמרו יישארו; אחרת היא תימחק.`,

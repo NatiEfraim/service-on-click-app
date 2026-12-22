@@ -17,8 +17,6 @@ const SKIPPED = {
 const errorLines = (...lists) => lists.flatMap((list) => list ?? []).map((text) => ({ tone: 'bad', text }));
 const channelLine = (data, direction) => (data?.channel ? [{ tone: 'info', text: `מסלול: ${channelName(direction, data.channel)}` }] : []);
 
-// noun: a plural string ('משתמשים'), or { many, one, sentOne } when the count of one needs its own wording
-// (e.g. { many: 'יחידות', one: 'יחידה אחת', sentOne: 'נשלחה' }).
 const counted = (count, noun) => (typeof noun !== 'string' && count === 1 ? noun.one : `${count} ${typeof noun === 'string' ? noun : noun.many}`);
 const sentVerb = (count, noun) => (typeof noun !== 'string' && count === 1 ? noun.sentOne : 'נשלחו');
 
@@ -58,7 +56,6 @@ export function exportLines(data, noun, countKey) {
 const UNITS = { many: 'יחידות', one: 'יחידה אחת', sentOne: 'נשלחה' };
 const DEPARTMENTS = { many: 'מחלקות', one: 'מחלקה אחת' };
 
-// The units-and-departments file: one object per unit with its departments inside
 export function orgLines(data) {
   const lines = exportLines(data, UNITS, 'units').map((line) =>
     line.text.startsWith('סומנו כנשלחו:') ? { ...line, text: `סומנו כנשלחו: ${data.result.marked} (יחידות ומחלקות).` } : line);
@@ -70,11 +67,8 @@ export function orgLines(data) {
 const FORMS = { many: 'טפסים', one: 'טופס אחד', sentOne: 'נשלח' };
 const FIELDS = { many: 'שדות', one: 'שדה אחד' };
 const OPTIONS = { many: 'אפשרויות', one: 'אפשרות אחת' };
-// "ו" joins a word directly and a number with a hyphen
 const andThen = (text) => (/^\d/.test(text) ? `ו-${text}` : `ו${text}`);
 
-// The camp forms file (2026-12-20): one object per camp booking type whose options the super admin changed, with all
-// its fields and their options (a removed option goes out as removed)
 export function formFieldsLines(data) {
   const lines = exportLines(data, FORMS, 'booking_types');
   const built = data?.result?.built;
@@ -94,8 +88,6 @@ export function importLines(data) {
 
 export const importSucceeded = (data) => Boolean(data?.ok && data?.ran);
 
-// Files handed over from the browser (POST digital-hatch/upload). The server checks everything again; these checks
-// only spare the user a long upload that would be turned away.
 const MB = 1024 * 1024;
 const UPLOAD_LIMITS = { file: 50 * MB, total: 200 * MB, count: 50 };
 const UPLOAD_RULES = {
@@ -112,7 +104,6 @@ export function formatSize(bytes) {
 
 const extOf = (name) => (name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? '');
 
-// The reason a single file would be turned away, or null. Wording matches the server's own reasons.
 export function uploadProblem(kind, file) {
   const rule = UPLOAD_RULES[kind];
   const ext = extOf(file.name);
@@ -122,7 +113,6 @@ export function uploadProblem(kind, file) {
   return null;
 }
 
-// Problems with the whole set (count, total size), or null
 export function uploadSetProblem(files) {
   if (files.length > UPLOAD_LIMITS.count) return `ניתן להעלות עד ${UPLOAD_LIMITS.count} קבצים בפעם אחת.`;
   const total = files.reduce((sum, file) => sum + file.size, 0);
@@ -132,7 +122,6 @@ export function uploadSetProblem(files) {
 
 const nameList = (rows) => rows.map((row) => (row.reason ? `${row.name}: ${row.reason}` : row.name)).join(' · ');
 
-// Lines for the upload answer: what was imported and what was turned away, grouped by the zip each came out of.
 export function uploadLines(data) {
   if (!data) return [{ tone: 'bad', text: SERVER_ERROR }];
   if (data.ok === false) return [{ tone: 'bad', text: data.error || SERVER_ERROR }];
@@ -147,7 +136,6 @@ export function uploadLines(data) {
   }
   for (const [zip, group] of groups) {
     const where = zip ? `מתוך ${zip}: ` : '';
-    // a zip that was itself accepted is a container, not an imported file
     const imported = group.ok.filter((row) => zip || extOf(row.name) !== '.zip');
     if (imported.length) lines.push({ tone: 'ok', text: `${where}נקלטו ${imported.length} קבצים - ${nameList(imported)}` });
     if (group.bad.length) lines.push({ tone: 'warn', text: `${where}לא נקלטו ${group.bad.length} - ${nameList(group.bad)}` });

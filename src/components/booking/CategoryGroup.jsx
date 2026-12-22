@@ -11,7 +11,6 @@ import { usePresence } from '@/components/ui/usePresence';
 
 const PENDING_EXIT_MS = 150;
 
-// The 'pending changes' tag in a group's head: fades in when a card in the group changed, out when undone.
 export function PendingTag({ show }) {
   const presence = usePresence(show, PENDING_EXIT_MS);
   if (!presence.mounted) return null;

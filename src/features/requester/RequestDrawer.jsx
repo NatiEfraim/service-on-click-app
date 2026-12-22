@@ -143,7 +143,7 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
       ) : (
         <div className="rq-drawer">
           <div className="rq-drawer-top">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static catalog SVG artwork */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             {typeImg ? <span className="rq-drawer-pic"><img src={typeImg} alt="" /></span> : <DomainBadge bookingTypeId={row.bookingTypeId} />}
             <StatusChip statusId={details.statusId} label={details.statusName} />
             <Chip>{row.typeName}</Chip>

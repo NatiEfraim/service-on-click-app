@@ -22,7 +22,6 @@ import './unitRoles.css';
 const NO_ROLES = new Set();
 
 function UnitCard({ unit, busy, typeName, departmentRequired, onDepartment, onSetRole, onRemove, onRestore }) {
-  // a רמ"ד תו"ב role needs a department of the unit: until one is picked it cannot be newly given here
   const blockedRoles = unit.departmentId == null ? departmentRequired : NO_ROLES;
   const pending = unit.changes.length > 0;
 
@@ -81,10 +80,6 @@ function UnitCard({ unit, busy, typeName, departmentRequired, onDepartment, onSe
   );
 }
 
-/**
- * The super admin's "תפקידים ביחידות נוספות" inside the permissions dialog: one card per unit the person holds roles in
- * besides their own, and a search select to add one. Saved together with the rest of the dialog (one reason).
- */
 export function UnitRolesSection({ units, choices, loading, error, onRetry, busy, typeName, departmentRequired, onAdd, onDepartment, onSetRole, onRemove, onRestore }) {
   return (
     <section className="ur-section" aria-label={OTHER_UNITS_TITLE}>

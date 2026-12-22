@@ -36,7 +36,7 @@ function container(items = []) {
 }
 
 function mount(box, options) {
-  // eslint-disable-next-line react-hooks/rules-of-hooks -- React hooks are mocked to exercise effect setup and cleanup without a DOM dependency.
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   useOverlay({ current: box }, options);
   const effects = hooks.effects.splice(0).map((effect) => effect()).filter(Boolean);
   const cleanup = () => { effects.splice(0).forEach((effect) => effect()); };

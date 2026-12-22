@@ -21,7 +21,6 @@ const roleRank = (role) => {
 
 const byRole = (a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b);
 
-/** The order roles show in (commanders first), for any list of role names. */
 export const compareRoles = byRole;
 
 export const roleLabel = (role, bookingTypeId) => (bookingTypeId != null ? routeRoleLabel(role, bookingTypeId) : null) ?? ROLE_NAME[role] ?? role;
@@ -62,10 +61,6 @@ export function grantsFromApprover(row) {
 
 const MAX_NAMED_DOMAINS = 2;
 
-/**
- * One chip for a unit the person holds roles in besides their own (otherUnitGrants in unitRoles.js): the unit (and
- * department), then the role and the booking type when it is one, else how many booking types.
- */
 export function otherUnitChip(grant, domainName) {
   const where = grant.departmentName ? `${grant.unitName} · ${grant.departmentName}` : grant.unitName;
   const kept = new Set(grant.bookingTypeIds ?? []);
@@ -226,15 +221,10 @@ export const OFFICER_NEEDS_DEPARTMENT_FOR_ADMIN = 'כדי לשבץ כרמ"ד ת�
 export const OFFICER_NEEDS_SHARED_FOR_ADMIN = 'רמ"ד תו"ב יכול להיות משויך רק למחלקה משותפת. את המחלקה מעדכן מנהל המערכת בפרטי משתמש.';
 export const OFFICER_HELD_BLOCKED_FOR_ADMIN = 'למשתמש יש הרשאת רמ"ד תו"ב אך אין לו מחלקה משותפת. יש להסיר את הרשאת רמ"ד תו"ב לפני השמירה; את המחלקה מעדכן מנהל המערכת בפרטי משתמש.';
 
-/** True when any officer-role cell is on after the edits. */
 export function officerHeldAfterSave(matrix, edits, officerRoles) {
   return matrix.rows.some((row) => [...officerRoles].some((role) => shownValue(row, role, edits) === true));
 }
 
-/**
- * Why a new control-officer (רמ"ד תו"ב) grant is blocked for a user in `departmentId`, or null when it is allowed.
- * A department whose sharing is unknown is allowed (the backend enforces it).
- */
 export function officerDepartmentBlock({ departmentId, departments, superAdmin = true }) {
   if (departmentId === null || departmentId === undefined) return superAdmin ? OFFICER_NEEDS_DEPARTMENT : OFFICER_NEEDS_DEPARTMENT_FOR_ADMIN;
   const department = (departments ?? []).find((entry) => entry.id === departmentId);

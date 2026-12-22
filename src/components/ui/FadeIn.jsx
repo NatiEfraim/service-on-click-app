@@ -3,7 +3,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { CONTENT_FADE_MS, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 
-// rise={false}: opacity only, no transform (keeps sticky / fixed children working while it plays).
 export function FadeIn({ children, as: Tag = 'div', duration = CONTENT_FADE_MS, rise = true, ...rest }) {
   const ref = useRef(null);
 

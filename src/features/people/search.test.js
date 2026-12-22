@@ -50,7 +50,6 @@ describe('matchesSearch', () => {
   it('matches any part of a personal number or of an ID number', () => {
     expect(find('107')).toEqual(['נתן חיים מססה']);
     expect(find('10738')).toEqual(['נתן חיים מססה']);
-    // 99807387 has 0738 inside it too.
     expect(find('0738')).toEqual(['אופיר גולדברג', 'נתן חיים מססה']);
     expect(find('5386')).toEqual(['דניאל יצחק קם']);
     expect(find('3155')).toEqual(['דניאל יצחק קם']);

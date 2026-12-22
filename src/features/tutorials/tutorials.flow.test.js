@@ -48,9 +48,7 @@ describe('step declarations', () => {
     steps.forEach((step, index) => {
       if (step.click) expect(step.target).toBeTruthy();
       expect(step.text).toBeTruthy();
-      // a step inside a dialog follows a click (or another step in that dialog)
       if (step.modal) expect(steps[index - 1].click || steps[index - 1].modal).toBeTruthy();
-      // going back never lands inside a dialog or a summary
       if (index > 0) expect(steps[backFrom(steps, index)].after).toBeFalsy();
       expect(steps[openerOf(steps, index)].after).toBeFalsy();
     });
@@ -136,14 +134,13 @@ describe('input guard', () => {
     expect(allowedTarget(banner.children[0], target, tour)).toBe(true);
     expect(allowedTarget(inner, target, tour)).toBe(true);
     expect(allowedTarget(other, target, tour)).toBe(false);
-    expect(allowedTarget(tour.children[2], target, tour)).toBe(false); // the dim panels take the click and drop it
+    expect(allowedTarget(tour.children[2], target, tour)).toBe(false);
   });
   it('on a step that is only read, the control itself is closed too', () => {
     expect(allowedTarget(inner, null, tour)).toBe(false);
   });
 });
 
-/** A tour driven like TutorialsHost does it: a snapshot of the dummy data per entered step, restored on going back. */
 function simulate(steps, db) {
   const snaps = new Map();
   let index = 0;
@@ -186,10 +183,10 @@ describe('sequences', () => {
     click(tour, steps[1].target);
     click(tour, 'drawer-act-19');
     expect(tour.index).toBe(3);
-    write(db, 19); // what the dialog's submit does
+    write(db, 19);
     click(tour, 'dialog-submit');
     expect(status(db)).toBe(19);
-    tour.send({ type: 'back' }); // passes over the dialog step, to the button that opens it
+    tour.send({ type: 'back' });
     expect(tour.index).toBe(2);
     expect(status(db)).toBe(before);
     click(tour, 'drawer-act-19');
@@ -206,7 +203,7 @@ describe('sequences', () => {
     tour.send({ type: 'next' });
     expect(tour.index).toBe(1);
     click(tour, steps[1].target);
-    click(tour, steps[1].target); // the second press lands on step 2, whose target is another one
+    click(tour, steps[1].target);
     expect(tour.index).toBe(2);
   });
   it('every tutorial walks forward to its end and back to its start', () => {
@@ -253,7 +250,7 @@ describe('the network guard, round 2', () => {
     expect(network).not.toHaveBeenCalled();
   });
   it('sends nothing for configuration either: the last real answer is used, or a plain "not available"', async () => {
-    await http.get('/bookings-admin-management/targets'); // a real screen, outside the tutorial
+    await http.get('/bookings-admin-management/targets');
     expect(network).toHaveBeenCalledTimes(1);
     enterTutorialMode(createTutorialAdapter(createTutorialDb({ flow: 'admin' }), { delay: 0 }));
     expect((await http.get('/bookings-admin-management/targets')).data.data).toBe('real');
@@ -275,7 +272,7 @@ describe('the network guard, round 2', () => {
 
 describe('permission matrix: nobody gets a tutorial, a screen or an action the real site would not give them', () => {
   const ROLES = ['admin', 'admin_ict', 'admin_infosec', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer', 'infosec_officer', 'ict_handler', 'interview_coordinator'];
-  const TYPES = [3, 20, 14]; // a regular domain, an ICT one, an infosec one
+  const TYPES = [3, 20, 14];
   const CAPS = ['dashboard.view', 'reports.view', 'users.manage', 'config.global', 'audit.view', 'sync.view', 'sync.operate', 'targets.manage'];
   const people = [];
   const base = { user: { uuid: 'u1', unit_id: 4 }, permissions: [], capabilities: {}, is_super_admin: false, is_admin: false, is_ict_admin: false, is_infosec_admin: false, is_handler_only: false, managed_booking_types: [3], route_owner_booking_types: [] };
@@ -306,7 +303,6 @@ describe('permission matrix: nobody gets a tutorial, a screen or an action the r
         const role = handlingRole(me);
         const offered = [...ids(HANDLING[role].actions), ...Object.values(NEXT).flat().map((action) => action.status_id)];
         for (const status of acts(steps)) expect(offered, `${tutorial.id}: ${status} for ${role}`).toContain(status);
-        // only real approvers see approve / reject
         if (acts(steps).includes(17)) expect(role).toBe('approver');
         for (const permission of me.permissions) if (/^(ict_handler|interview_coordinator|infosec_officer)_/.test(permission) && me.permissions.length === 1) expect(acts(steps)).not.toContain(17);
       }

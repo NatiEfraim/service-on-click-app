@@ -6,10 +6,6 @@ import { keys } from '@/lib/api/keys';
 import { useToast } from '@/providers/UiProvider';
 import { clearDraft, readDraft, saveDraft } from './requestDraft';
 
-/**
- * The open request form's draft: what was filled in before a refresh or leaving (`draft`, read once), `save` to keep it
- * current and `discard` once it was sent or cancelled. With `skip` ("order again") nothing is restored.
- */
 export function useRequestDraft(typeId, skip) {
   const client = useQueryClient();
   const [owner] = useState(() => {
@@ -19,7 +15,6 @@ export function useRequestDraft(typeId, skip) {
   const [draft] = useState(() => (skip ? null : readDraft(typeId, owner)));
   const discarded = useRef(false);
 
-  // a short toast, once, when the form opens with a restored draft
   const toast = useToast();
   const announced = useRef(false);
   useEffect(() => {

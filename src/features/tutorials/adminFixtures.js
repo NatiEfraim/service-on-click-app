@@ -1,20 +1,10 @@
 import { TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
 
-/*
- * The dummy world of the management tutorials (round 2): people and their roles, the requests report, the change
- * history, the app sync, the digital hatch and the Vatican pulls. Invented names, obviously fake personal numbers
- * (00000xx) and no phones. routeAdmin answers one request, or returns null when it is not one of these screens'.
- *
- * Read-only configuration the user already sees on these screens (service domain settings, units, departments, ranks)
- * is answered from the last real answer the user's own screens got (lib/tutorialMode.js CONFIG_GETS); nothing goes out.
- */
-
 const SUPER = '/bookings-super-admin-management';
 const ADMIN = '/bookings-admin-management';
 const HOUR = 36e5;
 const ago = (hours) => new Date(Date.now() - hours * HOUR).toISOString();
 const uuid = (n) => `${TUTORIAL_ID_MARK}${String(n).padStart(12, '0')}`;
-
 
 const NAMES = [
   ['יעל', 'דמו'],
@@ -23,10 +13,6 @@ const NAMES = [
   ['איתי', 'תרגול'],
 ];
 
-/**
- * typeId: a real type of the user (the roles are shown per type); unitId / unitName and departments ([{ id, name }] of
- * that unit, from the catalog): so the department pickers offer the real list.
- */
 export function createAdminWorld({ typeId = 1, unitId = null, unitName = '', departments = [], newUserDepartment = null, canOperateSync = false } = {}) {
   const department = (index) => (departments.length ? departments[index % departments.length] : null);
   const people = NAMES.map(([first, last], index) => ({
@@ -123,7 +109,6 @@ const parse = (data) => {
   }
 };
 
-/** One management-screen request against the dummy world, or null when it is not one of them. */
 export function routeAdmin(db, { verb, path, params = {}, data }) {
   const world = db.admin;
   let m;
@@ -162,7 +147,6 @@ export function routeAdmin(db, { verb, path, params = {}, data }) {
     return null;
   }
 
-  // writes: the dummy world only
   if (path === `${SUPER}/vatican/sync-users/preview`) return ok({ data: PREVIEW_COUNTS });
   if ((m = new RegExp(`^${SUPER}/vatican/sync-(units|ranks|users)$`).exec(path))) {
     const run = { id: `tutorial-${m[1]}-${Object.keys(world.runs).length + 1}`, kind: m[1], status: 'completed', progress: 100, counts: RUN_COUNTS[m[1]] };
