@@ -1,4 +1,5 @@
 // Pure helpers for small per-user lists kept in localStorage (recently viewed requests, saved views).
+import { ownerLabel } from './booking-owner';
 
 const RECENT_MAX = 5;
 export const VIEW_NAME_MAX = 40;
@@ -36,7 +37,7 @@ export function recentFromBooking(booking, now = Date.now()) {
   return {
     key: String(booking.uuid ?? booking.serial_number),
     serial: String(booking.serial_number),
-    title: booking.owner_name || booking.owner_personal_id || '',
+    title: ownerLabel(booking),
     type: booking.booking_type_label ?? '',
     typeId: booking.booking_type_id ?? null,
     at: now,

@@ -111,6 +111,7 @@
 .bulk-bar-row.active { background: var(--accent-wash); }
 .bulk-bar-row .bulk-all { font-weight: 600; font-size: 14px; }
 .ticket .t1 { font-weight: 700; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ticket .t1 .owner-pn { font-weight: 400; font-size: 13px; color: var(--mute); }
 .ticket .t2 { font-size: 13px; color: var(--mute); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
 .ticket .ticket-open { all: unset; cursor: pointer; display: inline-flex; gap: 8px; align-items: baseline; }
 .ticket .ticket-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }

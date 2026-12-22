@@ -20,15 +20,17 @@ export class DetailsSaveFailure extends Error {
 }
 
 /**
- * Saves the details dialog one step after the other: the phone / rank (body, or null to skip), then the department
- * (departmentId, or undefined to skip). Returns the server messages of the steps that ran.
+ * Saves the details dialog one step after the other: the phone / rank (body, or null to skip), then either the unit
+ * together with its department (unitId, or undefined to skip) or the department alone (departmentId, or undefined to
+ * skip). Returns the server messages of the steps that ran.
  */
-export async function saveUserDetails(api, uuid, { body, departmentId }) {
+export async function saveUserDetails(api, uuid, { body, unitId, departmentId }) {
   const saved = [];
   const messages = [];
   const steps = [];
   if (body) steps.push(['details', () => api.setDetails(uuid, body)]);
-  if (departmentId !== undefined) steps.push(['department', () => api.setDepartment(uuid, departmentId)]);
+  if (unitId !== undefined) steps.push(['unit', () => api.setUnit(uuid, unitId, departmentId ?? null)]);
+  else if (departmentId !== undefined) steps.push(['department', () => api.setDepartment(uuid, departmentId)]);
   for (const [name, run] of steps) {
     try {
       const result = await run();

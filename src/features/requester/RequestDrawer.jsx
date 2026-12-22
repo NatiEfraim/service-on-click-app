@@ -170,7 +170,7 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
               <header><h2>פרטי הקריאה</h2></header>
               <div className="body">
                 <dl className="kv">
-                  {details.requester ? <RequesterRows name={details.requester.name} personalId={details.requester.personalId} phone={details.requester.phone} /> : null}
+                  {details.requester ? <RequesterRows name={details.requester.name} personalNumber={details.requester.personalNumber} personalId={details.requester.personalId} phone={details.requester.phone} /> : null}
                   <dt>נפתחה בתאריך</dt>
                   <dd>{when(details.createdAt)}</dd>
                   {details.updatedAt && when(details.updatedAt) !== when(details.createdAt) ? (
