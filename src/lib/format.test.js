@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dmyToIso, fmtAgo, fmtDate, fmtHours, fmtLongHours, hoursText, initials, minutesText, parseServerDate, toDayString } from './format';
+import { dmyToIso, fmtAgo, fmtDate, fmtDateTime, fmtHours, fmtLongHours, hoursText, initials, minutesText, parseServerDate, toDayString } from './format';
 
 describe('parseServerDate', () => {
   it('reads the audit log timestamp (no zone) as UTC, not local time', () => {
@@ -24,12 +24,21 @@ describe('parseServerDate', () => {
 });
 
 describe('fmtDate', () => {
-  it('writes DD/MM/YY whatever shape the server sent', () => {
-    expect(fmtDate('2026-12-13T07:19:00.000000Z')).toBe('13/12/26');
-    expect(fmtDate('13/12/2026')).toBe('13/12/26');
-    expect(fmtDate('05/12/2026')).toBe('05/12/26');
-    expect(fmtDate('2026-12-05')).toBe('05/12/26');
+  it('writes DD/MM/YYYY whatever shape the server sent', () => {
+    expect(fmtDate('2026-12-13T07:19:00.000000Z')).toBe('13/12/2026');
+    expect(fmtDate('13/12/2026')).toBe('13/12/2026');
+    expect(fmtDate('05/12/2026')).toBe('05/12/2026');
+    expect(fmtDate('2026-12-05')).toBe('05/12/2026');
     expect(fmtDate(null)).toBe('—');
+  });
+});
+
+describe('fmtDateTime', () => {
+  it('writes DD/MM/YYYY and the time on a 24 hour clock', () => {
+    expect(fmtDateTime(new Date(2026, 11, 17, 8, 23))).toBe('17/12/2026, 08:23');
+    expect(fmtDateTime(new Date(2026, 0, 5, 0, 5))).toBe('05/01/2026, 00:05');
+    expect(fmtDateTime(new Date(2026, 0, 5, 18, 40))).toBe('05/01/2026, 18:40');
+    expect(fmtDateTime(null)).toBe('—');
   });
 });
 

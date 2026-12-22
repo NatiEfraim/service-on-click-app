@@ -16,7 +16,7 @@ describe('displayValue', () => {
     expect(displayValue(field, [])).toBe('');
   });
   it('formats dates, keeps times and text, marks declarations', () => {
-    expect(displayValue({ ...base, inputType: 'date' }, '2026-12-15')).toBe('15/12/26');
+    expect(displayValue({ ...base, inputType: 'date' }, '2026-12-15')).toBe('15/12/2026');
     expect(displayValue({ ...base, inputType: 'time' }, '08:30')).toBe('08:30');
     expect(displayValue(base, '  שלום ')).toBe('שלום');
     expect(displayValue({ ...base, kind: 'declaration' }, '1')).toBe('אושר');

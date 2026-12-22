@@ -13,13 +13,17 @@ import {
   APPLICATION_SYNC_HINT,
   cleanApplicationName,
   cleanNameEn,
-  DEPARTMENT_NAME_STAYS_HINT,
+  DEPARTMENT_APPLICATION_NAME_HINT,
+  INTERNAL_NAME_HINT,
   NAME_EN_MAX,
   NAME_MAX,
+  NEW_DEPARTMENT_APPLICATION_NAME_HINT,
+  suggestedApplicationName,
   validateApplicationFields,
   validateDepartment,
 } from './rules';
 import { ApplicationIdField } from './ApplicationIdField';
+import { ApplicationNameField } from './ApplicationNameField';
 import { useAfterOrgChange } from './useAfterOrgChange';
 
 export function DepartmentDialog({ unit, department, onClose }) {
@@ -27,12 +31,14 @@ export function DepartmentDialog({ unit, department, onClose }) {
   const formId = useId();
   const confirm = useConfirm();
   const submitting = useRef(false);
-  const shared = department?.is_shared ?? false;
 
   const [name, setName] = useState(department?.name ?? '');
   const [nameEn, setNameEn] = useState(department?.name_en ?? '');
   const [applicationId, setApplicationId] = useState(department && department.application_id !== department.id ? String(department.application_id) : '');
-  const [start] = useState({ name, nameEn, applicationId });
+  // null until typed by hand: until then the application name goes along with the internal one
+  const [typedApplicationName, setTypedApplicationName] = useState(null);
+  const [start] = useState({ name, nameEn, applicationId, applicationName: department?.application_name ?? '' });
+  const applicationName = typedApplicationName ?? suggestedApplicationName({ name, startName: start.name, saved: start.applicationName });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
@@ -62,40 +68,50 @@ export function DepartmentDialog({ unit, department, onClose }) {
     event.preventDefault();
     if (mutation.isPending) return;
     setFormError('');
-    const found = { ...validateApplicationFields({ nameEn, applicationId, rowId: department?.id }) };
-    if (!shared) {
-      const siblings = unit.departments.filter((other) => other.id !== department?.id).map((other) => other.name);
-      const problem = validateDepartment(name, siblings);
-      if (problem) found.name = problem;
-    }
+    const siblings = unit.departments.filter((other) => other.id !== department?.id);
+    const takenNames = siblings.map((other) => other.application_name).filter(Boolean);
+    const found = validateApplicationFields({ nameEn, applicationName, applicationId, rowId: department?.id, takenNames });
+    const problem = validateDepartment(name, siblings.map((other) => other.name));
+    if (problem) found.name = problem;
     setErrors(found);
     if (Object.keys(found).length) return;
     if (department && applicationIdChanged(applicationId, start.applicationId, department.id) && !(await confirm(APPLICATION_ID_CONFIRM))) return;
-    const body = { name_en: nameEn.trim(), application_id: applicationId.trim() };
-    mutation.mutate(shared ? body : { ...body, name: name.trim(), application_name: cleanApplicationName(name).trim() });
+    mutation.mutate({
+      name: cleanApplicationName(name).trim(),
+      application_name: applicationName.trim(),
+      name_en: nameEn.trim(),
+      application_id: applicationId.trim(),
+    });
   }
 
   return (
     <FormDialog
-      dirty={name !== start.name || nameEn !== start.nameEn || applicationId !== start.applicationId}
+      dirty={name !== start.name || applicationName !== start.applicationName || nameEn !== start.nameEn || applicationId !== start.applicationId}
       title={department ? 'עריכת מחלקה' : 'מחלקה חדשה'}
       onClose={onClose}
       busy={mutation.isPending}
       formId={formId}
     >
       <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 16 }}>
-        <Field label="שם המחלקה" error={error('name')}>
+        <Field label="שם המחלקה (פנימי)" error={error('name')}>
           <input
             className="input"
             value={name}
             maxLength={NAME_MAX}
             placeholder="למשל: לוגיסטיקה"
-            disabled={shared}
             autoComplete="off"
             {...a11y('name')}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => setName(cleanApplicationName(event.target.value))}
           />
         </Field>
+        <ApplicationNameField
+          value={applicationName}
+          onChange={setTypedApplicationName}
+          placeholder="השם שיוצג באפליקציה"
+          emptyHint={department ? DEPARTMENT_APPLICATION_NAME_HINT : NEW_DEPARTMENT_APPLICATION_NAME_HINT}
+          error={error('application_name')}
+          inputProps={a11y('application_name')}
+        />
         <div className="cols2">
           <Field label="שם באנגלית (לא חובה)" error={error('name_en')}>
             <input
@@ -119,11 +135,8 @@ export function DepartmentDialog({ unit, department, onClose }) {
             inputProps={a11y('application_id')}
           />
         </div>
-        {shared ? (
-          <p className="small muted" style={{ margin: 0 }}>מחלקה משותפת עם האפליקציה: שם המחלקה קבוע; המזהה באפליקציה ניתן לעריכה.</p>
-        ) : null}
         <p className="small muted" style={{ margin: 0, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-          {DEPARTMENT_NAME_STAYS_HINT} {APPLICATION_SYNC_HINT}
+          {INTERNAL_NAME_HINT} {APPLICATION_SYNC_HINT}
         </p>
         <FormError>{formError}</FormError>
       </form>

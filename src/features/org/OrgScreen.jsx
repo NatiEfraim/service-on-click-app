@@ -90,9 +90,9 @@ export function OrgScreen() {
       ),
     },
     ...(SHOW_DEPARTMENTS
-      ? [{ id: 'departments', header: 'מחלקות', className: 'num', sortValue: (unit) => unit.departments.filter((department) => department.is_active).length, cell: (unit) => unit.departments.filter((department) => department.is_active).length }]
+      ? [{ id: 'departments', header: 'מחלקות', className: 'mid', sortValue: (unit) => unit.departments.filter((department) => department.is_active).length, cell: (unit) => unit.departments.filter((department) => department.is_active).length }]
       : []),
-    { id: 'users', header: 'משתמשים', className: 'num', sortValue: (unit) => unit.users, cell: (unit) => unit.users },
+    { id: 'users', header: 'משתמשים', className: 'mid', sortValue: (unit) => unit.users, cell: (unit) => unit.users },
     {
       id: 'actions',
       header: 'פעולות',
