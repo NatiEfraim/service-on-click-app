@@ -35,8 +35,14 @@ export function commandedTypeIds(me) {
   return [...new Set([...(me.commanded_booking_types ?? []).map(Number), ...ids.filter((id) => !isTopicType(id)), ...officer])];
 }
 
+/** The camp types a person is vice approver of: they open those types' settings too (2026-12-22). */
+export function viceApprovedCampTypeIds(me) {
+  const ids = (me.permissions ?? []).map((permission) => /^vice_approver_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
+  return [...new Set(ids.filter((id) => !isTopicType(id)))];
+}
+
 export function canOpenDomains(me) {
-  return Boolean(me.is_super_admin) || ownsRoutes(me) || commandedTypeIds(me).length > 0;
+  return Boolean(me.is_super_admin) || ownsRoutes(me) || commandedTypeIds(me).length > 0 || viceApprovedCampTypeIds(me).length > 0;
 }
 
 export function buildNav(me) {
@@ -53,19 +59,20 @@ export function buildNav(me) {
     entries.push({ kind: 'link', id: 'reports', href: '/reports', label: 'דו"חות' });
   }
 
+  // a vice approver counts as a handler, yet opens the settings of their camp types: the domains link alone, then
+  const items = [];
+  if (canOpenDomains(me)) items.push({ id: 'domains', href: '/manage/domains', label: 'תחומי שירות', description: me.is_super_admin ? 'מסלולי אישור, הגדרות, טופס ויעד טיפול' : 'ההגדרות והטופס של התחומים שבאחריותך', also: ['/manage/settings'] });
   if (!handlerOnly) {
-    const items = [];
-    if (canOpenDomains(me)) items.push({ id: 'domains', href: '/manage/domains', label: 'תחומי שירות', description: me.is_super_admin ? 'מסלולי אישור, הגדרות, טופס ויעד טיפול' : 'ההגדרות והטופס של התחומים שבאחריותך', also: ['/manage/settings'] });
     if (can(me, 'users.manage')) items.push({ id: 'users', href: '/manage/users', label: 'משתמשים והרשאות', description: 'שיבוץ תפקידים ומחלקות' });
     if (can(me, 'config.global')) items.push({ id: 'org', href: '/manage/org', label: ORG_LABEL, description: 'שמות פנימיים ומיפוי לאותיות' });
     if (can(me, 'config.global')) items.push({ id: 'ranks', href: '/manage/ranks', label: 'דרגות', description: 'הדרגות מ-Vatican והמזהה שלהן באפליקציה' });
     if (me.is_super_admin) items.push({ id: 'hatch', href: '/manage/hatch', label: 'צוהר דיגיטלי', description: 'ייצוא וייבוא ידני מול האפליקציה' });
     if (me.is_super_admin) items.push({ id: 'vatican-sync', href: '/manage/vatican-sync', label: 'משיכה מ-Vatican', description: 'הרצה ידנית של משיכת היחידות, הדרגות והמשתמשים' });
-    if (items.length === 1) {
-      const [only] = items;
-      entries.push({ kind: 'link', id: only.id, href: only.href, label: only.label, also: only.also });
-    } else if (items.length > 1) entries.push({ kind: 'group', id: 'manage', label: 'ניהול', items });
   }
+  if (items.length === 1) {
+    const [only] = items;
+    entries.push({ kind: 'link', id: only.id, href: only.href, label: only.label, also: only.also });
+  } else if (items.length > 1) entries.push({ kind: 'group', id: 'manage', label: 'ניהול', items });
 
   if (can(me, 'audit.view')) {
     entries.push({ kind: 'link', id: 'audit', href: '/audit', label: 'היסטוריית שינויים' });
