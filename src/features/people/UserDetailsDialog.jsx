@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { useId, useState } from 'react';
 import { ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
@@ -92,6 +93,7 @@ export function UserDetailsDialog({ target, onClose }) {
         <Notice tone="warn">המשתמש לא נמצא.</Notice>
       ) : (
         <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
+          {awaitsExport(user.is_exported_role) ? <div><PendingExportTag /></div> : null}
           {seenOnly ? <Notice tone="info">מנהל מערכת מוצג לצפייה בלבד: לא ניתן לעדכן את הפרטים, התפקידים וההרשאות שלו.</Notice> : null}
           <div className="cols2">
             <Field label="מספר אישי">

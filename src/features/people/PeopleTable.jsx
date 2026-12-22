@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chips';
+import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { DataTable } from '@/components/ui/DataTable';
 import { initials } from '@/lib/format';
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
@@ -49,6 +50,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
           </span>
           <div>
             <b className={row.name ? undefined : 'nameless'}>{row.name ?? 'ללא שם'}</b>
+            {awaitsExport(row.exportedRole) ? <PendingExportTag /> : null}
             <div className="ppl-ids">
               {row.personalNumber ? (
                 <span>
