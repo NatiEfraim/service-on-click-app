@@ -40,6 +40,7 @@ export function FormDialog({
   formId,
   wide,
   initialFocus,
+  readOnly = false,
   children,
 }) {
   const guard = useDiscardGuard({ dirty, busy });
@@ -53,20 +54,26 @@ export function FormDialog({
       wide={wide}
       initialFocus={initialFocus}
       footer={
-        <>
-          <Button
-            data-tour="dialog-submit"
-            variant={submitVariant}
-            loading={busy}
-            disabled={submitDisabled}
-            {...(formId ? { type: 'submit', form: formId } : { onClick: onSubmit })}
-          >
-            {submitLabel}
+        readOnly ? (
+          <Button data-tour="dialog-cancel" onClick={requestClose}>
+            סגירה
           </Button>
-          <Button data-tour="dialog-cancel" onClick={requestClose} disabled={busy}>
-            ביטול
-          </Button>
-        </>
+        ) : (
+          <>
+            <Button
+              data-tour="dialog-submit"
+              variant={submitVariant}
+              loading={busy}
+              disabled={submitDisabled}
+              {...(formId ? { type: 'submit', form: formId } : { onClick: onSubmit })}
+            >
+              {submitLabel}
+            </Button>
+            <Button data-tour="dialog-cancel" onClick={requestClose} disabled={busy}>
+              ביטול
+            </Button>
+          </>
+        )
       }
     >
       {children}
