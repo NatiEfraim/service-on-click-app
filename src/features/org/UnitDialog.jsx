@@ -10,19 +10,21 @@ import { useConfirm } from '@/providers/UiProvider';
 import {
   APPLICATION_ID_CONFIRM,
   applicationIdChanged,
-  APPLICATION_SYNC_HINT,
-  cleanApplicationName,
   cleanCode,
+  CODE_HINT,
   cleanNameEn,
   CODE_MAX,
+  INTERNAL_NAME_HINT,
   isUnnamed,
   NAME_EN_MAX,
   NAME_MAX,
   NO_VATICAN_LINK,
+  UNIT_SYNC_HINT,
   validateApplicationFields,
   validateUnit,
   VATICAN_LINK_HINT,
   VATICAN_LINKED_HINT,
+  VATICAN_NAME_MAX,
   vaticanLinkConfirm,
 } from './rules';
 import { ApplicationIdField } from './ApplicationIdField';
@@ -47,6 +49,7 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
   const [nameEn, setNameEn] = useState(unit?.name_en ?? '');
   const [applicationId, setApplicationId] = useState(unit && unit.application_id !== unit.id ? String(unit.application_id) : '');
   const [start] = useState({ code, name, nameEn, applicationId });
+
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
@@ -80,19 +83,19 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
     if (mutation.isPending) return;
     setFormError('');
     const others = units.filter((other) => other.id !== unit?.id);
-    const unitErrors = validateUnit({ code, name: unit ? name : chosen?.name ?? '' }, others);
+    const unitErrors = validateUnit({ code, name: unit ? name : chosen?.name ?? '' }, others, linked);
     if (!unit) {
       delete unitErrors.name;
       if (!chosen) unitErrors.vatican_id = 'יש לבחור יחידה מתוך רשימת Vatican';
     }
-    const found = { ...unitErrors, ...validateApplicationFields({ nameEn, applicationName: '', applicationId, rowId: unit?.id }) };
+    const found = { ...unitErrors, ...validateApplicationFields({ nameEn, applicationId, rowId: unit?.id }) };
     setErrors(found);
     if (Object.keys(found).length) return;
     if (unit && applicationIdChanged(applicationId, start.applicationId, unit.id) && !(await confirm(APPLICATION_ID_CONFIRM))) return;
     if (unit && chosen && !(await confirm(vaticanLinkConfirm(code.trim().toUpperCase(), chosen.name)))) return;
     mutation.mutate({
       code: code.trim().toUpperCase(),
-      ...(unit ? { name: name.trim() } : { application_name: cleanApplicationName(chosen.name).trim() }),
+      ...(unit ? { name: name.trim() } : {}),
       ...(chosen ? { vatican_id: chosen.vatican_id } : {}),
       name_en: nameEn.trim(),
       application_id: applicationId.trim(),
@@ -133,7 +136,7 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
           </p>
         ) : null}
         <div className="cols2">
-          <Field label="אות היחידה" error={error('code')} hint="עד 3 אותיות באנגלית">
+          <Field label="אות היחידה (השם באפליקציה)" error={error('code')} hint={CODE_HINT}>
             <input
               className="input org-code"
               dir="ltr"
@@ -151,7 +154,7 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
               <input
                 className="input"
                 value={name}
-                maxLength={NAME_MAX}
+                maxLength={linked ? VATICAN_NAME_MAX : NAME_MAX}
                 autoComplete="off"
                 placeholder="למשל: כנף צפון"
                 {...a11y('name')}
@@ -195,7 +198,7 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
           ) : null}
         </div>
         <p className="small muted" style={{ margin: 0, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-          {unit ? 'האות ושם היחידה ניתנים לשינוי. ' : ''}לאפליקציה נשלחים שם היחידה והמזהה באפליקציה. {APPLICATION_SYNC_HINT}
+          {INTERNAL_NAME_HINT} {UNIT_SYNC_HINT}
         </p>
         <FormError>{formError}</FormError>
       </form>
