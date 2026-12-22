@@ -105,10 +105,8 @@ export function NewUserDialog({ onClose, onCreated }) {
   function submit(event) {
     event.preventDefault();
     if (!ready || lookup.isFetching || mutation.isPending) return;
-    if (vaticanUnit.problem) {
-      setFormError(vaticanUnit.problem);
-      return;
-    }
+    // Vatican's unit is not in the system yet: the unit field already says so; nothing is created.
+    if (vaticanUnit.problem) return;
     const input = { fullName: details.fullName, personalNumber: person?.personal_number ?? personalNumber, phone: details.phone };
     const found = validateNewUser(input);
     if (!details.firstName.trim()) found.firstName = 'יש להזין שם פרטי';
