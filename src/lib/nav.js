@@ -60,6 +60,7 @@ export function buildNav(me) {
     if (can(me, 'config.global')) items.push({ id: 'org', href: '/manage/org', label: ORG_LABEL, description: 'שמות פנימיים ומיפוי לאותיות' });
     if (can(me, 'config.global')) items.push({ id: 'ranks', href: '/manage/ranks', label: 'דרגות', description: 'הדרגות מ-Vatican והמזהה שלהן באפליקציה' });
     if (me.is_super_admin) items.push({ id: 'hatch', href: '/manage/hatch', label: 'צוהר דיגיטלי', description: 'ייצוא וייבוא ידני מול האפליקציה' });
+    if (me.is_super_admin) items.push({ id: 'vatican-sync', href: '/manage/vatican-sync', label: 'משיכה מ-Vatican', description: 'הרצה ידנית של משיכת היחידות, הדרגות והמשתמשים' });
     if (items.length === 1) {
       const [only] = items;
       entries.push({ kind: 'link', id: only.id, href: only.href, label: only.label, also: only.also });

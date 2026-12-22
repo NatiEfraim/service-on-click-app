@@ -1,11 +1,9 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
-import { SearchSelect } from '@/components/ui/SearchSelect';
 import { orgApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
@@ -31,9 +29,11 @@ import {
 } from './rules';
 import { ApplicationIdField } from './ApplicationIdField';
 import { useAfterOrgChange } from './useAfterOrgChange';
+import { useVaticanUnits, VaticanUnitSelect } from './VaticanUnitSelect';
 import './org.css';
 
-export function UnitDialog({ unit, units, onClose, onSaved }) {
+/** `vaticanId`: for a new unit, the Vatican unit the window opens on. onSaved(id, the saved unit). */
+export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClose, onSaved }) {
   const afterChange = useAfterOrgChange();
   const formId = useId();
   const confirm = useConfirm();
@@ -42,8 +42,8 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
   const [code, setCode] = useState(unit?.code ?? '');
   const [name, setName] = useState(unit && !isUnnamed(unit) ? unit.name : '');
   const linked = Boolean(unit?.vatican_id);
-  const [vaticanId, setVaticanId] = useState('');
-  const vatican = useQuery({ queryKey: ['org', 'vatican-units'], queryFn: ({ signal }) => orgApi.vaticanUnits(signal), enabled: !linked });
+  const [vaticanId, setVaticanId] = useState(startVaticanId);
+  const vatican = useVaticanUnits(!linked);
   const vaticanChoices = (vatican.data ?? []).filter((choice) => !choice.used);
   const chosen = vaticanChoices.find((choice) => choice.vatican_id === vaticanId) ?? null;
   const [nameEn, setNameEn] = useState(unit?.name_en ?? '');
@@ -58,7 +58,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
     success: (result) => result.message || 'היחידה נשמרה.',
     reload: afterChange,
     onSaved: (result) => {
-      onSaved(result.data.id);
+      onSaved(result.data.id, result.data);
       onClose();
     },
     onFailed: (error) => setFormError(error.message || 'השמירה נכשלה.'),
@@ -104,7 +104,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
 
   return (
     <FormDialog
-      dirty={code !== start.code || name !== start.name || vaticanId !== '' || nameEn !== start.nameEn || applicationId !== start.applicationId}
+      dirty={code !== start.code || name !== start.name || vaticanId !== startVaticanId || nameEn !== start.nameEn || applicationId !== start.applicationId}
       title={unit ? `עריכת היחידה ${unit.code}` : 'יחידה חדשה'}
       onClose={onClose}
       busy={mutation.isPending}
@@ -117,15 +117,11 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
           </Field>
         ) : (
           <Field as="div" label={unit ? 'יחידה ב-Vatican (לא חובה)' : 'יחידה ב-Vatican'} error={error('vatican_id')} hint={unit ? VATICAN_LINK_HINT : undefined}>
-            <SearchSelect
+            <VaticanUnitSelect
               value={vaticanId}
-              disabled={vatican.isPending || vatican.isError || vaticanChoices.length === 0}
-              placeholder={vatican.isPending ? 'טוען את רשימת היחידות…' : 'בחרו יחידה'}
-              searchPlaceholder="חיפוש לפי שם יחידה"
-              emptyText="לא נמצאו יחידות"
+              loading={vatican.isPending}
+              disabled={vatican.isError || vaticanChoices.length === 0}
               options={unit && vatican.isSuccess ? [NO_VATICAN_LINK, ...vaticanChoices] : vaticanChoices}
-              optionValue={(choice) => choice.vatican_id}
-              optionLabel={(choice) => choice.name}
               {...a11y('vatican_id')}
               onChange={setVaticanId}
             />
