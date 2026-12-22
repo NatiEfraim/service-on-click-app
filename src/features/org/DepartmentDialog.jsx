@@ -35,7 +35,6 @@ export function DepartmentDialog({ unit, department, onClose }) {
   const [name, setName] = useState(department?.name ?? '');
   const [nameEn, setNameEn] = useState(department?.name_en ?? '');
   const [applicationId, setApplicationId] = useState(department && department.application_id !== department.id ? String(department.application_id) : '');
-  // null until typed by hand: until then the application name goes along with the internal one
   const [typedApplicationName, setTypedApplicationName] = useState(null);
   const [start] = useState({ name, nameEn, applicationId, applicationName: department?.application_name ?? '' });
   const applicationName = typedApplicationName ?? suggestedApplicationName({ name, startName: start.name, saved: start.applicationName });

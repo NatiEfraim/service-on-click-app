@@ -20,7 +20,7 @@ function read() {
 }
 
 function write(next) {
-  if (isTutorialMode()) return; // dummy requests are never remembered
+  if (isTutorialMode()) return;
   cache = next;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(next));

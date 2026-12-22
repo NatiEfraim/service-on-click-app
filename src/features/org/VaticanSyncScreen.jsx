@@ -29,7 +29,6 @@ const SYNCS = [
   { kind: 'users', icon: 'users', title: 'משיכת משתמשים', hint: 'אנשי היחידה שנבחרה: עדכון, יצירה ומחיקה של מי שעזב (כל לילה ב-00:15 לחט"ל).', label: 'משיכת משתמשים' },
 ];
 
-/** What the people row offers in place of its sync while the chosen unit is not ready for one (missingStep()). */
 const STEPS = {
   add: { icon: 'plus', label: 'הוספה למערכת', hint: 'היחידה עוד לא במערכת. מוסיפים אותה, בוחרים לה סוגי קריאות, ואז מושכים את האנשים שלה.' },
   types: { icon: 'list', label: 'סוגי קריאות', hint: 'ליחידה אין עדיין סוגי קריאות. בוחרים אותם לפני המשיכה, כי לפיהם האנשים מקבלים הרשאות.' },
@@ -37,14 +36,12 @@ const STEPS = {
 const NO_UNITS_HINT = 'רשימת היחידות מ-Vatican עדיין ריקה. קודם מושכים יחידות.';
 const choiceLabel = (choice) => (choice.unit ? `${choice.name} · במערכת` : choice.name);
 
-/** Super admin: run the nightly Vatican syncs now, one at a time. */
 export function VaticanSyncScreen() {
   const toast = useToast();
   const confirm = useConfirm();
   const afterOrgChange = useAfterOrgChange();
   const org = useQuery({ queryKey: keys.org, queryFn: ({ signal }) => orgApi.list(signal) });
   const vatican = useVaticanUnits();
-  // Every unit of Vatican's list, chosen by its vatican_id. Both lists first: without ours, each would seem to be missing here.
   const choices = useMemo(() => (org.data && vatican.data ? syncUnitChoices(vatican.data, org.data) : []), [org.data, vatican.data]);
   const [picked, setPicked] = useState(null);
   const chosen = choices.find((choice) => choice.vatican_id === picked) ?? defaultSyncChoice(choices);
@@ -110,7 +107,6 @@ export function VaticanSyncScreen() {
     },
   });
   const running = sync.isPending ? sync.variables.kind : Object.keys(busyKinds).find((kind) => busyKinds[kind]) || (runs.isPending || runs.isError ? 'reconnecting' : null);
-  // a people sync deletes for good whoever Vatican no longer lists, so what it would do is shown and asked about first
   const [checking, setChecking] = useState(false);
   const pullPeople = async () => {
     const unit = chosen.unit;
@@ -134,13 +130,10 @@ export function VaticanSyncScreen() {
     });
     if (ok) sync.mutate({ kind: 'users', unitId: unit.id });
   };
-  // the sync the top bar shows: the one going, else the one that just ended
   const shown = SYNCS.find(({ kind }) => kind === running)?.kind ?? SYNCS.find(({ kind }) => results[kind] || failures[kind])?.kind ?? null;
   const percent = shown ? Math.round(progress[shown] ?? 0) : 0;
-  // the history grows with its entries, down to the bottom of the window; only then does its list scroll
   const historyCard = useRef(null);
   useFitToWindow(historyCard);
-  // Another unit: what the row says about the last one (done, failed) goes.
   const pickUnit = (vaticanId) => {
     setPicked(vaticanId);
     setResults((current) => ({ ...current, users: null }));

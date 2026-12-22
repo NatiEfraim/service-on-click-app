@@ -5,9 +5,6 @@ import { prefersReducedMotion } from '@/lib/motion';
 
 export const SWAP_OUT_MS = 140;
 
-// Keyed content swap: when the value's key changes, keep showing the old value with `out` true for `ms`
-// (so it can fade out), then show the new one. Updates that keep the key pass straight through.
-// Rapid changes restart the wait, so only the last pick fades in.
 export function useSwapOut(value, keyOf, ms = SWAP_OUT_MS) {
   const key = keyOf(value);
   const [shownKey, setShownKey] = useState(key);

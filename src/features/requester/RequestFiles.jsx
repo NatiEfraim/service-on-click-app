@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { ATTACH_ACCEPT, MAX_FILES } from './requesterData';
 
-/** The attachments field of the request form. `attachments` is useRequestFiles()'s result; `onTemplate` opens the blank form. */
 export function RequestFiles({ attachments, required, note, templateUrl, onTemplate, invalid, error }) {
   const picker = useRef(null);
   const { files, add, remove } = attachments;

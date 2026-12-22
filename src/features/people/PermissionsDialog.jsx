@@ -94,13 +94,11 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
   const currentUnitId = personData?.unit_id ?? approverUser?.unit_id ?? adminUser?.unit_id ?? null;
   const currentDepartment = personData?.department_id ?? approverUser?.department_id ?? adminUser?.department_id ?? null;
 
-  // a new רמ"ד תו"ב grant needs a shared department, which the super admin sets in פרטי משתמש, never here
   const officerRoles = useMemo(() => departmentRequiredRoles(approver.data), [approver.data]);
   const officerBlock = officerDepartmentBlock({ departmentId: currentDepartment, departments: catalogDepartmentsOf(catalog, currentUnitId), superAdmin: me.is_super_admin });
   const heldBlocked = me.is_super_admin ? OFFICER_HELD_BLOCKED : OFFICER_HELD_BLOCKED_FOR_ADMIN;
   const blockedRoles = officerBlock ? officerRoles : NO_ROLES;
   const hasOfficerCell = Boolean(matrix?.rows.some((row) => [...officerRoles].some((role) => row.cells[role])));
-  // a held officer role without a valid department makes the backend refuse any save until it is revoked
   const holdsOfficer = Boolean(officerBlock && matrix && officerHeldAfterSave(matrix, {}, officerRoles));
   const officerStillOn = Boolean(officerBlock && matrix && officerHeldAfterSave(matrix, edits, officerRoles));
   const setRole = (row, role) => {
@@ -133,7 +131,6 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
       try {
         await Promise.all([invalidatePeople(client), own]);
       } finally {
-        // the refetch is over (new rows, no change, or an error): the row's spinner may go
         settlePending(target.uuid);
       }
     },

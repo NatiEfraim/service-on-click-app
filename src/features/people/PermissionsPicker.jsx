@@ -26,10 +26,8 @@ const REQUESTER_TIP = 'המשתמש יוכל לפתוח קריאות בתחום 
 
 function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, onSetRequester, typeName, blockedRoles, blockedReason }) {
   const lock = lockOf(row);
-  // a blocked role can still be revoked; it only cannot be newly granted
   const cellLock = (role) => row.cells[role].lock ?? (blockedRoles?.has(role) && !row.cells[role].value ? blockedReason : null);
   const now = currentRole(row, edits);
-  // ביטחון מידע and תקשוב are open to every user (the API grants it), so their switch is not offered
   const requester = isTopicType(row.bookingTypeId) ? null : row.cells[REQUESTER];
   return (
     <article
@@ -72,7 +70,6 @@ function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, on
   );
 }
 
-/** `blockedRoles` may not be newly granted here (`blockedReason` says why); cells already held stay revocable. */
 export function PermissionsCards({ matrix, edits, busy, changed, onSetRole, onSetRequester, typeName, blockedRoles, blockedReason }) {
   const sections = groupBySection(matrix.rows, (row) => row.bookingTypeId).map((section) => ({ ...section, rows: section.items }));
   const [open, toggle] = useToggleSet(() => (sections.length === 1 ? [sections[0].id] : []));

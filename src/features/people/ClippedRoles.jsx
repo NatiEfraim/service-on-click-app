@@ -9,12 +9,6 @@ const OPEN_DELAY_MS = 150;
 const CLOSE_DELAY_MS = 160;
 const EXIT_MS = 140;
 
-/**
- * Keeps every row the same height: the role chips show on one line, and when more do not fit a quiet "+N נוספים"
- * under them says so. Hovering or focusing the cell opens a panel under it (above, near the window's bottom) listing
- * every role with all its domains. The panel is a fixed layer on the page (a portal): it changes nothing in the table,
- * so nothing moves. `chips` are the row's chips; the children (RoleChips, with its save motion) stay as they are.
- */
 export function ClippedRoles({ chips, children }) {
   const panelId = useId();
   const box = useRef(null);
@@ -42,8 +36,6 @@ export function ClippedRoles({ chips, children }) {
   }, []);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  // the panel is fixed: scrolling the page or resizing moves the cell away from it, so it closes - but scrolling the
-  // panel's own list keeps it open
   useEffect(() => {
     if (!open) return undefined;
     const close = (event) => {

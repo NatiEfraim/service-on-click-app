@@ -5,7 +5,6 @@ import { useConfirm } from '@/providers/UiProvider';
 import { Button } from './Button';
 import { Modal } from './Modal';
 
-/** Runs `then` right away, or after the user agrees to drop unsaved changes when `dirty`. Ignored while busy. */
 export function useDiscardGuard({ dirty, busy = false }) {
   const confirm = useConfirm();
   const asking = useRef(false);

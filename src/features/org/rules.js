@@ -38,12 +38,10 @@ export const APPLICATION_ID_ERROR = `המזהה באפליקציה חייב לה
 export const APPLICATION_ID_NO_DEFAULT_HINT = `המזהה של היחידה גבוה מ-${APPLICATION_ID_MAX}, לכן יש להזין מזהה באפליקציה בין 1 ל-${APPLICATION_ID_MAX}`;
 
 const NAME_EN = /^[A-Za-z0-9 _.\-]+$/;
-// The characters of the org file's schema, one for one as in OrgRules on the server: any other has the whole file refused.
 const APPLICATION_NAME = /^[א-תA-Za-z0-9 _.'"/():!@#$%-]+$/;
 const APPLICATION_ID = /^[1-9][0-9]*$/;
 
 export const cleanNameEn = (value) => value.replace(/[^A-Za-z0-9 _.\-]/g, '').slice(0, NAME_EN_MAX);
-// ׳ and ״ are outside that list, so they become ' and ".
 const plainQuotes = (value) => value.replaceAll('׳', "'").replaceAll('״', '"');
 export const cleanApplicationName = (value) => plainQuotes(value).replace(/[^א-תA-Za-z0-9 _.'"/():!@#$%-]/g, '').slice(0, APPLICATION_NAME_MAX);
 export const cleanApplicationId = (value) => value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, APPLICATION_ID_MAX_DIGITS);
@@ -52,14 +50,11 @@ const isApplicationId = (value) => APPLICATION_ID.test(String(value)) && Number(
 
 export const rowIdIsDefault = (rowId) => rowId == null || isApplicationId(rowId);
 
-// The application name a dialog offers while nobody typed one: it goes along with the internal name as long as the two were
-// the same or it was empty; a name of its own stays.
 export function suggestedApplicationName({ name, startName = '', saved = '' }) {
   const follows = saved === '' || saved === cleanApplicationName(startName).trim();
   return follows && name !== startName ? cleanApplicationName(name) : saved;
 }
 
-// takenNames: the application names of the other units, or of the other departments of the unit.
 export function validateApplicationFields({ nameEn = '', applicationName = '', applicationId = '', rowId = null, takenNames = [] }) {
   const errors = {};
   const en = nameEn.trim();
@@ -72,7 +67,6 @@ export function validateApplicationFields({ nameEn = '', applicationName = '', a
   return errors;
 }
 
-// linked: the name is Vatican's own, which the server checks for its length alone.
 export function validateUnit(input, others, linked = false) {
   const code = input.code.trim().toUpperCase();
   const errors = {};
@@ -125,7 +119,6 @@ export const APPLICATION_ID_CONFIRM = {
   tone: 'danger',
 };
 
-// The effective id changes only when it differs once an empty input falls back to the row's own id.
 export const applicationIdChanged = (input, start, rowId) =>
   (input.trim() || String(rowId)) !== (start.trim() || String(rowId));
 

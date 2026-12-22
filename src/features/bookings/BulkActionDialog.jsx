@@ -19,7 +19,6 @@ import { CommentField } from './CommentField';
 import { UNDO_MS } from '@/lib/undoable';
 import { ownerLabel } from '@/lib/booking-owner';
 
-// whole seconds, so the countdown reaches 0 whatever UNDO_MS is (2500 ms counts 3, 2, 1)
 const UNDO_S = Math.max(1, Math.ceil(UNDO_MS / 1000));
 
 const toneOf = (action) => {
@@ -44,14 +43,13 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
   const attempts = useRef(new Map());
   const movedTotal = useRef(0);
 
-  // A short countdown before the first send, with a way back: nothing is sent while it runs
   const [countdown, setCountdown] = useState(null);
   useEffect(() => {
     if (countdown === null) return undefined;
     if (countdown === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the countdown reaching zero starts the send
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCountdown(null);
-      // eslint-disable-next-line react-hooks/immutability -- run is a hoisted function declared below
+      // eslint-disable-next-line react-hooks/immutability
       void run(bookings);
       return undefined;
     }

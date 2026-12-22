@@ -18,7 +18,6 @@ export function personFromUser(user) {
     department: departmentOf(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
     grants: grantsFromPermissionNames(user.permissions.map((permission) => permission.name)),
-    // false while the person's access waits for the users export (undefined: an API without the field)
     exportedRole: user.is_exported_role,
   };
 }
@@ -45,7 +44,6 @@ const holderRow = (row, grants, phone) => ({
   affiliation: row.unit_name == null ? null : { unitName: row.unit_name },
   department: departmentOf(row),
   isSuperAdmin: row.is_super_admin === true,
-  // false = shown to be seen only: a super admin, whom nobody changes from here
   canManage: row.can_manage !== false,
   grants,
   exportedRole: row.is_exported_role,
@@ -61,7 +59,6 @@ export function mergeRoleHolders(approvers, admins) {
   for (const row of admins) {
     const existing = people.get(row.uuid);
     if (row.is_super_admin) {
-      // the "מנהל מערכת" chip says it all: they command no domain of their own
       if (!existing) people.set(row.uuid, holderRow(row, []));
     } else if (existing) {
       if (!existing.grants.some((grant) => grant.role === 'commander')) existing.grants = [commanderGrant(), ...existing.grants];
@@ -74,15 +71,8 @@ export function mergeRoleHolders(approvers, admins) {
   return [...people.values()].sort(compareByName);
 }
 
-/** Server pages per batch of the role holders list: 10 of 20 = 200 people, the next batch when scrolled near the end. */
 export const HOLDER_BATCH_PAGES = 10;
 
-/**
- * The role holders loaded so far, batch after batch: the first batch merges the commanders in (as mergeRoleHolders), each
- * later batch is appended in its own name order, so rows already on screen never move. A person met again in a later
- * batch only gains the grants they did not have. `exact` (uuid -> { grants, phone }) replaces a commander's grants with
- * the exact ones read from their record (attachCommanderGrants).
- */
 export function mergeHolderBatches(approverBatches, admins, exact = new Map()) {
   const seen = new Map();
   const out = [];
@@ -104,10 +94,6 @@ export function campHoldersOnly(holders, keep = isCampType) {
   return holders.map((person) => ({ ...person, grants: campGrants(person.grants, keep) })).filter((person) => person.grants.length);
 }
 
-/**
- * Everyone, as a commander sees them. Who is under them is the server's decision (and its total counts exactly these
- * people), so nobody is dropped here: only the roles shown are cut to the commander's own domains.
- */
 export function campUsersOnly(people, keep = isCampType) {
   return people.map((person) => ({ ...person, grants: campGrants(person.grants, keep) }));
 }
@@ -134,7 +120,6 @@ function campGrants(grants, keep) {
 
 const COUNT = new Intl.NumberFormat('he-IL');
 
-/** "סה״כ 1,248 משתמשים" - how many there are in all, not how many are loaded so far. '' while it is not known. */
 export function totalText(total, one, many) {
   if (total === null || total === undefined) return '';
   return total === 1 ? `סה"כ ${one} אחד` : `סה"כ ${COUNT.format(total)} ${many}`;
@@ -156,8 +141,6 @@ export async function attachCommanderGrants(rows, loadUser) {
   return rows.map((row) => (named.has(row.uuid) ? { ...row, ...named.get(row.uuid) } : row));
 }
 
-// Every page, to the last (a short one). The bound is only a guard against a server that never ends its list:
-// 500 pages of 20 is 10,000 people, far past any real list of role holders.
 const ALL_PAGES_GUARD = 500;
 
 export async function loadAllPages(
@@ -173,8 +156,6 @@ export async function loadAllPages(
   return all;
 }
 
-// fixed widths for the people table's columns (by id), so a row whose role chips change never makes the browser
-// re-share the widths of every column (table-layout: auto) and shift the whole table; roles take what is left
 const PEOPLE_COL_WIDTHS = { user: '26%', affiliation: '20%', department: '18%', actions: '190px' };
 export function peopleColWidths(columnIds) {
   return columnIds.map((id) => PEOPLE_COL_WIDTHS[id]);

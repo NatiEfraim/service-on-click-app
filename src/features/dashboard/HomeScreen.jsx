@@ -67,9 +67,7 @@ export function HomeScreen() {
       ? { queryKey: keys.home, queryFn: ({ signal }) => insightsApi.home(signal) }
       : { queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), select: (data) => homeFromOverview(data, me.dashboard_booking_types, typeName) },
   );
-  // the figures of every domain the person has permission for; the tiles above do not wait for them
   const statistics = useQuery({ queryKey: keys.statistics, queryFn: ({ signal }) => insightsApi.statistics(signal) });
-  // ALL_DOMAINS or a domain's number
   const [pickedType, setPickedType] = useState(ALL_DOMAINS);
   const [chartType, setChartType] = useState(ALL_DOMAINS);
   const [chartView, setChartView] = useState('status');
@@ -97,7 +95,7 @@ export function HomeScreen() {
   const { domains, by_type_stage: byTypeStage } = query.data;
 
   if (pickedType !== chartType && !fading) setFading(true);
-  // eslint-disable-next-line react-hooks/refs -- latest-value ref read by the fade timer; written after the loading returns
+  // eslint-disable-next-line react-hooks/refs
   pendingType.current = pickedType;
 
   const all = chartType === ALL_DOMAINS;
@@ -109,7 +107,6 @@ export function HomeScreen() {
   const chartName = all ? ALL_DOMAINS_NAME : typeName(chartType);
   const goStage = (stage) => router.push(stageHref(stage));
   const goStatus = (id) => router.push(statusHref(id, chartType));
-  // what is drawn from the statistics alone waits for them, and says so when they did not come
   const needsFigures = (draw) => {
     if (statistics.isPending) return <Loading rows={5} />;
     if (statistics.isError) return <ErrorNotice error={statistics.error} title="לא ניתן לטעון את נתוני התחומים." onRetry={() => void statistics.refetch()} />;
@@ -197,7 +194,6 @@ export function HomeScreen() {
       >
         <div className="hcols">
           <div className="hcols-main">
-            {/* the stages of one domain have a legend; the columns of all of them, and the statuses, carry their own names */}
             {all || byStatus ? null : (
               <div key={`legend-${chartType}`} className={`legend hcols-legend chart-fade${fading ? ' out' : ''}`}>
                 {CHART_STAGE_ORDER.filter((id) => shownStages[id] > 0).map((id) => (

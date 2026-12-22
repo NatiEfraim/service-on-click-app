@@ -8,12 +8,10 @@ import { buildSummary } from './requestSummary';
 
 const WIDE_VALUE_LENGTH = 30;
 
-/** The punched divider of the ticket: one solid hairline across the card. */
 export function TicketTear() {
   return <div className="rq-tk-tear" aria-hidden="true" />;
 }
 
-/** The "ערוך" header of one review section; onEdit(focusId) goes back to the form at that section. */
 function SectionHeader({ section }) {
   return (
     <header>
@@ -22,7 +20,6 @@ function SectionHeader({ section }) {
   );
 }
 
-/** A value as shown in a review: urgent values as a pill, SAP-derived values with a note. */
 function RowValue({ row }) {
   return (
     <>
@@ -45,12 +42,11 @@ function FilesList({ rows }) {
   );
 }
 
-/** The read-only review shown before a request is sent: a ticket, a colour band over a grid of cells, punched dividers. onEdit(focusId) goes back to the form at that section. */
 export function RequestSummary({ type, fields, values, typed, files, allowsFiles, locked }) {
   const sections = buildSummary({ fields, values, typed, files, allowsFiles, locked });
   const heading = useRef(null);
   useLayoutEffect(() => heading.current?.focus({ preventScroll: true }), []);
-  let step = 0; // running row index across sections, drives the stagger
+  let step = 0;
   return (
     <FadeIn>
       <div className="rq-summary rq-tk">

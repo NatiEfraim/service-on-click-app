@@ -7,11 +7,6 @@ import { keys } from '@/lib/api/keys';
 import { useSession } from '@/providers/SessionProvider';
 import { attachCommanderGrants, HOLDER_BATCH_PAGES, loadAllPages, mergeHolderBatches, mergeRoleHolders, PAGE_SIZE, personFromUser } from './people';
 
-/**
- * The role holders, 200 at a time (HOLDER_BATCH_PAGES server pages): the next batch loads when the list is scrolled
- * near its end. The commanders are few and come whole with the first batch. query: the search words; filters: the
- * server's params (see peopleParams) - both cut by the server.
- */
 export function useRoleHolders(enabled, query = '', filters = {}) {
   const { me } = useSession();
   const withAdmins = me.is_super_admin;
@@ -41,7 +36,6 @@ export function useRoleHolders(enabled, query = '', filters = {}) {
 
 const rowsOf = (page) => page?.data ?? [];
 
-/** data: { rows: the people loaded so far, total: how many there are in all (null when the server does not say) }. */
 export function usePeopleInfinite(identifier, enabled, filters = {}) {
   return useInfiniteQuery({
     queryKey: keys.users({ identifier, filters }, 'infinite'),

@@ -24,8 +24,6 @@ const NO_DEPARTMENT = "טרם שוייך למחלקה";
 const NO_UNIT = "ללא שיוך ליחידה";
 const SEEN_ONLY = 'מנהל מערכת - צפייה בלבד. לא ניתן לעדכן אותו או לשנות את התפקידים וההרשאות שלו';
 
-// the role chips of one row, in the order they show; one chip per role, keyed by role only, so a grant whose
-// domains change updates in place (its label re-enters) instead of a leaving chip and a new one sitting side by side
 function roleChipsOf(row, typeName) {
   const reachGap = mobileReachGap(row);
   return [
@@ -52,7 +50,6 @@ function roleChipsOf(row, typeName) {
   ].filter(Boolean);
 }
 
-// the same chip for everybody; for a רמ"ד תו"ב the department is a must, so a missing one is a warning
 function PersonDepartment({ department, officer }) {
   if (department)
     return (
@@ -67,7 +64,6 @@ function PersonDepartment({ department, officer }) {
   );
 }
 
-// tableProps go to DataTable as they are (scroll, scrollRef, footer)
 export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
   const { typeName } = useSession();
   const motion = useRoleChipMotion(rows, (row) => roleChipsOf(row, typeName));

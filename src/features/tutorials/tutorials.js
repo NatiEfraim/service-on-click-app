@@ -3,21 +3,6 @@ import { ICT_TYPES, INFOSEC_TYPES, isTopicType } from '@/lib/topicTypes';
 import { FIELD, REQUEST_TYPE_ID, tutorialUuid } from './fixtures';
 import { backFrom } from './reconcile';
 
-/*
- * Tutorials as data. They run on the real screens; `data` names the dummy world they need (fixtures.js), and while
- * one runs every API request is answered from it (lib/tutorialMode.js). Each step:
- *  route     – the real URL this step needs (inherited by the next steps); the page is brought there on entering it
- *  keepRoute – from this step on the URL is whatever the user's clicks made (e.g. a settings page of a real domain)
- *  target    – a data-tour key on a real element, or a CSS selector (null: no spotlight, bubble centred)
- *  click     – the step waits for a click on the target instead of "הבא"
- *  until     – the step moves on by itself once this turns true (e.g. a field was filled in)
- *  modal     – the step works inside a dialog; any other step closes stray dialogs first
- *  after     – the step needs what an earlier click opened (a dialog, a form's summary): going back passes over it,
- *              and when that state is gone the tour returns to the click that opens it
- *  ensure    – brings the page to this step's state before it is shown (e.g. leaves a form's summary)
- * Round 3: add an entry to TUTORIALS and data-tour keys on the screens it walks through.
- */
-
 const NAV_HELP = {
   start: 'דף הבית: כאן פותחים קריאה חדשה ורואים את הקריאות שפתחת.',
   home: 'מסך ראשי: תמונת מצב של התחומים שלך, כמה ממתין ואיפה יש עיכוב.',
@@ -37,20 +22,11 @@ export function canRequest(me) {
   return !me.is_handler_only;
 }
 
-/**
- * What a user does with a request in handling (the real screens offer these): a regular domain's handler or commander
- * waits, finishes and cancels. The topic routes (service desk, clearance) have their own steps, in the handling tutorial.
- */
 export function canClose(me) {
   if (me.is_super_admin || me.is_handler_only) return true;
   return typeIdsOf(me, /^admin_(\d+)$/).some((id) => !isTopicType(id));
 }
 
-/**
- * Which handling this user really does, so the tutorial shows only actions the real card offers them:
- * 'approver' (approve / reject a regular domain's request), 'desk' (the ICT service desk: take it, finish it),
- * 'interview' (the clearance interview: schedule, interviewed), 'infosec' (clearance: grant or reject), or null.
- */
 export function handlingRole(me) {
   if (me.requesterOnly) return null;
   if (me.is_super_admin) return 'approver';
@@ -62,7 +38,6 @@ export function handlingRole(me) {
   return null;
 }
 
-/** The screen is in this user's menu (the same rules as the top bar). */
 export function navHas(me, id) {
   if (me.requesterOnly) return false;
   return buildNav(me).some((entry) => entry.id === id || (entry.kind === 'group' && entry.items.some((item) => item.id === id)));
@@ -74,12 +49,10 @@ const REQUESTER_MENU = [
   { kind: 'action', id: 'tutorials', label: 'מדריכים' },
 ];
 
-/** The menu the user really has: a requester-only profile ({ requesterOnly: true }) has the requester home header. */
 export function menuFor(me) {
   return me.requesterOnly ? REQUESTER_MENU : buildNav(me);
 }
 
-/** A step's target as a selector: a bare key means the data-tour attribute. */
 export function targetSelector(target) {
   if (!target) return null;
   return /^[\w-]+$/.test(target) ? `[data-tour="${target}"]` : target;
@@ -129,7 +102,6 @@ const press = (status, text) => [
   { target: `drawer-act-${status}`, text, click: true },
   { target: 'dialog-submit', text: 'אפשר להוסיף הערה. לחץ שוב כדי לאשר.', click: true, modal: true, after: true },
 ];
-// the actions each handling role really has (fixtures.js HANDLING gives the dummy card the same ones)
 const HANDLING_STEPS = {
   approver: [
     { target: 'drawer-act-18', text: 'ב"דחייה" חובה לכתוב סיבה, והמבקש יראה אותה.' },
@@ -154,7 +126,6 @@ const HANDLING_STEPS = {
   ],
 };
 const handleSteps = (me) => [...LIST_STEPS, ...(HANDLING_STEPS[handlingRole(me)] ?? [])];
-
 
 const CLOSE_STEPS = [
   { route: LIST, target: '.tickets', text: 'זו רשימת הקריאות. נעבור על טיפול בקריאה עד הסגירה שלה. הקריאות כאן לדוגמה ושום דבר לא נשמר.' },
@@ -203,11 +174,6 @@ const usersSteps = (me) =>
     ? [...USERS_STEPS, ...DETAILS_EDIT_STEPS, ...permissionSteps(true), ...NEW_USER_STEPS]
     : [...USERS_STEPS, ...DETAILS_VIEW_STEPS, ...permissionSteps(false)];
 
-/**
- * The domain the tutorial opens, so every step points at a tab the real settings screen shows this user:
- * the handling target tab (a commander of a regular domain; editing it also needs targets.manage), or else the form
- * tab (a topic domain the user owns, or any for the super admin). null: the user has neither, the tour stays on the list.
- */
 export function domainFor(me) {
   const unit = me.user?.unit_id ?? null;
   if (unit === null) return null;
@@ -307,8 +273,6 @@ const VATICAN_STEPS = [
   { target: 'confirm-cancel', text: 'לחץ "ביטול".', click: true, modal: true, after: true },
 ];
 
-// data: the dummy world the tutorial runs in (fixtures.js); null = no data needed (the menu tour)
-// group: the picker's heading ('daily' / 'manage')
 export const TUTORIALS = [
   { id: 'welcome', group: 'daily', title: 'ברוך הבא', blurb: 'סיור קצר בתפריט', icon: 'home', data: null, allowed: () => true, steps: welcomeSteps },
   { id: 'open-request', group: 'daily', title: 'פתיחת קריאה', blurb: 'סוג, פרטים, קבצים ושליחה', icon: 'plus', data: 'request', allowed: canRequest, steps: () => REQUEST_STEPS },
@@ -334,7 +298,6 @@ export function tutorialsFor(me) {
   return TUTORIALS.filter((tutorial) => tutorial.allowed(me));
 }
 
-/** Where a step leads: 'next' / 'back' moves, a click only counts on a click step's own target. */
 export function advance(steps, index, event) {
   const step = steps[index];
   if (event.type === 'back') return backFrom(steps, index);

@@ -2,7 +2,6 @@ import { STAGE_ORDER, STAGE_SHORT } from '@/lib/labels';
 import { hasOwnRoute, ROUTE_STAGE_ORDER, routeStages } from '@/lib/routeTypes';
 import { topicHandlerName } from '@/lib/topicTypes';
 
-// 'closed' among the open requests: past every stage and yet to come, a barber appointment that was approved
 export const CHART_STAGE_ORDER = ['topic_handler', ...STAGE_ORDER, ...ROUTE_STAGE_ORDER, 'closed'];
 
 export function chartStageLabel(stage, bookingTypeId) {

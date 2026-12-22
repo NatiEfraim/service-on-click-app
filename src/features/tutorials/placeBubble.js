@@ -2,7 +2,6 @@ export const PAD = 8;
 const EDGE = 12;
 const GAP = PAD + 12;
 
-/** Where the bubble goes: under the target, else above it, else beside it; always inside the window. */
 export function placeBubble(box, size, view) {
   const clamp = (value, max) => Math.min(Math.max(EDGE, value), Math.max(EDGE, max - EDGE));
   if (!box) return { top: clamp((view.h - size.h) / 2, view.h - size.h), left: clamp((view.w - size.w) / 2, view.w - size.w) };

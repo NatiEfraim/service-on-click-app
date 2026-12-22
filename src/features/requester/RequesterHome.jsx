@@ -67,7 +67,6 @@ export function useRequesterUser() {
   return { user, name, role };
 }
 
-// the tutorials' view of a requester-only user: no management roles, the requester menu
 function requesterProfile(data) {
   const id = data?.uuid ?? data?.personal_number ?? null;
   return { requesterOnly: true, user: id ? { uuid: String(id) } : null, permissions: [], is_super_admin: false, is_admin: false, is_handler_only: false };
@@ -105,7 +104,6 @@ export function RequesterHome({ onSignOut, fallback }) {
               <Icon name="list" />
               הקריאות שלי
             </a>
-            {/* same look as the top bar's menu button (.dd > button); opens the tutorials picker */}
             <div className="dd" data-tour="nav-tutorials">
               <button type="button" onClick={() => setTutorialsOpen(true)}>
                 מדריכים

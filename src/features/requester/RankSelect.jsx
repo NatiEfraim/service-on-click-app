@@ -5,10 +5,6 @@ import { requesterApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { NameSelect } from './NameSelect';
 
-/**
- * The request form's rank field when SAP gave none: picked from the active ranks, like the users screen's RankField.
- * The form keeps the rank's name (the value the field always held), so value / onChange carry the name ('' = none).
- */
 export function RankSelect(props) {
   const ranks = useQuery({ queryKey: keys.requesterRanks, queryFn: ({ signal }) => requesterApi.ranks(signal), staleTime: 5 * 60_000 });
 

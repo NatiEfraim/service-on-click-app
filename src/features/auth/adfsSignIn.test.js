@@ -15,10 +15,6 @@ function memoryStorage(initial = {}) {
 
 const throttled = (seconds) => new ApiError(429, 'בקשות מרובות לשרת. נא לנסות שוב מאוחר יותר', {}, seconds);
 
-/**
- * One page load. `sessions` answers GET /user in turn (the last answer repeats); `logins` lists what each POST /login
- * throws (undefined = it succeeds). Pages built on the same `storage` are tabs / refreshes of one browser.
- */
 function page({ sessions = ['out'], logins = [], storage = memoryStorage(), clock = { now: START } } = {}) {
   const answers = [...sessions];
   const failures = [...logins];
@@ -72,7 +68,6 @@ describe('signInWithAdfs', () => {
 
   it('keeps logins from one browser at least MIN_GAP_MS apart: F5 right after a login waits its turn', async () => {
     const storage = memoryStorage();
-    // The page before the F5 sent its login two seconds ago; the reload cut off the answer (and its cookie).
     createLoginGate(storage).started(START);
     const { deps, seen } = page({ storage, clock: { now: START + 2_000 } });
 
@@ -85,7 +80,6 @@ describe('signInWithAdfs', () => {
     const storage = memoryStorage();
     const clock = { now: START };
     const sent = [];
-    // Five page loads half a second apart. Every one but the last dies (F5) mid-login or while it waits.
     for (let i = 0; i < 5; i += 1) {
       const last = i === 4;
       const controller = new AbortController();
@@ -113,7 +107,7 @@ describe('signInWithAdfs', () => {
   it('finds the session another tab made while it waited, and does not log in itself', async () => {
     const storage = memoryStorage();
     const clock = { now: START };
-    createLoginGate(storage).started(START - 1_000); // another tab's login left a second ago
+    createLoginGate(storage).started(START - 1_000);
     const { deps, seen } = page({ storage, clock, sessions: ['out', 'in'] });
 
     expect(await signInWithAdfs(deps)).toBe('signed-in');
@@ -174,7 +168,6 @@ describe('signInWithAdfs', () => {
     expect(await signInWithAdfs(deps)).toBe('paused');
     expect(seen.logins).toEqual([]);
 
-    // The person presses the button.
     expect(await signInWithAdfs({ ...deps, force: true })).toBe('signed-in');
     expect(seen.logins).toHaveLength(1);
   });

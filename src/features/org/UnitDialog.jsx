@@ -32,7 +32,6 @@ import { useAfterOrgChange } from './useAfterOrgChange';
 import { useVaticanUnits, VaticanUnitSelect } from './VaticanUnitSelect';
 import './org.css';
 
-/** `vaticanId`: for a new unit, the Vatican unit the window opens on. onSaved(id, the saved unit). */
 export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClose, onSaved }) {
   const afterChange = useAfterOrgChange();
   const formId = useId();

@@ -2,11 +2,6 @@ const GAP = 8;
 const MARGIN = 12;
 const ARROW_INSET = 16;
 
-/**
- * Where the roles panel goes: under the cell (above it when the window has no room below), centred on it and kept
- * inside the window. `arrow` is the arrow's x inside the panel, so it still points at the cell when the panel is pushed.
- * anchor: the cell's rect; size: the panel's { width, height }; view: the window's { width, height }.
- */
 export function placePopover(anchor, size, view) {
   const below = view.height - anchor.bottom - GAP - MARGIN;
   const side = size.height <= below || anchor.top - GAP - MARGIN < size.height ? 'below' : 'above';
@@ -17,15 +12,10 @@ export function placePopover(anchor, size, view) {
   return { side, top: Math.max(MARGIN, top), left, arrow };
 }
 
-/** How many chips sit past the visible lines: a chip whose bottom is lower than the clip's height. */
 export function hiddenCount(chips, clipHeight) {
   return chips.filter((chip) => chip.top + chip.height > clipHeight + 1).length;
 }
 
-/**
- * The panel's rows, one per role: its name and the full list of its domains (from the chip's title, "role: a, b"),
- * never the short "9 תחומים" of the chip itself. A chip with no domains (מנהל מערכת, a warning) is a name only.
- */
 export function roleRows(chips) {
   return chips
     .filter((chip) => !chip.leaving)

@@ -13,21 +13,19 @@ import { advance, targetSelector } from './tutorials';
 
 const TICK_MS = 120;
 const NATIVE = 'button, a[href], input, select, textarea, [tabindex]';
-const MISSING_MS = 4000; // "not found" for a step's control that does not show up
-const BANNER_H = 64; // the demo banner at the bottom, with its margin
-const LOST_MS = 3000; // a step inside something an earlier click opened: after this, back to that click
+const MISSING_MS = 4000;
+const BANNER_H = 64;
+const LOST_MS = 3000;
 
 function sameBox(a, b) {
   return a === b || (a && b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height && a.radius === b.radius);
 }
 
-/** Fully on screen already: then the page is not scrolled at all. */
 function inView(target) {
   const rect = target.getBoundingClientRect();
   return rect.top >= 0 && rect.left >= 0 && rect.bottom <= window.innerHeight && rect.right <= window.innerWidth;
 }
 
-/** The target's box and its corner radius, so the spotlight hugs its real shape (no square corners poking out). */
 function measure(target) {
   const rect = target?.getBoundingClientRect();
   if (!rect || rect.width + rect.height === 0) return null;
@@ -35,15 +33,10 @@ function measure(target) {
   return { top: rect.top, left: rect.left, width: rect.width, height: rect.height, bottom: rect.bottom, right: rect.right, radius };
 }
 
-/**
- * The spotlight and speech bubble over the real page. The page is dimmed and inert (useTourInput); on a click step or
- * a typing step the spotlit control works as usual (a press moves a click step on, once), on any other step it is
- * covered too. One overlay serves the whole tutorial, so the dim stays put and the spotlight glides between steps.
- */
 function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leaving = false, preparing = false }) {
   const step = steps[index];
   const selector = targetSelector(step.target);
-  const [seen, setSeen] = useState({ index, box: null, missing: false }); // what the current step found on the page
+  const [seen, setSeen] = useState({ index, box: null, missing: false });
   const box = seen.index === index ? seen.box : null;
   const missing = seen.index === index && seen.missing;
   const [bubbleSize, setBubbleSize] = useState({ w: 320, h: 140 });
@@ -51,8 +44,8 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
   const tourRef = useRef(null);
   const bubbleRef = useRef(null);
   const stepRef = useRef({ steps, index });
-  const moved = useRef(-1); // the step index that already moved the tour on (a double click must not skip the next one)
-  const opened = useRef(false); // this step's control was pressed: ensure must not close what the press opens
+  const moved = useRef(-1);
+  const opened = useRef(false);
 
   const go = (event) => {
     const { steps: all, index: at } = stepRef.current;
@@ -69,12 +62,11 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
     goRef.current = go;
   });
 
-  // follow the target while the page loads, animates and scrolls; ready it once it appears
   useEffect(() => {
     opened.current = false;
     let readied = null;
     let restore = null;
-    let wasDone = step.until ? Boolean(step.until()) : null; // moves on only when the user makes it true
+    let wasDone = step.until ? Boolean(step.until()) : null;
     const started = performance.now();
     const tick = () => {
       if (step.until) {
@@ -88,7 +80,7 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
       const target = selector ? document.querySelector(selector) : null;
       if (selector && !target && step.ensure && !opened.current) tourAction(step.ensure);
       if (target && target !== readied) {
-        restore?.(); // the previous element (re-rendered away) gets its own tabindex / role back
+        restore?.();
         restore = null;
         readied = target;
         if (!inView(target)) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -109,7 +101,6 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
       }
       const next = measure(target);
       const waited = performance.now() - started;
-      // what this step works in is gone (a dialog closed, a summary left): back to the step that opens it
       if (!next && step.after && waited > LOST_MS) {
         const { steps: all, index: at } = stepRef.current;
         const opener = openerOf(all, at);
@@ -131,7 +122,6 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
   }, [selector, step, index, onIndex]);
 
   const pressed = useCallback(() => {
-    // let the real control's handler finish before changing steps
     const at = stepRef.current.index;
     opened.current = true;
     window.setTimeout(() => {
@@ -140,7 +130,6 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
   }, []);
   useTourInput({ tourRef, selector, step, ready: !leaving, onExit, onClick: pressed });
 
-  // the bubble's real size (its text changes: "טוען…", the step's text, "not found"), so it is never cut off
   useLayoutEffect(() => {
     const el = bubbleRef.current;
     if (!el) return undefined;
@@ -154,13 +143,11 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
   const view = { w: window.innerWidth, h: window.innerHeight };
   const hole = box ? { top: Math.max(0, box.top - PAD), left: Math.max(0, box.left - PAD), right: Math.min(view.w, box.right + PAD), bottom: Math.min(view.h, box.bottom + PAD) } : null;
   const spot = hole ? { top: hole.top, left: hole.left, width: hole.right - hole.left, height: hole.bottom - hole.top, borderRadius: box.radius ? box.radius + PAD : 10 } : null;
-  const bubbleAt = placeBubble(box, bubbleSize, { w: view.w, h: view.h - (demo ? BANNER_H : 0) }); // never under the banner
+  const bubbleAt = placeBubble(box, bubbleSize, { w: view.w, h: view.h - (demo ? BANNER_H : 0) });
 
   return (
     <div ref={tourRef} className={`tour${still ? ' still' : ''}${leaving ? ' leaving' : ''}${preparing ? ' preparing' : ''}`}>
-      {/* entering: the page is veiled until the dummy answers replace the real ones */}
       <div className="tour-veil" />
-      {/* the dim is the spotlight's own shadow, so it follows the target's rounded corners; the four panels only take clicks */}
       {spot ? (
         <>
           <div className="tour-catch" style={{ top: 0, left: 0, right: 0, height: hole.top }} />

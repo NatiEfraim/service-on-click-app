@@ -48,7 +48,6 @@ describe('buildNav', () => {
       is_handler_only: true,
       view_as: { role: 'vice_approver', types: [1] },
     });
-    // what a real vice approver of type 1 gets - its settings (2026-12-22) - and none of the super admin's own screens
     expect(labels(me)).toEqual(['start', 'requests', 'domains']);
     expect(canOpenDomains(me)).toBe(true);
     expect(requestsHref(me)).toContain('view=mine');
@@ -98,7 +97,6 @@ describe('buildNav', () => {
   });
 
   it('reduces a handler to the queue alone', () => {
-    // a vice approver of a ביטחון מידע / תקשוב type only: no camp settings to open
     const me = makeMe({ is_handler_only: true, permissions: ['vice_approver_20'] });
     expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' }), expect.objectContaining({ id: 'tutorials', kind: 'action' })]);
   });

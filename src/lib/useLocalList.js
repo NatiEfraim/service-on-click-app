@@ -29,16 +29,13 @@ function write(key, next) {
   try {
     window.localStorage.setItem(key, JSON.stringify(next));
   } catch {
-    // storage full or blocked: the list still works for this visit
   }
   notify(key);
 }
 
-// another tab changed the same list
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key === null) {
-      // localStorage.clear() in another tab: every list is gone
       const keys = [...cache.keys(), ...listeners.keys()];
       cache.clear();
       for (const key of new Set(keys)) notify(key);
@@ -50,7 +47,6 @@ if (typeof window !== 'undefined') {
   });
 }
 
-/** A list stored in localStorage under `key` (from listKey), shared live by every component that reads it. */
 export function useLocalList(key) {
   const subscribe = useCallback(
     (listener) => {

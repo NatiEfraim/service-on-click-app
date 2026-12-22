@@ -97,7 +97,6 @@ export function StageColumns({ stages, onPick, bookingTypeId }) {
   return <Columns items={items} onPick={(item) => onPick(item.id)} />;
 }
 
-/** One column per item, its count above it and its name below. items: [{ id, label, count, color }]. */
 export function Columns({ items, onPick }) {
   const tallest = Math.max(1, ...items.map((item) => item.count));
 

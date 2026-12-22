@@ -61,7 +61,6 @@ export class ApiError extends Error {
 const DEFAULT_RETRY_AFTER_S = 60;
 const MAX_RETRY_AFTER_MS = 10 * 60_000;
 
-/** How long a 429 asks to wait, in ms: its Retry-After, at least a second, a minute when it gave none, ten minutes at most. */
 export function retryAfterMs(seconds) {
   const wait = Number.isFinite(seconds) && seconds >= 0 ? seconds : DEFAULT_RETRY_AFTER_S;
   return Math.min(Math.max(wait, 1) * 1000, MAX_RETRY_AFTER_MS);
@@ -111,7 +110,6 @@ export function toApiError(error, fallbackMessage) {
 }
 
 http.interceptors.request.use((config) => {
-  // tutorial mode: answered locally with dummy data, never sent (lib/tutorialMode.js)
   if (isTutorialMode()) {
     config.adapter = tutorialAdapter();
     return config;
@@ -133,7 +131,7 @@ export function setUnauthorizedHandler(handler) {
 
 http.interceptors.response.use(
   (response) => {
-    if (response.config) rememberConfig(response.config, response.data); // for the tutorials: they never ask the server
+    if (response.config) rememberConfig(response.config, response.data);
     return response;
   },
   async (error) => {
