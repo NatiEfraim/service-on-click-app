@@ -76,7 +76,8 @@ function RefRow({ reference, draft, problems = {}, dirty, readOnly, onChange }) 
  */
 export function OperationsTab({ unitId, bookingTypeId, settings, ownUnit, onDirtyChange }) {
   const references = settings.system_references.filter((reference) => !isDatesReference(reference));
-  const canEdit = Boolean(settings.can_edit_global) && ownUnit;
+  // can_edit_references: whoever runs the type, in their own unit (the API decides); an older API knew only the super admin
+  const canEdit = Boolean(settings.can_edit_references ?? (settings.can_edit_global && ownUnit));
   const reload = useReloadSettings(unitId, bookingTypeId);
   // id -> draft, only for the settings that were touched; the others show the server's value
   const [drafts, setDrafts] = useState({});
@@ -128,9 +129,9 @@ export function OperationsTab({ unitId, bookingTypeId, settings, ownUnit, onDirt
     mutation.mutate(Object.fromEntries(changed.map((reference) => [reference.id, draftToValue(reference.value, drafts[reference.id])])));
   }
 
-  const why = !settings.can_edit_global
-    ? 'עריכת הגדרות התפעול שמורה למנהל מערכת. כאן מוצגים הערכים לצפייה בלבד.'
-    : 'ניתן לערוך הגדרות תפעול ליחידה שלך בלבד. כאן מוצגים הערכים של היחידה שנבחרה.';
+  const why = !ownUnit
+    ? 'ניתן לערוך הגדרות תפעול ליחידה שלך בלבד. כאן מוצגים הערכים של היחידה שנבחרה.'
+    : 'עריכת הגדרות התפעול שמורה למפקד המחנה, למאשר ולמאשר המשנה של התחום. כאן מוצגים הערכים לצפייה בלבד.';
   const count = changed.length;
   return (
     <div className="st-readable-settings">

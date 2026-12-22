@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildNav, canAct, canOpenDomains, commandedTypeIds, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref } from './nav';
+import { buildNav, canAct, canOpenDomains, commandedTypeIds, viceApprovedCampTypeIds, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref } from './nav';
 
 const NO_CAPABILITIES = {
   'audit.view': false,
@@ -48,8 +48,9 @@ describe('buildNav', () => {
       is_handler_only: true,
       view_as: { role: 'vice_approver', types: [1] },
     });
-    expect(labels(me)).toEqual(['start', 'requests']);
-    expect(canOpenDomains(me)).toBe(false);
+    // what a real vice approver of type 1 gets - its settings (2026-12-22) - and none of the super admin's own screens
+    expect(labels(me)).toEqual(['start', 'requests', 'domains']);
+    expect(canOpenDomains(me)).toBe(true);
     expect(requestsHref(me)).toContain('view=mine');
   });
 
@@ -77,6 +78,14 @@ describe('buildNav', () => {
     expect(manage?.kind === 'group' && manage.items.map((item) => item.id)).toEqual(['domains', 'users', 'hatch', 'vatican-sync']);
   });
 
+  it('gives a vice approver of camp types their domains, as a link of its own, to change the operation settings', () => {
+    const me = makeMe({ is_handler_only: true, permissions: ['vice_approver_1', 'vice_approver_8', 'vice_approver_20'], caps: [] });
+    expect(viceApprovedCampTypeIds(me)).toEqual([1, 8]);
+    expect(canOpenDomains(me)).toBe(true);
+    expect(labels(me)).toEqual(['start', 'requests', 'domains']);
+    expect(canOpenDomains(makeMe({ is_handler_only: true, permissions: ['vice_approver_20'], caps: [] }))).toBe(false);
+  });
+
   it('gives an approver the queue because they act on bookings, and their domains as a link of its own', () => {
     const me = makeMe({ permissions: ['approver_1', 'approver_2'], caps: ['dashboard.view'] });
     expect(labels(me)).toEqual(['start', 'home', 'requests', 'domains']);
@@ -89,7 +98,8 @@ describe('buildNav', () => {
   });
 
   it('reduces a handler to the queue alone', () => {
-    const me = makeMe({ is_handler_only: true, permissions: ['vice_approver_1'] });
+    // a vice approver of a ביטחון מידע / תקשוב type only: no camp settings to open
+    const me = makeMe({ is_handler_only: true, permissions: ['vice_approver_20'] });
     expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' }), expect.objectContaining({ id: 'tutorials', kind: 'action' })]);
   });
 });
@@ -237,7 +247,7 @@ describe('the service domains screen for a camp commander', () => {
   });
 
   it('stays closed to a role that commands nothing and owns no route', () => {
-    expect(canOpenDomains({ is_super_admin: false, permissions: ['vice_approver_1'], route_owner_booking_types: [] })).toBe(false);
+    expect(canOpenDomains({ is_super_admin: false, permissions: ['vice_approver_20'], route_owner_booking_types: [] })).toBe(false);
   });
 });
 
