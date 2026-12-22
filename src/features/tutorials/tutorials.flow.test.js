@@ -319,6 +319,7 @@ describe('permission matrix: nobody gets a tutorial, a screen or an action the r
         if (targets.includes('target-edit')) expect(me.capabilities['targets.manage']).toBe(true);
       }
       if (tutorial.id === 'sync' && !me.capabilities['sync.operate']) expect(steps.map((step) => step.target)).not.toContain('sync-run');
+      if (tutorial.id === 'users') expect(steps.map((step) => step.target).includes('new-user')).toBe(Boolean(me.is_super_admin));
     }
   });
 });

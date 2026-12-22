@@ -178,12 +178,16 @@ const USERS_STEPS = [
   { target: 'people-permissions', text: 'לחץ "הרשאות" כדי לשבץ או להסיר תפקיד.', click: true },
   { target: '.modal .mb', text: 'מסמנים או מבטלים תפקיד בכל תחום. רמ"ד תו"ב דורש מחלקה המשותפת לאפליקציה; בלעדיה מופיעה הודעה, ואת המחלקה בוחרים ב"פרטי משתמש".', modal: true, after: true },
   { target: '.modal footer', text: 'שמירה דורשת סיבה. לחץ "שמירה" או "ביטול".', click: true, modal: true, after: true },
+];
+
+const NEW_USER_STEPS = [
   { target: 'new-user', text: 'עכשיו נוסיף משתמש חדש. לחץ "משתמש חדש".', click: true },
   { target: '.modal input[inputmode="numeric"]', text: 'הקלד מספר אישי, למשל 0000099. הפרטים יגיעו מ-Vatican.', until: filled('.modal input[inputmode="numeric"]', /^\d{7,8}$/), modal: true, after: true },
   { target: '.modal .mb', text: 'השם, הדרגה והמחלקה מולאו לפי Vatican. אפשר להשלים טלפון.', modal: true, after: true },
   { target: 'dialog-submit', text: 'לחץ "יצירה".', click: true, modal: true, after: true },
   { target: '.toolbar .search', text: 'המשתמש נוצר ומופיע בחיפוש. (בהדרכה שום דבר לא נשמר.)', after: true },
 ];
+const usersSteps = (me) => (me.is_super_admin ? [...USERS_STEPS, ...NEW_USER_STEPS] : USERS_STEPS);
 
 /**
  * The domain the tutorial opens, so every step points at a tab the real settings screen shows this user:
@@ -297,7 +301,7 @@ export const TUTORIALS = [
   { id: 'handle-request', group: 'daily', title: 'טיפול בקריאה', blurb: 'סינון, פתיחת קריאה והפעולות שלך בה', icon: 'check', data: 'approve', options: (me) => ({ role: handlingRole(me) }), allowed: (me) => handlingRole(me) !== null, steps: handleSteps },
   { id: 'close-request', group: 'daily', title: 'סגירת קריאה', blurb: 'המתנה, סיום וביטול', icon: 'x', data: 'close', allowed: (me) => !me.requesterOnly && canClose(me), steps: () => CLOSE_STEPS },
   { id: 'reports', group: 'daily', title: 'דו"חות', blurb: 'סינון, תוצאות וייצוא', icon: 'list', data: 'approve', allowed: (me) => navHas(me, 'reports'), steps: () => REPORT_STEPS },
-  { id: 'users', group: 'manage', title: 'משתמשים והרשאות', blurb: 'פרטים, מחלקה, תפקידים ומשתמש חדש', icon: 'users', data: 'admin', allowed: (me) => navHas(me, 'users'), steps: () => USERS_STEPS },
+  { id: 'users', group: 'manage', title: 'משתמשים והרשאות', blurb: 'פרטים, מחלקה, תפקידים ומשתמש חדש', icon: 'users', data: 'admin', allowed: (me) => navHas(me, 'users'), steps: usersSteps },
   { id: 'domains', group: 'manage', title: 'תחומי שירות', blurb: 'מסלול אישור, טופס ויעד טיפול', icon: 'layers', data: 'admin', allowed: (me) => navHas(me, 'domains'), steps: domainSteps },
   { id: 'org', group: 'manage', title: 'יחידות ומחלקות', blurb: 'הוספה ועריכה של יחידות', icon: 'building', data: 'admin', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'org'), steps: () => ORG_STEPS },
   { id: 'ranks', group: 'manage', title: 'דרגות', blurb: 'הדרגות מ-Vatican', icon: 'shield', data: 'admin', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'ranks'), steps: () => RANK_STEPS },
