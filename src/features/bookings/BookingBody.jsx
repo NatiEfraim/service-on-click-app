@@ -150,7 +150,7 @@ export function Body({ booking }) {
           </header>
           <div className="body">
             <dl className="kv">
-              <RequesterRows name={owner} personalId={booking.owner_personal_id} phone={booking.booking_owner?.phone} />
+              <RequesterRows name={owner} personalNumber={booking.owner_personal_number ?? booking.booking_owner?.personal_number} personalId={booking.owner_personal_id} phone={booking.booking_owner?.phone} />
               <dt>נפתחה בתאריך</dt>
               <dd>{fmtDateTime(booking.opened_at)}</dd>
               <dt>שינוי סטטוס אחרון</dt>

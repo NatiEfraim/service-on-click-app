@@ -26,6 +26,7 @@ import { useLeave, useArrive } from './ticketMotion';
 import { topicBooking, topicHandlerName } from '@/lib/topicTypes';
 import { useWindowMeasure } from '@/components/ui/useWindowMeasure';
 import { FitText } from '@/components/ui/FitText';
+import { ownerLabel } from '@/lib/booking-owner';
 
 function useCoveredBox(ref, selected) {
   const [box, setBox] = useState(null);
@@ -64,7 +65,9 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
   useArrive(ref, entering);
   const actions = orderedActions(booking);
   const routeType = hasOwnRoute(booking.booking_type_id);
-  const owner = booking.owner_name || booking.owner_personal_id || '—';
+  const owner = ownerLabel(booking) || '—';
+  // beside a name, the personal number too: the name alone is not enough to tell two requesters apart
+  const personalNumber = booking.owner_name && booking.owner_personal_number ? booking.owner_personal_number : null;
   const open = () => drawer.open(booking.uuid ?? booking.serial_number);
   const selected = drawer.matches(booking) && !outcome;
   const lingering = usePresence(selected, DRAWER_EXIT_MS);
@@ -91,7 +94,7 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
       <div className="ticket-summary">
         <div className="t1">
           {preview ? (
-            <span>{owner} <span className="serial">{booking.serial_number}</span></span>
+            <span>{owner} {personalNumber ? <span className="owner-pn">מ״א <bdi>{personalNumber}</bdi></span> : null} <span className="serial">{booking.serial_number}</span></span>
           ) : (
             <button
               type="button"
@@ -99,7 +102,7 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
               aria-label={`פתיחת קריאה ${booking.serial_number}, ${owner}, ${booking.booking_type_label}, ${booking.status_label}`}
               onClick={open}
             >
-              {owner} <span className="serial">{booking.serial_number}</span>
+              {owner} {personalNumber ? <span className="owner-pn">מ״א <bdi>{personalNumber}</bdi></span> : null} <span className="serial">{booking.serial_number}</span>
             </button>
           )}
           {booking.attachments_count > 0 ? (
