@@ -173,10 +173,21 @@ const USERS_STEPS = [
   { route: '/manage/users', target: '.toolbar .search', text: 'מחפשים משתמש לפי שם או מספר אישי. האנשים כאן לדוגמה ושום דבר לא נשמר.' },
   { target: '.toolbar .seg', text: '"בעלי תפקידים" מציג מי שיש לו תפקיד; "כל המשתמשים" את כולם.' },
   { target: 'people-details', text: 'לחץ "פרטים" כדי לפתוח את פרטי המשתמש.', click: true },
+];
+
+const DETAILS_EDIT_STEPS = [
   { target: 'department-field', text: 'כאן משנים מחלקה (וטלפון או דרגה כשאין מ-Vatican). בחר מחלקה אחרת.', modal: true, after: true },
   { target: 'dialog-submit', text: 'לחץ "שמירה".', click: true, modal: true, after: true },
+];
+
+const DETAILS_VIEW_STEPS = [
+  { target: '.modal .mb', text: 'אלה פרטי המשתמש, היחידה והמחלקה. רק מנהל המערכת משנה אותם.', modal: true, after: true },
+  { target: 'dialog-cancel', text: 'לחץ "סגירה".', click: true, modal: true, after: true },
+];
+
+const permissionSteps = (superAdmin) => [
   { target: 'people-permissions', text: 'לחץ "הרשאות" כדי לשבץ או להסיר תפקיד.', click: true },
-  { target: '.modal .mb', text: 'מסמנים או מבטלים תפקיד בכל תחום. רמ"ד תו"ב דורש מחלקה המשותפת לאפליקציה; בלעדיה מופיעה הודעה, ואת המחלקה בוחרים ב"פרטי משתמש".', modal: true, after: true },
+  { target: '.modal .mb', text: `מסמנים או מבטלים תפקיד בכל תחום. רמ"ד תו"ב דורש מחלקה המשותפת לאפליקציה; בלעדיה מופיעה הודעה, ואת המחלקה ${superAdmin ? 'בוחרים' : 'מעדכן מנהל המערכת'} ב"פרטי משתמש".`, modal: true, after: true },
   { target: '.modal footer', text: 'שמירה דורשת סיבה. לחץ "שמירה" או "ביטול".', click: true, modal: true, after: true },
 ];
 
@@ -187,7 +198,10 @@ const NEW_USER_STEPS = [
   { target: 'dialog-submit', text: 'לחץ "יצירה".', click: true, modal: true, after: true },
   { target: '.toolbar .search', text: 'המשתמש נוצר ומופיע בחיפוש. (בהדרכה שום דבר לא נשמר.)', after: true },
 ];
-const usersSteps = (me) => (me.is_super_admin ? [...USERS_STEPS, ...NEW_USER_STEPS] : USERS_STEPS);
+const usersSteps = (me) =>
+  me.is_super_admin
+    ? [...USERS_STEPS, ...DETAILS_EDIT_STEPS, ...permissionSteps(true), ...NEW_USER_STEPS]
+    : [...USERS_STEPS, ...DETAILS_VIEW_STEPS, ...permissionSteps(false)];
 
 /**
  * The domain the tutorial opens, so every step points at a tab the real settings screen shows this user:

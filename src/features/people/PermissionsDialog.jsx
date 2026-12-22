@@ -22,6 +22,7 @@ import {
   controlOfficerTypesOf,
   departmentRequiredRoles,
   OFFICER_HELD_BLOCKED,
+  OFFICER_HELD_BLOCKED_FOR_ADMIN,
   officerDepartmentBlock,
   officerHeldAfterSave,
   pendingChanges,
@@ -93,9 +94,10 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
   const currentUnitId = personData?.unit_id ?? approverUser?.unit_id ?? adminUser?.unit_id ?? null;
   const currentDepartment = personData?.department_id ?? approverUser?.department_id ?? adminUser?.department_id ?? null;
 
-  // a new רמ"ד תו"ב grant needs a shared department, which is set in פרטי משתמש, never here
+  // a new רמ"ד תו"ב grant needs a shared department, which the super admin sets in פרטי משתמש, never here
   const officerRoles = useMemo(() => departmentRequiredRoles(approver.data), [approver.data]);
-  const officerBlock = officerDepartmentBlock({ departmentId: currentDepartment, departments: catalogDepartmentsOf(catalog, currentUnitId) });
+  const officerBlock = officerDepartmentBlock({ departmentId: currentDepartment, departments: catalogDepartmentsOf(catalog, currentUnitId), superAdmin: me.is_super_admin });
+  const heldBlocked = me.is_super_admin ? OFFICER_HELD_BLOCKED : OFFICER_HELD_BLOCKED_FOR_ADMIN;
   const blockedRoles = officerBlock ? officerRoles : NO_ROLES;
   const hasOfficerCell = Boolean(matrix?.rows.some((row) => [...officerRoles].some((role) => row.cells[role])));
   // a held officer role without a valid department makes the backend refuse any save until it is revoked
@@ -166,7 +168,7 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
       return;
     }
     if (officerStillOn) {
-      setFormError(OFFICER_HELD_BLOCKED);
+      setFormError(heldBlocked);
       return;
     }
     if (problem) return;
@@ -227,8 +229,8 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
 
           {officerBlock && hasOfficerCell ? (
             <Notice tone="warn">
-              {holdsOfficer ? OFFICER_HELD_BLOCKED : officerBlock}{' '}
-              {onOpenDetails ? (
+              {holdsOfficer ? heldBlocked : officerBlock}{' '}
+              {onOpenDetails && me.is_super_admin ? (
                 <Button size="sm" disabled={busy} onClick={() => void leaveFor(onOpenDetails)}>
                   לפרטי משתמש
                 </Button>
