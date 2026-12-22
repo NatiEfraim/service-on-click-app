@@ -20,7 +20,9 @@ import {
   officerDepartmentBlock,
   officerHeldAfterSave,
   OFFICER_NEEDS_DEPARTMENT,
+  OFFICER_NEEDS_DEPARTMENT_FOR_ADMIN,
   OFFICER_NEEDS_SHARED,
+  OFFICER_NEEDS_SHARED_FOR_ADMIN,
   parsePermissionName,
   pendingChanges,
   reasonError,
@@ -616,6 +618,12 @@ describe('the departments a רמ"ד תו"ב must have (department_required_flags
     expect(officerDepartmentBlock({ departmentId: 1, departments: [{ id: 1, is_shared: true }] })).toBeNull();
     expect(officerDepartmentBlock({ departmentId: 3, departments: [{ id: 3 }] })).toBeNull();
     expect(officerDepartmentBlock({ departmentId: 9, departments: [] })).toBeNull();
+  });
+
+  it('tells anyone but the super admin that the super admin sets the department', () => {
+    expect(officerDepartmentBlock({ departmentId: null, departments: [], superAdmin: false })).toBe(OFFICER_NEEDS_DEPARTMENT_FOR_ADMIN);
+    expect(officerDepartmentBlock({ departmentId: 2, departments: [{ id: 2, is_shared: false }], superAdmin: false })).toBe(OFFICER_NEEDS_SHARED_FOR_ADMIN);
+    expect(officerDepartmentBlock({ departmentId: 1, departments: [{ id: 1, is_shared: true }], superAdmin: false })).toBeNull();
   });
 
   it('names the רמ"ד תו"ב holders of a people row by their grants', () => {

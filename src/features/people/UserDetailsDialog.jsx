@@ -15,7 +15,7 @@ import { useToast } from '@/providers/UiProvider';
 import { DepartmentField } from './DepartmentField';
 import { catalogDepartmentsOf, departmentChoices, departmentProblem, holdsControlOfficerPermission } from './departmentOptions';
 import { phoneError } from './newUser';
-import { NO_DEPARTMENTS_YET, PHONE_LOCKED_HINT } from './userDepartment';
+import { DETAILS_VIEW_ONLY, NO_DEPARTMENTS_YET, PHONE_LOCKED_HINT } from './userDepartment';
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { invalidatePeople, usePerson } from './queries';
@@ -31,23 +31,24 @@ const SAVED_TOAST = {
 const FAILED = { details: 'עדכון פרטי המשתמש נכשל.', department: 'עדכון המחלקה נכשל.', unit: 'עדכון היחידה נכשל.' };
 
 /**
- * Everything the new-user form shows, locked, except (2026-12-22):
+ * Everything the new-user form shows. Only the super admin changes it (2026-12-22); anyone else sees it all locked, without
+ * a save button, and changes roles in the permissions dialog alone. The super admin may change:
  * - the phone and the rank, only while they are empty (a rank from Vatican, or a phone already there, stays as it is);
- * - the department (Vatican never sets it), from the active departments of the person's unit; a control officer
- *   (רמ"ד תו"ב) may only pick one shared with the app, and a unit with none yet leaves it locked with NO_DEPARTMENTS_YET.
+ * - the unit (Vatican sets it only when there is none: moving a person between units is the super admin's call), and the
+ *   department (Vatican never sets it), from the active departments of the chosen unit; a control officer (רמ"ד תו"ב)
+ *   may only pick one shared with the app, and a unit with none yet leaves it locked with NO_DEPARTMENTS_YET.
  * Saving sends the phone / rank first, then the unit or the department; if the second step fails the first stays saved
  * and the dialog says which part failed.
- * The unit comes from Vatican and stays read-only, except for a super admin (can_manage false: their roles and
- * permissions are to be seen only): they are shown to the super admin alone, who changes their unit here too, since
- * their permissions dialog stays closed.
+ * A super admin (can_manage false: their roles and permissions are to be seen only) is shown to the super admin alone.
  */
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
-  const { catalog, departmentName } = useSession();
+  const { me, catalog, departmentName } = useSession();
   const formId = useId();
   const person = usePerson(target);
   const user = person.data;
+  const canEdit = Boolean(me?.is_super_admin);
   const superAdmin = user?.can_manage === false;
   const rankEditable = Boolean(user) && !user.is_rank_from_vatican;
   const phoneLocked = Boolean(user) && String(user.phone ?? '').trim() !== '';
@@ -63,16 +64,16 @@ export function UserDetailsDialog({ target, onClose }) {
 
   const phone = editedPhone ?? user?.phone ?? '';
   const rankId = editedRank ?? user?.rank_id ?? '';
-  const phoneChanged = Boolean(user) && !phoneLocked && phone !== (user.phone ?? '');
-  const rankChanged = rankEditable && String(rankId) !== String(user.rank_id ?? '');
+  const phoneChanged = canEdit && Boolean(user) && !phoneLocked && phone !== (user.phone ?? '');
+  const rankChanged = canEdit && rankEditable && String(rankId) !== String(user.rank_id ?? '');
   const detailsChanged = phoneChanged || rankChanged;
 
   const currentUnit = user?.unit_id ?? null;
-  const chosenUnit = superAdmin && editedUnit ? Number(editedUnit) : currentUnit;
+  const chosenUnit = canEdit && editedUnit ? Number(editedUnit) : currentUnit;
   const unitChanged = Boolean(user) && chosenUnit !== currentUnit;
   const currentDepartment = user?.department_id ?? null;
   const chosenDepartment = editedDepartment === null ? currentDepartment : editedDepartment === '' ? null : Number(editedDepartment);
-  const departmentChanged = SHOW_DEPARTMENTS && Boolean(user) && chosenDepartment !== currentDepartment;
+  const departmentChanged = SHOW_DEPARTMENTS && canEdit && Boolean(user) && chosenDepartment !== currentDepartment;
   const officer = holdsControlOfficerPermission(user?.permissions);
   const departments = user ? catalogDepartmentsOf(catalog, chosenUnit) : [];
   const { options, knowsShared, currentOutside } = departmentChoices({
@@ -80,6 +81,7 @@ export function UserDetailsDialog({ target, onClose }) {
     officer,
     currentDepartment,
     currentName: user?.department_name ?? departmentName(currentDepartment),
+    unitChanged,
   });
 
   const mutation = useMutation({
@@ -115,9 +117,9 @@ export function UserDetailsDialog({ target, onClose }) {
 
   function submit(event) {
     event.preventDefault();
-    if (!user || person.isError || person.isPending || mutation.isPending) return;
+    if (!canEdit || !user || person.isError || person.isPending || mutation.isPending) return;
     const badPhone = phoneError(phone);
-    const badDepartment = departmentChanged && !superAdmin ? departmentProblem({ chosen: chosenDepartment, departments, options, knowsShared, officer }) : null;
+    const badDepartment = (departmentChanged || unitChanged) && !superAdmin ? departmentProblem({ chosen: chosenDepartment, departments, options, knowsShared, officer }) : null;
     const problems = {};
     if (badPhone) problems.phone = badPhone;
     if (badDepartment) problems.department = badDepartment;
@@ -148,6 +150,7 @@ export function UserDetailsDialog({ target, onClose }) {
     <FormDialog
       title={`פרטי משתמש: ${target.name ?? target.personalNumber ?? ''}`}
       onClose={onClose}
+      readOnly={!canEdit}
       dirty={detailsChanged || unitChanged || departmentChanged}
       busy={mutation.isPending}
       submitLabel="שמירה"
@@ -163,6 +166,7 @@ export function UserDetailsDialog({ target, onClose }) {
       ) : (
         <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
           {awaitsExport(user.is_exported_role) ? <div><PendingExportTag /></div> : null}
+          {canEdit ? null : <Notice tone="info">{DETAILS_VIEW_ONLY}</Notice>}
           {superAdmin ? <Notice tone="info">מנהל מערכת: ניתן לעדכן את הפרטים, היחידה והמחלקה שלו. התפקידים וההרשאות שלו לצפייה בלבד.</Notice> : null}
           <div className="cols2">
             <Field label="מספר אישי">
@@ -180,8 +184,8 @@ export function UserDetailsDialog({ target, onClose }) {
           <div className="cols2">
             <PhoneField
               value={phone}
-              disabled={phoneLocked || mutation.isPending}
-              hint={phoneLocked ? PHONE_LOCKED_HINT : undefined}
+              disabled={!canEdit || phoneLocked || mutation.isPending}
+              hint={canEdit && phoneLocked ? PHONE_LOCKED_HINT : undefined}
               onChange={(digits) => {
                 setPhone(digits);
                 setErrors((current) => ({ ...current, phone: undefined }));
@@ -191,6 +195,8 @@ export function UserDetailsDialog({ target, onClose }) {
             />
             <RankField
               vaticanRank={rankEditable ? null : user.rank_name ?? ''}
+              readOnly={!canEdit}
+              rankName={user.rank_name}
               value={rankId}
               disabled={mutation.isPending}
               onChange={(value) => {
@@ -202,8 +208,8 @@ export function UserDetailsDialog({ target, onClose }) {
             />
           </div>
 
-          {superAdmin ? (
-            <div className="cols2">
+          <div className="cols2">
+            {canEdit ? (
               <Field label="יחידה" error={fieldError('unit')}>
                 <Select
                   className="input"
@@ -213,59 +219,54 @@ export function UserDetailsDialog({ target, onClose }) {
                   {...a11y('unit')}
                   onChange={(event) => {
                     setUnitId(event.target.value);
-                    setDepartment('');
+                    setDepartment(Number(event.target.value) === currentUnit && currentDepartment !== null ? String(currentDepartment) : '');
                     setErrors((current) => ({ ...current, unit: undefined, department: undefined }));
                   }}
                 />
               </Field>
-              {SHOW_DEPARTMENTS ? (
-                <Field label="מחלקה" error={fieldError('department')}>
-                  <Select
-                    className="input"
-                    options={departments}
-                    all="ללא מחלקה"
-                    value={chosenDepartment === null ? '' : String(chosenDepartment)}
-                    disabled={mutation.isPending}
-                    {...a11y('department')}
-                    onChange={(event) => {
-                      setDepartment(event.target.value);
-                      setErrors((current) => ({ ...current, department: undefined }));
-                    }}
-                  />
-                </Field>
-              ) : null}
-            </div>
-          ) : (
-            <div className="cols2">
+            ) : (
               <Field label="יחידה" hint="היחידה מגיעה מ־Vatican.">
                 <input className="input" value={user.unit_name ?? ''} disabled />
               </Field>
-              {SHOW_DEPARTMENTS ? (
-                departments.length ? (
-                  <DepartmentField
-                    value={editedDepartment ?? (currentDepartment === null ? '' : String(currentDepartment))}
-                    chosen={chosenDepartment}
-                    departments={departments}
-                    options={options}
-                    currentOutside={currentOutside}
-                    officer={officer}
-                    disabled={mutation.isPending}
-                    onChange={(value) => {
-                      setDepartment(value);
-                      setErrors((current) => ({ ...current, department: undefined }));
-                      setFormError('');
-                    }}
-                    a11y={a11y('department')}
-                    error={fieldError('department')}
-                  />
-                ) : (
-                  <Field label="מחלקה" hint={NO_DEPARTMENTS_YET} tour="department-field">
-                    <input className="input" value={user.department_name ?? 'ללא מחלקה'} disabled />
-                  </Field>
-                )
-              ) : null}
-            </div>
-          )}
+            )}
+            {!SHOW_DEPARTMENTS ? null : canEdit && superAdmin ? (
+              <Field label="מחלקה" error={fieldError('department')}>
+                <Select
+                  className="input"
+                  options={departments}
+                  all="ללא מחלקה"
+                  value={chosenDepartment === null ? '' : String(chosenDepartment)}
+                  disabled={mutation.isPending}
+                  {...a11y('department')}
+                  onChange={(event) => {
+                    setDepartment(event.target.value);
+                    setErrors((current) => ({ ...current, department: undefined }));
+                  }}
+                />
+              </Field>
+            ) : canEdit && departments.length ? (
+              <DepartmentField
+                value={editedDepartment ?? (currentDepartment === null ? '' : String(currentDepartment))}
+                chosen={chosenDepartment}
+                departments={departments}
+                options={options}
+                currentOutside={currentOutside}
+                officer={officer}
+                disabled={mutation.isPending}
+                onChange={(value) => {
+                  setDepartment(value);
+                  setErrors((current) => ({ ...current, department: undefined }));
+                  setFormError('');
+                }}
+                a11y={a11y('department')}
+                error={fieldError('department')}
+              />
+            ) : (
+              <Field label="מחלקה" hint={departments.length ? undefined : NO_DEPARTMENTS_YET} tour="department-field">
+                <input className="input" value={unitChanged ? 'ללא מחלקה' : user.department_name ?? 'ללא מחלקה'} disabled />
+              </Field>
+            )}
+          </div>
 
           {alreadySaved ? <Notice tone="warn">{alreadySaved}</Notice> : null}
           <FormError>{formError}</FormError>

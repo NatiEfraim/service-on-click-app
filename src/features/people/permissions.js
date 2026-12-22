@@ -222,6 +222,10 @@ export const OFFICER_NEEDS_SHARED = 'רמ"ד תו"ב יכול להיות משו�
 
 export const OFFICER_HELD_BLOCKED = 'למשתמש יש הרשאת רמ"ד תו"ב אך אין לו מחלקה משותפת. יש להסיר את הרשאת רמ"ד תו"ב או לבחור מחלקה משותפת בפרטי משתמש לפני השמירה.';
 
+export const OFFICER_NEEDS_DEPARTMENT_FOR_ADMIN = 'כדי לשבץ כרמ"ד תו"ב יש לשייך את המשתמש למחלקה. את המחלקה מעדכן מנהל המערכת בפרטי משתמש.';
+export const OFFICER_NEEDS_SHARED_FOR_ADMIN = 'רמ"ד תו"ב יכול להיות משויך רק למחלקה משותפת. את המחלקה מעדכן מנהל המערכת בפרטי משתמש.';
+export const OFFICER_HELD_BLOCKED_FOR_ADMIN = 'למשתמש יש הרשאת רמ"ד תו"ב אך אין לו מחלקה משותפת. יש להסיר את הרשאת רמ"ד תו"ב לפני השמירה; את המחלקה מעדכן מנהל המערכת בפרטי משתמש.';
+
 /** True when any officer-role cell is on after the edits. */
 export function officerHeldAfterSave(matrix, edits, officerRoles) {
   return matrix.rows.some((row) => [...officerRoles].some((role) => shownValue(row, role, edits) === true));
@@ -231,10 +235,11 @@ export function officerHeldAfterSave(matrix, edits, officerRoles) {
  * Why a new control-officer (רמ"ד תו"ב) grant is blocked for a user in `departmentId`, or null when it is allowed.
  * A department whose sharing is unknown is allowed (the backend enforces it).
  */
-export function officerDepartmentBlock({ departmentId, departments }) {
-  if (departmentId === null || departmentId === undefined) return OFFICER_NEEDS_DEPARTMENT;
+export function officerDepartmentBlock({ departmentId, departments, superAdmin = true }) {
+  if (departmentId === null || departmentId === undefined) return superAdmin ? OFFICER_NEEDS_DEPARTMENT : OFFICER_NEEDS_DEPARTMENT_FOR_ADMIN;
   const department = (departments ?? []).find((entry) => entry.id === departmentId);
-  return department?.is_shared === false ? OFFICER_NEEDS_SHARED : null;
+  if (department?.is_shared !== false) return null;
+  return superAdmin ? OFFICER_NEEDS_SHARED : OFFICER_NEEDS_SHARED_FOR_ADMIN;
 }
 
 export function pendingChanges(matrix, edits) {
