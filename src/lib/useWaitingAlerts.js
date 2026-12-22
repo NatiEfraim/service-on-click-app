@@ -8,10 +8,6 @@ import { domainIconSrc } from '@/lib/labels';
 import { readWaitingAlertPreference, saveWaitingAlertPreference } from './waitingAlertPreference';
 import { deliverNotification } from './notificationDelivery';
 
-// Browser notifications about requests waiting for me: an opt-in kept in this browser (localStorage), plus the
-// browser's own permission. While on, the top bar refreshes the waiting count every minute; a rise while the person
-// is not on the site shows a notification that opens "ממתינות לי".
-
 export const WAITING_POLL_MS = 60_000;
 const listeners = new Set();
 
@@ -36,7 +32,6 @@ export function useWaitingAlertsSetting() {
       }
       saveWaitingAlertPreference(window, next);
     } catch {
-      // Notifications are optional; browsers may reject the permission request.
     } finally {
       emit();
     }
@@ -47,7 +42,6 @@ export function useWaitingAlertsSetting() {
 
 const APP_ICON = '/srvonclick_favicon.ico';
 
-// Windows draws the notification, and Chrome does not take an SVG as its icon: the domain's SVG is drawn to a PNG first
 function iconPng(src, size = 128) {
   return new Promise((resolve) => {
     const image = new Image();
@@ -69,8 +63,6 @@ function iconPng(src, size = 128) {
   });
 }
 
-// one new request: its number and domain in the title and the domain's icon; several at once: the general wording
-// The domains whose open requests grew between two overviews (by_type: booking type id -> count), most first
 function grownDomains(before, after, typeName) {
   return Object.entries(after ?? {})
     .map(([id, count]) => [Number(id), Number(count) - Number(before?.[id] ?? 0)])
@@ -79,7 +71,6 @@ function grownDomains(before, after, typeName) {
     .map(([id]) => typeName(id));
 }
 
-// "3 קריאות חדשות ממתינות לך: א, ב ועוד 2"
 function severalTitle(added, domains) {
   const named = domains.length > 3 ? `${domains.slice(0, 2).join(', ')} ועוד ${domains.length - 2}` : domains.join(', ');
   const head = `${added} קריאות חדשות ממתינות לך`;
@@ -114,7 +105,6 @@ async function describe(added, waiting, domains) {
 async function showAlert(added, waiting, domains, router, signal) {
   return deliverNotification(async () => {
     const { title, body, icon: shown, open } = await describe(added, waiting, domains);
-    // the site logo, drawn as a PNG, instead of the small .ico
     const icon = shown === APP_ICON ? (await iconPng('/icons/srvonclick-loading.svg', 192)) || APP_ICON : shown;
     return { title, body, icon, open };
   }, ({ title, body, icon, open }) => {
@@ -124,9 +114,7 @@ async function showAlert(added, waiting, domains, router, signal) {
       dir: 'rtl',
       lang: 'he',
       tag: 'soc-waiting',
-      // same tag = one entry in the notification centre, but each new one still pops up (without it Chrome swaps it silently)
       renotify: true,
-      // stays on screen until clicked or closed, instead of fading after a few seconds
       requireInteraction: true,
     });
     note.onclick = () => {
@@ -139,7 +127,6 @@ async function showAlert(added, waiting, domains, router, signal) {
   }, signal, read);
 }
 
-// overview: the /overview answer ({ awaiting_me: { count }, by_type }), or null while it loads
 export function useWaitingAlerts(overview, enabled) {
   const router = useRouter();
   const { me, typeName } = useSession();
@@ -167,15 +154,11 @@ export function useWaitingAlerts(overview, enabled) {
     const typesBefore = byTypeBefore.current;
     last.current = waiting;
     byTypeBefore.current = byType;
-    // only when the site is out of sight: another tab, a minimised window, or a window fully covered by another one
-    // (Chrome marks a covered window hidden). A site open on a second screen is in sight, so it stays quiet there.
     if (before === null || waiting <= before || !document.hidden) return;
     const added = waiting - before;
-    // Desktop policies and permission revocation can reject notification construction.
     const controller = new AbortController();
     void showAlert(added, waiting, grownDomains(typesBefore, byType, typeName), router, controller.signal).catch(() => {});
     return () => controller.abort();
-    // typeName is read when a rise is seen; it is not a reason to run again
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, enabled, on, router, scope]);
 

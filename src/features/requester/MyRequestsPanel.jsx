@@ -136,7 +136,7 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   useEffect(() => {
     if (!openId || !requests.isSuccess) return;
     const row = ownedRows.find((candidate) => candidate.id === openId);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- open the linked request once the list has loaded
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (row) open(row);
     onOpened();
   }, [openId, requests.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps

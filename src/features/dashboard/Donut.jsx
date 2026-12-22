@@ -7,10 +7,6 @@ import { arrange, donutSlices, INNER, OUTER, SIZE, slicePath } from './donutLayo
 
 const GAP = 2;
 
-/**
- * Requests as a circle: a slice per item, its name and number beside it, the total in the middle. Under a narrow circle the
- * names are a list. items: [{ id, label, count, color }], as in Columns. caption = what the total counts, of = "of" it.
- */
 export function Donut({ items, name, caption = 'פתוחות', of = 'מהפתוחות', empty = 'אין קריאות פתוחות', onPick }) {
   const tip = useChartTooltip();
   const box = useRef(null);
@@ -36,7 +32,6 @@ export function Donut({ items, name, caption = 'פתוחות', of = 'מהפתו�
 
   if (!total) return <EmptyState title={empty} />;
 
-  // a plan of other items (the ones before) is not theirs: until the new one is measured they are drawn without it
   const same = (slice) => items.some((item) => item.id === slice.id && item.count === slice.count);
   const places = plan && plan.slices.length === items.length && plan.slices.every(same) ? plan : null;
   const slices = places ? places.slices : donutSlices(items);
@@ -76,7 +71,6 @@ export function Donut({ items, name, caption = 'פתוחות', of = 'מהפתו�
           ))}
         </svg>
       ) : null}
-      {/* the names beside it say the same to the keyboard and to a screen reader */}
       <svg className="donut" viewBox={`0 0 ${SIZE} ${SIZE}`} style={places ? { height: (places.r * SIZE) / OUTER, maxHeight: 'none' } : undefined} aria-hidden="true">
         {slices.length === 1 ? (
           <circle cx={SIZE / 2} cy={SIZE / 2} r={(OUTER + INNER) / 2} fill="none" stroke={slices[0].color} strokeWidth={OUTER - INNER} className={sliceClass(slices[0])} {...pointing(slices[0])} />
@@ -101,7 +95,6 @@ export function Donut({ items, name, caption = 'פתוחות', of = 'מהפתו�
             {...pointing(slice)}
           >
             <i style={{ background: slice.color }} aria-hidden="true" />
-            {/* no break before the number: it never stands alone on a line */}
             <span>{slice.label}</span>{'\u00a0'}<b>{slice.count}</b>
           </button>
         ))}

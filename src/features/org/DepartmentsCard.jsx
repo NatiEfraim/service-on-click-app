@@ -21,7 +21,6 @@ import './org.css';
 
 export function DepartmentsCard({ unit }) {
   const afterChange = useAfterOrgChange();
-  // picking another unit: the old unit's departments fade out, then the new ones fade in while the card's height glides
   const { shown, shownKey, out } = useSwapOut(unit, (value) => value.id);
   const [dialog, setDialog] = useState(null);
   const [typesFor, setTypesFor] = useState(null);

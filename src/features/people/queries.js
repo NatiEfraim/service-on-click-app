@@ -7,7 +7,6 @@ import { keys } from '@/lib/api/keys';
 import { useSession } from '@/providers/SessionProvider';
 import { attachCommanderGrants, loadAllPages, mergeRoleHolders, PAGE_SIZE, personFromUser } from './people';
 
-// Every page, not loadAllPages' default of 10 (200 people): the number above the list is of all the role holders.
 const EVERY_PAGE = { maxPages: 100 };
 
 export function useRoleHolders(enabled) {
@@ -29,7 +28,6 @@ export function useRoleHolders(enabled) {
 
 const rowsOf = (page) => page?.data ?? [];
 
-/** data: { rows: the people loaded so far, total: how many there are in all (null when the server does not say) }. */
 export function usePeopleInfinite(identifier, enabled) {
   return useInfiniteQuery({
     queryKey: keys.users(identifier, 'infinite'),

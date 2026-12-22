@@ -27,7 +27,6 @@ export function TopBar() {
   const nav = buildNav(me);
   const hasQueue = nav.some((entry) => entry.kind === 'link' && entry.counter === 'queue');
 
-  // with browser alerts on, the count is refreshed every minute, also while the tab is in the background
   const alerts = useWaitingAlertsSetting();
   const overview = useQuery({
     queryKey: keys.overview,

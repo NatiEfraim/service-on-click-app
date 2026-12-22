@@ -27,7 +27,6 @@ export function GlobalSearch() {
 
   const results = useBookingSearch(query);
 
-  // "/" and Ctrl+K open the command palette (PaletteHost); clicking outside closes this list
   useOutsideClose(open, () => setOpen(false), [wrap]);
 
   const showAll = (q) => {

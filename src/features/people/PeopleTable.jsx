@@ -16,7 +16,6 @@ const NO_DEPARTMENT = 'טרם שוייך למחלקה';
 const NO_UNIT = 'ללא שיוך ליחידה';
 const SEEN_ONLY = 'מנהל מערכת - צפייה בלבד. לא ניתן לעדכן אותו או לשנות את התפקידים וההרשאות שלו';
 
-// the same chip for everybody; for a רמ"ד תו"ב the department is a must, so a missing one is a warning
 function PersonDepartment({ department, officer }) {
   if (department) {
     return (
@@ -32,7 +31,6 @@ function PersonDepartment({ department, officer }) {
   );
 }
 
-// tableProps go to DataTable as they are (scroll, scrollRef, footer)
 export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
   const { typeName } = useSession();
   const showAffiliation = rows.some((row) => row.affiliation !== null);

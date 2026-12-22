@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useConfirm } from '@/providers/UiProvider';
 
-/** The question asked before unsaved changes are lost (the same words as FormDialog's). */
 const LEAVE_QUESTION = {
   title: 'לצאת בלי לשמור?',
   body: 'השינויים שעשיתם כאן לא נשמרו ויאבדו.',
@@ -13,11 +12,6 @@ const LEAVE_QUESTION = {
   tone: 'danger',
 };
 
-/**
- * Warns before unsaved changes are lost while `dirty`: closing or reloading the tab (the browser's own prompt), and a
- * click on a link inside the app (the console's confirm dialog, then the navigation). Returns `confirmLeave()`, a promise
- * of true when leaving is fine (nothing unsaved, or the person agreed), for exits that are not links, such as a tab switch.
- */
 export function useLeaveGuard(dirty) {
   const confirm = useConfirm();
   const router = useRouter();
@@ -34,7 +28,6 @@ export function useLeaveGuard(dirty) {
     try {
       return await confirm(LEAVE_QUESTION);
     } catch {
-      // the question could not be asked: stay, and let the next try ask again
       return false;
     } finally {
       asking.current = false;
@@ -47,7 +40,6 @@ export function useLeaveGuard(dirty) {
       event.preventDefault();
       event.returnValue = '';
     };
-    // capture, so the check runs before Next's <Link> navigates
     const onClick = (event) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;

@@ -66,7 +66,6 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
   const actions = orderedActions(booking);
   const routeType = hasOwnRoute(booking.booking_type_id);
   const owner = ownerLabel(booking) || '—';
-  // beside a name, the personal number too: the name alone is not enough to tell two requesters apart
   const personalNumber = booking.owner_name && booking.owner_personal_number ? booking.owner_personal_number : null;
   const open = () => drawer.open(booking.uuid ?? booking.serial_number);
   const selected = drawer.matches(booking) && !outcome;
@@ -75,7 +74,6 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
   }, [selected]);
-  // the keyboard focus mark (useListKeys): kept in view at once, no smooth scroll for a key press
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [focused]);

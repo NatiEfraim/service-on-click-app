@@ -1,5 +1,3 @@
-// Zero gravity: a lively entrance settles into slow drifting; a moving mouse nudges nearby icons without grabbing.
-// The copy is a solid obstacle, so an icon can never obscure the heading or the recovery links.
 export function createIconPhysics(stage, obstacleElement, elements) {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let width = 0, height = 0, obstacle;
@@ -81,8 +79,6 @@ export function createIconPhysics(stage, obstacleElement, elements) {
     elapsed += dt;
     for (const b of bodies) {
       if (b.release > elapsed) continue;
-      // Let the entrance breathe for three seconds, then dissipate momentum (including a mouse nudge).
-      // A small floor preserves the weightless drift instead of leaving everything motionless.
       if (elapsed > 3) {
         const damping = Math.exp(-.28 * dt);
         b.vx *= damping; b.vy *= damping; b.spin *= Math.exp(-.16 * dt);
@@ -167,7 +163,6 @@ export function createIconPhysics(stage, obstacleElement, elements) {
     const travel = Math.hypot(mx, my);
     if (travel < .5) return;
     for (const b of bodies) {
-      // Test the whole mouse path, so a quick sweep cannot skip over a small icon between pointer events.
       const t = clamp(((b.x - previous.x) * mx + (b.y - previous.y) * my) / (travel * travel), 0, 1);
       const dx = b.x - (previous.x + mx * t), dy = b.y - (previous.y + my * t);
       const distance = Math.hypot(dx, dy), radius = b.r + 65;

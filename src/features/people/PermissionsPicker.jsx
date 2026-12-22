@@ -27,7 +27,6 @@ const REQUESTER_TIP = 'המשתמש יוכל לפתוח קריאות בתחום 
 function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, onSetRequester, typeName }) {
   const lock = lockOf(row);
   const now = currentRole(row, edits);
-  // ביטחון מידע and תקשוב are open to every user (the API grants it), so their switch is not offered
   const requester = isTopicType(row.bookingTypeId) ? null : row.cells[REQUESTER];
   return (
     <article

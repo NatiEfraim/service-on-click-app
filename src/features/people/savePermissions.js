@@ -1,7 +1,6 @@
 import { toApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 
-/** A save that failed part-way: carries the API error and the parts that were already saved. */
 export class SaveFailure extends Error {
   constructor(apiError, saved) {
     super(apiError.message);
@@ -10,7 +9,6 @@ export class SaveFailure extends Error {
   }
 }
 
-/** The toast shown after a save, by which parts were saved. */
 export function successMessage(saved) {
   const roles = saved.includes('roles') || saved.includes('admin');
   const org = saved.includes('unit') || saved.includes('department');
@@ -20,10 +18,6 @@ export function successMessage(saved) {
   return 'שיוך המחלקה עודכן.';
 }
 
-/**
- * Runs a permissions save plan against the API in the order the backend needs, and returns the saved parts.
- * Throws SaveFailure (with the parts already saved) when a step fails.
- */
 export async function savePermissionsPlan(uuid, plan) {
   const saved = [];
   try {

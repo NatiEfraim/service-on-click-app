@@ -21,7 +21,6 @@ export const authApi = {
 };
 
 export const CLOSED_STATUS_IDS = [4, 5, 6, 7, 11, 12, 13, 105];
-// 152 = ממתין לאישור ביטחון מידע: the gate is a waiting step, so a request standing there is open like any other.
 export const OPEN_STATUS_IDS = [1, 2, 3, 8, 9, 10, 14, 15, 16, 17, 18, 101, 102, 103, 104, 151, 152];
 
 export const requesterApi = {
@@ -31,7 +30,6 @@ export const requesterApi = {
   form: (bookingTypeId, signal) => getPage(`/requester/form/${bookingTypeId}`, undefined, signal),
   personLookup: (bookingTypeId, personalNumber, signal) => getData('/requester/person-lookup', { booking_type_id: bookingTypeId, personal_number: personalNumber }, signal),
   counters: (signal) => getData('/requester/counters', undefined, signal),
-  /** The active ranks to pick from: [{ id, name }]. */
   ranks: (signal) => getData('/requester/ranks', undefined, signal),
   create: async (bookingTypeId, formData) => (await http.post(`/bookings/${bookingTypeId}`, formData)).data?.data,
   myBookings: async (page, statusIds, signal, serialNumber = '') => {
@@ -60,7 +58,6 @@ export const bookingsApi = {
 
 export const insightsApi = {
   overview: (signal) => getData(`${APPROVER}/overview`, undefined, signal),
-  /** Every domain the person has on the main screen, with its figures: { totals, booking_types }. */
   statistics: (signal) => getData(`${APPROVER}/statistics`, undefined, signal),
   home: (signal) => getData(`${ADMIN}/home`, undefined, signal),
   barberDashboard: (signal) => getData(`${APPROVER}/dashboard/barber-booking`, undefined, signal),
@@ -81,7 +78,6 @@ export const settingsApi = {
   saveSystemReferences: (bookingTypeId, details) =>
     send('put', `${APPROVER}/system-references`, { booking_type_id: bookingTypeId, details_values: details }),
 
-  // the same endpoints sit behind both doors: the super admin's, and the commanders' (admin, admin_ict, admin_infosec)
   saveOption: (isSuper, formFieldId, body) => send('put', `${isSuper ? SUPER : ADMIN}/update-option/${formFieldId}`, body),
   removeOption: (isSuper, formFieldId, optionId) =>
     send('delete', `${isSuper ? SUPER : ADMIN}/remove-option/${formFieldId}`, { option_id: optionId }),
@@ -94,7 +90,6 @@ export const selectsApi = {
   saveOption: (isSuper, formFieldId, body) => send('put', `${isSuper ? SUPER : ADMIN}/update-option/${formFieldId}`, body),
   removeOption: (isSuper, formFieldId, optionId) =>
     send('delete', `${isSuper ? SUPER : ADMIN}/remove-option/${formFieldId}`, { option_id: optionId }),
-  // isRequired left undefined = the key is not sent and the field's 'must fill' flag stays as it is
   saveFieldLabel: (isSuper, formFieldId, displayName, isRequired) =>
     send('put', `${isSuper ? SUPER : ADMIN}/update-field-label/${formFieldId}`, {
       field_display_name: displayName,
@@ -114,7 +109,6 @@ export const selectsApi = {
   },
 };
 
-// One space between the words: the server matches word by word, and drops the spaces itself when it does not.
 const usersPath = (identifier) => {
   const id = identifier.trim().replace(/\s+/g, ' ');
   return `/users${id ? `/${encodeURIComponent(id)}` : ''}`;
@@ -125,7 +119,6 @@ export const peopleApi = {
   lookupVatican: async (personalNumber, signal) =>
     validateVaticanPerson(await getData('/users/lookup-vatican', { personal_number: personalNumber }, signal), personalNumber),
   users: async (identifier = '', page = 1, signal) => getData(usersPath(identifier), pageParam(page), signal),
-  /** The same page with how many people there are in all: { data, meta: { total, page, last_page, per_page } }. */
   usersPage: (identifier = '', page = 1, signal) => getPage(usersPath(identifier), pageParam(page), signal),
   createUser: (body) => send('post', '/users', body),
   approvers: (identifier = '', signal, page = 1) =>
@@ -138,9 +131,7 @@ export const peopleApi = {
   assignAdmin: (body) => send('post', `${SUPER}/assign-admin-role`, body),
   setDepartment: (userUuid, departmentId) =>
     send('put', `${ADMIN}/users/${userUuid}/department`, { department_id: departmentId }),
-  /** The phone, and the rank while Vatican gives none (is_rank_from_vatican false). Only the keys sent change. */
   setDetails: (userUuid, body) => send('put', `${ADMIN}/users/${userUuid}/details`, body),
-  /** The active ranks: [{ id, name }]. */
   ranks: (signal) => getData(`${ADMIN}/users/ranks`, undefined, signal),
   setUnit: (userUuid, unitId, departmentId) =>
     send('put', `${SUPER}/users/${userUuid}/unit`, { unit_id: unitId, department_id: departmentId }),
@@ -148,11 +139,8 @@ export const peopleApi = {
 
 export const orgApi = {
   list: (signal) => getData(`${SUPER}/org`, undefined, signal),
-  /** Vatican's units (vatican:sync-units, nightly): [{ vatican_id, name, used }] - a new unit is picked from these. */
   vaticanUnits: (signal) => getData(`${SUPER}/org/vatican-units`, undefined, signal),
-  /** Vatican's ranks (vatican:sync-ranks, nightly), with users_count and grants_car_booking. */
   ranks: (signal) => getData(`${SUPER}/org/ranks`, undefined, signal),
-  /** A new unit: its letter and the Vatican unit it is made from (`vatican_id`); the name comes from Vatican. */
   createUnit: (body) => send('post', `${SUPER}/org/units`, body),
   updateUnit: (id, body) => send('put', `${SUPER}/org/units/${id}`, body),
   archiveUnit: (id) => send('delete', `${SUPER}/org/units/${id}`),
@@ -163,9 +151,7 @@ export const orgApi = {
   syncUnitBookingTypes: (unitId, ids) => send('put', `${SUPER}/org/units/${unitId}/booking-types`, { booking_type_ids: ids }),
   departmentBookingTypes: (id, signal) => getData(`${SUPER}/org/departments/${id}/booking-types`, undefined, signal),
   syncDepartmentBookingTypes: (id, ids) => send('put', `${SUPER}/org/departments/${id}/booking-types`, { booking_type_ids: ids }),
-  /** The nightly Vatican syncs, run now (super admin). A run can take minutes, so the timeout is long. */
   vaticanSync: {
-    /** What a people sync would add and delete; writes nothing. */
     previewUsers: (unitId) => send('post', `${SUPER}/vatican/sync-users/preview`, unitId ? { unit_id: unitId } : {}, { timeout: VATICAN_SYNC_TIMEOUT }),
     units: () => send('post', `${SUPER}/vatican/sync-units`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
     ranks: () => send('post', `${SUPER}/vatican/sync-ranks`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
@@ -204,8 +190,6 @@ export const hatchApi = {
   importBookingJson: (body) => hatchRun('import-booking-json', body),
   importApplicationLogJson: (body) => hatchRun('import-application-log-json', body),
   importFiles: (body) => hatchRun('import-files', body),
-  // Files picked in the browser: laid in the hatch's bucket folder and imported at once. 200 even when every file
-  // was turned away (see accepted / rejected); 500 carries { ok: false, error }.
   upload: async (kind, files) => {
     const form = new FormData();
     form.append('kind', kind);

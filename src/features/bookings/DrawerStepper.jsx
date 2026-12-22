@@ -11,7 +11,7 @@ export function DrawerStepper({ bookingKey, onGo }) {
 
   useEffect(() => {
     if (waitingForNext && place?.next) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- go on once the awaited next page has loaded
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setWaitingForNext(false);
       onGo(place.next);
     }

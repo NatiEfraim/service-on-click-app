@@ -12,6 +12,6 @@ export function useInfiniteScroll({ sentinel, scroller, query, ahead = 400, enab
     }, { root: scroller.current, rootMargin: `0px 0px ${ahead}px 0px` });
     observer.observe(el);
     return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are stable; remountKey re-attaches on purpose
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, hasNextPage, isFetchingNextPage, fetchNextPage, ahead, remountKey]);
 }

@@ -22,16 +22,6 @@ import { RankField } from './RankField';
 import { invalidatePeople, usePerson } from './queries';
 import { UNIT_ADD_FIRST_HINT, UNIT_FROM_VATICAN_HINT, unitChoices } from './unitChoices';
 
-/**
- * Everything the new-user form shows. Only the super admin changes it (2026-12-22); anyone else sees it all locked, without
- * a save button, and changes roles in the permissions dialog alone. The super admin may change:
- * - the phone and the rank, only while they are empty (a rank from Vatican, or a phone already there, stays as it is);
- * - the unit, only while it is not Vatican's (a unit linked to Vatican, is_unit_from_vatican, is locked); it is picked out
- *   of every unit Vatican sent, those not in the system yet shown but not pickable (unitChoices);
- * - the department, picked from the departments of the chosen unit; a unit with none yet leaves it locked with
- *   NO_DEPARTMENTS_YET.
- * A super admin (can_manage false: their roles and permissions are to be seen only) is shown to the super admin alone.
- */
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -48,7 +38,6 @@ export function UserDetailsDialog({ target, onClose }) {
   const vaticanUnits = useVaticanUnits(unitEditable);
   const units = useMemo(() => unitChoices(catalog?.units, vaticanUnits.data), [catalog?.units, vaticanUnits.data]);
 
-  // null = untouched: the field shows what the server has.
   const [editedPhone, setPhone] = useState(null);
   const [editedRank, setRankId] = useState(null);
   const [editedUnit, setUnitId] = useState(null);

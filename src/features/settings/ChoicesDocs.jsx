@@ -3,8 +3,6 @@
 import { selectsApi } from '@/lib/api/endpoints';
 import { PdfDocField } from './PdfDocField';
 
-// The PDF files managed on the choices screen: the guidelines file and the form to fill in.
-
 export function GuidelinesFile({ isSuper, helpUrl }) {
   return (
     <PdfDocField

@@ -31,7 +31,7 @@ export function useCookielessFile(url) {
   const [state, setState] = useState({ src: null, failed: false });
   useEffect(() => {
     if (!url) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the file state when the url changes, before the async fetch
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setState({ src: null, failed: true });
       return undefined;
     }

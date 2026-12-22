@@ -17,7 +17,6 @@ import { channelName, formatSize, uploadLines, uploadProblem, uploadRule, upload
 
 const channelsFor = (direction, upload) => ['ftp', 'bucket', ...(upload ? ['upload'] : [])].map((value) => ({ value, label: channelName(direction, value) }));
 
-// 413: the request was stopped before the API (web server / PHP size limits), so there is no message from it
 const uploadFailure = (error) => {
   if (error instanceof ApiError && error.status === 413) return 'הקבצים גדולים מדי לשרת. נסו להעלות פחות קבצים בכל פעם.';
   return error instanceof ApiError ? error.message : 'הפעולה נכשלה. נסו שוב.';
@@ -30,7 +29,6 @@ export function HatchCard({ title, hint, button, run, read, withForce = true, ch
   const [channel, setChannel] = useState('ftp');
   const forceApplies = withForce && channel === 'ftp';
   const filtersApply = !ftpOnlyFilters || channel === 'ftp';
-  // "upload": files picked or dropped here, handed to the server, which imports them at once
   const uploading = channel === 'upload';
   const [files, setFiles] = useState([]);
   const [turnedAway, setTurnedAway] = useState([]);

@@ -60,7 +60,6 @@ export class ApiError extends Error {
 const DEFAULT_RETRY_AFTER_S = 60;
 const MAX_RETRY_AFTER_MS = 10 * 60_000;
 
-/** How long a 429 asks to wait, in ms: its Retry-After, at least a second, a minute when it gave none, ten minutes at most. */
 export function retryAfterMs(seconds) {
   const wait = Number.isFinite(seconds) && seconds >= 0 ? seconds : DEFAULT_RETRY_AFTER_S;
   return Math.min(Math.max(wait, 1) * 1000, MAX_RETRY_AFTER_MS);

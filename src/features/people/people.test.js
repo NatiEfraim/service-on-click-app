@@ -80,7 +80,6 @@ describe('mergeRoleHolders', () => {
     expect(rows).toHaveLength(3);
     expect(by('9')).toMatchObject({ isSuperAdmin: true, canManage: false, grants: [] });
     expect(by('1')).toMatchObject({ isSuperAdmin: false, canManage: true, grants: [{ role: 'commander', bookingTypeIds: null }] });
-    // a super admin who also holds a role keeps it, and is still no commander
     expect(by('8')).toMatchObject({ isSuperAdmin: true, canManage: false });
     expect(by('8').grants.map((grant) => grant.role)).toEqual(['approver']);
   });
@@ -217,7 +216,6 @@ describe('campUsersOnly (everyone, as a camp commander sees them)', () => {
     const rows = campUsersOnly([
       person('none', []),
       person('mixed', [{ role: 'approver', bookingTypeIds: [1, 14] }]),
-      // a requester of the תקשוב types only: under every commander, with nothing to show in the camp's domains
       person('requester', [{ role: 'user', bookingTypeIds: [20, 21] }]),
     ]);
     expect(rows.map((row) => row.uuid)).toEqual(['none', 'mixed', 'requester']);

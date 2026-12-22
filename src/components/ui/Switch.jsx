@@ -1,4 +1,3 @@
-// status: green when on, red when off (for an on/off state that matters, e.g. browser alerts, a required field)
 export function Switch({ checked, onChange, children, disabled, hint, status = false }) {
   return (
     <div className="st-switch-wrap">

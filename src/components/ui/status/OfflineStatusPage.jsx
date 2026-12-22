@@ -48,7 +48,7 @@ export default function OfflineStatusPage({ connection = true, title, lead, fact
   const Brand = brandHref === null ? 'span' : Link;
 
   useEffect(() => {
-    try { const saved = Number(localStorage.getItem(BEST_KEY)); bestRef.current = Number.isFinite(saved) ? Math.max(0, Math.floor(saved)) : 0; } catch { /* storage can be unavailable */ }
+    try { const saved = Number(localStorage.getItem(BEST_KEY)); bestRef.current = Number.isFinite(saved) ? Math.max(0, Math.floor(saved)) : 0; } catch { }
     setBest(bestRef.current);
     game.current = createRunner({
       scene: scene.current, player: player.current, ground: ground.current,
@@ -58,7 +58,7 @@ export default function OfflineStatusPage({ connection = true, title, lead, fact
         setPhase(next);
         if (next === 'over' && latestScore.current > bestRef.current) {
           bestRef.current = latestScore.current; setBest(latestScore.current);
-          try { localStorage.setItem(BEST_KEY, String(latestScore.current)); } catch { /* the run still works without storage */ }
+          try { localStorage.setItem(BEST_KEY, String(latestScore.current)); } catch { }
         }
       },
     });

@@ -75,7 +75,6 @@ function plainText(value) {
   return EMPTY;
 }
 
-// start date, start time, end date, end time: whatever order the form keeps them in, they are shown in this one
 function timeRank(node) {
   const label = String(node?.field_display_name || node?.field_name || '');
   const half = label.includes('התחלה') ? 0 : label.includes('סיום') ? 2 : null;

@@ -38,7 +38,6 @@ function redirectToLogin() {
   const next = window.location.pathname + window.location.search;
   const params = new URLSearchParams({ expired: '1' });
   if (next && next !== '/') params.set('next', next);
-  // A new document discards session-scoped UI and query state on expiry.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign(`/login?${params.toString()}`);
 }
@@ -66,7 +65,6 @@ export function SessionProvider({ children }) {
   }, [client]);
 
   const signOut = useCallback(async () => {
-    // Logout must use the real session, even if its previous preview permission was revoked.
     endViewAs({ reload: false });
     try {
       await authApi.logout();
@@ -137,14 +135,12 @@ export function SessionProvider({ children }) {
           title={connection ? undefined : 'לא ניתן להתחבר למערכת'}
           lead={connection ? undefined : 'הכניסה למערכת נכשלה. אפשר לנסות שוב, או להתנתק ולהתחבר מחדש.'}
           facts={connection ? connectionFacts(error) : [{ label: 'הודעת השרת', value: error?.message || null }]}
-          // only what failed: the catalog waits for /me (enabled: meQuery.isSuccess) and follows it on its own
           onRetry={() => void (meQuery.isError ? meQuery.refetch() : catalogQuery.refetch())}
           onSignOut={signOut}
         />
       );
     }
     const card = <ForbiddenPage standalone lead="החשבון שלך אינו משויך לתפקיד ניהולי. אם זו טעות, פנו למפקד המחנה או למנהל המערכת." onSignOut={signOut} />;
-    // a requester-only user: their own home lives on /; any other (management) route is a 403, not the home under the wrong URL
     return isRequesterPath(pathname) ? <RequesterHome onSignOut={signOut} fallback={card} /> : <ForbiddenPage standalone onSignOut={signOut} />;
   }
 

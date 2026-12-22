@@ -59,11 +59,8 @@ export function NewUserDialog({ onClose, onCreated }) {
   const lookupError = settled && lookup.isError && !notFound
     ? lookup.error.status === 503 ? 'לא ניתן לגשת ל־Vatican כרגע, נסו שוב בעוד כמה דקות.' : lookup.error.message
     : '';
-  // Vatican's rank is kept as is; without one, a rank picked here is set right after the user is created.
   const vaticanRank = person?.rank?.name?.trim() || null;
 
-  // Vatican's unit, when it gives one we know: locked to it, or - only on Vatican's list - the creation waits until it is
-  // added to the system. Otherwise the super admin picks out of every unit Vatican sent (2026-12-22).
   const vaticanUnit = vaticanUnitOf(person);
   const vaticanUnits = useVaticanUnits(Boolean(me.is_super_admin) && ready && !vaticanUnit.locked);
   const units = useMemo(() => unitChoices(catalog.units, vaticanUnits.data), [catalog.units, vaticanUnits.data]);
@@ -105,13 +102,11 @@ export function NewUserDialog({ onClose, onCreated }) {
   function submit(event) {
     event.preventDefault();
     if (!ready || lookup.isFetching || mutation.isPending) return;
-    // Vatican's unit is not in the system yet: the unit field already says so; nothing is created.
     if (vaticanUnit.problem) return;
     const input = { fullName: details.fullName, personalNumber: person?.personal_number ?? personalNumber, phone: details.phone };
     const found = validateNewUser(input);
     if (!details.firstName.trim()) found.firstName = 'יש להזין שם פרטי';
     if (!details.surname.trim()) found.surname = 'יש להזין שם משפחה';
-    // every user belongs to a department; only a unit that has none leaves it empty
     if (SHOW_DEPARTMENTS && !departmentId && departments.length > 0) found.departmentId = 'יש לבחור מחלקה';
     setErrors(found);
     setFormError('');

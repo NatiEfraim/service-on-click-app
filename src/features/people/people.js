@@ -18,7 +18,6 @@ export function personFromUser(user) {
     department: departmentOf(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
     grants: grantsFromPermissionNames(user.permissions.map((permission) => permission.name)),
-    // false while the person's access waits for the users export (undefined: an API without the field)
     exportedRole: user.is_exported_role,
   };
 }
@@ -45,7 +44,6 @@ const holderRow = (row, grants, phone) => ({
   affiliation: row.unit_name == null ? null : { unitName: row.unit_name },
   department: departmentOf(row),
   isSuperAdmin: row.is_super_admin === true,
-  // false = shown to be seen only: a super admin, whom nobody changes from here
   canManage: row.can_manage !== false,
   grants,
   exportedRole: row.is_exported_role,
@@ -61,7 +59,6 @@ export function mergeRoleHolders(approvers, admins) {
   for (const row of admins) {
     const existing = people.get(row.uuid);
     if (row.is_super_admin) {
-      // the "מנהל מערכת" chip says it all: they command no domain of their own
       if (!existing) people.set(row.uuid, holderRow(row, []));
     } else if (existing) {
       if (!existing.grants.some((grant) => grant.role === 'commander')) existing.grants = [commanderGrant(), ...existing.grants];
@@ -78,10 +75,6 @@ export function campHoldersOnly(holders, keep = isCampType) {
   return holders.map((person) => ({ ...person, grants: campGrants(person.grants, keep) })).filter((person) => person.grants.length);
 }
 
-/**
- * Everyone, as a commander sees them. Who is under them is the server's decision (and its total counts exactly these
- * people), so nobody is dropped here: only the roles shown are cut to the commander's own domains.
- */
 export function campUsersOnly(people, keep = isCampType) {
   return people.map((person) => ({ ...person, grants: campGrants(person.grants, keep) }));
 }
@@ -108,7 +101,6 @@ function campGrants(grants, keep) {
 
 const COUNT = new Intl.NumberFormat('he-IL');
 
-/** "סה״כ 1,248 משתמשים" - how many there are in all, not how many are loaded so far. '' while it is not known. */
 export function totalText(total, one, many) {
   if (total === null || total === undefined) return '';
   return total === 1 ? `סה"כ ${one} אחד` : `סה"כ ${COUNT.format(total)} ${many}`;

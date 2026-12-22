@@ -17,7 +17,7 @@ function ViewerMedia({ item }) {
   return isPdf(item) ? (
     <iframe key={item.url} src={src} title={item.label ?? item.name} />
   ) : (
-    // eslint-disable-next-line @next/next/no-img-element -- an object URL, not a static image
+    // eslint-disable-next-line @next/next/no-img-element
     <img key={item.url} src={src} alt={item.label ?? item.name} />
   );
 }
@@ -25,7 +25,7 @@ function ViewerMedia({ item }) {
 function ThumbImage({ attachment }) {
   const { src } = useCookielessFile(attachment.url);
   if (!src) return <FileGlyph attachment={attachment} />;
-  // eslint-disable-next-line @next/next/no-img-element -- an object URL, not a static image
+  // eslint-disable-next-line @next/next/no-img-element
   return <img src={src} alt="" />;
 }
 
@@ -61,7 +61,7 @@ function LightboxInner({ items, start, onClose }) {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- go() depends only on items.length
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [many, items.length]);
 
   const item = items[index];

@@ -21,7 +21,6 @@ describe('donutSlices', () => {
   });
 
   it('never draws the stage with more requests thinner than the one with fewer', () => {
-    // 15 of 1000 is 5.4 degrees by its share, and less than the least once the thin ones took theirs
     const items = [item('few', 15), ...Array.from({ length: 14 }, (_, i) => item(i, 1)), item('most', 971)];
     const wide = degrees(items);
     expect(wide[0]).toBeGreaterThanOrEqual(wide[1]);
@@ -51,11 +50,9 @@ describe('spread', () => {
   });
 });
 
-// a name of 8 px a letter, in lines of 17 px, as the browser would measure it
 const heightsOf = (items) => (width, oneLine) => new Map(items.map((one) => [String(one.id), 17 * (oneLine ? 1 : Math.ceil((one.label.length * 8) / width))]));
 const plan = (items, width, height) => arrange(items, { width, height, heightsOf: heightsOf(items) });
 
-/** Every pair of names, as rectangles around the middle of the box. */
 function boxes({ slices, places }, items, width, height) {
   const heights = heightsOf(items)(Infinity, true);
   return places.map(({ side, top, from }, i) => {
@@ -66,7 +63,6 @@ function boxes({ slices, places }, items, width, height) {
 
 describe('arrange', () => {
   const few = [item(1, 2), item(2, 7), item(3, 4), item(4, 4)];
-  // the statuses of a real day: nine large ones and eight of one to four requests
   const many = [33, 33, 33, 29, 29, 28, 26, 25, 25, 4, 3, 1, 1, 1, 1, 1, 1].map((count, i) => item(100 + i, count));
 
   it('keeps a simple circle in its order, from the top', () => {

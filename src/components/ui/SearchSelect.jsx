@@ -4,7 +4,6 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon';
 import { MENU_EXIT_MS } from '@/lib/motion';
 
-/** Quotes, gershayim and extra spaces ignored, case too: חט"ל, חט״ל and חטל find each other. */
 export const searchKey = (text) =>
   String(text ?? '')
     .replace(/["'״׳“”]/g, '')
@@ -12,19 +11,12 @@ export const searchKey = (text) =>
     .trim()
     .toLowerCase();
 
-/**
- * A select for a long list: looks like the other selects, and its list opens with a search box on top. The list is a
- * popover (top layer), so a dialog or a scrolling card never clips it. It is placed from the button's own rectangle in
- * JS - right under it, same width, flipped above when there is no room below - because CSS anchor positioning is not
- * honoured everywhere (in the Docker build the list landed far from the button). Esc or a click outside closes it.
- */
 export function SearchSelect({
   value,
   onChange,
   options,
   optionValue = (item) => item.value,
   optionLabel = (item) => item.label,
-  // An option shown but not pickable (greyed out), e.g. a unit not in the system yet.
   optionDisabled = () => false,
   placeholder = 'בחרו',
   searchPlaceholder = 'חיפוש',
@@ -48,8 +40,6 @@ export function SearchSelect({
     return wanted ? options.filter((item) => searchKey(optionLabel(item)).includes(wanted)) : options;
   }, [options, optionLabel, query]);
 
-  // Glue the list to the button: under it (or above, if the viewport has no room below), same right edge (RTL), at
-  // least the button's width. Called on open, and on every scroll or resize while open.
   const place = useCallback(() => {
     const trigger = button.current;
     const list = popover.current;
@@ -65,7 +55,6 @@ export function SearchSelect({
     const below = window.innerHeight - rect.bottom - gap - margin;
     const top = height <= below || rect.top < height + gap + margin ? rect.bottom + gap : rect.top - gap - height;
     list.style.top = `${Math.max(margin, top)}px`;
-    // Hidden by CSS until this first placement: no frame at the browser's default spot.
     list.dataset.placed = 'true';
   }, []);
 
@@ -88,7 +77,6 @@ export function SearchSelect({
   function onToggle(event) {
     const isOpen = event.newState === 'open';
     setOpen(isOpen);
-    // kept placed through the closing fade (selects.css), then cleared so the next open waits for its new spot
     if (!isOpen) {
       const list = popover.current;
       setTimeout(() => {
@@ -125,8 +113,6 @@ export function SearchSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
-        // a press outside an open list closes it before this click lands, so the click would open it again: note on
-        // press whether it was open, and then let the click only close it
         onPointerDown={() => (wasOpen.current = popover.current?.matches(':popover-open') ?? false)}
         onClick={() => {
           if (wasOpen.current) popover.current?.hidePopover();

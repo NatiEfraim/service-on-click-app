@@ -234,7 +234,7 @@ export function RequestForm({ found, onHome, onDone }) {
           <>
             <div className="fit-fill scroll-y rq-form-scroll">
             <div className="rq-fields" data-flash={attempts % 2} style={{ '--rq-cols': columns }}>
-              {/* eslint-disable-next-line react-hooks/refs -- false positive: lookedUp is read only in the onChange/onBlur handlers */}
+              {/* eslint-disable-next-line react-hooks/refs */}
               {fields.map((field) => {
                 const error = serverErrors[field.id] || (touched ? errors[field.id] : '');
                 const isLookup = lookupField !== null && field.id === lookupField.id;

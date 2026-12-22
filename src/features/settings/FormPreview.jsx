@@ -104,7 +104,6 @@ function AttachmentsPreview({ attachments }) {
   );
 }
 
-// hideTitle: inside the preview dialog, whose own title already says it (the heading stays for screen readers)
 export function FormPreview({ roots, options, sections = [], hideTitle = false, attachments = null }) {
   const routeForm = roots.some((node) => node.field.section === 'handler' || Number(node.field.col_span) > 1);
   const label = (id) => sections.find((section) => section.id === id)?.label ?? SECTION_LABELS[id] ?? id;

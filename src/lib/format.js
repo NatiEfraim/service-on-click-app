@@ -28,7 +28,6 @@ export function fmtDate(value) {
   return date ? dateOnly.format(date) : DASH;
 }
 
-// A count of time is written in words, never shortened to ש' / דק': "שעה", "5 שעות", "דקה", "30 דקות".
 export const hoursText = (count) => (count === 1 ? 'שעה' : `${count} שעות`);
 export const minutesText = (count) => (count === 1 ? 'דקה' : `${count} דקות`);
 

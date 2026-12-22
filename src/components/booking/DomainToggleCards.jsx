@@ -11,10 +11,6 @@ const nameOf = (row) => row.display_name || row.name;
 
 const DEFAULT_WORDS = { on: 'משויך', off: 'לא משויך', allOn: 'שיוך כל', allOff: 'ביטול שיוך כל', some: 'סוגים משויכים', none: 'סוגים, אין שיוך' };
 
-// Booking types as on/off cards (green / red) in a folding group per main category, laid out like the user
-// permissions dialog. A click on a card turns it on or off; a card that differs from its saved state is framed.
-// rows: { id, name, display_name } · isOn(row) · savedOn(row) (for "changed"; omit for none) · onSet(ids, on)
-// sectionOfRow: which main category a row is in (defaults to the type's topic) · words: the texts, see DEFAULT_WORDS
 export function DomainToggleCards({ rows, isOn, savedOn, disabled, onSet, sectionOfRow = (row) => sectionOf(row.id), words: given }) {
   const words = { ...DEFAULT_WORDS, ...given };
   const sections = TOPIC_SECTIONS.map((section) => ({ ...section, rows: rows.filter((row) => sectionOfRow(row) === section.id) })).filter(
