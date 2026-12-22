@@ -13,14 +13,18 @@ import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
 import { phoneError } from './newUser';
+import { ownUnitDepartments, PHONE_LOCKED_HINT } from './userDepartment';
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { invalidatePeople, usePerson } from './queries';
 
 /**
- * Everything the new-user form shows, locked; only the phone, and the rank while Vatican gives none, can change. A super
- * admin (can_manage false: their roles and permissions are to be seen only) is shown to the super admin alone, who changes
- * their details here, their unit and department too, since their permissions dialog stays closed (2026-12-22).
+ * Everything the new-user form shows, locked, except (2026-12-22):
+ * - the phone and the rank, only while they are empty (a rank from Vatican, or a phone already there, stays as it is);
+ * - the department, picked from the departments of the person's unit (the unit comes from Vatican); a unit with none yet
+ *   leaves it locked with NO_DEPARTMENTS_YET.
+ * A super admin (can_manage false: their roles and permissions are to be seen only) is shown to the super admin alone, who
+ * changes their unit here too, since their permissions dialog stays closed.
  */
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
@@ -31,6 +35,7 @@ export function UserDetailsDialog({ target, onClose }) {
   const { catalog } = useSession();
   const superAdmin = user?.can_manage === false;
   const rankEditable = Boolean(user) && !user.is_rank_from_vatican;
+  const phoneLocked = Boolean(user) && String(user.phone ?? '').trim() !== '';
 
   // null = untouched: the field shows what the server has.
   const [editedPhone, setPhone] = useState(null);
@@ -42,15 +47,16 @@ export function UserDetailsDialog({ target, onClose }) {
 
   const phone = editedPhone ?? user?.phone ?? '';
   const rankId = editedRank ?? user?.rank_id ?? '';
-  const phoneChanged = Boolean(user) && phone !== (user.phone ?? '');
+  const phoneChanged = Boolean(user) && !phoneLocked && phone !== (user.phone ?? '');
   const rankChanged = rankEditable && String(rankId) !== String(user.rank_id ?? '');
   const savedUnit = user?.unit_id == null ? '' : String(user.unit_id);
   const savedDepartment = user?.department_id == null ? '' : String(user.department_id);
   const unitId = editedUnit ?? savedUnit;
   const departmentId = editedDepartment ?? savedDepartment;
   const unitChanged = superAdmin && unitId !== '' && unitId !== savedUnit;
-  const departmentChanged = superAdmin && departmentId !== savedDepartment;
+  const departmentChanged = Boolean(user) && departmentId !== savedDepartment;
   const departments = (catalog?.departments ?? []).filter((department) => String(department.unit_id) === unitId);
+  const departmentChoice = ownUnitDepartments(user, catalog, savedDepartment);
 
   const mutation = useMutation({
     mutationFn: async ({ details, unit, department }) => {
@@ -133,7 +139,8 @@ export function UserDetailsDialog({ target, onClose }) {
           <div className="cols2">
             <PhoneField
               value={phone}
-              disabled={mutation.isPending}
+              disabled={phoneLocked || mutation.isPending}
+              hint={phoneLocked ? PHONE_LOCKED_HINT : undefined}
               onChange={(digits) => {
                 setPhone(digits);
                 setErrors((current) => ({ ...current, phone: undefined }));
@@ -183,13 +190,29 @@ export function UserDetailsDialog({ target, onClose }) {
             </div>
           ) : (
             <div className="cols2">
-              <Field label="יחידה">
+              <Field label="יחידה" hint="היחידה מגיעה מ־Vatican.">
                 <input className="input" value={user.unit_name ?? ''} disabled />
               </Field>
               {SHOW_DEPARTMENTS ? (
-                <Field label="מחלקה">
-                  <input className="input" value={user.department_name ?? 'ללא מחלקה'} disabled />
-                </Field>
+                departmentChoice.options.length ? (
+                  <Field label="מחלקה" hint={departmentChoice.hint}>
+                    <Select
+                      className="input"
+                      options={departmentChoice.options}
+                      all={departmentChoice.mustHave && savedDepartment !== '' ? undefined : 'ללא מחלקה'}
+                      value={departmentId}
+                      disabled={mutation.isPending}
+                      onChange={(event) => {
+                        setDepartmentId(event.target.value);
+                        setFormError('');
+                      }}
+                    />
+                  </Field>
+                ) : (
+                  <Field label="מחלקה" hint={departmentChoice.hint}>
+                    <input className="input" value={user.department_name ?? 'ללא מחלקה'} disabled />
+                  </Field>
+                )
               ) : null}
             </div>
           )}

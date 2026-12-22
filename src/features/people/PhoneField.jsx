@@ -5,10 +5,10 @@ import { MOBILE_PHONE_HINT } from '@/lib/mobileSync';
 import { digitsOnly, PHONE_LENGTH } from './newUser';
 
 /**
- * A person's phone: digits only, up to PHONE_LENGTH, with the mobile-sync hint under it. onChange gets the cleaned
+ * A person's phone: digits only, up to PHONE_LENGTH, with the mobile-sync hint (or the given hint) under it. onChange gets the cleaned
  * digits. a11y and error come from fieldErrors() of the form (a11y('phone'), fieldError('phone')).
  */
-export function PhoneField({ value, onChange, label = 'טלפון נייד (רשות)', readOnly = false, disabled = false, a11y, error }) {
+export function PhoneField({ value, onChange, label = 'טלפון נייד (רשות)', readOnly = false, disabled = false, hint = MOBILE_PHONE_HINT, a11y, error }) {
   return (
     <div>
       <Field label={label}>
@@ -25,7 +25,7 @@ export function PhoneField({ value, onChange, label = 'טלפון נייד (רש
           {...a11y}
         />
       </Field>
-      <span className="small muted">{MOBILE_PHONE_HINT}</span>
+      <span className="small muted">{hint}</span>
       {error}
     </div>
   );
