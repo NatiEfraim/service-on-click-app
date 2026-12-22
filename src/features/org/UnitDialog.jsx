@@ -12,8 +12,8 @@ import { useConfirm } from '@/providers/UiProvider';
 import {
   APPLICATION_ID_CONFIRM,
   applicationIdChanged,
-  APPLICATION_SYNC_HINT,
   cleanCode,
+  CODE_HINT,
   cleanNameEn,
   CODE_MAX,
   INTERNAL_NAME_HINT,
@@ -21,8 +21,7 @@ import {
   NAME_EN_MAX,
   NAME_MAX,
   NO_VATICAN_LINK,
-  suggestedApplicationName,
-  UNIT_APPLICATION_NAME_HINT,
+  UNIT_SYNC_HINT,
   validateApplicationFields,
   validateUnit,
   VATICAN_LINK_HINT,
@@ -31,7 +30,6 @@ import {
   vaticanLinkConfirm,
 } from './rules';
 import { ApplicationIdField } from './ApplicationIdField';
-import { ApplicationNameField } from './ApplicationNameField';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
@@ -50,10 +48,8 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
   const chosen = vaticanChoices.find((choice) => choice.vatican_id === vaticanId) ?? null;
   const [nameEn, setNameEn] = useState(unit?.name_en ?? '');
   const [applicationId, setApplicationId] = useState(unit && unit.application_id !== unit.id ? String(unit.application_id) : '');
-  // null until typed by hand: until then the application name goes along with the unit's name (a new unit's is Vatican's)
-  const [typedApplicationName, setTypedApplicationName] = useState(null);
-  const [start] = useState({ code, name, nameEn, applicationId, applicationName: unit?.application_name ?? '' });
-  const applicationName = typedApplicationName ?? suggestedApplicationName({ name: unit ? name : chosen?.name ?? '', startName: start.name, saved: start.applicationName });
+  const [start] = useState({ code, name, nameEn, applicationId });
+
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
@@ -92,7 +88,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
       delete unitErrors.name;
       if (!chosen) unitErrors.vatican_id = 'יש לבחור יחידה מתוך רשימת Vatican';
     }
-    const found = { ...unitErrors, ...validateApplicationFields({ nameEn, applicationName, applicationId, rowId: unit?.id, takenNames: others.map((other) => other.application_name) }) };
+    const found = { ...unitErrors, ...validateApplicationFields({ nameEn, applicationId, rowId: unit?.id }) };
     setErrors(found);
     if (Object.keys(found).length) return;
     if (unit && applicationIdChanged(applicationId, start.applicationId, unit.id) && !(await confirm(APPLICATION_ID_CONFIRM))) return;
@@ -100,7 +96,6 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
     mutation.mutate({
       code: code.trim().toUpperCase(),
       ...(unit ? { name: name.trim() } : {}),
-      application_name: applicationName.trim(),
       ...(chosen ? { vatican_id: chosen.vatican_id } : {}),
       name_en: nameEn.trim(),
       application_id: applicationId.trim(),
@@ -109,7 +104,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
 
   return (
     <FormDialog
-      dirty={code !== start.code || name !== start.name || applicationName !== start.applicationName || vaticanId !== '' || nameEn !== start.nameEn || applicationId !== start.applicationId}
+      dirty={code !== start.code || name !== start.name || vaticanId !== '' || nameEn !== start.nameEn || applicationId !== start.applicationId}
       title={unit ? `עריכת היחידה ${unit.code}` : 'יחידה חדשה'}
       onClose={onClose}
       busy={mutation.isPending}
@@ -145,7 +140,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
           </p>
         ) : null}
         <div className="cols2">
-          <Field label="אות היחידה" error={error('code')} hint="עד 3 אותיות באנגלית">
+          <Field label="אות היחידה (השם באפליקציה)" error={error('code')} hint={CODE_HINT}>
             <input
               className="input org-code"
               dir="ltr"
@@ -181,14 +176,6 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
             />
           )}
         </div>
-        <ApplicationNameField
-          value={applicationName}
-          onChange={setTypedApplicationName}
-          placeholder={code || 'H'}
-          emptyHint={UNIT_APPLICATION_NAME_HINT}
-          error={error('application_name')}
-          inputProps={a11y('application_name')}
-        />
         <div className="cols2">
           <Field label="שם באנגלית (לא חובה)" error={error('name_en')}>
             <input
@@ -215,7 +202,7 @@ export function UnitDialog({ unit, units, onClose, onSaved }) {
           ) : null}
         </div>
         <p className="small muted" style={{ margin: 0, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-          {INTERNAL_NAME_HINT} {APPLICATION_SYNC_HINT}
+          {INTERNAL_NAME_HINT} {UNIT_SYNC_HINT}
         </p>
         <FormError>{formError}</FormError>
       </form>

@@ -1,13 +1,14 @@
 const NAME_MIN = 2;
 export const NAME_MAX = 40;
 export const VATICAN_NAME_MAX = 100;
-export const CODE_MAX = 3;
+export const CODE_MAX = 4;
 
-export const CODE_ERROR = 'האות של היחידה חייבת להיות 1 עד 3 אותיות באנגלית';
+export const CODE_ERROR = 'אות היחידה היא שמה באפליקציה: 1 עד 4 אותיות גדולות באנגלית';
+export const CODE_HINT = 'עד 4 אותיות גדולות באנגלית. זה השם של היחידה באפליקציה';
 export const NAME_LENGTH_ERROR = `השם חייב להכיל בין ${NAME_MIN} ל-${NAME_MAX} תווים`;
 export const NAME_CHARS_ERROR = 'השם יכול להכיל אותיות, ספרות וסימנים בסיסיים בלבד';
 
-const CODE = /^[A-Za-z]{1,3}$/;
+const CODE = /^[A-Za-z]{1,4}$/;
 const NAME_CHARS = /^[\p{Script=Hebrew}a-zA-Z0-9\s"'\-./]+$/u;
 
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -99,7 +100,7 @@ export const SHARED_LOCKED = 'מחלקה משותפת עם האפליקציה: �
 export const HAS_USERS_LOCKED = 'יש להעביר את המשתמשים למחלקה אחרת לפני ההשבתה';
 export const APPLICATION_SYNC_HINT = 'המזהה והשם באפליקציה נשלחים לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
 export const INTERNAL_NAME_HINT = 'השם הפנימי נשאר במערכת ולא נשלח לאפליקציה.';
-export const UNIT_APPLICATION_NAME_HINT = 'השם שנשלח לאפליקציה. אם ריק, תישלח אות היחידה.';
+export const UNIT_SYNC_HINT = 'לאפליקציה נשלחים אות היחידה, כשמה שם, והמזהה באפליקציה. שינוי כאן ייצא בסנכרון הבא.';
 export const DEPARTMENT_APPLICATION_NAME_HINT = 'השם שנשלח לאפליקציה. אם ריק, באפליקציה יישאר השם הקיים.';
 export const NEW_DEPARTMENT_APPLICATION_NAME_HINT = 'השם שנשלח לאפליקציה. אם ריק, המחלקה לא תופיע באפליקציה עד שיינתן לה שם.';
 export const DEPARTMENTS_HINT = 'כל המחלקות נשלחות לאפליקציה בקובץ היחידות והמחלקות לפי המזהה והשם שלהן באפליקציה; מחלקה מושבתת מסומנת בו כמחוקה';

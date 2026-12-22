@@ -47,7 +47,7 @@ describe('nameError', () => {
 describe('cleanCode', () => {
   it('keeps English letters only, upper case, at most three', () => {
     expect(cleanCode('t')).toBe('T');
-    expect(cleanCode('a1b-cd')).toBe('ABC');
+    expect(cleanCode('a1b-cde')).toBe('ABCD');
     expect(cleanCode('בדיקה')).toBe('');
   });
 });
@@ -66,7 +66,9 @@ describe('validateUnit', () => {
 
   it('wants 1 to 3 English letters', () => {
     expect(validateUnit({ code: '', name: 'בדיקה' }, OTHERS).code).toBe(CODE_ERROR);
-    expect(validateUnit({ code: 'ABCD', name: 'בדיקה' }, OTHERS).code).toBe(CODE_ERROR);
+    expect(validateUnit({ code: 'ABCDE', name: 'בדיקה' }, OTHERS).code).toBe(CODE_ERROR);
+    expect(validateUnit({ code: 'abcd', name: 'בדיקה' }, OTHERS)).toEqual({});
+    expect(CODE_ERROR).toBe('אות היחידה היא שמה באפליקציה: 1 עד 4 אותיות גדולות באנגלית');
     expect(validateUnit({ code: '1', name: 'בדיקה' }, OTHERS).code).toBe(CODE_ERROR);
   });
 
