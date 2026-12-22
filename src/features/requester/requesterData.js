@@ -365,7 +365,9 @@ export async function fetchRequestDetails(row, signal) {
     handler: booking.handler?.full_name ?? null,
     progress: Array.isArray(booking.progress) && booking.progress.length ? booking.progress : null,
     isCancelable: Boolean(booking.is_cancelable),
-    requester: booking.user ? { name: booking.user.full_name ?? '', personalId: booking.user.personal_id ?? '', phone: booking.user.phone ?? '' } : null,
+    requester: booking.user
+      ? { name: booking.user.full_name ?? '', personalNumber: booking.user.personal_number ?? '', personalId: booking.user.personal_id ?? '', phone: booking.user.phone ?? '' }
+      : null,
     values,
     repeatFields: (booking.booking_values ?? [])
       .filter((item) => item.section !== 'handler')

@@ -9,6 +9,7 @@ import { StatusChip } from '@/components/ui/Chips';
 import { openPalette, PALETTE_SHORTCUT } from '@/features/palette/openPalette';
 import { useBookingSearch } from '@/features/bookings/useBookingSearch';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
+import { ownerLabel } from '@/lib/booking-owner';
 
 export function GlobalSearch() {
   const router = useRouter();
@@ -82,7 +83,7 @@ export function GlobalSearch() {
                 <button key={row.serial_number} type="button" onClick={() => pick(row.uuid ?? row.serial_number)}>
                   <DomainBadge bookingTypeId={row.booking_type_id} size="sm" />
                   <span style={{ flex: 1 }}>
-                    <b>{row.owner_name || row.owner_personal_id}</b>
+                    <b>{ownerLabel(row)}</b>
                     <br />
                     <span className="small muted">
                       {row.booking_type_label} · <span className="serial">{row.serial_number}</span>

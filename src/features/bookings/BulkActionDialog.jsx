@@ -17,6 +17,7 @@ import { retryTargets, runBulkMove } from './bulk';
 import { BulkTargetList } from './BulkTargetList';
 import { CommentField } from './CommentField';
 import { UNDO_MS } from '@/lib/undoable';
+import { ownerLabel } from '@/lib/booking-owner';
 
 // whole seconds, so the countdown reaches 0 whatever UNDO_MS is (2500 ms counts 3, 2, 1)
 const UNDO_S = Math.max(1, Math.ceil(UNDO_MS / 1000));
@@ -129,7 +130,7 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
   const done = Object.values(states).filter((one) => one.state === 'ok').length;
   const settled = Object.values(states).filter((one) => one.state === 'ok' || one.state === 'fail').length;
   const pickedState = picked ? states[picked.serial_number] : null;
-  const pickedName = picked ? picked.owner_name || picked.owner_personal_id || picked.serial_number : '';
+  const pickedName = picked ? ownerLabel(picked) || picked.serial_number : '';
 
   let main;
   let footer;

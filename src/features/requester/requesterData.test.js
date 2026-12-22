@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
 import { fieldError, flatten } from './requestFormFields';
-import { autofillValue, counterOf, fetchForm, fetchMyRequests, fillFromPerson, formShape, leafChoices, requestCategories, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
+import { autofillValue, counterOf, fetchForm, fetchMyRequests, fetchRequestDetails, fillFromPerson, formShape, leafChoices, requestCategories, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
 
 const CONSTRUCTION = 13;
 const TRANSPORT = 8;
@@ -194,6 +194,19 @@ describe('requestCategories', () => {
       managed,
       catalog,
     ]);
+  });
+});
+
+describe('fetchRequestDetails', () => {
+  it('names the requester by personal number too', async () => {
+    const booking = vi.spyOn(requesterApi, 'booking').mockResolvedValue({
+      uuid: 'u',
+      user: { full_name: 'נתנאל אפרים', personal_number: '9810738', personal_id: '315552810', phone: '0532157802' },
+      booking_values: [],
+    });
+    const details = await fetchRequestDetails({ id: 'u', bookingTypeId: 1, statusId: 1 });
+    expect(details.requester).toEqual({ name: 'נתנאל אפרים', personalNumber: '9810738', personalId: '315552810', phone: '0532157802' });
+    booking.mockRestore();
   });
 });
 
