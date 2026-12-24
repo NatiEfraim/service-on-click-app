@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { canOpenDomains } from './nav';
-import { administersForm, dashboardRole, editsSharedFiles, permissionsIn, settingsPermissions, settingsTypeIds, settingsUnits, typesIn } from './unitPermissions';
+import { administersForm, dashboardRole, editsSharedFiles, givesRolesElsewhere, permissionsIn, settingsPermissions, settingsTypeIds, settingsUnits, typesIn } from './unitPermissions';
 
 const role = (unit_id, permissions, department_id = null) => ({ unit_id, permissions, department_id });
 const person = (over = {}) => ({ user: { unit_id: 1 }, permissions: [], unit_roles: [], capabilities: {}, ...over });
+
+describe('givesRolesElsewhere', () => {
+  it.each(['admin_5', 'admin_ict_20', 'admin_infosec_15'])('opens the unit list to a commander of another unit (%s)', (permission) => {
+    expect(givesRolesElsewhere(person({ unit_roles: [role(2, [permission])] }))).toBe(true);
+  });
+
+  it('stays closed without a command in another unit', () => {
+    expect(givesRolesElsewhere(person({ permissions: ['admin_5'] }))).toBe(false);
+    expect(givesRolesElsewhere(person({ unit_roles: [role(1, ['admin_5']), role(2, ['approver_5'])] }))).toBe(false);
+    expect(givesRolesElsewhere(person({ view_as: 'admin', unit_roles: [role(2, ['admin_5'])] }))).toBe(false);
+    expect(givesRolesElsewhere(person({ is_super_admin: true }))).toBe(true);
+  });
+});
 
 describe('dashboardRole', () => {
   // commander at home, handler in unit 2, approver in unit 3

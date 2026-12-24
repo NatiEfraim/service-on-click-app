@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEPARTMENT_REQUIRED, pendingChanges } from './permissions';
-import { buildUnitMatrix, chosenRoles, INVALID_GRANT, otherUnitChoices, DEPARTMENT_GONE, DEPARTMENT_GONE_NO_OTHER, DEPARTMENT_GONE_OR_WHOLE_UNIT, separateOwnRoles, unitDepartment, unitRoleChips, unitRolesOf, withoutRoles } from './unitRoles';
+import { buildUnitMatrix, chosenRoles, INVALID_GRANT, otherUnitChoices, DEPARTMENT_LOCKED, DEPARTMENT_GONE, DEPARTMENT_GONE_NO_OTHER, DEPARTMENT_GONE_OR_WHOLE_UNIT, separateOwnRoles, unitDepartment, unitRoleChips, unitRolesOf, withoutRoles } from './unitRoles';
 
 const unit = (id, in_system = true) => ({ id, name: `u${id}`, in_system, departments: [] });
 
@@ -77,6 +77,18 @@ describe('unitDepartment', () => {
     expect(limit({ placement, officer: true, picked: 6 })).toMatchObject({ id: 6, narrows: true, problem: null });
     expect(limit({ placement: null, officer: true })).toMatchObject({ narrows: false, problem: DEPARTMENT_REQUIRED });
     expect(limit({ placement, picked: 6 })).toMatchObject({ shown: false, id: null, changed: false, narrows: false });
+  });
+
+  it('holds a commander of one department to it', () => {
+    expect(limit({ placement: null, only: 5 })).toMatchObject({ shown: true, id: 5, locked: true, changed: false, problem: null });
+    expect(limit({ only: 5 })).toMatchObject({ id: 5, locked: true, changed: false, problem: null });
+  });
+
+  it('cannot change a limit shared with roles the caller does not command', () => {
+    const whole = { department_id: null, has_other_roles: true };
+    expect(limit({ placement: { department_id: 5, has_other_roles: true }, picked: 6 })).toMatchObject({ id: 5, locked: true, changed: false });
+    expect(limit({ placement: whole })).toMatchObject({ shown: false, id: null });
+    expect(limit({ placement: whole, officer: true, picked: 6 })).toMatchObject({ id: null, narrows: false, problem: DEPARTMENT_LOCKED });
   });
 
   it('has nothing to ask when no role is left', () => {
