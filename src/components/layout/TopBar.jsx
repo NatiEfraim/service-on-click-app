@@ -38,6 +38,7 @@ export function TopBar() {
       typeId: type?.id,
       typeLabel: type?.name ?? type?.display_name,
       unitId,
+      typeIds: me.managed_booking_types ?? [],
       unitName: catalog.units?.find((unit) => unit.id === unitId)?.name ?? '',
       departments: catalogDepartmentsOf(catalog, unitId).map((department) => ({ id: department.id, name: department.name })),
       newUserDepartment: catalogDepartmentsOf(catalog, newUnit)[0]?.name ?? null,

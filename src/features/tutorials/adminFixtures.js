@@ -5,8 +5,7 @@ import { TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
  * history, the app sync, the digital hatch and the Vatican pulls. Invented names, obviously fake personal numbers
  * (00000xx) and no phones. routeAdmin answers one request, or returns null when it is not one of these screens'.
  *
- * Read-only configuration the user already sees on these screens (service domain settings, units, departments, ranks)
- * is answered from the last real answer the user's own screens got (lib/tutorialMode.js CONFIG_GETS); nothing goes out.
+ * Configuration (domain settings, targets, units, ranks) is dummy too: configFixtures.js.
  */
 
 const SUPER = '/bookings-super-admin-management';

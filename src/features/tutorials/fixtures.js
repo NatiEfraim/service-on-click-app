@@ -1,4 +1,5 @@
-import { isConfigGet, rememberedConfig, TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
+import { TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
+import { createConfigWorld, routeConfig } from './configFixtures';
 import { createAdminWorld, routeAdmin } from './adminFixtures';
 
 /*
@@ -104,11 +105,11 @@ export function createTutorialDb({ flow = 'approve', typeId = 1, typeLabel = 'ש
     { uuid: tutorialUuid(902), serial_number: 24001087, typeId: REQUEST_TYPE_ID + 1, statusId: 8, created_at: ago(80) },
     { uuid: tutorialUuid(903), serial_number: 24001040, typeId: REQUEST_TYPE_ID, statusId: 5, created_at: ago(300) },
   ];
-  return { flow, label, bookings, sent, userName, nextSerial: 24001190, admin: createAdminWorld({ typeId, unitId, ...adminOptions }) };
+  return { flow, label, bookings, sent, userName, nextSerial: 24001190, admin: createAdminWorld({ typeId, unitId, ...adminOptions }), config: createConfigWorld({ unitId, unitName: adminOptions.unitName, departments: adminOptions.departments, typeIds: adminOptions.typeIds ?? [typeId] }) };
 }
 
 // the parts of the dummy world a step can change: kept per step, so going back restores that step's world exactly
-const STATE_KEYS = ['bookings', 'sent', 'nextSerial', 'admin'];
+const STATE_KEYS = ['bookings', 'sent', 'nextSerial', 'admin', 'config'];
 export function snapshotDb(db) {
   return structuredClone(Object.fromEntries(STATE_KEYS.map((key) => [key, db[key]])));
 }
@@ -216,10 +217,8 @@ export function routeRequest(db, { method = 'get', url = '', params, data } = {}
   const verb = method.toLowerCase();
   const path = url.split('?')[0].replace(/^\/api/, '');
   let m;
-  if (isConfigGet(verb, path)) {
-    const kept = rememberedConfig(path, params);
-    return kept === undefined ? { status: 404, data: { message: 'המסך הזה לא זמין בהדרכה. פתחו אותו פעם אחת מחוץ להדרכה.' } } : ok(kept);
-  }
+  const configured = routeConfig(db.config, { verb, path, data });
+  if (configured) return configured;
   const admin = routeAdmin(db, { verb, path, params: params ?? {}, data });
   if (admin) return admin;
 

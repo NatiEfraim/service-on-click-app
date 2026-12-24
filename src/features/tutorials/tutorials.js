@@ -228,7 +228,7 @@ function domainSteps(me) {
     steps.push(
       { target: 'target-edit', text: 'לחץ כדי לערוך את היעד.', click: true, after: true },
       { target: 'dialog-submit', text: 'משנים את היעד ולוחצים "שמירה".', click: true, modal: true, after: true },
-      { target: '.st-tabs-card', text: 'בהדרכה השינוי לא נשמר, ולכן מוצג שוב הערך האמיתי.', after: true },
+      { target: '.st-tabs-card', text: 'היעד עודכן ומוצג כאן. (בהדרכה בלבד, שום דבר לא נשמר.)', after: true },
     );
   }
   return steps;

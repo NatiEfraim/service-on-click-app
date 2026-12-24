@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { http } from '@/lib/api/client';
 import { enterTutorialMode, exitTutorialMode } from '@/lib/tutorialMode';
-import { isConfigGet } from '@/lib/tutorialMode';
+import { settingsOf } from './configFixtures';
 import { createTutorialAdapter, createTutorialDb, HANDLING, NEXT, restoreDb, routeRequest, snapshotDb, tutorialUuid } from './fixtures';
 import { backFrom, closeOverlays, isReconciling, openerOf, routeAt, sameRoute } from './reconcile';
 import { isTopicType } from '@/lib/topicTypes';
@@ -252,17 +252,24 @@ describe('the network guard, round 2', () => {
     await http.put(`/users/${people.data.data[0].uuid}/department`, { department_id: 7 });
     expect(network).not.toHaveBeenCalled();
   });
-  it('sends nothing for configuration either: the last real answer is used, or a plain "not available"', async () => {
-    await http.get('/bookings-admin-management/targets'); // a real screen, outside the tutorial
-    expect(network).toHaveBeenCalledTimes(1);
-    enterTutorialMode(createTutorialAdapter(createTutorialDb({ flow: 'admin' }), { delay: 0 }));
-    expect((await http.get('/bookings-admin-management/targets')).data.data).toBe('real');
-    await expect(http.get('/bookings-approver-management/settings/1/3')).rejects.toMatchObject({ status: 404 });
-    await http.put('/bookings-admin-management/targets', {});
-    await http.post('/bookings-super-admin-management/org', {});
-    expect(network).toHaveBeenCalledTimes(1);
-    expect(isConfigGet('post', '/bookings-admin-management/targets')).toBe(false);
-    expect(isConfigGet('get', '/bookings-admin-management/get-approvers')).toBe(false);
+  it('answers configuration from dummy data too: domain settings, targets, units, ranks; a target edit stays in the dummy world', async () => {
+    enterTutorialMode(createTutorialAdapter(createTutorialDb({ flow: 'admin', typeId: 3, unitId: 4, unitName: 'יחידה', departments: [{ id: 7, name: 'מחלקה' }], typeIds: [3, 20] }), { delay: 0 }));
+    const regular = (await http.get('/bookings-approver-management/settings/4/3')).data.data;
+    expect(regular.managers.some((manager) => manager.roles.includes('admin'))).toBe(true);
+    expect(regular.form_fields).toEqual([]);
+    const topic = (await http.get('/bookings-approver-management/settings/4/20')).data.data;
+    expect(topic.form_fields.length).toBeGreaterThan(0);
+    expect(topic.options.every((option) => topic.form_fields.some((item) => item.id === option.form_field_id))).toBe(true);
+    expect((await http.get('/bookings-admin-management/targets')).data.data).toContainEqual({ booking_type_id: 3, target_hours: 72, warn_ratio: 0.8 });
+    await http.put('/bookings-admin-management/targets', { booking_type_id: 3, target_hours: 48, warn_ratio: 0.75 });
+    expect((await http.get('/bookings-admin-management/targets')).data.data).toContainEqual({ booking_type_id: 3, target_hours: 48, warn_ratio: 0.75 });
+    const units = (await http.get('/bookings-super-admin-management/org')).data.data;
+    expect(units[0]).toMatchObject({ id: 4, name: 'יחידה', departments: [{ id: 7, name: 'מחלקה', is_active: true }] });
+    expect((await http.get('/bookings-super-admin-management/org/ranks')).data.data.length).toBeGreaterThan(0);
+    expect((await http.get('/bookings-super-admin-management/org/vatican-units')).data.data.length).toBeGreaterThan(0);
+    expect((await http.get('/requester/ranks')).data.data[0]).toEqual({ id: expect.any(Number), name: expect.any(String) });
+    expect(settingsOf(20).managers.every((manager) => !/\d{7}/.test(manager.full_name))).toBe(true);
+    expect(network).not.toHaveBeenCalled();
   });
 });
 
