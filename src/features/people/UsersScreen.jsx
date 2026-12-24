@@ -11,6 +11,7 @@ import { SearchField } from '@/components/ui/SearchField';
 import { useSmoothHeight } from '@/components/ui/SmoothSize';
 import { useDebounced } from '@/lib/useDebounced';
 import { useFitToWindow } from '@/lib/useFitToWindow';
+import { commandedUnitIds } from '@/lib/unitPermissions';
 import { useUnitSelection } from '@/lib/useUnitSelection';
 import { useSession } from '@/providers/SessionProvider';
 import { NewUserDialog } from './NewUserDialog';
@@ -42,9 +43,9 @@ export function UsersScreen() {
 
   const [picked, setFilters] = useState(NO_FILTERS);
   const filters = useMemo(() => filtersWithin(picked, selected, catalog.departments), [picked, selected, catalog]);
-  // anyone but the super admin gets the people of their own unit alone: without it chosen there is nobody to list
-  const ownUnitLeftOut = !me.is_super_admin && !includes(me.user.unit_id);
-  const searching = settled.kind !== 'invalid' && !ownUnitLeftOut;
+  // anyone but the super admin gets the people of their own unit and of those they command: without one chosen there is nobody to list
+  const unitsLeftOut = !me.is_super_admin && ![me.user.unit_id, ...commandedUnitIds(me)].some(includes);
+  const searching = settled.kind !== 'invalid' && !unitsLeftOut;
   const params = useMemo(() => peopleParams(filters), [filters]);
   const filtering = Boolean(filters.role || filters.unit || filters.department);
   const filtered = Boolean(text.trim()) || filtering;
@@ -61,7 +62,7 @@ export function UsersScreen() {
 
   const card = useRef(null);
   useFitToWindow(card);
-  const bodyState = ownUnitLeftOut ? 'left-out' : tab === 'holders' ? (holders.isPending ? 'loading' : `holders:${holderRows.length}`) : listing.isPending ? 'loading' : `${tab}:${allRows.length ? 'rows' : 'empty'}`;
+  const bodyState = unitsLeftOut ? 'left-out' : tab === 'holders' ? (holders.isPending ? 'loading' : `holders:${holderRows.length}`) : listing.isPending ? 'loading' : `${tab}:${allRows.length ? 'rows' : 'empty'}`;
   useSmoothHeight(card, `${tab}|${bodyState}`);
 
   const scroller = useRef(null);
@@ -70,7 +71,7 @@ export function UsersScreen() {
   const { hasNextPage, isFetchingNextPage } = listQuery;
   useInfiniteScroll({ sentinel, scroller, query: listQuery, ahead: LOAD_AHEAD_PX, remountKey: tab });
 
-  const targetOf = (row) => ({ uuid: row.uuid, name: row.name, personalNumber: row.personalNumber, personalId: row.personalId, isDeleted: row.isDeleted === true });
+  const targetOf = (row) => ({ uuid: row.uuid, unitId: row.unitId, name: row.name, personalNumber: row.personalNumber, personalId: row.personalId, isDeleted: row.isDeleted === true });
   const openPermissions = (row) => setPermissionsFor(targetOf(row));
   const openDetails = (row) => setDetailsFor(targetOf(row));
 
@@ -97,7 +98,7 @@ export function UsersScreen() {
           <PeopleFilters filters={filters} onChange={setFilters} />
           <span className="grow" />
           <span className="ppl-count" aria-live="polite">
-            {ownUnitLeftOut ? null : count}
+            {unitsLeftOut ? null : count}
           </span>
           {me.is_super_admin ? (
             <Button size="sm" variant="primary" icon="plus" data-tour="new-user" onClick={() => setCreating(true)}>
@@ -109,9 +110,9 @@ export function UsersScreen() {
         {inactiveTab ? <p className="ppl-tab-note">{INACTIVE_TAB.note}</p> : null}
 
         <FadeIn key={tab} className="fit-fill">
-        {ownUnitLeftOut ? (
-          <EmptyState title="היחידה שלך אינה בין היחידות שנבחרו">
-            במסך הזה מוצגים רק אנשים מהיחידה שלך, והאתר מסונן כרגע ליחידות אחרות.
+        {unitsLeftOut ? (
+          <EmptyState title="היחידות שבניהולך אינן בין היחידות שנבחרו">
+            במסך הזה מוצגים רק אנשים מהיחידות שבניהולך, והאתר מסונן כרגע ליחידות אחרות.
             <div style={{ marginTop: 10, display: 'flex', gap: 8, justifyContent: 'center' }}>
               <Button size="sm" onClick={() => select([...selected, me.user.unit_id])}>
                 הוספת היחידה שלי

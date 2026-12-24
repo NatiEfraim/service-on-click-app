@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-import { givesRolesElsewhere } from '@/lib/unitPermissions';
+import { givesRolesElsewhere, permissionsIn } from '@/lib/unitPermissions';
 import { useSession } from '@/providers/SessionProvider';
 import { buildMatrix, callerFrom, controlOfficerTypesOf, departmentRequiredRoles } from './permissions';
 import { usePerson } from './queries';
@@ -19,10 +19,10 @@ export function useUnitPermissions({ target, unitId }) {
   const { me, catalog } = useSession();
   const { uuid } = target;
   const superAdmin = me.is_super_admin;
-  const elsewhere = givesRolesElsewhere(me) && uuid !== me.user.uuid;
-  const picksUnit = superAdmin || elsewhere;
+  const picksUnit = superAdmin || (givesRolesElsewhere(me, target.unitId) && uuid !== me.user.uuid);
   const own = unitId === null;
-  const caller = useMemo(() => callerFrom(me), [me]);
+  // what the caller commands counts in the unit of the person: a command in one unit gives nothing in another
+  const caller = useMemo(() => callerFrom(target.unitId == null || target.unitId === me.user.unit_id ? me : { ...me, permissions: permissionsIn(me, [target.unitId]) }), [me, target.unitId]);
 
   const fresh = { staleTime: 0, gcTime: 0 };
   const person = usePerson(target);
