@@ -11,7 +11,7 @@ export function TypePicture({ typeId, src, size, className = '', playOn = 'hover
   const pictureClass = isEquipmentIcon ? className : `type-picture ${className}`.trim();
   if (url && hasCategoryArtwork(url)) return <CategoryArtwork src={url} size={size} className={pictureClass} playOn={playOn} />;
   if (url) {
-    // eslint-disable-next-line @next/next/no-img-element -- static svg
+    // eslint-disable-next-line @next/next/no-img-element
     return <img className={pictureClass} src={url} alt="" width={size} height={size} />;
   }
   if (typeId != null && hasTypeIcon(typeId)) return <TypeIcon bookingTypeId={typeId} size={size} className={pictureClass} />;

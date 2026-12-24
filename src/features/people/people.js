@@ -9,6 +9,7 @@ const departmentOf = (row) => (row.department_id == null ? null : { id: row.depa
 export function personFromUser(user) {
   return {
     uuid: user.uuid,
+    canManage: user.can_manage !== false,
     name: user.name,
     personalNumber: user.personal_number,
     personalId: user.personal_id,
@@ -17,7 +18,6 @@ export function personFromUser(user) {
     department: departmentOf(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
     grants: grantsFromPermissionNames(user.permissions.map((permission) => permission.name)),
-    // false while the person's access waits for the users export (undefined: an API without the field)
     exportedRole: user.is_exported_role,
   };
 }
@@ -43,7 +43,8 @@ const holderRow = (row, grants, phone) => ({
   phone,
   affiliation: row.unit_name == null ? null : { unitName: row.unit_name },
   department: departmentOf(row),
-  isSuperAdmin: false,
+  isSuperAdmin: row.is_super_admin === true,
+  canManage: row.can_manage !== false,
   grants,
   exportedRole: row.is_exported_role,
 });
@@ -57,7 +58,9 @@ export function mergeRoleHolders(approvers, admins) {
 
   for (const row of admins) {
     const existing = people.get(row.uuid);
-    if (existing) {
+    if (row.is_super_admin) {
+      if (!existing) people.set(row.uuid, holderRow(row, []));
+    } else if (existing) {
       if (!existing.grants.some((grant) => grant.role === 'commander')) existing.grants = [commanderGrant(), ...existing.grants];
       if (row.is_exported_role === false) existing.exportedRole = false;
     } else {
@@ -99,11 +102,7 @@ export function campHoldersOnly(holders, keep = isCampType) {
 }
 
 export function campUsersOnly(people, keep = isCampType) {
-  return people
-    .filter((person) => !person.isSuperAdmin)
-    .map((person) => ({ ...person, grants: campGrants(person.grants, keep), hadRoles: person.grants.length > 0 }))
-    .filter((person) => !person.hadRoles || person.grants.length)
-    .map(({ hadRoles: _hadRoles, ...person }) => person);
+  return people.map((person) => ({ ...person, grants: campGrants(person.grants, keep) }));
 }
 
 const isCampType = (id) => !isTopicType(id);
@@ -124,6 +123,13 @@ function campGrants(grants, keep) {
   return grants
     .map((grant) => (grant.bookingTypeIds === null ? grant : { ...grant, bookingTypeIds: grant.bookingTypeIds.filter(keep) }))
     .filter((grant) => grant.bookingTypeIds === null || grant.bookingTypeIds.length);
+}
+
+const COUNT = new Intl.NumberFormat('he-IL');
+
+export function totalText(total, one, many) {
+  if (total === null || total === undefined) return '';
+  return total === 1 ? `סה"כ ${one} אחד` : `סה"כ ${COUNT.format(total)} ${many}`;
 }
 
 export const COMMANDER_LOOKUPS_MAX = 12;

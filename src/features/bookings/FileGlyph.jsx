@@ -1,7 +1,5 @@
 import { Icon } from '@/components/ui/Icon';
 
-// File-type detection for attachments, their readable labels, and the file-type glyph shown for files without a preview.
-
 const STORED_NAME = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}(\.[a-z0-9]+)?$|^[0-9a-f]{24,}(\.[a-z0-9]+)?$/i;
 
 export function attachmentLabel(attachment, number) {

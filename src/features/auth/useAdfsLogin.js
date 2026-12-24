@@ -26,7 +26,6 @@ function sleep(ms, signal) {
   });
 }
 
-/** GET /user: is the cookie this browser holds still a live session? A 401 here is not counted by the API's rate limit. */
 async function currentSession(signal) {
   try {
     await requesterApi.user(signal);
@@ -38,7 +37,6 @@ async function currentSession(signal) {
   }
 }
 
-/** A fresh one-time token: load the ADFS page in a hidden frame and take the token it posts to this window. */
 function adfsToken(signal) {
   return new Promise((resolve, reject) => {
     const origin = new URL(ADFS_URL).origin;
@@ -70,17 +68,11 @@ function adfsToken(signal) {
   });
 }
 
-/** Tabs take turns to log in (Web Locks; a tab that closes or reloads gives its turn back). Without it (plain http), no turns. */
 function oneTabAtATime(task, signal) {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
   return locks?.request ? locks.request(LOCK_NAME, { signal }, task) : task();
 }
 
-/**
- * Signs in through ADFS when the session is gone (see adfsSignIn.js for how refreshes and tabs are kept from flooding
- * POST /login). state: 'off' | 'checking' | 'waiting' | 'signing-in' | 'throttled' (until = when it tries again) |
- * 'paused' (a login just made is already gone: ask before another) | 'failed' (error). retry() starts over on request.
- */
 export function useAdfsLogin(onSignedIn) {
   const [step, setStep] = useState(() => ({ step: ADFS_URL ? 'checking' : 'off' }));
   const [error, setError] = useState('');

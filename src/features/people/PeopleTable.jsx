@@ -22,6 +22,7 @@ const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשו
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
 const NO_DEPARTMENT = "טרם שוייך למחלקה";
 const NO_UNIT = "ללא שיוך ליחידה";
+const SEEN_ONLY = 'מנהל מערכת - צפייה בלבד. לא ניתן לעדכן אותו או לשנות את התפקידים וההרשאות שלו';
 
 // the role chips of one row, in the order they show; one chip per role, keyed by role only, so a grant whose
 // domains change updates in place (its label re-enters) instead of a leaving chip and a new one sitting side by side
@@ -52,21 +53,20 @@ function roleChipsOf(row, typeName) {
 }
 
 function PersonDepartment({ department, officer }) {
-  const name = department ? (department.name ?? "מחלקה") : null;
-  if (!officer)
-    return <span className="small muted">{name ?? NO_DEPARTMENT}</span>;
-  return name ? (
-    <Chip tone="acc" title={OFFICER_TIP}>
-      {name}
-    </Chip>
-  ) : (
-    <Chip tone="warn" title={OFFICER_MISSING}>
+  if (department) {
+    return (
+      <Chip tone="acc" title={officer ? OFFICER_TIP : undefined}>
+        {department.name ?? 'מחלקה'}
+      </Chip>
+    );
+  }
+  return (
+    <Chip tone={officer ? 'warn' : ''} title={officer ? OFFICER_MISSING : undefined}>
       {NO_DEPARTMENT}
     </Chip>
   );
 }
 
-// tableProps go to DataTable as they are (scroll, scrollRef, footer)
 export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
   const { typeName } = useSession();
   const motion = useRoleChipMotion(rows, (row) => roleChipsOf(row, typeName));
@@ -166,6 +166,8 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
           <Button
             size="sm"
             data-tour="people-permissions"
+            disabled={!row.canManage}
+            data-tip={row.canManage ? undefined : SEEN_ONLY}
             aria-label={`הרשאות של ${labelOf(row)}`}
             onClick={(event) => {
               event.stopPropagation();
@@ -189,7 +191,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
       rowKey={(row) => row.uuid}
       rowProps={(row) => ({
         className: `clk ${motion.washClass(row)}`.trim(),
-        onClick: () => onOpen(row),
+        onClick: () => (row.canManage ? onOpen(row) : onDetails(row)),
       })}
     />
   );

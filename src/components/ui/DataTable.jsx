@@ -20,9 +20,6 @@ import { useGutterHover } from './useGutterHover';
  * scroll: the wrapper becomes the scroller (.queue-scroll: bar on the right via tokens.css, stable gutter) with a
  *   sticky header. scrollRef reaches it (useInfiniteScroll's scroller). Height still comes from the screen:
  *   put it in a .fit-fill, or straight in a .fit-card measured by useFitToWindow.
- * bodyClassName: extra classes on <tbody> only (the header row is left alone).   bodyKey: a new value remounts
- *   the <tbody> (a keyed swap like ui/useSwapOut + .swap-fade replays its fade-in on the body rows only).
- * A sort change makes the rows glide to their new places (useFlipRows; reduced motion: instant).
  */
 export function DataTable({
   columns,

@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Feedback';
 import { EASE_IN_OUT, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 
-/** The "request sent" notice above the list: fades, then folds its slot closed when dismissed. */
 export function SentNotice({ sent, closing, onDismiss, onClosed }) {
   const slot = useRef(null);
   const animation = useRef(null);

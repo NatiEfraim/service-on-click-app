@@ -1,7 +1,7 @@
 const DASH = '—';
 
-const dateTime = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-const dateOnly = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' });
+const dateTime = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dateOnly = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export function parseServerDate(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T00:00:00`);
@@ -28,16 +28,19 @@ export function fmtDate(value) {
   return date ? dateOnly.format(date) : DASH;
 }
 
+export const hoursText = (count) => (count === 1 ? 'שעה' : `${count} שעות`);
+export const minutesText = (count) => (count === 1 ? 'דקה' : `${count} דקות`);
+
 export function fmtHours(hours) {
   if (hours === null || hours === undefined) return DASH;
-  if (hours < 1) return `${Math.round(hours * 60)} דק'`;
-  if (hours < 48) return `${Math.round(hours * 10) / 10} ש'`;
+  if (hours < 1) return minutesText(Math.round(hours * 60));
+  if (hours < 48) return hoursText(Math.round(hours * 10) / 10);
   return `${Math.round((hours / 24) * 10) / 10} ימים`;
 }
 
 export function fmtLongHours(hours) {
   if (hours === null || hours === undefined) return DASH;
-  return hours >= 48 ? `${Math.round((hours / 24) * 10) / 10} ימים` : `${Math.round(hours)} שעות`;
+  return hours >= 48 ? `${Math.round((hours / 24) * 10) / 10} ימים` : hoursText(Math.round(hours));
 }
 
 export function fmtAgo(value, now = Date.now()) {
@@ -45,8 +48,8 @@ export function fmtAgo(value, now = Date.now()) {
   if (!date) return DASH;
   const minutes = (now - date.getTime()) / 60_000;
   if (minutes < 1) return 'עכשיו';
-  if (minutes < 60) return `לפני ${Math.round(minutes)} דק'`;
-  if (minutes < 48 * 60) return `לפני ${Math.round(minutes / 60)} ש'`;
+  if (minutes < 60) return `לפני ${minutesText(Math.round(minutes))}`;
+  if (minutes < 48 * 60) return `לפני ${hoursText(Math.round(minutes / 60))}`;
   return `לפני ${Math.round(minutes / 1440)} ימים`;
 }
 

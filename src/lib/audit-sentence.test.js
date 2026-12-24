@@ -68,7 +68,7 @@ describe('bookings', () => {
       after: { 'תאריך התחלה': '2026-12-20', 'שעת התחלה': '10:30', 'תאריך סיום': '2026-12-21' },
       reason: 'תיאום מחדש',
     });
-    expect(sentence(r)).toBe('רועי סחייק עדכן/ה בקריאה 256420 (רכב שיתופי): תאריך התחלה מ-27.12.2026 ל-20.12.2026, שעת התחלה מ-11:12 ל-10:30, תאריך סיום מ-30.12.2026 ל-21.12.2026');
+    expect(sentence(r)).toBe('רועי סחייק עדכן/ה בקריאה 256420 (רכב שיתופי): תאריך התחלה מ-27/12/2026 ל-20/12/2026, שעת התחלה מ-11:12 ל-10:30, תאריך סיום מ-30/12/2026 ל-21/12/2026');
     expect(auditReason(r)).toBe('תיאום מחדש');
   });
 
@@ -106,8 +106,8 @@ describe('configuration', () => {
     expect(sentence(row({ action: 'config.system_reference.update', entity_type: 'system_reference', entity_id: '12', booking_type_id: 1, before: { stock_cars: 10 }, after: { stock_cars: 15 } }))).toBe('רועי סחייק עדכן/ה הגדרות תחום (רכב שיתופי): רכבים מ-10 ל-15');
     expect(
       sentence(row({ action: 'config.system_reference.update', booking_type_id: 8, before: { dates: ['2026-12-01'] }, after: { dates: ['2026-12-01', '2026-12-02', '2026-12-03'] } })),
-    ).toBe('רועי סחייק עדכן/ה הגדרות תחום (הובלות): נוספו תאריכים חסומים: 02.12.2026, 03.12.2026');
-    expect(sentence(row({ action: 'config.system_reference.update', booking_type_id: 8, before: { dates: ['2026-12-01'] }, after: { dates: [] } }))).toBe('רועי סחייק עדכן/ה הגדרות תחום (הובלות): הוסרו תאריכים חסומים: 01.12.2026');
+    ).toBe('רועי סחייק עדכן/ה הגדרות תחום (הובלות): נוספו תאריכים חסומים: 02/12/2026, 03/12/2026');
+    expect(sentence(row({ action: 'config.system_reference.update', booking_type_id: 8, before: { dates: ['2026-12-01'] }, after: { dates: [] } }))).toBe('רועי סחייק עדכן/ה הגדרות תחום (הובלות): הוסרו תאריכים חסומים: 01/12/2026');
   });
 
   it('real: a form field is created and deleted (the snapshot carries its name)', () => {

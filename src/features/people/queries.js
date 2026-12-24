@@ -7,12 +7,9 @@ import { keys } from '@/lib/api/keys';
 import { useSession } from '@/providers/SessionProvider';
 import { attachCommanderGrants, HOLDER_BATCH_PAGES, loadAllPages, mergeHolderBatches, mergeRoleHolders, PAGE_SIZE, personFromUser } from './people';
 
-/**
- * The role holders, 200 at a time (HOLDER_BATCH_PAGES server pages): the next batch loads when the list is scrolled
- * near its end. The commanders are few and come whole with the first batch. query: the search words; filters: the
- * server's params (see peopleParams) - both cut by the server.
- */
-export function useRoleHolders(enabled, query = '', filters = {}) {
+const EVERY_PAGE = { maxPages: 100 };
+
+export function useRoleHolders(enabled) {
   const { me } = useSession();
   const withAdmins = me.is_super_admin;
 
@@ -26,8 +23,8 @@ export function useRoleHolders(enabled, query = '', filters = {}) {
       const approversOf = loadAllPages((page) => peopleApi.approvers(query, signal, first + page, filters), { maxPages: HOLDER_BATCH_PAGES });
       if (pageParam > 0) return { approvers: await approversOf };
       const [approvers, admins] = await Promise.all([
-        approversOf,
-        withAdmins ? loadAllPages((page) => peopleApi.admins(query, signal, page, filters)) : Promise.resolve([]),
+        loadAllPages((page) => peopleApi.approvers('', signal, page), EVERY_PAGE),
+        withAdmins ? loadAllPages((page) => peopleApi.admins('', signal, page), EVERY_PAGE) : Promise.resolve([]),
       ]);
       const commanders = mergeRoleHolders([], admins);
       const attached = await attachCommanderGrants(commanders, (row) => findPerson({ uuid: row.uuid, personalNumber: row.personalNumber, personalId: row.personalId }, signal));
@@ -39,17 +36,17 @@ export function useRoleHolders(enabled, query = '', filters = {}) {
   });
 }
 
-const toRows = (users) => users.map(personFromUser);
+const rowsOf = (page) => page?.data ?? [];
 
 export function usePeopleInfinite(identifier, enabled, filters = {}) {
   return useInfiniteQuery({
     queryKey: keys.users({ identifier, filters }, 'infinite'),
     enabled,
-    queryFn: async ({ pageParam, signal }) => (await peopleApi.users(identifier, pageParam, signal, filters)) ?? [],
+    queryFn: ({ pageParam, signal }) => peopleApi.usersPage(identifier, pageParam, signal),
     initialPageParam: 1,
-    getNextPageParam: (last, pages) => (last.length >= PAGE_SIZE ? pages.length + 1 : undefined),
+    getNextPageParam: (last, pages) => (rowsOf(last).length >= PAGE_SIZE ? pages.length + 1 : undefined),
     placeholderData: (previous) => previous,
-    select: (data) => toRows(data.pages.flat()),
+    select: (data) => ({ rows: data.pages.flatMap(rowsOf).map(personFromUser), total: data.pages.at(-1)?.meta?.total ?? null }),
   });
 }
 

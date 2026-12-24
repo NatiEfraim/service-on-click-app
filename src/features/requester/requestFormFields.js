@@ -1,7 +1,6 @@
 import { validateValue } from '@/lib/form-fields';
 import { choicePath } from './requesterData';
 
-/** The error message for one request-form field, or '' when its value is valid. */
 export function fieldError(field, raw, typed) {
   if (field.kind === 'multi') {
     const picked = Array.isArray(raw) ? raw : [];

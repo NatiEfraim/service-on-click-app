@@ -1,7 +1,5 @@
 import { fmtAgo, fmtDateTime } from '@/lib/format';
 
-// Who last viewed and last acted in a domain, per role (commander and domain NCO).
-
 const ACTIVITY_ROLES = [
   { id: 'approver', label: 'מפקד תחום' },
   { id: 'vice_approver', label: 'מש"ק תחום' },

@@ -48,6 +48,11 @@ describe('domainTypeIds', () => {
     const me = { is_super_admin: false, route_owner_booking_types: [14], permissions: ['admin_8', 'approver_2'] };
     expect(domainTypeIds(me, catalog, unit(3))).toEqual([2, 8, 14]);
   });
+
+  it('gives a vice approver the camp types they are vice approver of, never a ביטחון מידע or תקשוב one', () => {
+    const me = { is_super_admin: false, permissions: ['vice_approver_1', 'vice_approver_10', 'vice_approver_20'] };
+    expect(domainTypeIds(me, catalog, unit(1))).toEqual([1, 10]);
+  });
 });
 
 describe('keys.settings', () => {

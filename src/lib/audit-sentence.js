@@ -1,4 +1,4 @@
-import { fmtLongHours } from './format';
+import { fmtDate, fmtLongHours } from './format';
 import { ROLE_NAME } from './labels';
 
 const VERB = {
@@ -103,8 +103,7 @@ const quote = (value) => `"${value}"`;
 function showValue(value) {
   if (value === null || value === undefined || value === '') return '—';
   const raw = String(value);
-  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-  return day ? `${day[3]}.${day[2]}.${day[1]}` : raw;
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? fmtDate(raw) : raw;
 }
 
 function joinShort(items, max = 3) {

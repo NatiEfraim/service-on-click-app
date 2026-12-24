@@ -9,8 +9,6 @@ import { keys } from '@/lib/api/keys';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
 
-// The choices-screen option list (select-API shape: option_id / option_name / option_fields).
-// Not the same as ./OptionRows, which renders the settings option tree.
 function ChoiceOptionRows({ options, depth = 0, onRemove, removingId, busy }) {
   return options.map((option) => (
     <li key={option.option_id} style={depth ? { marginInlineStart: depth * 18 } : undefined}>

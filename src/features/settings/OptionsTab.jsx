@@ -30,7 +30,7 @@ export function OptionsTab({ unitId, bookingTypeId, settings }) {
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!current || current.id === shownId) return undefined;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the 140ms swap-out when the field changes
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLeaving(true);
     const timer = setTimeout(() => {
       setShownId(current.id);

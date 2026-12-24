@@ -17,6 +17,21 @@ export function topicHandlerRole(bookingTypeId) {
   return topicOf(bookingTypeId) === 'infosec' ? 'infosec_officer' : null;
 }
 
+export const TOPIC_HANDLER_TYPES = INFOSEC_TYPES.filter((id) => topicHandlerRole(id) !== null);
+const TOPIC_HANDLER_STATUSES = [1, 2, 15, 16];
+
+export function topicHandlerQuery(types = '', statuses = '') {
+  const picked = (list, own) => {
+    const chosen = String(list ?? '').split(',').filter(Boolean).map(Number);
+    return chosen.length ? own.filter((id) => chosen.includes(id)) : own;
+  };
+  const within = picked(statuses, TOPIC_HANDLER_STATUSES);
+  return {
+    types: picked(types, TOPIC_HANDLER_TYPES).join(','),
+    ...(within.length ? { stage: '', statuses: within.join(',') } : { stage: 'approver', statuses }),
+  };
+}
+
 const HANDLER_NAME = { infosec_officer: 'קצין ביטחון מידע' };
 
 export function topicHandlerName(bookingTypeId) {

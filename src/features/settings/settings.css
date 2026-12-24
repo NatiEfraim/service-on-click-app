@@ -70,6 +70,8 @@
 .setting .vals .field { min-width: 0; }
 .setting .vals .st-bool { padding-bottom: 8px; }
 .setting .what span { display: block; max-width: 70ch; }
+/* the waiting tag is a span too: it keeps its own size instead of the description's full-width block */
+.setting .what > .chip { display: inline-flex; width: fit-content; margin-block: 4px; }
 .setting :is(.err, .form-err) { grid-column: 1 / -1; }
 .setting.st-locked-row .save { display: none; }
 

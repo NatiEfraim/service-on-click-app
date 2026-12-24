@@ -2,10 +2,6 @@
 
 import { useEffect, useRef } from 'react';
 
-/**
- * Listens to keydown on the document while `enabled`. The handler gets the event and decides (with the guards in
- * hotkeys.js) whether the key is its own; it returns true when it handled the key, which then prevents the default.
- */
 export function useHotkeys(handler, enabled = true) {
   const ref = useRef(handler);
   useEffect(() => {

@@ -2,11 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
-import { Button } from '@/components/ui/Button';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { EmptyState, ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
-import { FormDialog, useDiscardGuard } from '@/components/ui/FormDialog';
+import { FormDialog } from '@/components/ui/FormDialog';
 import { ApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
@@ -21,9 +20,7 @@ import {
   cellKey,
   controlOfficerTypesOf,
   departmentRequiredRoles,
-  OFFICER_HELD_BLOCKED,
-  officerDepartmentBlock,
-  officerHeldAfterSave,
+  needsDepartment,
   pendingChanges,
   reasonError,
   REASON_MAX,
@@ -33,14 +30,12 @@ import { invalidatePeople, usePerson } from './queries';
 import { PermissionsCards } from './PermissionsPicker';
 import { SAVED_PART_LABEL } from './constants';
 import { Reveal } from '@/components/ui/Reveal';
-import { markSaved, settlePending } from './recentlySaved';
 import { SaveFailure, savePermissionsPlan, successMessage } from './savePermissions';
 import { useMatrixFit } from './useMatrixFit';
-import { catalogDepartmentsOf } from './departmentOptions';
+import { markSaved, settlePending } from './recentlySaved';
+import { officerDepartmentProblem } from './userDepartment';
 
-const NO_ROLES = new Set();
-
-export function PermissionsDialog({ target, onClose, onOpenDetails }) {
+export function PermissionsDialog({ target, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
   const { me, catalog, typeName, unitName } = useSession();
@@ -63,6 +58,20 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
   });
 
   const [edits, setEdits] = useState({});
+  const setRole = (row, role) => {
+    setEdits((current) => {
+      const updated = { ...current };
+      for (const [other, cell] of Object.entries(row.cells)) {
+        if (other !== REQUESTER && cell.lock === null) updated[cellKey(other, row.bookingTypeId)] = other === role;
+      }
+      return updated;
+    });
+    setFormError('');
+  };
+  const setRequester = (row, value) => {
+    setEdits((current) => ({ ...current, [cellKey(REQUESTER, row.bookingTypeId)]: value }));
+    setFormError('');
+  };
   const [reason, setReason] = useState('');
   const [reasonProblem, setReasonProblem] = useState('');
   const [formError, setFormError] = useState('');
@@ -90,32 +99,12 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
 
   const approverUser = approver.data?.user ?? null;
   const adminUser = admin.data?.user ?? null;
+
   const currentUnitId = personData?.unit_id ?? approverUser?.unit_id ?? adminUser?.unit_id ?? null;
   const currentDepartment = personData?.department_id ?? approverUser?.department_id ?? adminUser?.department_id ?? null;
 
-  // a new רמ"ד תו"ב grant needs a shared department, which is set in פרטי משתמש, never here
-  const officerRoles = useMemo(() => departmentRequiredRoles(approver.data), [approver.data]);
-  const officerBlock = officerDepartmentBlock({ departmentId: currentDepartment, departments: catalogDepartmentsOf(catalog, currentUnitId) });
-  const blockedRoles = officerBlock ? officerRoles : NO_ROLES;
-  const hasOfficerCell = Boolean(matrix?.rows.some((row) => [...officerRoles].some((role) => row.cells[role])));
-  // a held officer role without a valid department makes the backend refuse any save until it is revoked
-  const holdsOfficer = Boolean(officerBlock && matrix && officerHeldAfterSave(matrix, {}, officerRoles));
-  const officerStillOn = Boolean(officerBlock && matrix && officerHeldAfterSave(matrix, edits, officerRoles));
-  const setRole = (row, role) => {
-    if (role !== null && blockedRoles.has(role) && !row.cells[role]?.value) return;
-    setEdits((current) => {
-      const updated = { ...current };
-      for (const [other, cell] of Object.entries(row.cells)) {
-        if (other !== REQUESTER && cell.lock === null) updated[cellKey(other, row.bookingTypeId)] = other === role;
-      }
-      return updated;
-    });
-    setFormError('');
-  };
-  const setRequester = (row, value) => {
-    setEdits((current) => ({ ...current, [cellKey(REQUESTER, row.bookingTypeId)]: value }));
-    setFormError('');
-  };
+  const requiredRoles = useMemo(() => departmentRequiredRoles(approver.data), [approver.data]);
+  const officerAfterSave = matrix ? needsDepartment(matrix, edits, requiredRoles) : false;
 
   async function reload() {
     await Promise.all([person.refetch(), approver.refetch(), me.is_super_admin ? admin.refetch() : Promise.resolve()]);
@@ -123,15 +112,14 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
 
   const mutation = useMutation({
     mutationFn: (plan) => savePermissionsPlan(target.uuid, plan),
-    onSuccess: async () => {
-      toast(successMessage(), 'ok');
+    onSuccess: async (saved) => {
+      toast(successMessage(saved), 'ok');
       markSaved(target.uuid);
       onClose();
       const own = target.uuid === me.user.uuid ? client.invalidateQueries({ queryKey: keys.me }) : Promise.resolve();
       try {
         await Promise.all([invalidatePeople(client), own]);
       } finally {
-        // the refetch is over (new rows, no change, or an error): the row's spinner may go
         settlePending(target.uuid);
       }
     },
@@ -165,8 +153,11 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
       setFormError('לא בוצע שינוי.');
       return;
     }
-    if (officerStillOn) {
-      setFormError(OFFICER_HELD_BLOCKED);
+    const departmentProblem = officerAfterSave
+      ? officerDepartmentProblem({ unitId: currentUnitId, departmentId: currentDepartment, catalog, superAdmin: me.is_super_admin })
+      : null;
+    if (departmentProblem) {
+      setFormError(departmentProblem);
       return;
     }
     if (problem) return;
@@ -184,12 +175,10 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
   const { a11y: reasonA11y, error: reasonFieldError } = fieldErrors(ids, { reason: reasonProblem });
 
   const matrixWrap = useMatrixFit(Boolean(matrix));
-  const dirty = changes.length > 0 || reason.trim() !== '';
-  const leaveFor = useDiscardGuard({ dirty, busy });
 
   return (
     <FormDialog
-      dirty={dirty}
+      dirty={changes.length > 0 || reason.trim() !== ''}
       title={`הרשאות: ${displayName}`}
       wide
       onClose={onClose}
@@ -225,22 +214,11 @@ export function PermissionsDialog({ target, onClose, onOpenDetails }) {
             </div>
           </div>
 
-          {officerBlock && hasOfficerCell ? (
-            <Notice tone="warn">
-              {holdsOfficer ? OFFICER_HELD_BLOCKED : officerBlock}{' '}
-              {onOpenDetails ? (
-                <Button size="sm" disabled={busy} onClick={() => void leaveFor(onOpenDetails)}>
-                  לפרטי משתמש
-                </Button>
-              ) : null}
-            </Notice>
-          ) : null}
-
           {ownRowClosed ? <Notice tone="warn">לא ניתן לשנות את ההרשאות של עצמך.</Notice> : null}
 
           {matrix.rows.length ? (
             <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
-              <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} blockedRoles={blockedRoles} blockedReason={officerBlock} />
+              <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
             </div>
           ) : (
             <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>

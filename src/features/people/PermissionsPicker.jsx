@@ -29,7 +29,6 @@ function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, on
   // a blocked role can still be revoked; it only cannot be newly granted
   const cellLock = (role) => row.cells[role].lock ?? (blockedRoles?.has(role) && !row.cells[role].value ? blockedReason : null);
   const now = currentRole(row, edits);
-  // ביטחון מידע and תקשוב are open to every user (the API grants it), so their switch is not offered
   const requester = isTopicType(row.bookingTypeId) ? null : row.cells[REQUESTER];
   return (
     <article

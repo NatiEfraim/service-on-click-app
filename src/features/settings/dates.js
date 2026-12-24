@@ -1,3 +1,5 @@
+import { fmtDate } from '@/lib/format';
+
 const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export function isValidDay(value) {
@@ -33,10 +35,10 @@ export function dayError(day, current) {
   return null;
 }
 
-const dayFormat = new Intl.DateTimeFormat('he-IL', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+const weekday = new Intl.DateTimeFormat('he-IL', { weekday: 'short' });
 
 export function fmtDay(day) {
   if (!isValidDay(day)) return day;
   const [year, month, date] = day.split('-').map(Number);
-  return dayFormat.format(new Date(year, month - 1, date));
+  return `${weekday.format(new Date(year, month - 1, date))}, ${fmtDate(day)}`;
 }

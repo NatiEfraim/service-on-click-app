@@ -1,4 +1,3 @@
-/** Observe browser connectivity only. A server 500 is not evidence that the user's internet disconnected. */
 export function watchBrowserConnection(onChange, {
   target = window,
   readOnline = () => navigator.onLine !== false,

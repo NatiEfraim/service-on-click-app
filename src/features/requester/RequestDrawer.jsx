@@ -33,13 +33,13 @@ function valueText(value) {
   return String(value);
 }
 
-const when = (value, dateOnly = false) => {
+const when = (value) => {
   if (!value) return '—';
   if (/^\d{1,2}[/.]\d{1,2}[/.]\d{2,4}$/.test(String(value).trim())) {
     const day = parseDay(value);
     return day ? fmtDate(day) : String(value);
   }
-  const text = dateOnly ? fmtDate(value) : fmtDateTime(value);
+  const text = fmtDateTime(value);
   return text === '—' ? String(value) : text;
 };
 
@@ -143,7 +143,7 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
       ) : (
         <div className="rq-drawer">
           <div className="rq-drawer-top">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static catalog SVG artwork */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             {typeImg ? <span className="rq-drawer-pic"><img src={typeImg} alt="" /></span> : <DomainBadge bookingTypeId={row.bookingTypeId} />}
             <StatusChip statusId={details.statusId} label={details.statusName} />
             <Chip>{row.typeName}</Chip>
@@ -170,10 +170,10 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
               <header><h2>פרטי הקריאה</h2></header>
               <div className="body">
                 <dl className="kv">
-                  {details.requester ? <RequesterRows name={details.requester.name} personalId={details.requester.personalId} phone={details.requester.phone} /> : null}
+                  {details.requester ? <RequesterRows name={details.requester.name} personalNumber={details.requester.personalNumber} personalId={details.requester.personalId} phone={details.requester.phone} /> : null}
                   <dt>נפתחה בתאריך</dt>
-                  <dd>{when(details.createdAt, true)}</dd>
-                  {details.updatedAt && details.updatedAt !== details.createdAt ? (
+                  <dd>{when(details.createdAt)}</dd>
+                  {details.updatedAt && when(details.updatedAt) !== when(details.createdAt) ? (
                     <>
                       <dt>עדכון אחרון</dt>
                       <dd>{when(details.updatedAt)}</dd>

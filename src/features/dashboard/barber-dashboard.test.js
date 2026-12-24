@@ -21,7 +21,6 @@ describe('new barber route', () => {
     expect(OPEN_STATUS_IDS).toContain(3);
   });
   it('counts a request waiting at the ביטחון מידע gate as open', () => {
-    // "הקריאות שלי" asks the server for these ids: 152 missing would hide the requester's own request from them.
     expect(OPEN_STATUS_IDS).toContain(152);
     expect(CLOSED_STATUS_IDS).not.toContain(152);
   });

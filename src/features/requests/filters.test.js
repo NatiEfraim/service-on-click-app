@@ -60,6 +60,11 @@ describe('toApiParams', () => {
   it('passes the filters and the paging through', () => {
     expect(toApiParams({ ...DEFAULT_FILTERS, types: '3', stage: 'approver', page: 2, ids: '1,2' }, 50)).toMatchObject({ types: '3', stage: 'approver', page: 2, ids: '1,2', per_page: 50 });
   });
+
+  it('asks for the ביטחון מידע officer\'s stage in words the API knows: never two stages at once, which it answers with nothing', () => {
+    expect(toApiParams({ ...DEFAULT_FILTERS, types: '15', stage: 'topic_handler' })).toMatchObject({ types: '15', stage: '', statuses: '1,2,15,16', open_only: true });
+    expect(toApiParams({ ...DEFAULT_FILTERS, stage: 'topic_handler' })).toMatchObject({ types: '15,16', stage: '' });
+  });
 });
 
 describe('advancedCount', () => {

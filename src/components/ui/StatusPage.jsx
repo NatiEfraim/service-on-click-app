@@ -17,7 +17,6 @@ function HomeLink({ primary = true, children = 'חזרה למסך הראשי' })
   );
 }
 
-// Back one step in history; with nothing to go back to (a fresh tab), go home.
 function BackButton() {
   const router = useRouter();
   return (
@@ -33,10 +32,7 @@ function BackButton() {
   );
 }
 
-// 403. Role and unit rows appear only when the session knows them (a manager inside the frame);
-// a requester whose /me was denied has neither, so they see the screen and whom to contact.
 export function ForbiddenPage({ lead, roleLabel, unitLabel, standalone = false }) {
-  // a fixed title, never the blocked screen's name
   useDocumentTitle(`אין גישה · ${APP_NAME}`);
   return (
     <FloatingStatusScene
@@ -72,7 +68,6 @@ export function NotFoundPage({ standalone = true }) {
   );
 }
 
-// 500 / no connection. onRetry re-runs what failed (error boundary reset, or the startup queries' refetch).
 export function ServerErrorPage({ connection = true, title, lead = 'לא הצלחנו להציג את המסך כרגע. אפשר לנסות שוב בעוד רגע, או לחזור למסך הראשי.', facts = [], onRetry, onSignOut }) {
   return (
     <OfflineStatusPage

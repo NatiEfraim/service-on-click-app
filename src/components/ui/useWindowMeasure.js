@@ -25,6 +25,6 @@ export function useWindowMeasure(active, measure, deps, { followMs = 0, observe 
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller says when to start over
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, followMs, ...deps]);
 }

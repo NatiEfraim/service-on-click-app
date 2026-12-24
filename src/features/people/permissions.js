@@ -192,6 +192,10 @@ export function departmentRequiredRoles(approver) {
   return new Set(flags.map((flag) => flag.replace(/^is_/, '')));
 }
 
+export function needsDepartment(matrix, edits, requiredRoles) {
+  return matrix.rows.some((row) => [...requiredRoles].some((role) => shownValue(row, role, edits) === true));
+}
+
 export const DEPARTMENT_REQUIRED = 'רמ"ד תו"ב חייב להיות משויך למחלקה - יש לבחור מחלקה';
 export const DEPARTMENT_MUST_BE_SHARED = 'רמ"ד תו"ב יכול להיות משויך רק למחלקה המוכרת לאפליקציה';
 

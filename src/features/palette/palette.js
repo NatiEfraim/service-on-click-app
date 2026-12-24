@@ -1,4 +1,3 @@
-// Pure logic of the command palette: what it can reach for this user, and how typed text ranks it.
 import { buildNav, hasOwnQueue } from '@/lib/nav';
 
 const GROUPS = [
@@ -12,25 +11,18 @@ const GROUPS = [
 
 const GROUP_LIMIT = 6;
 
-// Hebrew vowel marks and cantillation, so "קְרִיאָה" finds "קריאה"
 const MARKS = /[֑-ׇ]/g;
 
 export function normalize(text) {
   return String(text ?? '').replace(MARKS, '').replace(/["'׳״]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-/** A serial number the user typed (digits only, spaces ignored), or null. */
 export function typedSerial(text) {
   const digits = String(text ?? '').replace(/\s+/g, '');
   return /^\d{1,9}$/.test(digits) ? digits : null;
 }
 
-/**
- * How well `query` matches an item: 0 = no match. Every word of the query must appear somewhere; a word that
- * starts the label counts most, then a word that starts any word, then anywhere in the label, then in the keywords.
- */
 export function scoreMatch(item, query) {
-  // results the server already matched (request search) and the open-by-number row are kept as they come
   if (item.always) return 1000;
   const words = normalize(query).split(' ').filter(Boolean);
   if (!words.length) return 1;
@@ -46,11 +38,9 @@ export function scoreMatch(item, query) {
     else if (extra.includes(word)) score += 15;
     else return 0;
   }
-  // shorter labels win a tie: the query covers more of them
   return score + Math.max(0, 20 - label.length / 4);
 }
 
-/** Filters and orders `items` for `query`, grouped in GROUPS order; each group keeps its best `limit` items. */
 export function rankItems(items, query, limit = GROUP_LIMIT) {
   const scored = items
     .map((item, index) => ({ item, index, score: scoreMatch(item, query) }))
@@ -62,10 +52,8 @@ export function rankItems(items, query, limit = GROUP_LIMIT) {
   })).filter((group) => group.items.length > 0);
 }
 
-/** The groups as one list, the order ↑/↓ walks. */
 export const flatten = (groups) => groups.flatMap((group) => group.items);
 
-/** The screens this user can open, from the same menu the top bar shows. */
 export function screenItems(me) {
   return buildNav(me).filter((entry) => entry.kind !== 'action').flatMap((entry) =>
     entry.kind === 'group'
@@ -74,7 +62,6 @@ export function screenItems(me) {
   );
 }
 
-/** Ready-made filtered lists of the requests screen (the same ?view= links the screen itself uses). */
 export function actionItems(me) {
   const mine = hasOwnQueue(me);
   return [

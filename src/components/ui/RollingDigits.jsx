@@ -26,7 +26,7 @@ function RollingChar({ char, direction }) {
       enter.cancel();
       ghost.remove();
     };
-  }, [char]); // eslint-disable-line react-hooks/exhaustive-deps -- the direction is read when the digit changes
+  }, [char]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <span ref={slot} className="rd-slot">

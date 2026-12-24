@@ -29,7 +29,6 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
   const attempt = useRef({ key: newKey(), fingerprint: '' });
-  // true once the dialog closed and the decision waits behind the undo toast: errors then go to a toast, not the form
   const deferred = useRef(false);
 
   const requiredIds = (action.required_fields ?? []).map(Number);
@@ -111,8 +110,6 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
     setValueErrors(problems);
     if (problem || Object.keys(problems).length) return;
     setError('');
-    // A plain decision closes at once and waits five seconds behind an undo toast before it is sent. One that fills
-    // fields is sent at once: the server may answer about a field, and that answer belongs next to the field.
     if (!needsFields) {
       deferred.current = true;
       onDone?.({ hold: isHoldStatus(action.status_id) });

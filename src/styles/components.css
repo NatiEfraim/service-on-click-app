@@ -195,7 +195,8 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 
 .t tbody tr:last-child td { border-bottom: 0; }
 .t tbody tr.clk { cursor: pointer; }
 .t tbody tr.clk:hover td { background: var(--hover); }
-.t .num { text-align: center; }
+.t .num { text-align: end; }
+.t .mid { text-align: center; }
 .mbar { position: relative; height: 8px; border-radius: 4px; background: var(--line-2); min-width: 140px; }
 .mbar .fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 4px; background: var(--s3); }
 .mbar .fill.over { background: var(--bad); }
@@ -345,9 +346,9 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 /* DataTable (components/ui): a sortable header is a quiet button; its arrow shows on hover and stays when sorted */
 .t th .th-sort { all: unset; box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: center; gap: 4px; cursor: pointer; border-radius: var(--r-sm); color: inherit; transition: color 150ms var(--ease-out); }
 .t th.num .th-sort { flex-direction: row-reverse; }
-/* an invisible twin of the sort arrow on the other side, so the label itself (not label + arrow) sits on the column's
-   center, exactly over the centered cells under it */
-.t th .th-sort::before { content: ""; width: 14px; flex: none; }
+/* the arrow hangs beside a centred header, so the text itself sits on the middle of the column */
+.t th.mid .th-sort { position: relative; }
+.t th.mid .th-sort svg { position: absolute; inset-inline-start: calc(100% + 4px); }
 .t th .th-sort svg { width: 14px; height: 14px; opacity: 0; transition: opacity 150ms var(--ease-out); }
 .t th .th-sort:hover { color: var(--ink); }
 .t th .th-sort:hover svg { opacity: .45; }

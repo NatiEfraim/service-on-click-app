@@ -5,7 +5,6 @@ import { addView, listKey, removeByKey, renameView } from '@/lib/localList';
 import { useLocalList } from '@/lib/useLocalList';
 import { useSession } from '@/providers/SessionProvider';
 
-/** Named filter combinations of the requests screen, kept in this browser for this user. */
 export function useSavedViews() {
   const { me } = useSession();
   const [items, update] = useLocalList(listKey('request-views', me?.user?.uuid ?? me?.user?.personal_number));

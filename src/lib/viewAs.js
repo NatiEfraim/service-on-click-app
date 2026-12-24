@@ -47,7 +47,6 @@ export function readViewAs() {
 export const viewAsHeader = (view) => (view ? `role=${view.role};types=${[...view.types].sort((a, b) => a - b).join(',')}` : null);
 
 function restart() {
-  // Reload to discard queries and mounted UI belonging to the previous permission scope.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign('/');
 }
@@ -61,7 +60,6 @@ export function endViewAs({ reload = true } = {}) {
   try {
     storage()?.removeItem(STORE_KEY);
   } catch {
-    // Blocked storage must not prevent signing out or returning to the home page.
   }
   if (reload) restart();
 }

@@ -7,10 +7,6 @@ import { FormError } from '@/components/ui/Feedback';
 import { MAX_FILE_BYTES } from '@/features/requester/requesterData';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 
-/**
- * One PDF document of the settings: its title and hint, an upload button (PDF only, up to MAX_FILE_BYTES), a button
- * that shows the current file in a modal, and an inline problem line. children: optional extra notes under the hint.
- */
 export function PdfDocField({ title, hint, uploadLabel, modalTitle, currentUrl, upload, successText, onUploaded, children }) {
   const picker = useRef(null);
   const popup = useDocumentPopup();

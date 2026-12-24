@@ -5,8 +5,7 @@ import { useConfirm } from '@/providers/UiProvider';
 import { Button } from './Button';
 import { Modal } from './Modal';
 
-/** Runs `then` right away, or after the user agrees to drop unsaved changes when `dirty`. Ignored while busy. */
-export function useDiscardGuard({ dirty, busy = false }) {
+export function useDiscardGuard({ dirty = false, busy = false }) {
   const confirm = useConfirm();
   const asking = useRef(false);
   return async (then) => {
@@ -40,6 +39,7 @@ export function FormDialog({
   formId,
   wide,
   initialFocus,
+  readOnly = false,
   children,
 }) {
   const guard = useDiscardGuard({ dirty, busy });
@@ -53,20 +53,23 @@ export function FormDialog({
       wide={wide}
       initialFocus={initialFocus}
       footer={
-        <>
-          <Button
-            data-tour="dialog-submit"
-            variant={submitVariant}
-            loading={busy}
-            disabled={submitDisabled}
-            {...(formId ? { type: 'submit', form: formId } : { onClick: onSubmit })}
-          >
-            {submitLabel}
-          </Button>
-          <Button data-tour="dialog-cancel" onClick={requestClose} disabled={busy}>
-            ביטול
-          </Button>
-        </>
+        readOnly ? (
+          <Button onClick={requestClose}>סגירה</Button>
+        ) : (
+          <>
+            <Button
+              variant={submitVariant}
+              loading={busy}
+              disabled={submitDisabled}
+              {...(formId ? { type: 'submit', form: formId } : { onClick: onSubmit })}
+            >
+              {submitLabel}
+            </Button>
+            <Button onClick={requestClose} disabled={busy}>
+              ביטול
+            </Button>
+          </>
+        )
       }
     >
       {children}

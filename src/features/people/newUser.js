@@ -7,7 +7,6 @@ export const PHONE_LENGTH = 10;
 const NAME_CHARS = /^[א-ת'\-\s]+$/u;
 const PHONE = /^(?:05\d|07[2-9]|0[23489])-?\d{7}$/;
 
-/** The phone rule of the API (PhoneNumber::RULE): empty is fine. */
 export function phoneError(value) {
   const phone = value.trim();
   return phone && !PHONE.test(phone) ? 'מספר טלפון אינו תקין (נייד 05, קו 02/03/04/08/09 או 07)' : '';

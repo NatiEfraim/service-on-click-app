@@ -22,6 +22,6 @@ export function useOutsideClose(open, close, refs) {
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are stable objects
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 }

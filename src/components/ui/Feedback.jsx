@@ -6,7 +6,6 @@ import { Icon } from './Icon';
 import { Fold } from './Fold';
 import { FadeIn } from './FadeIn';
 
-// show: when given, the notice folds open / closed with it (like FormError); without it the notice renders as is.
 export function Notice({ show, ...props }) {
   if (show === undefined) return <NoticeBox {...props} />;
   return (
@@ -16,7 +15,6 @@ export function Notice({ show, ...props }) {
   );
 }
 
-// animate: the notice itself fades in on mount (no extra wrapper).
 function NoticeBox({ tone = '', children, action, className = '', style, animate = false }) {
   const Tag = animate ? FadeIn : 'div';
   return (
@@ -28,7 +26,6 @@ function NoticeBox({ tone = '', children, action, className = '', style, animate
   );
 }
 
-// animate: fades the notice in when it mounts.
 export function ErrorNotice({ error, onRetry, title = 'לא ניתן לטעון את המסך.', animate = false }) {
   const message = error instanceof ApiError ? error.message : 'אירעה שגיאה. נסו שוב.';
   const retryable = onRetry && !(error instanceof ApiError && error.denied);
@@ -78,7 +75,6 @@ export function fieldErrors(formId, errors) {
   };
 }
 
-// animate: fades the empty state in when it mounts.
 export function EmptyState({ title, children, animate = false }) {
   const Tag = animate ? FadeIn : 'div';
   return (

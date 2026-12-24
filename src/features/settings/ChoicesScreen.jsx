@@ -45,7 +45,6 @@ export function ChoicesScreen() {
   const unitId = toId(params.unitId);
   const bookingTypeId = toId(params.bookingTypeId);
   const isSuper = Boolean(me.is_super_admin);
-  // the מפקדת מחנה domains: their form is view only, so this editing screen is closed for them
   const campType = bookingTypeId > 0 && !isTopicType(bookingTypeId);
   const administers = !campType && (isSuper || ADMINISTERS.some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`)));
   const reload = useReloadChoices(bookingTypeId);

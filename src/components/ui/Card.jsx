@@ -20,7 +20,6 @@ export function CardBody({ className = '', ...rest }) {
   return <div className={['card-body', className].filter(Boolean).join(' ')} {...rest} />;
 }
 
-// A card-wide notice that folds open while there is text and folds closed (keeping its last text) when it clears.
 export function CardNotice({ children, tone = 'bad' }) {
   return (
     <Fold show={Boolean(children)}>

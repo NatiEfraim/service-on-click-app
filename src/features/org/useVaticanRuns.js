@@ -12,7 +12,6 @@ export function runLabel(run) {
 const QUERY_KEY = ['org', 'vatican-sync-runs'];
 export const TERMINAL_LIMIT = 16;
 
-// Retain known IDs when the active list drops terminal runs, so their final result is fetched.
 export async function pollVaticanRuns(known, signal) {
   const active = await getData(`${ROOT}/active`, undefined, signal);
   for (const run of active) known.set(run.id, run);
@@ -32,7 +31,6 @@ export function useVaticanRuns(onRun) {
   const query = useQuery({
     queryKey: QUERY_KEY,
     queryFn: ({ signal }) => pollVaticanRuns(known.current, signal),
-    // poll only while a run is going (or the last check failed); otherwise the check on opening the screen is enough
     refetchInterval: ({ state }) => (state.status === 'error' || state.data?.some(runIsBusy) ? 2000 : false),
     refetchOnMount: 'always',
     refetchOnReconnect: 'always',

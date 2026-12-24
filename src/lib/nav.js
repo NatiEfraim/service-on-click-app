@@ -12,7 +12,6 @@ export function isCommander(me) {
   return Boolean(me.is_admin || me.is_ict_admin || me.is_infosec_admin);
 }
 
-/** Who has a "waiting for me" list: the requests screen's mine tab and the palette's quick action. */
 export function hasOwnQueue(me) {
   return canAct(me) || Boolean(me.is_handler_only);
 }
@@ -35,8 +34,13 @@ export function commandedTypeIds(me) {
   return [...new Set([...(me.commanded_booking_types ?? []).map(Number), ...ids.filter((id) => !isTopicType(id)), ...officer])];
 }
 
+export function viceApprovedCampTypeIds(me) {
+  const ids = (me.permissions ?? []).map((permission) => /^vice_approver_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
+  return [...new Set(ids.filter((id) => !isTopicType(id)))];
+}
+
 export function canOpenDomains(me) {
-  return Boolean(me.is_super_admin) || ownsRoutes(me) || commandedTypeIds(me).length > 0;
+  return Boolean(me.is_super_admin) || ownsRoutes(me) || commandedTypeIds(me).length > 0 || viceApprovedCampTypeIds(me).length > 0;
 }
 
 export function buildNav(me) {
@@ -53,19 +57,19 @@ export function buildNav(me) {
     entries.push({ kind: 'link', id: 'reports', href: '/reports', label: 'דו"חות' });
   }
 
+  const items = [];
+  if (canOpenDomains(me)) items.push({ id: 'domains', href: '/manage/domains', label: 'תחומי שירות', description: me.is_super_admin ? 'מסלולי אישור, הגדרות, טופס ויעד טיפול' : 'ההגדרות והטופס של התחומים שבאחריותך', also: ['/manage/settings'] });
   if (!handlerOnly) {
-    const items = [];
-    if (canOpenDomains(me)) items.push({ id: 'domains', href: '/manage/domains', label: 'תחומי שירות', description: me.is_super_admin ? 'מסלולי אישור, הגדרות, טופס ויעד טיפול' : 'ההגדרות והטופס של התחומים שבאחריותך', also: ['/manage/settings'] });
     if (can(me, 'users.manage')) items.push({ id: 'users', href: '/manage/users', label: 'משתמשים והרשאות', description: 'שיבוץ תפקידים ומחלקות' });
     if (can(me, 'config.global')) items.push({ id: 'org', href: '/manage/org', label: ORG_LABEL, description: 'שמות פנימיים ומיפוי לאותיות' });
     if (can(me, 'config.global')) items.push({ id: 'ranks', href: '/manage/ranks', label: 'דרגות', description: 'הדרגות מ-Vatican והמזהה שלהן באפליקציה' });
     if (me.is_super_admin) items.push({ id: 'hatch', href: '/manage/hatch', label: 'צוהר דיגיטלי', description: 'ייצוא וייבוא ידני מול האפליקציה' });
     if (me.is_super_admin) items.push({ id: 'vatican-sync', href: '/manage/vatican-sync', label: 'משיכה מ-Vatican', description: 'הרצה ידנית של משיכת היחידות, הדרגות והמשתמשים' });
-    if (items.length === 1) {
-      const [only] = items;
-      entries.push({ kind: 'link', id: only.id, href: only.href, label: only.label, also: only.also });
-    } else if (items.length > 1) entries.push({ kind: 'group', id: 'manage', label: 'ניהול', items });
   }
+  if (items.length === 1) {
+    const [only] = items;
+    entries.push({ kind: 'link', id: only.id, href: only.href, label: only.label, also: only.also });
+  } else if (items.length > 1) entries.push({ kind: 'group', id: 'manage', label: 'ניהול', items });
 
   if (can(me, 'audit.view')) {
     entries.push({ kind: 'link', id: 'audit', href: '/audit', label: 'היסטוריית שינויים' });
@@ -96,7 +100,6 @@ export function requestsHref(me) {
     : '/requests?view=open';
 }
 
-// Paths a requester-only user (no management role) may open: the requester home, whose views live in ?rq=.
 export function isRequesterPath(pathname) {
   return pathname === '/' || pathname === '';
 }

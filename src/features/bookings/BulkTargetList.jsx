@@ -3,6 +3,7 @@
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { Icon } from '@/components/ui/Icon';
 import { domainColor } from '@/lib/labels';
+import { ownerLabel } from '@/lib/booking-owner';
 
 const STATE_LABEL = { waiting: 'ממתינה', sending: 'נשלחת…', ok: 'עודכנה', fail: 'לא עודכנה' };
 
@@ -29,7 +30,7 @@ export function BulkTargetList({ bookings, selected, onSelect, comments = {}, pr
               >
                 <DomainBadge bookingTypeId={booking.booking_type_id} size="sm" />
                 <span className="bulk-req-who">
-                  <b>{booking.owner_name || booking.owner_personal_id || '—'}</b>
+                  <b>{ownerLabel(booking) || '—'}</b>
                   <span className="small muted">
                     {serial}, {booking.booking_type_label}
                   </span>

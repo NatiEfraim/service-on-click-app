@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSyncChoice, missingStep, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices, UNIT_NOT_SYNCABLE, VATICAN_FAILED } from './vaticanSync';
 
-// org/vatican-units, by name; and org, where M is linked to Vatican's unit 2, H (the base unit) to its unit 1, and N to none.
 const VATICAN = [{ vatican_id: '55', name: 'בה"ד 1', used: false }, { vatican_id: '1', name: 'חט"ל 99', used: true }, { vatican_id: '2', name: 'מקטנא"ר 58', used: true }];
 const H = { id: 1, code: 'H', vatican_id: '1', booking_type_ids: [1, 2] };
 const N = { id: 2, code: 'N', vatican_id: null, booking_type_ids: [1] };

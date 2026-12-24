@@ -9,6 +9,7 @@ export const keys = {
   handlerCandidates: (uuid) => ['bookings', 'handler-candidates', uuid],
 
   overview: ['overview'],
+  statistics: ['statistics'],
   home: ['home'],
   domainDashboard: (params) => ['domain-dashboard', params],
   bottlenecks: (params) => ['bottlenecks', params],
@@ -35,6 +36,7 @@ export const keys = {
   permissionsAll: ['permissions'],
 
   org: ['org'],
+  vaticanUnits: ['org', 'vatican-units'],
   ranks: ['org', 'ranks'],
   vaticanUnits: ['org', 'vatican-units'],
   orgBookingTypes: (kind, id) => ['org', 'booking-types', kind, id],
@@ -49,6 +51,7 @@ export function invalidateWork(client) {
   return Promise.all([
     client.invalidateQueries({ queryKey: keys.bookings }),
     client.invalidateQueries({ queryKey: keys.overview }),
+    client.invalidateQueries({ queryKey: keys.statistics }),
     client.invalidateQueries({ queryKey: keys.home }),
     client.invalidateQueries({ queryKey: ['domain-dashboard'] }),
     client.invalidateQueries({ queryKey: ['bottlenecks'] }),

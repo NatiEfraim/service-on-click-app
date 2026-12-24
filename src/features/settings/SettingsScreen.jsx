@@ -43,7 +43,6 @@ export function SettingsScreen() {
   const card = useRef(null);
   useFitToWindow(card, 180, query.isSuccess);
 
-  // the operation settings' unsaved changes: closing the page, a link, or another tab asks first
   const [unsaved, setUnsaved] = useState(false);
   const confirmLeave = useLeaveGuard(unsaved);
 
@@ -63,7 +62,8 @@ export function SettingsScreen() {
     if (!choiceFields(query.data.form_fields ?? []).length) hidden.add('options');
   }
   const isCampCommander = me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`);
-  const isDomainCommander = isCampCommander || me.permissions.includes(`approver_${bookingTypeId}`);
+  const isDomainCommander = isCampCommander || me.permissions.includes(`approver_${bookingTypeId}`)
+    || (!isTopicType(bookingTypeId) && me.permissions.includes(`vice_approver_${bookingTypeId}`));
   if (!isCampCommander) hidden.add('target');
   if (!isDomainCommander) {
     hidden.add('refs');

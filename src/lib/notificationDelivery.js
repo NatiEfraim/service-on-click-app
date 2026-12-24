@@ -1,4 +1,3 @@
-// Resolve asynchronous request details only while the originating session/effect is still current.
 export async function deliverNotification(describe, create, signal, allowed) {
   const description = await describe();
   if (signal.aborted || !allowed()) return;

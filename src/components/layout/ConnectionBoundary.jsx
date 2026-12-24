@@ -12,7 +12,6 @@ function DisconnectedScreen({ checkConnection }) {
   const ref = useRef(null);
   const retry = useRef(null);
   const [message, setMessage] = useState('');
-  // Uses the shared focus stack, so an already-open form/dialog stays mounted but cannot steal keyboard input.
   useOverlay(ref, { initialFocus: retry });
 
   useEffect(() => {
@@ -38,7 +37,6 @@ function DisconnectedScreen({ checkConnection }) {
   </div>;
 }
 
-/** Keep the exact same route subtree mounted during an outage; the temporary game is only a covering layer. */
 export function ConnectionBoundary({ children }) {
   const [online, setOnline] = useState(true);
   const monitor = useRef(null);

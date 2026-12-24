@@ -9,7 +9,6 @@ const VARIANT_CLASS = {
   ghost: 'ghost',
 };
 
-// iconEnd: the icon after the label (in RTL, on its left), e.g. "הוספת אפשרות +"
 export function Button({ variant = 'default', size = 'md', icon, iconEnd = false, loading = false, className = '', disabled, type = 'button', children, 'data-tip': tip, ...rest }) {
   const mark = icon ? (loading ? <span className="spin" aria-hidden="true" /> : <Icon name={icon} />) : null;
   const classes = ['btn', VARIANT_CLASS[variant], size === 'sm' ? 'sm' : '', className].filter(Boolean).join(' ');

@@ -1,7 +1,6 @@
 import { toApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 
-/** A save that failed part-way: carries the API error and the parts that were already saved. */
 export class SaveFailure extends Error {
   constructor(apiError, saved) {
     super(apiError.message);
@@ -10,15 +9,15 @@ export class SaveFailure extends Error {
   }
 }
 
-/** The toast shown after a save. */
-export function successMessage() {
-  return 'ההרשאות עודכנו ונרשמו בהיסטוריית השינויים.';
+export function successMessage(saved) {
+  const roles = saved.includes('roles') || saved.includes('admin');
+  const org = saved.includes('unit') || saved.includes('department');
+  if (roles && org) return 'הפרטים עודכנו. שינוי ההרשאות נרשם בהיסטוריית השינויים.';
+  if (roles) return 'ההרשאות עודכנו ונרשמו בהיסטוריית השינויים.';
+  if (saved.includes('unit')) return 'שיוך היחידה עודכן.';
+  return 'שיוך המחלקה עודכן.';
 }
 
-/**
- * Runs a permissions save plan against the API (approver roles, then commander roles), and returns the saved parts.
- * Throws SaveFailure (with the parts already saved) when a step fails.
- */
 export async function savePermissionsPlan(uuid, plan) {
   const saved = [];
   try {

@@ -48,9 +48,7 @@ describe('dayError', () => {
 
 describe('fmtDay', () => {
   it('writes the day with its weekday and the full year', () => {
-    const text = fmtDay('2031-03-12');
-    expect(text).toContain('2031');
-    expect(text).toContain('12');
+    expect(fmtDay('2031-03-12')).toBe('יום ד׳, 12/03/2031');
   });
 
   it('shows what it cannot read as it is', () => {

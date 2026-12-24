@@ -15,6 +15,7 @@ import { fmtAgo } from '@/lib/format';
 import { useDebounced } from '@/lib/useDebounced';
 import { useSession } from '@/providers/SessionProvider';
 import { actionItems, flatten, rankItems, recentItems, savedViewItems, screenItems, typedSerial } from './palette';
+import { ownerLabel } from '@/lib/booking-owner';
 
 const GROUP_ICON = { open: 'search', recent: 'eye', requests: 'file', actions: 'inbox', views: 'sliders', screens: 'layers' };
 
@@ -23,7 +24,7 @@ function requestItems(rows) {
     id: `request:${row.uuid ?? row.serial_number}`,
     group: 'requests',
     always: true,
-    label: row.owner_name || row.owner_personal_id || `קריאה ${row.serial_number}`,
+    label: ownerLabel(row) || `קריאה ${row.serial_number}`,
     hint: `${row.booking_type_label ?? ''} · ${row.serial_number}`,
     bookingKey: String(row.uuid ?? row.serial_number),
     typeId: row.booking_type_id,
@@ -31,10 +32,6 @@ function requestItems(rows) {
   }));
 }
 
-/**
- * One search box over requests, screens, quick filtered lists, saved views and recently opened requests.
- * Opened from the keyboard many times a day, so it opens and closes with no motion.
- */
 export function CommandPalette({ onClose }) {
   const { me } = useSession();
   const router = useRouter();
@@ -58,7 +55,6 @@ export function CommandPalette({ onClose }) {
     if (!typed) return rankItems(staticItems.filter((item) => item.group === 'recent' || item.group === 'actions' || item.group === 'views'), '');
     const extra = [];
     if (serial) extra.push({ id: `open:${serial}`, group: 'open', always: true, label: `פתיחת קריאה ${serial}`, bookingKey: serial });
-    // the server's matches only count while they answer what is typed now
     if (query === typed && search.data?.data) extra.push(...requestItems(search.data.data).filter((item) => String(item.row.serial_number) !== serial));
     return rankItems([...extra, ...staticItems], typed);
   }, [text, query, serial, search.data, staticItems]);

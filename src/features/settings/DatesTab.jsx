@@ -18,7 +18,7 @@ import { useReloadSettings } from './useSettings';
 export function DatesTab({ settings, unitId, bookingTypeId, ownUnit }) {
   const reference = settings.system_references.find(isDatesReference);
   return reference ? (
-    <DateList key={reference.id} reference={reference} unitId={unitId} bookingTypeId={bookingTypeId} canEdit={ownUnit} />
+    <DateList key={reference.id} reference={reference} unitId={unitId} bookingTypeId={bookingTypeId} canEdit={settings.can_edit_references ?? ownUnit} />
   ) : <Notice>אין הגדרת תאריכים חסומים בתחום זה</Notice>;
 }
 

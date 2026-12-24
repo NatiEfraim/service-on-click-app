@@ -14,8 +14,6 @@ export const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
-// How the person last interacted: a mouse click that closes an overlay should not leave a focus ring on the row it
-// returns focus to (the browser draws one for programmatic focus); after the keyboard the ring stays, as it should.
 let lastInputPointer = false;
 if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', () => { lastInputPointer = true; }, true);
@@ -63,7 +61,6 @@ export function useOverlay(containerRef, { onEscape, initialFocus, enabled = tru
       if (stack[stack.length - 1] !== id) return;
 
       if (event.key === 'Escape') {
-        // Native popovers dismiss themselves on Escape, before their parent dialog should close.
         if (container.querySelector('[popover]:popover-open')) return;
         event.stopPropagation();
         event.preventDefault();
@@ -99,7 +96,7 @@ export function useOverlay(containerRef, { onEscape, initialFocus, enabled = tru
       if (index >= 0) stack.splice(index, 1);
       if (wasTop && previouslyFocused && document.contains(previouslyFocused)) restoreFocus(previouslyFocused);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mounts once per open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, enabled]);
 }
 
@@ -107,5 +104,4 @@ function isFocusable(element) {
   return element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[inert], [hidden], [aria-hidden="true"]') && element.getClientRects().length > 0;
 }
 
-/** True while any dialog, drawer or other trapped overlay is open (keyboard shortcuts stay off then). */
 export const hasOpenOverlay = () => stack.length > 0;

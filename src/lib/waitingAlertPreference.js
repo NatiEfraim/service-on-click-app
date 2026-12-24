@@ -1,6 +1,5 @@
 const STORE_KEY = 'soc:waiting-alerts';
 
-// Browser privacy settings may deny the storage getter itself, not only getItem/setItem.
 export function readWaitingAlertPreference(target) {
   try {
     return target?.Notification?.permission === 'granted' && target.localStorage.getItem(STORE_KEY) === '1';

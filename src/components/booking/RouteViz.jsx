@@ -6,7 +6,7 @@ import { bookingRoute, EXTERNAL_PARTY_STATUS, THIRD_PARTY } from '@/features/boo
 
 import { bookingsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-import { fmtDateTime, fmtHours } from '@/lib/format';
+import { fmtDateTime, fmtHours, hoursText, minutesText } from '@/lib/format';
 import { DEFAULT_WARN_RATIO, targetHoursOr } from '@/lib/targets';
 import { SLOW_STAGE_HOURS, stageTimes } from '@/features/bookings/stageTimes';
 
@@ -99,8 +99,7 @@ export function MiniRoute({ booking, catalog }) {
   );
 }
 
-// About to miss the target (past the warning share of it, not over yet): how long is left, in hours or minutes
-const soonLabel = (left) => (left >= 1 ? `חורגת בעוד ${Math.round(left)} ש׳` : `חורגת בעוד ${Math.max(1, Math.round(left * 60))} דק׳`);
+const soonLabel = (left) => `חורגת בעוד ${left >= 1 ? hoursText(Math.round(left)) : minutesText(Math.max(1, Math.round(left * 60)))}`;
 
 export function AgeBar({ booking }) {
   if (booking.stage === 'closed') return <span className="muted small">סגורה</span>;
@@ -110,16 +109,18 @@ export function AgeBar({ booking }) {
   const ratio = Math.min(1, age / target);
   const overdue = booking.overdue || (booking.target_hours == null && age > target);
   const tone = overdue ? 'over' : ratio >= DEFAULT_WARN_RATIO ? 'late' : ratio >= 0.5 ? 'near' : '';
+  const inStage = hoursText(Math.round(booking.stage_age_hours ?? 0));
+  const inAll = booking.total_age_hours == null ? null : hoursText(Math.round(booking.total_age_hours));
 
   return (
-    <div className={`age ${tone}`.trim()} data-tip={`שעות בשלב הנוכחי ושעות מאז שהקריאה נפתחה. הפס: הזמן הכולל מול יעד הטיפול (${target} ש׳${booking.target_hours == null ? ', ברירת מחדל' : ''})`}>
-      <span className="age-columns" aria-label={`${Math.round(booking.stage_age_hours ?? 0)} שעות בשלב הנוכחי, ${booking.total_age_hours != null ? Math.round(booking.total_age_hours) : 'לא ידוע'} שעות בסך הכול`}>
+    <div className={`age ${tone}`.trim()} data-tip={`שעות בשלב הנוכחי ושעות מאז שהקריאה נפתחה. הפס: הזמן הכולל מול יעד הטיפול (${hoursText(target)}${booking.target_hours == null ? ', ברירת מחדל' : ''})`}>
+      <span className="age-columns" aria-label={`${inStage} בשלב הנוכחי, ${inAll ?? 'זמן לא ידוע'} בסך הכול`}>
         <span className="age-cell">
-          <span className="v">{Math.round(booking.stage_age_hours ?? 0)} ש׳</span>
+          <span className="v">{inStage}</span>
           <span className="cap">בשלב</span>
         </span>
         <span className="age-cell">
-          <span className="small muted">{booking.total_age_hours != null ? `${Math.round(booking.total_age_hours)} ש׳` : '—'}</span>
+          <span className="small muted">{inAll ?? '—'}</span>
           <span className="cap">סה״כ</span>
         </span>
       </span>
@@ -133,11 +134,6 @@ export function AgeBar({ booking }) {
   );
 }
 
-/**
- * The request's stages as one horizontal line, from its status history: who moved it into each stage, when, and how
- * long it stayed. A stage over the "usual" limit (stageTimes.js: SLOW_STAGE_HOURS) is marked red; the current stage
- * shows the time elapsed so far.
- */
 export function StageTimeline({ history, closed = false }) {
   const now = useNow(!closed);
   const stages = stageTimes(history, { closed, now });
@@ -168,12 +164,11 @@ export function StageTimeline({ history, closed = false }) {
 
 const TICK_MS = 60_000;
 
-/** The current time, refreshed once a minute while `running` (unmounts with the drawer). */
 function useNow(running) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!running) return undefined;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh the clock the moment ticking resumes, as before
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(id);

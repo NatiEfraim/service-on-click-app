@@ -93,7 +93,6 @@ export function AuditScreen() {
       },
     },
   ];
-  // the before / after of one record; a list field shows what left and what joined
   const listCell = (change, items, tone, sign) => (
     <span className="audit-items">
       {items.length ? items.map((item) => <span key={item} className={`chip ${tone}`}>{sign} {show(change.key, [item])}</span>) : <span className="hint">—</span>}
