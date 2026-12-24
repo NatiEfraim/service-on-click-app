@@ -52,7 +52,9 @@ export function settingsOf(typeId) {
   return {
     open_count: 3,
     managers: MANAGERS,
-    system_references: [],
+    system_references: topic ? [] : [{ id: 9450, name: 'demo_hours', title: 'שעות פעילות', description: 'השעות שבהן התחום נותן שירות', is_exported: true, can_edit: false, value: { start_time: '08:00', end_time: '16:00' } }],
+    can_edit_references: false,
+    can_edit_restriction_dates: false,
     has_blocking_dates: false,
     form_fields: topic ? FORM_FIELDS : [],
     options: topic ? OPTIONS : [],

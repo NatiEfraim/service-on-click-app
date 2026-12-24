@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef } from 'react';
 
 const ROOM_SLACK_PX = 6;
 
-export function useMatrixFit(ready) {
+/** `shown` names what is on screen around the box (empty: no box yet); the fit is worked out again when it changes. */
+export function useMatrixFit(shown) {
   const matrixWrap = useRef(null);
   useLayoutEffect(() => {
     const wrap = matrixWrap.current;
@@ -35,6 +36,6 @@ export function useMatrixFit(ready) {
       observer.disconnect();
       flips.disconnect();
     };
-  }, [ready]);
+  }, [shown]);
   return matrixWrap;
 }

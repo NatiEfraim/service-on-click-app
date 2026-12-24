@@ -1,6 +1,7 @@
 import { grantsFromApprover, grantsFromPermissionNames } from './permissions';
 import { ICT_ROUTE_TYPES } from '@/lib/routeTypes';
 import { INFOSEC_TYPES, isTopicType } from '@/lib/topicTypes';
+import { unitRolesOf } from './unitRoles';
 
 export const PAGE_SIZE = 20;
 
@@ -30,10 +31,16 @@ export function personFromUser(user) {
     department: departmentOf(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
     grants: grantsFromPermissionNames(user.permissions.map((permission) => permission.name)),
+    unitRoles: unitRolesOf(user),
     exportedRole: user.is_exported_role,
     isDeleted: user.is_deleted === true,
   };
 }
+
+const COMMANDER_ROLES = ['admin', 'admin_ict', 'admin_infosec'];
+
+/** Holds a command given for one unit alone. The commanders list names such a person too, without saying of what. */
+const commandsAUnit = (person) => person.unitRoles.some((entry) => entry.grants.some((grant) => COMMANDER_ROLES.includes(grant.role)));
 
 function commanderGrant() {
   return { role: 'commander', bookingTypeIds: null };
@@ -59,9 +66,11 @@ const holderRow = (row, grants, phone) => ({
   isSuperAdmin: row.is_super_admin === true,
   canManage: row.can_manage !== false,
   grants,
+  unitRoles: unitRolesOf(row),
   exportedRole: row.is_exported_role,
 });
 
+/** A commander is said to command their own unit only when nothing else explains their place in the commanders list. */
 export function mergeRoleHolders(approvers, admins) {
   const people = new Map();
 
@@ -74,10 +83,11 @@ export function mergeRoleHolders(approvers, admins) {
     if (row.is_super_admin) {
       if (!existing) people.set(row.uuid, holderRow(row, []));
     } else if (existing) {
-      if (!existing.grants.some((grant) => grant.role === 'commander')) existing.grants = [commanderGrant(), ...existing.grants];
+      if (!commandsAUnit(existing) && !existing.grants.some((grant) => grant.role === 'commander')) existing.grants = [commanderGrant(), ...existing.grants];
       if (row.is_exported_role === false) existing.exportedRole = false;
     } else {
-      people.set(row.uuid, holderRow(row, [commanderGrant()]));
+      const person = holderRow(row, []);
+      people.set(row.uuid, commandsAUnit(person) ? person : { ...person, grants: [commanderGrant()] });
     }
   }
 
@@ -111,11 +121,11 @@ export function mergeHolderBatches(approverBatches, admins, exact = new Map()) {
 }
 
 export function campHoldersOnly(holders, keep = isCampType) {
-  return holders.map((person) => ({ ...person, grants: campGrants(person.grants, keep) })).filter((person) => person.grants.length);
+  return campUsersOnly(holders, keep).filter((person) => person.grants.length || person.unitRoles.length);
 }
 
 export function campUsersOnly(people, keep = isCampType) {
-  return people.map((person) => ({ ...person, grants: campGrants(person.grants, keep) }));
+  return people.map((person) => ({ ...person, grants: campGrants(person.grants, keep), unitRoles: campUnitRoles(person.unitRoles, keep) }));
 }
 
 const isCampType = (id) => !isTopicType(id);
@@ -138,6 +148,10 @@ function campGrants(grants, keep) {
     .filter((grant) => grant.bookingTypeIds === null || grant.bookingTypeIds.length);
 }
 
+function campUnitRoles(unitRoles, keep) {
+  return (unitRoles ?? []).map((entry) => ({ ...entry, grants: campGrants(entry.grants, keep) })).filter((entry) => entry.grants.length);
+}
+
 const COUNT = new Intl.NumberFormat('he-IL');
 
 export function totalText(total, one, many) {
@@ -147,8 +161,9 @@ export function totalText(total, one, many) {
 
 export const COMMANDER_LOOKUPS_MAX = 12;
 
+/** Reads the commanders' own records for their exact own-unit roles. One not read keeps what mergeRoleHolders could tell. */
 export async function attachCommanderGrants(rows, loadUser) {
-  const commanders = rows.filter((row) => row.grants.some((grant) => grant.role === 'commander'));
+  const commanders = rows.filter((row) => !row.isSuperAdmin && (commandsAUnit(row) || row.grants.some((grant) => grant.role === 'commander')));
   if (!commanders.length || commanders.length > COMMANDER_LOOKUPS_MAX) return rows;
   const records = await Promise.all(commanders.map((row) => loadUser(row).catch(() => null)));
   const named = new Map();
@@ -156,7 +171,7 @@ export async function attachCommanderGrants(rows, loadUser) {
     const record = records[index];
     if (!record?.permissions) return;
     const exact = grantsFromPermissionNames(record.permissions.map((permission) => permission.name)).filter((grant) => grant.role !== 'user');
-    if (exact.length) named.set(row.uuid, { grants: exact, phone: record.phone });
+    if (exact.length || commandsAUnit(row)) named.set(row.uuid, { grants: exact, phone: record.phone });
   });
   return rows.map((row) => (named.has(row.uuid) ? { ...row, ...named.get(row.uuid) } : row));
 }

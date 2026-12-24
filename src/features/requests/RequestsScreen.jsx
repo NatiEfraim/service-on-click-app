@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ticket } from '@/components/booking/Ticket';
+import { UnitScopeNote } from '@/components/layout/UnitScopeNote';
 import { AnimatedText } from '@/components/ui/AnimatedText';
 import { usePresence } from '@/components/ui/usePresence';
 import { Button } from '@/components/ui/Button';
@@ -27,10 +28,12 @@ import { departmentsOfUnits, keepDepartments } from '@/lib/departments';
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { CONTENT_FADE_MS, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { useFitToWindow } from '@/lib/useFitToWindow';
+import { useUnitSelection } from '@/lib/useUnitSelection';
+import { unitsWithin } from '@/lib/unitSelection';
 import { useSession } from '@/providers/SessionProvider';
 import { useTopicNcos } from './useTopicNcos';
 import { workflowFilterOptions, normalizeWorkflowFilters } from './workflow-filters';
-import { advancedCount, DEFAULT_FILTERS, parseFilters, SORTS, toApiParams, toSearchParams } from './filters';
+import { advancedCount, DEFAULT_FILTERS, parseFilters, SORTS, toApiParams, toSearchParams, withinUnits } from './filters';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { Reveal } from '@/components/ui/Reveal';
 import { hasOwnRoute } from '@/lib/routeTypes';
@@ -60,18 +63,21 @@ export function RequestsScreen() {
   const search = useSearchParams();
   const action = useStatusAction({ animateOut: true });
 
-  const filters = useMemo(() => normalizeWorkflowFilters(parseFilters(new URLSearchParams(search.toString())), me, catalog), [search, me, catalog]);
+  const { selected, offered, available, units: chosenUnits, select, scoped } = useUnitSelection();
+  const clean = useCallback((raw) => withinUnits(normalizeWorkflowFilters(raw, me, catalog), selected, catalog), [me, catalog, selected]);
+  const filters = useMemo(() => clean(parseFilters(new URLSearchParams(search.toString()))), [search, clean]);
+  const outsideUnits = useMemo(() => unitsWithin(search.get('units') ?? '', selected).outside.flatMap((id) => available.filter((unit) => unit.id === id)), [search, selected, available]);
   const [advancedOpen, setAdvancedOpen] = useState(() => advancedCount(filters) > 0);
 
   const update = useCallback(
     (patch, resetPage = true) => {
       // from the address itself: the hooks follow it a moment later, and a quick second change must build on the first
       const current = new URLSearchParams(window.location.search);
-      const next = normalizeWorkflowFilters({ ...parseFilters(current), ...patch, ...(resetPage ? { page: 1 } : {}) }, me, catalog);
+      const next = clean({ ...parseFilters(current), ...patch, ...(resetPage ? { page: 1 } : {}) });
       const query = toSearchParams(next, current).toString();
       replaceUrl(query ? `${pathname}?${query}` : pathname);
     },
-    [pathname, me, catalog],
+    [pathname, clean],
   );
 
   useEffect(() => {
@@ -94,8 +100,8 @@ export function RequestsScreen() {
   }, [text, filters.q, update]);
 
   const apiParams = useMemo(() => toApiParams({ ...filters, page: 1 }, PAGE_SIZE), [filters]);
-  const { query, rows, total } = useBookingPages([...keys.bookingList(apiParams), 'infinite'], (page, signal) => bookingsApi.list({ ...apiParams, page }, signal));
-  const filtersKey = JSON.stringify(apiParams);
+  const { query, rows, total } = useBookingPages([...keys.bookingList(apiParams), 'infinite'], (page, signal, units) => bookingsApi.list({ ...apiParams, units: apiParams.units || units, page }, signal));
+  const filtersKey = JSON.stringify([apiParams, chosenUnits]); // a change of units is a new list: nothing stays ticked
   const bulk = useBulkActions(rows, filtersKey, { decideMany: action.decideMany });
   const focusedKey = useListKeys(rows, filtersKey);
   const settled = !query.isPlaceholderData && query.data !== undefined;
@@ -127,7 +133,7 @@ export function RequestsScreen() {
 
   const ncos = useTopicNcos(can('users.manage'), filters.types, filters.handler);
 
-  const overview = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), enabled: canAct || hasOwnQueue(me), staleTime: 60_000 });
+  const overview = useQuery(scoped({ queryKey: keys.overview, queryFn: ({ signal, units }) => insightsApi.overview(signal, units), enabled: canAct || hasOwnQueue(me), staleTime: 60_000 }));
   const waiting = overview.data?.awaiting_me?.count;
 
   const views = [
@@ -139,7 +145,7 @@ export function RequestsScreen() {
   ];
 
   const managedTypes = catalog.booking_types.filter((type) => me.managed_booking_types.includes(type.id));
-  const pickedUnitDepartments = me.is_super_admin && SHOW_DEPARTMENTS ? departmentsOfUnits(catalog, filters.units) : [];
+  const pickedUnitDepartments = me.is_super_admin && SHOW_DEPARTMENTS ? departmentsOfUnits(catalog, filters.units || chosenUnits) : [];
   const filterOptions = workflowFilterOptions(me, catalog, filters.types);
   const actsOnRoutes = (me.route_booking_types ?? []).length > 0;
   const showAssigned = actsOnRoutes && (!filters.types || filters.types.split(',').some((id) => hasOwnRoute(id)));
@@ -197,9 +203,9 @@ export function RequestsScreen() {
               <SearchSelect multiple aria-label='מש"ק תחום' value={filters.handler} onChange={(handler) => update({ handler })} all='כל משקי התחום' options={ncos} optionValue={personId} optionLabel={personName} />
             </Field>
           ) : null}
-          {me.is_super_admin ? (
+          {offered.length > 1 ? (
             <Field as="div" label="יחידה">
-              <SearchSelect multiple aria-label="יחידה" value={filters.units} onChange={(units) => update({ units, departments: keepDepartments(catalog, units, filters.departments) })} all="כל היחידות" options={catalog.units} optionValue={optionId} optionLabel={optionName} />
+              <SearchSelect multiple aria-label="יחידה" value={filters.units} onChange={(units) => update({ units, departments: keepDepartments(catalog, units || chosenUnits, filters.departments) })} all={selected ? 'כל היחידות שנבחרו' : 'כל היחידות'} options={offered} optionValue={optionId} optionLabel={optionName} />
             </Field>
           ) : null}
           {pickedUnitDepartments.length ? (
@@ -211,6 +217,18 @@ export function RequestsScreen() {
             <DateRangePicker label="" value={{ from: filters.from, to: filters.to }} onChange={(range) => update({ from: range.from, to: range.to })} />
           </Field>
         </Reveal>
+
+        {outsideUnits.length ? (
+          <div className="toolbar" style={{ background: 'var(--info-w)' }}>
+            <span>הקישור מסנן לפי {outsideUnits.map((unit) => unit.name).join(', ')}, מחוץ ליחידות שנבחרו בראש האתר. מוצגות קריאות של היחידות שנבחרו.</span>
+            <Button size="sm" variant="ghost" onClick={() => select([...selected, ...outsideUnits.map((unit) => unit.id)])}>
+              הוספה ליחידות שנבחרו
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => update({})}>
+              הבנתי
+            </Button>
+          </div>
+        ) : null}
 
         {filters.ids ? (
           <div className="toolbar" style={{ background: 'var(--info-w)' }}>
@@ -244,7 +262,7 @@ export function RequestsScreen() {
             </>
           ) : (
             <div className="fade-in">
-              <EmptyState title="אין קריאות שמתאימות לסינון.">אפשר לבחור תצוגה אחרת או לנקות את הסינון.</EmptyState>
+              <EmptyState title="אין קריאות שמתאימות לסינון.">אפשר לבחור תצוגה אחרת או לנקות את הסינון.<UnitScopeNote /></EmptyState>
             </div>
           )}
         </div>

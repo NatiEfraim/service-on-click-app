@@ -32,12 +32,15 @@ const SEARCH_FROM = 9; // a multiple list shorter than this needs no search box
 /**
  * A list in a popup with a search box.
  * multiple: rows are checkboxes, the list stays open while they are ticked, and value / onChange are a comma list;
- * all: its first row and the button's text while nothing is ticked.
+ * all: its first row and the button's text while nothing is ticked. summary(labels): other words for what is ticked.
+ * searchable: with a search box or without, whatever the length of the list.
  */
 export function SearchSelect({
   value,
   multiple = false,
   all,
+  summary = pickedText,
+  searchable: withSearch,
   onChange,
   options,
   optionValue = (item) => item.value,
@@ -73,7 +76,8 @@ export function SearchSelect({
   const picks = draft ?? value;
   const pickedKeys = multiple ? splitValues(picks) : [];
   const pickedLabels = multiple ? options.filter((item) => pickedKeys.includes(String(optionValue(item)))).map(optionLabel) : [];
-  const searchable = !multiple || options.length >= SEARCH_FROM;
+  const searchable = withSearch ?? (!multiple || options.length >= SEARCH_FROM);
+  const buttonText = multiple ? summary(pickedLabels, all ?? placeholder) : null;
 
   const selected = multiple ? null : options.find((item) => String(optionValue(item)) === String(value)) ?? null;
   const shown = useMemo(() => {
@@ -181,10 +185,10 @@ export function SearchSelect({
           wasOpen.current = false;
         }}
         {...buttonProps}
-        aria-label={multiple && buttonProps['aria-label'] ? `${buttonProps['aria-label']}: ${pickedText(pickedLabels, all ?? placeholder)}` : buttonProps['aria-label']}
+        aria-label={multiple && buttonProps['aria-label'] ? `${buttonProps['aria-label']}: ${buttonText}` : buttonProps['aria-label']}
       >
         {multiple ? (
-          <span className="search-select-value"><AnimatedText>{pickedText(pickedLabels, all ?? placeholder)}</AnimatedText></span>
+          <span className="search-select-value"><AnimatedText>{buttonText}</AnimatedText></span>
         ) : (
           <span className={selected ? 'search-select-value' : 'search-select-value muted'}>{selected ? optionLabel(selected) : placeholder}</span>
         )}

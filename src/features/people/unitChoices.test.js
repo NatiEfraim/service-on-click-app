@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NOT_IN_SYSTEM, unitChoices, vaticanUnitOf } from './unitChoices';
 
 describe('unitChoices', () => {
-  const system = [{ id: 1, name: 'חט"ל' }, { id: 2, name: 'N' }];
+  const system = [{ id: 1, name: 'חט"ל', vatican_name: 'חט"ל 99' }, { id: 2, name: 'N' }];
   const vatican = [
     { vatican_id: '1', name: 'חט"ל 99', used: true },
     { vatican_id: '87', name: 'אג"ת 87', used: false },
@@ -22,8 +22,10 @@ describe('unitChoices', () => {
 });
 
 describe('vaticanUnitOf', () => {
-  it('locks the field to a unit of the system', () => {
-    expect(vaticanUnitOf({ system_unit: { id: 3, name: 'M', vatican_name: 'מקטנא"ר 58', in_system: true } })).toEqual({ locked: true, unitId: 3, name: 'M', problem: null });
+  it('locks the field to a unit of the system, by its Vatican name', () => {
+    expect(vaticanUnitOf({ system_unit: { id: 3, name: 'M', vatican_name: 'מקטנא"ר 58', in_system: true } })).toEqual({ locked: true, unitId: 3, name: 'מקטנא"ר 58', problem: null });
+    expect(vaticanUnitOf({ system_unit: { id: 3, name: 'M', vatican_name: '', in_system: true } }).name).toBe('M');
+    expect(vaticanUnitOf({ system_unit: { id: 3, name: 'M', in_system: true } }).name).toBe('M');
   });
 
   it('blocks a unit that is only on Vatican’s list', () => {

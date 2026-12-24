@@ -172,7 +172,7 @@ export function RoleChips({ uuid, chips, live, glide = null }) {
               className={frozen || revealing ? "ppl-chip" : chipClass(chip)}
               aria-hidden={busy || chip.leaving || undefined}
             >
-              <Chip tone={chip.tone} title={chip.title}>
+              <Chip tone={chip.tone} title={chip.unit ? `${chip.unit} · ${chip.title}` : chip.title}>
                 {chip.label}
               </Chip>
             </span>

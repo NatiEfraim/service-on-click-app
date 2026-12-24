@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { bookingsApi, peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
+import { useUnitSelection } from '@/lib/useUnitSelection';
 import { loadAllPages } from '@/features/people/people';
 
 const NCO_ROLE = 'vice_approver';
@@ -34,16 +35,21 @@ export function withChosen(options, handlers, chosenUuid) {
 }
 
 export function useTopicNcos(enabled, types = '', chosenUuid = '') {
-  const handlers = useQuery({ queryKey: keys.handlers, queryFn: ({ signal }) => bookingsApi.handlers(signal), enabled, staleTime: 5 * 60_000 });
-  const holders = useQuery({
+  const { scoped, selected } = useUnitSelection();
+  const handlers = useQuery(scoped({ queryKey: keys.handlers, queryFn: ({ signal, units }) => bookingsApi.handlers(signal, units), enabled, staleTime: 5 * 60_000 }));
+  const holders = useQuery(scoped({
     queryKey: [...keys.handlers, 'nco-roles'],
-    queryFn: ({ signal }) => loadAllPages((page) => peopleApi.approvers('', signal, page), { maxPages: 100 }),
+    queryFn: ({ signal, units }) => loadAllPages((page) => peopleApi.approvers('', signal, page, { units }), { maxPages: 100 }),
     enabled,
     staleTime: 5 * 60_000,
-  });
-  if (handlers.isError) return withChosen([], [], chosenUuid);
+  }));
+  // somebody picked before the units changed may not be among theirs: the full list still knows the name
+  const lost = Boolean(selected && handlers.data) && String(chosenUuid).split(',').some((uuid) => uuid && !handlers.data.some((person) => person.uuid === uuid));
+  const everyone = useQuery({ queryKey: keys.handlers, queryFn: ({ signal }) => bookingsApi.handlers(signal), enabled: enabled && lost, staleTime: 5 * 60_000 });
+  const known = [...(handlers.data ?? []), ...(everyone.data ?? [])];
+  if (handlers.isError) return withChosen([], known, chosenUuid);
   if (!handlers.data) return null;
-  if (holders.isError) return withChosen(handlers.data, handlers.data, chosenUuid);
+  if (holders.isError) return withChosen(handlers.data, known, chosenUuid);
   if (!holders.data) return null;
-  return withChosen(topicNcos(handlers.data, holders.data, typeIds(types)), handlers.data, chosenUuid);
+  return withChosen(topicNcos(handlers.data, holders.data, typeIds(types)), known, chosenUuid);
 }

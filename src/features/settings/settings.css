@@ -3,6 +3,8 @@
 .st-title { display: flex; align-items: center; gap: 12px; }
 
 /* ----- domains page */
+/* the page scrolls without a bar; the padding is the 10px the bar takes on other screens (tokens.css), so the header does not shift */
+html:has(.st-domains-toolbar) { scrollbar-width: none; padding-right: 10px; }
 .st-domains-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block-end: 8px; }
 .st-unit { display: flex; align-items: center; gap: 8px; }
 .st-domains-toolbar .st-unit { margin-inline-start: auto; }

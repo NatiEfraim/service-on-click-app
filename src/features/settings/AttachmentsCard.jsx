@@ -17,7 +17,7 @@ export function AttachmentsCard({ isSuper, unitId, bookingTypeId, settings }) {
   const reload = useCallback(
     () =>
       Promise.all([
-        reloadSettings(client, unitId, bookingTypeId),
+        reloadSettings(client, unitId, bookingTypeId, { everyUnit: true }),
         client.invalidateQueries({ queryKey: [...REQUESTER_KEY, 'form', bookingTypeId] }),
       ]),
     [client, unitId, bookingTypeId],
@@ -35,7 +35,7 @@ export function AttachmentsCard({ isSuper, unitId, bookingTypeId, settings }) {
     ? 'בתחום הזה לא ניתן לצרף קבצים לקריאה, ולכן אי אפשר לדרוש צירוף.'
     : attachments.canEdit
       ? 'כשהצירוף חובה, אי אפשר לשלוח את הטופס באתר בלי לצרף לפחות קובץ אחד. ההגדרה חלה על התחום בכל היחידות.'
-      : 'ההגדרה שמורה למנהל התחום.';
+      : 'ההגדרה משותפת לכל היחידות, ושמורה למנהל התחום ביחידה שלו.';
 
   return (
     <div className="ch-doc st-attach">

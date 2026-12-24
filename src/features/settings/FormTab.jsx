@@ -67,7 +67,7 @@ export function FormTab({ unitId, bookingTypeId, settings }) {
         <div className="toolbar">
           <b>{total} שדות בטופס</b>
           <span className="grow" />
-          <span className="small muted">מבנה הטופס קבוע. אפשר לשנות שמות שדות ואת אפשרויות הבחירה.</span>
+          <span className="small muted">מבנה הטופס קבוע.{settings.form_fields.every((field) => field.can_rename === false) ? '' : ' אפשר לשנות שמות שדות ואת אפשרויות הבחירה.'}</span>
           {total > 0 ? (
             <Button size="sm" icon="eye" onClick={() => setPreviewing(true)}>
               תצוגה מקדימה
@@ -76,7 +76,7 @@ export function FormTab({ unitId, bookingTypeId, settings }) {
         </div>
 
         {total === 0 ? (
-          <EmptyState title="אין שדות בטופס" />
+          <EmptyState title="ביחידה הזו עדיין אין שדות בטופס" />
         ) : (
           <div className="fields st-fields">
             {roots.map((node, index) => (

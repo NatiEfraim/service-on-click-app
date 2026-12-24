@@ -26,25 +26,42 @@ export function reportHtml({ title, summary, columns, rows }) {
 }
 
 const FRAME_ID = 'print-report';
+let endCurrent = null; // ends the print under way: only one at a time holds the page's title
 
-/** Opens the browser's print window ("save as PDF" is one of its printers) over a page of its own. fileName: the name it offers. */
+/** Opens the browser's print window ("save as PDF" is one of its printers) over a page of its own. fileName: the name it offers.
+ * Returns a function that calls it off while the page still loads; once the print began, or another replaced it, that does nothing. */
 export function printHtml(html, fileName) {
+  endCurrent?.();
   document.getElementById(FRAME_ID)?.remove();
   const frame = document.createElement('iframe');
   frame.id = FRAME_ID;
   frame.setAttribute('aria-hidden', 'true');
   frame.tabIndex = -1;
   frame.style.cssText = 'position:fixed;inset-inline-start:-10000px;top:0;width:297mm;height:210mm;border:0';
+  let pageTitle = null; // the title to give back; null: the print has not begun, and the title was not touched
+  const end = () => {
+    if (endCurrent !== end) return; // replaced by a later print: the title and the frame are that one's
+    endCurrent = null;
+    if (pageTitle !== null) document.title = pageTitle;
+    window.setTimeout(() => frame.remove(), 0);
+  };
+  endCurrent = end;
   frame.onload = () => {
-    const pageTitle = document.title;
-    frame.contentWindow.addEventListener('afterprint', () => {
-      document.title = pageTitle;
-      window.setTimeout(() => frame.remove(), 0);
-    });
-    document.title = fileName;
-    frame.contentWindow.focus();
-    frame.contentWindow.print();
+    if (endCurrent !== end) return;
+    try {
+      frame.contentWindow.addEventListener('afterprint', end);
+      pageTitle = document.title;
+      document.title = fileName;
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    } catch (error) {
+      end();
+      throw error;
+    }
   };
   frame.srcdoc = html;
   document.body.append(frame);
+  return () => {
+    if (pageTitle === null) end();
+  };
 }

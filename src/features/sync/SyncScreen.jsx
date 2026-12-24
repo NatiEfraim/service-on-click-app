@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/Card';
 import { ExpandRow } from '@/components/ui/ExpandRow';
 import { EmptyState, ErrorNotice, Loading, Notice } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
+import { UnfilteredNote } from '@/components/layout/UnitScopeNote';
 import { PageHead } from '@/components/ui/PageHead';
 import { StatTile } from '@/components/ui/Stat';
 import { usePresence } from '@/components/ui/usePresence';
@@ -130,6 +131,7 @@ export function SyncScreen() {
   return (
     <div>
       <PageHead hideTitle title="סנכרון עם האפליקציה" />
+      <UnfilteredNote style={{ marginBottom: 14 }} />
 
       <section className="card sync-strip">
         <div className={`sync-light ${overall}`}>

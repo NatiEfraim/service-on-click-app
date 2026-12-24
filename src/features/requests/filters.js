@@ -1,3 +1,5 @@
+import { keepDepartments } from '@/lib/departments';
+import { unitsWithin } from '@/lib/unitSelection';
 import { topicHandlerQuery, topicHandlerStages } from '@/lib/topicTypes';
 
 export const DEFAULT_FILTERS = {
@@ -47,6 +49,13 @@ export function parseFilters(params) {
   if (Number.isInteger(page) && page > 1) filters.page = page;
 
   return filters;
+}
+
+/** The filters inside the site's chosen units (null: all): a unit or a department of another one, from an old link, is dropped. */
+export function withinUnits(filters, selected, catalog) {
+  if (!selected) return filters;
+  const { units } = unitsWithin(filters.units, selected);
+  return { ...filters, units, departments: filters.departments && keepDepartments(catalog, units || selected.join(','), filters.departments) };
 }
 
 export function toSearchParams(filters, keep) {

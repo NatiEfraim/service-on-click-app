@@ -21,7 +21,10 @@ const roleRank = (role) => {
 
 export const byRole = (a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b);
 
-export const roleLabel = (role, bookingTypeId) => (bookingTypeId != null ? routeRoleLabel(role, bookingTypeId) : null) ?? ROLE_NAME[role] ?? role;
+/** A held role the server no longer knows by name (null in the unit-roles API). */
+export const UNKNOWN_ROLE = 'unknown';
+
+export const roleLabel = (role, bookingTypeId) => (bookingTypeId != null ? routeRoleLabel(role, bookingTypeId) : null) ?? ROLE_NAME[role] ?? (role === UNKNOWN_ROLE ? 'תפקיד לא מוכר' : role);
 
 const PERMISSION_NAME = /^(.+)_(\d+)$/;
 
@@ -30,7 +33,7 @@ export function parsePermissionName(name) {
   return match ? { role: match[1], bookingTypeId: Number(match[2]) } : null;
 }
 
-function groupGrants(entries) {
+export function groupGrants(entries) {
   const ids = new Map();
   for (const { role, bookingTypeId } of entries) {
     if (NOT_A_GRANT.has(role)) continue;

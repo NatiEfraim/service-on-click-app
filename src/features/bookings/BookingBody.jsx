@@ -20,6 +20,7 @@ import { actionTone, actionVariant, STAGE_SHORT } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { actionBlock, orderedActions } from '@/lib/booking-actions';
 import { isHoldStatus } from '@/lib/booking-workflow';
+import { canActOn } from '@/lib/nav';
 import { hasOwnRoute, sectionLabel } from '@/lib/routeTypes';
 import { isTopicType, topicHandlerName } from '@/lib/topicTypes';
 import { AttachmentsPanel } from './Attachments';
@@ -59,7 +60,8 @@ function FadingTag({ value, children }) {
 
 export function Body({ booking }) {
   const session = useSession();
-  const { catalog, can, canAct, unitName, typeName, departmentName, statusLabel } = session;
+  const { me, catalog, can, unitName, typeName, departmentName, statusLabel } = session;
+  const acts = canActOn(me, booking); // null: it cannot be told, and the text below says neither
   const status = useStatusAction({ onDone: useContext(DrawerDecisionContext) ?? undefined });
   const [resolving, setResolving] = useState(null);
 
@@ -138,8 +140,8 @@ export function Body({ booking }) {
               {booking.stage === 'closed'
                 ? 'הקריאה סגורה. אין פעולות זמינות.'
                 : routeType
-                  ? `${canAct ? 'אין לך פעולה זמינה בשלב הזה.' : 'בתפקידך את/ה צופה בקריאה.'} הקריאה בשלב "${booking.stage_label}"; רק בעל התפקיד שתורו במסלול יכול להעביר אותה כעת.`
-                  : `${canAct ? 'אין לך פעולה זמינה בשלב הזה.' : 'בתפקידך את/ה צופה בקריאה ואינך מאשר/ת אותה.'} הקריאה ממתינה ל${(booking.stage !== 'realization' && topicHandlerName(booking.booking_type_id)) || STAGE_SHORT[booking.stage] || 'גורם אחר'}, ורק בעל התפקיד שהתור שלו במסלול יכול לאשר או לדחות אותה כעת.`}
+                  ? `${{ true: 'אין לך פעולה זמינה בשלב הזה. ', false: 'בתפקידך את/ה צופה בקריאה. ' }[acts] ?? ''}הקריאה בשלב "${booking.stage_label}"; רק בעל התפקיד שתורו במסלול יכול להעביר אותה כעת.`
+                  : `${{ true: 'אין לך פעולה זמינה בשלב הזה. ', false: 'בתפקידך את/ה צופה בקריאה ואינך מאשר/ת אותה. ' }[acts] ?? ''}הקריאה ממתינה ל${(booking.stage !== 'realization' && topicHandlerName(booking.booking_type_id)) || STAGE_SHORT[booking.stage] || 'גורם אחר'}, ורק בעל התפקיד שהתור שלו במסלול יכול לאשר או לדחות אותה כעת.`}
             </p>
           )}
           </SmoothSize>

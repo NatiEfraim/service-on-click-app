@@ -1,3 +1,5 @@
+import { unitDisplayName } from './unitName';
+
 export function unitDepartments(catalog, unitId) {
   return (catalog.departments ?? []).filter((department) => department.unit_id === Number(unitId));
 }
@@ -7,7 +9,7 @@ export function departmentsOfUnits(catalog, units) {
   const ids = String(units ?? '').split(',').filter(Boolean);
   return ids.flatMap((id) => {
     const unit = (catalog.units ?? []).find((item) => String(item.id) === id);
-    return unitDepartments(catalog, id).map((department) => ({ ...department, label: ids.length > 1 && unit ? `${department.name} · ${unit.name}` : department.name }));
+    return unitDepartments(catalog, id).map((department) => ({ ...department, label: ids.length > 1 && unit ? `${department.name} · ${unitDisplayName(unit)}` : department.name }));
   });
 }
 

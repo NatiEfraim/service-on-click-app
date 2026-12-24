@@ -56,13 +56,15 @@ export const bookingsApi = {
   setHandler: (uuid, body) =>
     send('put', `${APPROVER}/bookings/${uuid}/handler`, body),
   handlerCandidates: (uuid, signal) => getData(`${APPROVER}/bookings/${uuid}/handler-candidates`, undefined, signal),
-  handlers: (signal) => getData(`${APPROVER}/handlers`, undefined, signal),
+  handlers: (signal, units) => getData(`${APPROVER}/handlers`, { units }, signal),
 };
 
 export const insightsApi = {
-  overview: (signal) => getData(`${APPROVER}/overview`, undefined, signal),
-  statistics: (signal) => getData(`${APPROVER}/statistics`, undefined, signal),
-  home: (signal) => getData(`${ADMIN}/home`, undefined, signal),
+  // units: the chosen units, a comma list (lib/unitSelection.js); left out, everything the person may see
+  overview: (signal, units) => getData(`${APPROVER}/overview`, { units }, signal),
+  superiors: (signal, unit) => getData(`${APPROVER}/superiors`, { unit }, signal),
+  statistics: (signal, units) => getData(`${APPROVER}/statistics`, { units }, signal),
+  home: (signal, units) => getData(`${ADMIN}/home`, { units }, signal),
   barberDashboard: (signal) => getData(`${APPROVER}/dashboard/barber-booking`, undefined, signal),
   domainDashboard: (params, signal) => getData(`${APPROVER}/domain-dashboard`, params, signal),
   bottlenecks: (params, signal) => getData(`${APPROVER}/bottlenecks`, params, signal),
@@ -73,14 +75,15 @@ export const insightsApi = {
 };
 
 export const settingsApi = {
-  barberDays: (signal) => getData(`${APPROVER}/barber-bookings/dates`, undefined, signal),
-  barberDayBookings: (date, signal) => getData(`${APPROVER}/barber-bookings/order-bookings`, { date }, signal),
+  barberDays: (unitId, signal) => getData(`${APPROVER}/barber-bookings/dates`, { unit_id: unitId }, signal),
+  barberDayBookings: (unitId, date, signal) => getData(`${APPROVER}/barber-bookings/order-bookings`, { date, unit_id: unitId }, signal),
   get: (unitId, bookingTypeId, signal, departmentId = null) =>
     getData(`${APPROVER}/settings/${unitId}/${bookingTypeId}`, departmentId ? { department_id: departmentId } : undefined, signal),
   restrictionImpact: (referenceId, dates) =>
     send('post', `${APPROVER}/settings/references/${referenceId}/impact`, { dates }),
-  saveSystemReferences: (bookingTypeId, details) =>
-    send('put', `${APPROVER}/system-references`, { booking_type_id: bookingTypeId, details_values: details }),
+  // always with the edited unit: without it the API takes the user's own
+  saveSystemReferences: (unitId, bookingTypeId, details) =>
+    send('put', `${APPROVER}/system-references`, { unit_id: unitId, booking_type_id: bookingTypeId, details_values: details }),
 
   saveOption: (isSuper, formFieldId, body) => send('put', `${isSuper ? SUPER : ADMIN}/update-option/${formFieldId}`, body),
   removeOption: (isSuper, formFieldId, optionId) =>

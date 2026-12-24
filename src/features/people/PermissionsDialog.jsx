@@ -1,63 +1,74 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState, useRef } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
+import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorNotice, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { FadeIn } from '@/components/ui/FadeIn';
 import { FormDialog, useDiscardGuard } from '@/components/ui/FormDialog';
 import { ApiError } from '@/lib/api/client';
-import { peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { isMobilePhone, isMobileSyncedType, MOBILE_GRANT_WARNING } from '@/lib/mobileSync';
 import { useSession } from '@/providers/SessionProvider';
-import { useToast } from '@/providers/UiProvider';
+import { useConfirm, useToast } from '@/providers/UiProvider';
 import {
   adminAssignments,
   approverAssignments,
-  buildMatrix,
-  callerFrom,
   cellKey,
-  controlOfficerTypesOf,
-  departmentRequiredRoles,
   needsDepartment,
   pendingChanges,
   reasonError,
   REQUESTER,
 } from './permissions';
-import { invalidatePeople, usePerson } from './queries';
+import { invalidatePeople } from './queries';
 import { PermissionsCards } from './PermissionsPicker';
 import { SAVED_PART_LABEL } from './constants';
+import { DepartmentField } from './DepartmentField';
 import { PermissionChanges } from './PermissionChanges';
-import { OtherUnitRoles, UnitPicker, useOtherUnitRoles } from './OtherUnitRoles';
-import { SaveFailure, savePermissionsPlan, successMessage } from './savePermissions';
+import { SAVED_MESSAGE, SaveFailure, saveUnitPermissions } from './savePermissions';
+import { SeparateRoles } from './SeparateRoles';
+import { UnitPicker } from './UnitPicker';
+import { chosenRoles, INVALID_GRANT, unitDepartment, withoutRoles } from './unitRoles';
 import { useMatrixFit } from './useMatrixFit';
+import { useUnitPermissions } from './useUnitPermissions';
 import { markSaved, settlePending } from './recentlySaved';
 import { officerDepartmentProblem } from './userDepartment';
 
+/** One form for every unit: useUnitPermissions reads the picked one (null: the user's own), saveUnitPermissions saves it. */
 export function PermissionsDialog({ target, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
+  const confirm = useConfirm();
   const { me, catalog, typeName, unitName } = useSession();
-  const caller = useMemo(() => callerFrom(me), [me]);
 
-  const person = usePerson(target);
-  const approver = useQuery({
-    queryKey: keys.permissions('approver', target.uuid),
-    queryFn: ({ signal }) => peopleApi.approverPermissions(target.uuid, signal),
-    staleTime: 0,
-    gcTime: 0,
-  });
-  const admin = useQuery({
-    queryKey: keys.permissions('admin', target.uuid),
-    queryFn: ({ signal }) => peopleApi.adminPermissions(target.uuid, signal),
-    enabled: me.is_super_admin,
-    staleTime: 0,
-    gcTime: 0,
-  });
-
+  const [unitId, setUnitId] = useState(null);
   const [edits, setEdits] = useState({});
-  const setRole = (row, role) => {
+  const [department, setDepartment] = useState(undefined);
+  const [removeAsked, setRemoveAsked] = useState(false);
+  const [reason, setReason] = useState('');
+  const [reasonProblem, setReasonProblem] = useState('');
+  const [formError, setFormError] = useState('');
+  const [alreadySaved, setAlreadySaved] = useState('');
+
+  const view = useUnitPermissions({ target, unitId });
+  const { own, person, unit, placement, matrix } = view;
+
+  const changes = matrix ? pendingChanges(matrix, edits) : [];
+  const changed = new Set(changes.map((change) => cellKey(change.role, change.bookingTypeId)));
+  const officer = matrix ? needsDepartment(matrix, edits, view.officerRoles) : false;
+  const mobileGap = !isMobilePhone(person?.phone) && changes.some((change) => change.to && isMobileSyncedType(change.bookingTypeId));
+
+  // another unit: its roles as they will be saved, and the department that limits all of them
+  const chosen = !own && matrix ? chosenRoles(matrix, edits) : { roles: [], invalid: false };
+  const departments = unit?.departments ?? [];
+  const limit = unitDepartment({ placement, departments, picked: department, officer, hasRoles: chosen.roles.length > 0 });
+
+  // taken off with a DELETE: all of another unit's roles once none is left, or the ones given apart in the own unit
+  const removing = Boolean(placement) && (own ? removeAsked : !chosen.roles.length && (removeAsked || changes.length > 0));
+  const count = changes.length + (limit.changed ? 1 : 0) + (removing && (own || !changes.length) ? 1 : 0);
+
+  function setRole(row, role) {
     setEdits((current) => {
       const updated = { ...current };
       for (const [other, cell] of Object.entries(row.cells)) {
@@ -65,215 +76,221 @@ export function PermissionsDialog({ target, onClose }) {
       }
       return updated;
     });
+    if (!own) setRemoveAsked(false);
     setFormError('');
-  };
-  const setRequester = (row, value) => {
+  }
+  function setRequester(row, value) {
     setEdits((current) => ({ ...current, [cellKey(REQUESTER, row.bookingTypeId)]: value }));
     setFormError('');
-  };
-  const [reason, setReason] = useState('');
-  const [reasonProblem, setReasonProblem] = useState('');
-  const [formError, setFormError] = useState('');
-  const [alreadySaved, setAlreadySaved] = useState('');
-
-  const other = useOtherUnitRoles({ target, onClose, ownUnitId: person.data?.unit_id ?? null });
-
-  const personData = person.data ?? null;
-  const loadError = person.error ?? approver.error ?? admin.error;
-  const loading = !loadError && (person.isPending || approver.isPending || (me.is_super_admin && admin.isPending));
-
-  const matrix = useMemo(() => {
-    if (!personData || !approver.data || (me.is_super_admin && !admin.data)) return null;
-    return buildMatrix({
-      approver: approver.data,
-      admin: admin.data,
-      permissionNames: personData.permissions.map((permission) => permission.name),
-      caller,
-      targetUuid: target.uuid,
-      controlOfficerTypes: controlOfficerTypesOf(catalog),
-    });
-  }, [personData, approver.data, admin.data, me.is_super_admin, caller, target.uuid, catalog]);
-
-  const changes = matrix ? pendingChanges(matrix, edits) : [];
-  const changed = new Set(changes.map((change) => cellKey(change.role, change.bookingTypeId)));
-  const mobileGap = !isMobilePhone(personData?.phone) && changes.some((change) => change.to && isMobileSyncedType(change.bookingTypeId));
-
-  const approverUser = approver.data?.user ?? null;
-  const adminUser = admin.data?.user ?? null;
-
-  const currentUnitId = personData?.unit_id ?? approverUser?.unit_id ?? adminUser?.unit_id ?? null;
-  const currentDepartment = personData?.department_id ?? approverUser?.department_id ?? adminUser?.department_id ?? null;
-
-  const requiredRoles = useMemo(() => departmentRequiredRoles(approver.data), [approver.data]);
-  const officerAfterSave = matrix ? needsDepartment(matrix, edits, requiredRoles) : false;
-
-  async function reload() {
-    await Promise.all([person.refetch(), approver.refetch(), me.is_super_admin ? admin.refetch() : Promise.resolve()]);
+  }
+  function toggleRemoval() {
+    if (!own) setEdits(removing ? {} : withoutRoles(matrix));
+    setRemoveAsked(!removing);
+    setFormError('');
   }
 
+  const refreshLists = () => Promise.all([invalidatePeople(client), target.uuid === me.user.uuid ? client.invalidateQueries({ queryKey: keys.me }) : null]);
+
   const mutation = useMutation({
-    mutationFn: (plan) => savePermissionsPlan(target.uuid, plan),
-    onSuccess: async (saved) => {
-      toast(successMessage(saved), 'ok');
+    mutationFn: (plan) => saveUnitPermissions(target.uuid, unitId, plan),
+    onSuccess: async () => {
+      toast(SAVED_MESSAGE, 'ok');
       markSaved(target.uuid);
       onClose();
-      const own = target.uuid === me.user.uuid ? client.invalidateQueries({ queryKey: keys.me }) : Promise.resolve();
       try {
-        await Promise.all([invalidatePeople(client), own]);
+        await refreshLists();
       } finally {
         settlePending(target.uuid);
       }
     },
     onError: async (e) => {
-      const failure = e instanceof SaveFailure ? e : new SaveFailure(new ApiError(0, 'השמירה נכשלה.'), []);
-      const { apiError, saved } = failure;
-
-      if (saved.length) {
-        setAlreadySaved(`כבר נשמרו: ${saved.map((part) => SAVED_PART_LABEL[part]).join(', ')}.`);
-        const own = target.uuid === me.user.uuid ? client.invalidateQueries({ queryKey: keys.me }) : Promise.resolve();
-        await Promise.all([invalidatePeople(client), own, reload()]);
-      }
-
-      if (apiError.stale) {
-        toast(apiError.message, 'bad');
-        await reload();
-        return;
-      }
-      setFormError(apiError.message);
+      const { apiError, saved } = e instanceof SaveFailure ? e : new SaveFailure(new ApiError(0, 'השמירה נכשלה.'), []);
+      // 409 / 404: the roles changed meanwhile
+      const outdated = apiError.stale || apiError.status === 404;
+      if (saved.length) setAlreadySaved(`כבר נשמרו: ${saved.map((part) => SAVED_PART_LABEL[part]).join(', ')}.`);
+      if (outdated) toast(apiError.message, 'bad');
+      else setFormError(apiError.message);
+      if (saved.length || outdated) await Promise.all([saved.length ? refreshLists() : null, view.reload()]);
     },
   });
+  const busy = mutation.isPending;
+  const ready = Boolean(matrix) && !view.error && !view.loading;
 
-  function submit() {
-    if (!matrix || loadError || loading || mutation.isPending) return;
-    setFormError('');
-    setAlreadySaved('');
-    const permissionsChange = changes.length > 0;
-    const problem = reasonError(reason, permissionsChange);
-    setReasonProblem(problem ?? '');
-    if (!permissionsChange) {
-      setFormError('לא בוצע שינוי.');
-      return;
+  function ruleProblem() {
+    if (!own) {
+      return chosen.invalid ? INVALID_GRANT : limit.problem;
     }
-    const departmentProblem = officerAfterSave
-      ? officerDepartmentProblem({ unitId: currentUnitId, departmentId: currentDepartment, catalog, superAdmin: me.is_super_admin })
+    return officer && changes.length
+      ? officerDepartmentProblem({ unitId: view.ownUnitId, departmentId: view.ownDepartmentId, catalog, superAdmin: me.is_super_admin })
       : null;
-    if (departmentProblem) {
-      setFormError(departmentProblem);
-      return;
-    }
-    if (problem) return;
-    mutation.mutate({
-      approver: approverAssignments(matrix, edits),
-      admin: adminAssignments(matrix, edits),
-      reason: reason.trim() || null,
-    });
   }
 
-  const displayName = target.name ?? personData?.name ?? 'משתמש ללא שם';
-  const unitLabel = personData ? (personData.unit_name ?? unitName(personData.unit_id)) : '';
-  const ownRowClosed = !me.is_super_admin && target.uuid === me.user.uuid;
-  const busy = mutation.isPending;
-  const ownDirty = changes.length > 0 || reason.trim() !== '';
-  const elsewhere = other.unitId !== null;
-  const guard = useDiscardGuard({ dirty: elsewhere ? other.dirty : ownDirty, busy: busy || other.busy });
-  const leave = (then) =>
-    guard(then, { title: 'לעבור בלי לשמור?', confirmLabel: 'מעבר בלי שמירה' });
+  async function submit() {
+    if (!ready || busy) return;
+    setAlreadySaved('');
+    const missingReason = reasonError(reason, count > 0);
+    setReasonProblem(missingReason ?? '');
+    const problem = count ? ruleProblem() : 'לא בוצע שינוי.';
+    setFormError(problem ?? '');
+    if (problem || missingReason) return;
+    if (removing) {
+      const ok = await confirm({
+        title: own ? 'להסיר את התפקידים שניתנו בנפרד?' : 'להסיר את כל התפקידים ביחידה זו?',
+        body: own
+          ? 'התפקידים שניתנו למשתמש בנפרד ביחידה שלו יוסרו. התפקידים שבטבלה נשמרים כפי שסומנו.'
+          : `כל התפקידים של המשתמש ביחידה ${placement.unit_name ?? unit.name} יוסרו.`,
+        confirmLabel: 'הסרה',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
+    const why = reason.trim();
+    mutation.mutate(
+      own
+        ? { approver: approverAssignments(matrix, edits), admin: adminAssignments(matrix, edits), removeFrom: removing ? placement.unit_id : null, reason: why }
+        : { roles: chosen.roles, departmentId: limit.id, held: Boolean(placement), reason: why },
+    );
+  }
+
+  const dirty = count > 0 || reason.trim() !== '';
+  const guard = useDiscardGuard({ dirty, busy });
+  const leave = (then) => guard(then, { title: 'לעבור בלי לשמור?', confirmLabel: 'מעבר בלי שמירה' });
 
   // while the picked unit loads, the area keeps the height it had, so the window does not collapse and grow back
   const body = useRef(null);
   const [heldHeight, setHeldHeight] = useState(0);
-  const bodyReady = elsewhere ? Boolean(other.matrix) || Boolean(other.loadError) : !loading;
 
-  function switchUnit(unitId) {
-    if (unitId === other.unitId) return;
+  function switchUnit(next) {
+    if (next === unitId) return;
     void leave(() => {
       setHeldHeight(body.current?.offsetHeight ?? 0);
+      setUnitId(next);
       setEdits({});
+      setDepartment(undefined);
+      setRemoveAsked(false);
       setReason('');
       setReasonProblem('');
       setFormError('');
-      other.select(unitId);
+      setAlreadySaved('');
     });
   }
 
-  const matrixWrap = useMatrixFit(Boolean(matrix) && !elsewhere);
+  // the box is fitted again whenever a part around it comes or goes
+  const matrixWrap = useMatrixFit(ready ? `${unitId ?? 'own'}|${limit.shown}|${limit.narrows}|${limit.wholeUnit}|${limit.problem ?? ''}|${Boolean(placement)}` : '');
+
+  const displayName = target.name ?? person?.name ?? 'משתמש ללא שם';
+  const unitLabel = person ? (person.unit_name ?? unitName(person.unit_id)) : '';
+  // the picker assigns roles, so it goes by the site's names, the own unit too
+  const ownPickLabel = person ? (catalog.units.find((row) => row.id === person.unit_id)?.name ?? unitLabel) : 'היחידה של המשתמש';
+  const ownRowClosed = !me.is_super_admin && target.uuid === me.user.uuid;
 
   return (
-    <FormDialog
-      dirty={elsewhere ? other.dirty : ownDirty}
-      title={`הרשאות: ${displayName}`}
-      wide
-      onClose={onClose}
-      busy={busy || other.busy}
-      submitDisabled={elsewhere ? !other.ready : !matrix || Boolean(loadError) || loading}
-      onSubmit={elsewhere ? other.submit : submit}
-    >
+    <FormDialog dirty={dirty} title={`הרשאות: ${displayName}`} wide onClose={onClose} busy={busy} submitDisabled={!ready} onSubmit={() => void submit()}>
       <div className="ppl-unitbar">
         <div className="who">
-          {other.enabled ? null : <b>{unitLabel}</b>}
+          {me.is_super_admin ? null : <b>{unitLabel}</b>}
           <span>
-            {personData?.personal_number ? (
+            {person?.personal_number ? (
               <>
-                מספר אישי <bdi>{personData.personal_number}</bdi>
+                מספר אישי <bdi>{person.personal_number}</bdi>
               </>
             ) : null}
-            {personData?.personal_number && personData?.personal_id ? ' · ' : null}
-            {personData?.personal_id ? (
+            {person?.personal_number && person?.personal_id ? ' · ' : null}
+            {person?.personal_id ? (
               <>
-                ת״ז <bdi>{personData.personal_id}</bdi>
+                ת״ז <bdi>{person.personal_id}</bdi>
               </>
             ) : null}
           </span>
-          {awaitsExport(personData?.is_exported_role) ? <PendingExportTag /> : null}
+          {awaitsExport(person?.is_exported_role) ? <PendingExportTag /> : null}
         </div>
-        <UnitPicker
-          other={other}
-          ownUnitLabel={personData ? unitLabel : 'היחידה של המשתמש'}
-          disabled={busy || other.busy}
-          onSelect={switchUnit}
-          onLeave={leave}
-        />
+        {me.is_super_admin ? (
+          <UnitPicker
+            unitId={unitId}
+            choices={view.choices}
+            error={view.choicesError}
+            onRetry={view.retryChoices}
+            ownUnitLabel={ownPickLabel}
+            disabled={busy}
+            onSelect={switchUnit}
+            onLeave={leave}
+          />
+        ) : null}
       </div>
       {/* one steady area under the header: switching units swaps its content without resizing the window */}
-      <div ref={body} style={bodyReady ? undefined : { minHeight: heldHeight }}>
-      <FadeIn key={other.unitId ?? 'own'} className="ppl-unit-body" rise={false}>
-        {elsewhere ? (
-          <OtherUnitRoles key={other.unitId} other={other} person={personData} />
-        ) : loadError ? (
-          <ErrorNotice error={loadError} onRetry={() => void reload()} title="לא ניתן לטעון את ההרשאות." />
-        ) : loading ? (
-          <Loading rows={5} />
-        ) : !personData ? (
-          <Notice tone="bad">לא ניתן למצוא את פרטי המשתמש. ייתכן שהוא הוסר או שאינו שייך ליחידה שלך.</Notice>
-        ) : matrix ? (
-          <>
-            {ownRowClosed ? <Notice tone="warn">לא ניתן לשנות את ההרשאות של עצמך.</Notice> : null}
+      <div ref={body} style={view.loading ? { minHeight: heldHeight } : undefined}>
+        <FadeIn key={unitId ?? 'own'} className="ppl-unit-body" rise={false}>
+          {view.error ? (
+            <ErrorNotice error={view.error} onRetry={() => void view.reload()} title="לא ניתן לטעון את ההרשאות." />
+          ) : view.loading ? (
+            <Loading rows={5} />
+          ) : !matrix ? (
+            <Notice tone="bad">
+              {own ? 'לא ניתן למצוא את פרטי המשתמש. ייתכן שהוא הוסר או שאינו שייך ליחידה שלך.' : 'היחידה כבר לא זמינה לשיבוץ. יש לבחור יחידה אחרת.'}
+            </Notice>
+          ) : (
+            <>
+              {ownRowClosed ? <Notice tone="warn">לא ניתן לשנות את ההרשאות של עצמך.</Notice> : null}
 
-            {matrix.rows.length ? (
-              <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
-                <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
-              </div>
-            ) : (
-              <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>
-            )}
+              {matrix.rows.length ? (
+                <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
+                  <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
+                </div>
+              ) : (
+                <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>
+              )}
 
-            <PermissionChanges
-              count={changes.length}
-              reason={reason}
-              problem={reasonProblem}
-              disabled={busy}
-              onReason={(value) => {
-                setReason(value);
-                if (reasonProblem) setReasonProblem('');
-              }}
-            />
+              {limit.shown ? (
+                <div className="ppl-limit">
+                  <DepartmentField
+                    label={officer ? 'מחלקה (חובה לרמ"ד תו"ב)' : 'הגבלה למחלקה'}
+                    allLabel={officer ? undefined : 'כל היחידה, בלי הגבלה למחלקה'}
+                    value={limit.id ?? ''}
+                    chosen={limit.id}
+                    departments={departments}
+                    options={departments}
+                    currentOutside={limit.outside}
+                    officer={officer}
+                    disabled={busy}
+                    onChange={(value) => {
+                      setDepartment(value === '' ? null : Number(value));
+                      setFormError('');
+                    }}
+                  />
+                  <p>המחלקה מגבילה את כל התפקידים של המשתמש ביחידה הזו.</p>
+                  {limit.narrows ? <Notice tone="warn">{'התפקידים הקיימים ביחידה חלים היום על כולה. בחירת מחלקה לרמ"ד תו"ב תצמצם גם אותם למחלקה הזו.'}</Notice> : null}
+                  {limit.wholeUnit ? <Notice tone="warn">אחרי השמירה כל התפקידים ביחידה הזו יחולו על כל היחידה.</Notice> : null}
+                  {limit.outside && limit.id === limit.outside.id ? <Notice tone="warn">{limit.problem}</Notice> : null}
+                </div>
+              ) : null}
 
-            {mobileGap ? <Notice tone="warn">{MOBILE_GRANT_WARNING}</Notice> : null}
-            {alreadySaved ? <Notice tone="warn">{alreadySaved}</Notice> : null}
-            <FormError>{formError}</FormError>
-          </>
-        ) : null}
-      </FadeIn>
+              {placement && own ? <SeparateRoles placement={placement} removing={removing} disabled={busy} typeName={typeName} onToggle={toggleRemoval} /> : null}
+              {placement && !own ? (
+                <div>
+                  <Button size="sm" variant={removing ? 'default' : 'danger'} disabled={busy} onClick={toggleRemoval}>
+                    {removing ? 'ביטול ההסרה' : 'הסרת כל התפקידים ביחידה זו'}
+                  </Button>
+                </div>
+              ) : null}
+
+              <PermissionChanges
+                count={count}
+                note={limit.wholeUnit ? 'כולל גישה לכל היחידה' : undefined}
+                reason={reason}
+                problem={reasonProblem}
+                disabled={busy}
+                onReason={(value) => {
+                  setReason(value);
+                  setReasonProblem('');
+                }}
+              />
+
+              {mobileGap ? <Notice tone="warn">{MOBILE_GRANT_WARNING}</Notice> : null}
+              {alreadySaved ? <Notice tone="warn">{alreadySaved}</Notice> : null}
+              <FormError>{formError}</FormError>
+            </>
+          )}
+        </FadeIn>
       </div>
     </FormDialog>
   );

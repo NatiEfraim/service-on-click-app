@@ -30,18 +30,18 @@ const columns = [
   { id: 'serial', header: 'קריאה', sortValue: (row) => row.booking?.serial_number ?? null, cell: (row) => <BookingLink serial={row.booking?.serial_number} /> },
 ];
 
-export function BarberDaysTab() {
+export function BarberDaysTab({ unitId }) {
   const search = useSearchParams();
   const setParams = useSetSearchParams();
 
-  const daysQuery = useQuery({ queryKey: ['barber', 'days'], queryFn: ({ signal }) => settingsApi.barberDays(signal), staleTime: 30_000 });
+  const daysQuery = useQuery({ queryKey: ['barber', 'days', unitId], queryFn: ({ signal }) => settingsApi.barberDays(unitId, signal), staleTime: 30_000 });
   const days = asList(daysQuery.data);
   const wanted = search.get('day');
   const current = days.find((day) => day.date === wanted) ?? days.find((day) => day.date === todayIso()) ?? days[0];
 
   const dayQuery = useQuery({
-    queryKey: ['barber', 'day', current?.date],
-    queryFn: ({ signal }) => settingsApi.barberDayBookings(current.date, signal),
+    queryKey: ['barber', 'day', unitId, current?.date],
+    queryFn: ({ signal }) => settingsApi.barberDayBookings(unitId, current.date, signal),
     enabled: Boolean(current),
     staleTime: 30_000,
   });

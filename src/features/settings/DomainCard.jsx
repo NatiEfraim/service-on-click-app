@@ -5,6 +5,8 @@ import { DomainBadge } from '@/components/booking/DomainBadge';
 import { Button } from '@/components/ui/Button';
 import { SmoothSize } from '@/components/ui/SmoothSize';
 import { domainColor } from '@/lib/labels';
+import { useUnitSelection } from '@/lib/useUnitSelection';
+import { administersForm } from '@/lib/unitPermissions';
 import { useSession } from '@/providers/SessionProvider';
 import { campCommanders, stationsForType } from './stations';
 import { isTopicType } from '@/lib/topicTypes';
@@ -32,10 +34,10 @@ function ShortNames({ names }) {
 
 export function DomainCard({ unitId, departmentId = null, bookingTypeId, index }) {
   const { catalog, typeName, me } = useSession();
+  const { several } = useUnitSelection();
   const query = useSettingsQuery(unitId, bookingTypeId, true, departmentId);
   const name = typeName(bookingTypeId);
-  const administersChoices = me.is_super_admin
-    || ['admin_', 'admin_ict_', 'infosec_officer_'].some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`));
+  const administersChoices = administersForm(me, unitId, bookingTypeId);
 
   const managers = query.data?.managers ?? [];
   const admins = campCommanders(managers);
@@ -63,7 +65,7 @@ export function DomainCard({ unitId, departmentId = null, bookingTypeId, index }
                 ניהול בחירות
               </Link>
             ) : null}
-            <Link className="btn sm ghost" href={`/requests?view=open&types=${bookingTypeId}${me.is_super_admin ? `&units=${unitId}` : ''}${departmentId ? `&departments=${departmentId}` : ''}`}>
+            <Link className="btn sm ghost" href={`/requests?view=open&types=${bookingTypeId}${several ? `&units=${unitId}` : ''}${departmentId ? `&departments=${departmentId}` : ''}`}>
               {query.data.open_count} פתוחות
             </Link>
           </span>

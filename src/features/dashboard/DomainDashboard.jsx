@@ -23,7 +23,9 @@ import { DEFAULT_TARGET_HOURS } from '@/lib/targets';
 import { isTopicType } from '@/lib/topicTypes';
 import { hasOwnRoute, routeHandlerStages, routeStages } from '@/lib/routeTypes';
 import { STAGE_COLOR, STAGE_ORDER, STAGE_SHORT } from '@/lib/labels';
-import { homeKind, isCommander } from '@/lib/nav';
+import { homeKind } from '@/lib/nav';
+import { dashboardRole } from '@/lib/unitPermissions';
+import { useUnitSelection } from '@/lib/useUnitSelection';
 import { useArrivals } from '@/lib/useArrivals';
 import { useHeldHeight } from '@/lib/useHeldHeight';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
@@ -66,8 +68,9 @@ export function DomainDashboard() {
   const days = WINDOWS.some((w) => w.value === search.get('days')) ? Number(search.get('days')) : DEFAULT_WINDOW_DAYS;
 
   const params = { types, days };
-  const query = useQuery({ queryKey: keys.domainDashboard(params), queryFn: ({ signal }) => insightsApi.domainDashboard(params, signal), placeholderData: (previous) => previous });
-  const overview = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), staleTime: 60_000 });
+  const { scoped, selected, several, includes } = useUnitSelection();
+  const query = useQuery(scoped({ queryKey: keys.domainDashboard(params), queryFn: ({ signal, units }) => insightsApi.domainDashboard({ ...params, units }, signal), placeholderData: (previous) => previous }));
+  const overview = useQuery(scoped({ queryKey: keys.overview, queryFn: ({ signal, units }) => insightsApi.overview(signal, units), staleTime: 60_000 }));
   const arrivals = useArrivals((query.data?.oldest ?? []).map((row) => row.serial_number));
   usePublishDrawerList((query.data?.oldest ?? []).map(bookingKey));
   const holdOldest = useHeldHeight();
@@ -91,12 +94,13 @@ export function DomainDashboard() {
   };
 
   const canGoBack = homeKind(me) === 'tiles';
-  const isManager = Boolean(me.is_super_admin || isCommander(me));
-  const handlerView = !isManager && Boolean(me.is_handler_only);
+  const { manager: isManager, handler: handlerView, permissions } = dashboardRole(me, selected);
+  // the barber figures are of the own unit alone: without it on view, the general ones show
+  const barber = single === 5 && includes(me.user.unit_id);
   const routeOnly = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => hasOwnRoute(id, catalog));
   const routeStageIds = routeOnly ? routeStages(data.booking_type_ids[0], catalog) : [];
-  const isControlOfficer = data.booking_type_ids.some((id) => me.permissions.some((permission) => permission === `transportation_control_officer_${id}` || permission === `out_unit_food_control_officer_${id}` || permission === `in_unit_food_control_officer_${id}`))
-    && !data.booking_type_ids.some((id) => me.permissions.includes(`vice_approver_${id}`));
+  const isControlOfficer = data.booking_type_ids.some((id) => permissions.some((permission) => permission === `transportation_control_officer_${id}` || permission === `out_unit_food_control_officer_${id}` || permission === `in_unit_food_control_officer_${id}`))
+    && !data.booking_type_ids.some((id) => permissions.includes(`vice_approver_${id}`));
   const handlerStage = isControlOfficer ? 'control_officer' : 'vice_approver';
   const handlerStageIds = routeOnly ? routeHandlerStages(data.booking_type_ids[0], catalog) : [handlerStage];
   const myCount = handlerStageIds.reduce((sum, stage) => sum + (data.by_stage[stage] ?? 0), 0);
@@ -118,6 +122,7 @@ export function DomainDashboard() {
 
   return (
     <>
+      <div className={`units-swap${query.isPlaceholderData ? ' is-stale' : ''}`}>
       <div className="page-head">
         <div>
           {canGoBack ? (
@@ -146,11 +151,11 @@ export function DomainDashboard() {
         </div>
       </div>
 
-      {single === 5 ? <BarberStatusSummary /> : null}
+      {barber ? <BarberStatusSummary ownUnitOnly={several && selected?.length !== 1} /> : null}
 
       {isManager ? (
       <>
-      {single === 5 ? null : (
+      {barber ? null : (
       <div className="card stats stagger">
         <Stat index={0} icon="list" color={STAT_COLOR.open} label="קריאות פתוחות" value={data.totals.open} foot={`מתוך ${data.totals.total} בתחומים שלך`} onClick={() => router.push(`/requests?view=open${typesParam}`)} />
         <Stat index={1} icon="inbox" color={STAT_COLOR.awaiting} label="ממתינות להחלטת מאשרים" value={awaitingApproval} foot="בשלבי האישור" onClick={() => router.push(`/requests?view=open${typesParam}`)} />
@@ -164,7 +169,7 @@ export function DomainDashboard() {
           foot={data.target ? `מעל ${fmtLongHours(data.target.target_hours)} מפתיחה` : 'נספרות רק לפי יעד שהוגדר'}
           onClick={() => router.push(`/requests?view=overdue${typesParam}`)}
           side={
-            me.is_handler_only || !hasThirdParty
+            !hasThirdParty
               ? null
               : {
                   icon: 'clip',
@@ -220,7 +225,7 @@ export function DomainDashboard() {
       </>
       ) : null}
 
-      {!isManager && !me.is_handler_only && routeOnly ? (
+      {!isManager && !handlerView && routeOnly ? (
         <div className="card stats stagger">
           {routeStageIds.map((stage, index) => (
             <Stat key={stage} index={index} icon={ROUTE_STAGE_ICONS[index] ?? 'users'} color={STAGE_COLOR[stage]} label={STAGE_SHORT[stage]} value={data.by_stage[stage] ?? 0} foot={catalog?.stages?.find((candidate) => candidate.id === stage)?.label ?? ''} onClick={() => goStage(stage)} />
@@ -228,7 +233,7 @@ export function DomainDashboard() {
         </div>
       ) : null}
 
-      {!isManager && !me.is_handler_only && !routeOnly ? (
+      {!isManager && !handlerView && !routeOnly ? (
         <div className="card stats stagger">
           <Stat index={0} icon="shield" color={STAGE_COLOR.approver} label="בטיפולך" value={data.by_stage.approver ?? 0} foot="ממתינות להחלטתך" onClick={() => goStage('approver')} />
           <Stat index={1} icon="users" color={STAGE_COLOR.vice_approver} label='בטיפול מש"ק תחום' value={data.by_stage.vice_approver ?? 0} foot="ממתינות למש&quot;ק התחום" onClick={() => goStage('vice_approver')} />
@@ -311,6 +316,7 @@ export function DomainDashboard() {
         </Card>
       </div>
       ) : null}
+      </div>
 
       {action.dialog}
       {targetOpen && single !== null ? <TargetDialog bookingTypeId={single} current={data.target} onClose={() => setTargetOpen(false)} /> : null}

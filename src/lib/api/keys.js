@@ -9,6 +9,7 @@ export const keys = {
   handlerCandidates: (uuid) => ['bookings', 'handler-candidates', uuid],
 
   overview: ['overview'],
+  superiors: (unitId = null) => ['superiors', unitId],
   statistics: ['statistics'],
   home: ['home'],
   domainDashboard: (params) => ['domain-dashboard', params],

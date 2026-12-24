@@ -4,8 +4,31 @@ import { isTopicType } from '@/lib/topicTypes';
 
 export const ORG_LABEL = SHOW_DEPARTMENTS ? 'יחידות ומחלקות' : 'יחידות';
 
+/** The roles the server gives an action to (ict_handler and in_unit_food_control_officer have none). */
+export const ACTS = /^(?:admin|admin_ict|admin_infosec|approver|vice_approver|transportation_control_officer|out_unit_food_control_officer|infosec_officer|interview_coordinator)_(\d+)$/;
+export const COMMANDS = /^(?:admin|admin_ict|admin_infosec)_\d+$/;
+
+/** The permissions held in any unit; during view-as only those of the viewed role. */
+const anywhere = (me) => (me.view_as ? me.permissions : (me.all_permissions ?? me.permissions)) ?? [];
+
+/** Holds a role that acts on requests, in any unit. For one request use canActOn. */
 export function canAct(me) {
-  return me.is_super_admin || me.permissions.some((permission) => /^(admin|admin_ict|admin_infosec|approver|vice_approver|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_\d+$/.test(permission));
+  return Boolean(me.is_super_admin) || anywhere(me).some((permission) => ACTS.test(permission));
+}
+
+/**
+ * Holds a role that acts on this booking's type in the booking's own unit; a role held elsewhere does not count.
+ * null: it cannot be told. A role limited to a department covers a booking without one only when its opener is of that
+ * department (the API's UnitGrant::covers), and the payload does not say which one the opener's is.
+ */
+export function canActOn(me, booking) {
+  if (me.is_super_admin) return true;
+  const unitId = Number(booking.unit_id);
+  const acts = (permissions) => (permissions ?? []).some((permission) => Number(ACTS.exec(permission)?.[1]) === Number(booking.booking_type_id));
+  if (me.user.unit_id != null && Number(me.user.unit_id) === unitId && acts(me.permissions)) return true;
+  const there = me.view_as ? [] : (me.unit_roles ?? []).filter((entry) => Number(entry.unit_id) === unitId && acts(entry.permissions));
+  if (there.some((entry) => entry.department_id == null || (booking.department_id != null && Number(entry.department_id) === Number(booking.department_id)))) return true;
+  return there.length && booking.department_id == null ? null : false;
 }
 
 export function isCommander(me) {
@@ -34,9 +57,9 @@ export function commandedTypeIds(me) {
   return [...new Set([...(me.commanded_booking_types ?? []).map(Number), ...ids.filter((id) => !isTopicType(id)), ...officer])];
 }
 
-/** The types a person may report on: those they command or finally approve (the API's AccessScope::reportBookingTypeIds). */
+/** The types a person may report on: those they command or finally approve, in any unit (the API's AccessScope::allReportBookingTypeIds). */
 export function reportTypeIds(me) {
-  const ids = (me.permissions ?? []).map((permission) => /^(?:admin|admin_ict|admin_infosec|approver)_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
+  const ids = (me.all_permissions ?? me.permissions ?? []).map((permission) => /^(?:admin|admin_ict|admin_infosec|approver)_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
   return [...new Set([...(me.commanded_booking_types ?? []).map(Number), ...ids])];
 }
 
@@ -45,8 +68,19 @@ export function viceApprovedCampTypeIds(me) {
   return [...new Set(ids.filter((id) => !isTopicType(id)))];
 }
 
+/** The types whose settings these permissions open in the unit they are held in. */
+export function settingsTypesOf(permissions) {
+  const commanded = permissions.filter((permission) => COMMANDS.test(permission)).map((permission) => Number(permission.split('_').at(-1)));
+  const there = { permissions, commanded_booking_types: commanded };
+  return [...new Set([...commandedTypeIds(there), ...viceApprovedCampTypeIds(there)])];
+}
+
+/** The roles given in each unit that open its settings: a role limited to a department opens none. */
+export const wholeUnitRoles = (me) => (me.view_as ? [] : (me.unit_roles ?? []).filter((entry) => entry.department_id == null));
+
 export function canOpenDomains(me) {
-  return Boolean(me.is_super_admin) || ownsRoutes(me) || commandedTypeIds(me).length > 0 || viceApprovedCampTypeIds(me).length > 0;
+  return Boolean(me.is_super_admin) || ownsRoutes(me) || commandedTypeIds(me).length > 0 || viceApprovedCampTypeIds(me).length > 0
+    || wholeUnitRoles(me).some((entry) => settingsTypesOf(entry.permissions ?? []).length > 0);
 }
 
 export function buildNav(me) {
@@ -101,7 +135,8 @@ export function isActivePath(pathname, href, also = []) {
 }
 
 export function requestsHref(me) {
-  return me.is_handler_only || (!isCommander(me) && !me.is_super_admin && canAct(me))
+  const commands = isCommander(me) || anywhere(me).some((permission) => COMMANDS.test(permission));
+  return me.is_handler_only || (!commands && !me.is_super_admin && canAct(me))
     ? '/requests?view=mine&sort=stage_age_hours&dir=desc'
     : '/requests?view=open';
 }
@@ -109,3 +144,7 @@ export function requestsHref(me) {
 export function isRequesterPath(pathname) {
   return pathname === '/' || pathname === '';
 }
+
+export const PROFILE_PATH = '/profile';
+
+export const isProfilePath = (pathname) => pathname === PROFILE_PATH;

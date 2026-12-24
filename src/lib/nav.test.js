@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildNav, canAct, canOpenDomains, commandedTypeIds, viceApprovedCampTypeIds, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref, reportTypeIds } from './nav';
+import { buildNav, canAct, canActOn, canOpenDomains, commandedTypeIds, viceApprovedCampTypeIds, hasOwnQueue, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref, reportTypeIds } from './nav';
 
 const NO_CAPABILITIES = {
   'audit.view': false,
@@ -106,7 +106,7 @@ describe('canAct', () => {
   it('is true for admins, approvers, vice approvers and control officers, false for plain users', () => {
     expect(canAct(makeMe({ permissions: ['vice_approver_8'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['transportation_control_officer_8'] }))).toBe(true);
-    expect(canAct(makeMe({ permissions: ['in_unit_food_control_officer_11'] }))).toBe(true);
+    expect(canAct(makeMe({ permissions: ['in_unit_food_control_officer_11', 'ict_handler_20'] }))).toBe(false); // the server gives these no action
     expect(canAct(makeMe({ permissions: ['approver_1'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['admin_1', 'user_1'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['user_1'] }))).toBe(false);
@@ -249,6 +249,53 @@ describe('the service domains screen for a camp commander', () => {
   });
 });
 
+describe('roles held only in another unit', () => {
+  const elsewhere = (permissions, over = {}) =>
+    makeMe({ permissions: ['user_1'], all_permissions: ['user_1', ...permissions], unit_roles: [{ unit_id: 2, department_id: null, permissions }], ...over });
+  const booking = (unit_id, booking_type_id, department_id = null) => ({ unit_id, booking_type_id, department_id });
+  const requests = (me) => buildNav(me).find((entry) => entry.id === 'requests');
+
+  it.each([
+    ['approver', 'approver_3', {}, 'view=mine'],
+    ['commander', 'admin_3', {}, 'view=open'],
+    ['ICT commander', 'admin_ict_20', {}, 'view=open'],
+    ['infosec commander', 'admin_infosec_14', {}, 'view=open'],
+    ['handler', 'vice_approver_3', { is_handler_only: true }, 'view=mine'],
+  ])('%s: has a queue and its counter, and lands like one of the own unit', (_name, permission, over, view) => {
+    const me = elsewhere([permission], over);
+    expect(canAct(me)).toBe(true);
+    expect(hasOwnQueue(me)).toBe(true);
+    expect(requests(me).counter).toBe('queue');
+    expect(requestsHref(me)).toContain(view);
+  });
+
+  it.each([['approver_3', 3], ['admin_3', 3], ['admin_ict_20', 20]])('%s acts on bookings of that unit and type alone', (permission, type) => {
+    const me = elsewhere([permission]);
+    expect(canActOn(me, booking(2, type))).toBe(true);
+    expect(canActOn(me, booking(1, type))).toBe(false);
+    expect(canActOn(me, booking(2, 1))).toBe(false);
+  });
+
+  it('keeps an own-unit role in the own unit, and a department limit in its department', () => {
+    const own = makeMe({ permissions: ['approver_3'], all_permissions: ['approver_3'] });
+    expect([canActOn(own, booking(1, 3)), canActOn(own, booking(2, 3))]).toEqual([true, false]);
+    const limited = makeMe({ unit_roles: [{ unit_id: 2, department_id: 7, permissions: ['approver_3'] }] });
+    expect([canActOn(limited, booking(2, 3, 7)), canActOn(limited, booking(2, 3, 8))]).toEqual([true, false]);
+    // without a department the API goes by the opener's, which the payload does not tell
+    expect([canActOn(limited, booking(2, 3)), canActOn(limited, booking(2, 4)), canActOn(limited, booking(1, 3))]).toEqual([null, false, false]);
+    const both = makeMe({ unit_roles: [{ unit_id: 2, department_id: 7, permissions: ['approver_3'] }, { unit_id: 2, department_id: null, permissions: ['approver_3'] }] });
+    expect(canActOn(both, booking(2, 3))).toBe(true);
+    expect(canActOn(makeMe({ is_super_admin: true }), booking(9, 3))).toBe(true);
+  });
+
+  it('is limited to the viewed role during view-as', () => {
+    const me = elsewhere(['admin_3'], { permissions: ['user_1'], view_as: { role: 'user', types: [1] } });
+    expect(canAct(me)).toBe(false);
+    expect(canActOn(me, booking(2, 3))).toBe(false);
+    expect(requestsHref({ ...me, permissions: ['approver_3'] })).toContain('view=mine');
+  });
+});
+
 describe('isRequesterPath', () => {
   it('lets a requester-only user open the requester home', () => {
     expect(isRequesterPath('/')).toBe(true);
@@ -264,5 +311,18 @@ describe('reportTypeIds', () => {
   it('holds the domains a person commands or approves, not those they only handle', () => {
     expect(reportTypeIds({ permissions: ['approver_3', 'vice_approver_4', 'admin_1', 'admin_ict_20', 'infosec_officer_15'], commanded_booking_types: [1] })).toEqual([1, 3, 20]);
     expect(reportTypeIds({})).toEqual([]);
+  });
+  it('holds roles in other units too, which only all_permissions lists', () => {
+    expect(reportTypeIds({ permissions: [], all_permissions: ['approver_2', 'vice_approver_1'], commanded_booking_types: [] })).toEqual([2]);
+  });
+  it.each([['admin_3', 3], ['admin_ict_20', 20], ['admin_infosec_14', 14]])('a command in another unit counts: %s', (permission, type) => {
+    expect(reportTypeIds({ permissions: [], all_permissions: [permission], commanded_booking_types: [] })).toEqual([type]);
+  });
+  it('reads permissions only when all_permissions is not sent', () => {
+    expect(reportTypeIds({ permissions: ['approver_3'], commanded_booking_types: [] })).toEqual([3]);
+    expect(reportTypeIds({ permissions: ['approver_3'], all_permissions: [], commanded_booking_types: [] })).toEqual([]);
+  });
+  it('a role that only handles does not count in another unit either', () => {
+    expect(reportTypeIds({ permissions: [], all_permissions: ['vice_approver_1', 'infosec_officer_15'], commanded_booking_types: [] })).toEqual([]);
   });
 });

@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
+import { unitDisplayName } from '@/lib/unitName';
+import { useUnitSelection } from '@/lib/useUnitSelection';
 import { useWaitingAlerts, useWaitingAlertsSetting, WAITING_POLL_MS } from '@/lib/useWaitingAlerts';
 import { buildNav, isActivePath } from '@/lib/nav';
 import { APP_NAME } from '@/lib/config';
@@ -20,6 +22,7 @@ import { catalogDepartmentsOf } from '@/features/people/departmentOptions';
 import { GlobalSearch } from './GlobalSearch';
 import { Logo } from './Logo';
 import { ManageMenu } from './ManageMenu';
+import { UnitSelector } from './UnitSelector';
 import { UserMenu } from './UserMenu';
 import { ViewAsBanner, ViewAsDialog, viewAsOptions } from './ViewAs';
 
@@ -39,9 +42,9 @@ export function TopBar() {
       typeLabel: type?.display_name || type?.name,
       unitId,
       typeIds: me.managed_booking_types ?? [],
-      unitName: catalog.units?.find((unit) => unit.id === unitId)?.name ?? '',
+      unitName: unitDisplayName(catalog.units?.find((unit) => unit.id === unitId)) ?? '',
       departments: catalogDepartmentsOf(catalog, unitId).map((department) => ({ id: department.id, name: department.name })),
-      newUserUnit: newUnit ? { id: newUnit.id, name: newUnit.name } : null,
+      newUserUnit: newUnit ? { id: newUnit.id, name: unitDisplayName(newUnit) } : null,
       newUserDepartment: catalogDepartmentsOf(catalog, newUnit?.id)[0]?.name ?? null,
       userName: me.user?.full_name,
       statusLabel: (id) => catalog.statuses?.find((status) => status.id === id)?.display_name ?? null,
@@ -50,16 +53,28 @@ export function TopBar() {
   const hasQueue = nav.some((entry) => entry.kind === 'link' && entry.counter === 'queue');
 
   const alerts = useWaitingAlertsSetting();
-  const overview = useQuery({
+  const { scoped, units } = useUnitSelection();
+  const overview = useQuery(scoped({
     queryKey: keys.overview,
-    queryFn: ({ signal }) => insightsApi.overview(signal),
+    queryFn: ({ signal, units: chosen }) => insightsApi.overview(signal, chosen),
     enabled: hasQueue,
     staleTime: 60_000,
     refetchInterval: alerts.on ? WAITING_POLL_MS : false,
-    refetchIntervalInBackground: alerts.on,
+    refetchIntervalInBackground: alerts.on && !units,
+  }));
+  // the counter follows the chosen units, the alerts do not. With no choice both read the same query
+  const everywhere = useQuery({
+    queryKey: keys.overview,
+    queryFn: ({ signal }) => insightsApi.overview(signal),
+    enabled: hasQueue && alerts.on && Boolean(units),
+    staleTime: 60_000,
+    refetchInterval: WAITING_POLL_MS,
+    refetchIntervalInBackground: true,
   });
   const waiting = overview.data?.awaiting_me.count ?? 0;
-  useWaitingAlerts(overview.data ?? null, hasQueue);
+  // the count of the units before, kept while the new one loads, is no baseline: the rise to the new one is not news
+  const alerting = units ? everywhere : overview;
+  useWaitingAlerts((alerting.isPlaceholderData ? null : alerting.data) ?? null, hasQueue, Boolean(units));
 
   const navRef = useRef(null);
   const indicatorRef = useRef(null);
@@ -104,6 +119,7 @@ export function TopBar() {
             <span>ניהול ובקרה</span>
           </div>
         </Link>
+        <UnitSelector />
         <nav ref={navRef} className={`tabs-nav${menuOpen ? ' open' : ''}`} aria-label="ניווט ראשי">
           <span ref={indicatorRef} className="nav-indicator" aria-hidden="true" />
           {nav.map((entry) =>

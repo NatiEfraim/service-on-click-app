@@ -45,6 +45,7 @@ export function createAdminWorld({ typeId = 1, unitId = null, unitName = '', dep
     is_exported_role: true,
     roles: [],
     permissions: index < 3 ? [{ name: `${index === 0 ? 'approver' : 'vice_approver'}_${typeId}` }] : [],
+    unit_roles: [],
   }));
   return { typeId, unitId, unitName, departments, newUserUnit, newUserDepartment, canOperateSync, people, runs: {}, nextPerson: 520 };
 }
@@ -53,11 +54,13 @@ const approverRow = (person) => ({
   uuid: person.uuid,
   full_name: person.name,
   personal_number: person.personal_number,
+  unit_id: person.unit_id,
   unit_name: person.unit_name,
   department_id: person.department_id,
   department_name: person.department_name,
   phone: person.phone,
   is_exported_role: person.is_exported_role,
+  unit_roles: person.unit_roles,
   permissions: person.permissions.map(({ name }) => {
     const [, role, type] = /^(.*)_(\d+)$/.exec(name);
     return { role, booking_type_id: Number(type) };
@@ -155,6 +158,7 @@ export function routeAdmin(db, { verb, path, params = {}, data }) {
       });
     }
     if (new RegExp(`^${SUPER}/get-admin-permissions/`).test(path)) return ok({ data: { permissions: [], user: null } });
+    // the filters are left out on purpose: a tour started from a filtered report keeps them, and an empty list has no steps
     if (path === `${ADMIN}/bookings-report`) return page(reportRows(db.bookings));
     if (path === `${SUPER}/audit`) return page(auditRows(db.bookings));
     if (path === `${SUPER}/audit/verify`) return ok({ data: { valid: true, checked: 1284 } });

@@ -259,6 +259,20 @@ describe('sequences', () => {
   });
 });
 
+describe('the requests report of the tour', () => {
+  const FILTERS = { statuses: '5', stage: 'closed', types: '3', to_created_at: '2026-11-30' };
+  it.each([
+    ...Object.entries(FILTERS).map(([name, value]) => [name, { [name]: value }]),
+    ['all together', FILTERS],
+  ])('shows every dummy booking whatever the screen is still filtered by: %s', (_name, params) => {
+    const db = createTutorialDb();
+    const { data } = routeRequest(db, { url: '/bookings-admin-management/bookings-report', params });
+    expect(data.data.map((row) => row.uuid)).toEqual(db.bookings.map((row) => row.uuid));
+    expect(data.data).toHaveLength(3);
+    expect(data.meta.total).toBe(3);
+  });
+});
+
 describe('the network guard, round 2', () => {
   const network = vi.fn(async (config) => ({ data: { data: 'real' }, status: 200, statusText: 'OK', headers: {}, config }));
   beforeEach(() => {
@@ -282,6 +296,11 @@ describe('the network guard, round 2', () => {
     await http.post('/bookings-super-admin-management/digital-hatch/export-bookings');
     await http.get('/bookings-super-admin-management/audit/verify');
     await http.get('/bookings-admin-management/bookings-report');
+    // everything the permissions window reads
+    const { uuid } = people.data.data[0];
+    for (const url of [`/bookings-admin-management/get-approver-permissions/${uuid}`, `/bookings-super-admin-management/get-admin-permissions/${uuid}`, '/bookings-super-admin-management/unit-roles/options', `/bookings-super-admin-management/users/${uuid}/unit-roles`]) {
+      expect((await http.get(url)).status).toBe(200);
+    }
     await http.put(`/users/${people.data.data[0].uuid}/department`, { department_id: 7 });
     expect(network).not.toHaveBeenCalled();
   });

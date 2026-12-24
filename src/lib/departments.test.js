@@ -30,6 +30,11 @@ describe('departments of several units', () => {
     expect(departmentsOfUnits(twoUnits, '')).toEqual([]);
   });
 
+  it('names the unit by Vatican', () => {
+    const catalog = { ...twoUnits, units: [{ id: 1, name: 'א', vatican_name: 'א 99' }, { id: 2, name: 'ב', vatican_name: null }] };
+    expect(departmentsOfUnits(catalog, '1,2').map((item) => item.label)).toEqual(['לוגיסטיקה · א 99', 'לוגיסטיקה · ב']);
+  });
+
   it('drops only the departments of a unit that was cleared', () => {
     expect(keepDepartments(twoUnits, '1,2', '10,20')).toBe('10,20');
     expect(keepDepartments(twoUnits, '2', '10,20')).toBe('20');

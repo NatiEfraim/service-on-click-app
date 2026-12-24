@@ -3,49 +3,53 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-
+import { useUnitSelection } from '@/lib/useUnitSelection';
 import { useSession } from '@/providers/SessionProvider';
 import { attachCommanderGrants, HOLDER_BATCH_PAGES, loadAllPages, mergeHolderBatches, mergeRoleHolders, PAGE_SIZE, personFromUser } from './people';
 
 export function useRoleHolders(enabled, query = '', filters = {}) {
   const { me } = useSession();
+  const { scoped } = useUnitSelection();
   const withAdmins = me.is_super_admin;
 
-  return useInfiniteQuery({
+  return useInfiniteQuery(scoped({
     queryKey: [...keys.roleHolders, withAdmins, query, filters, 'batches'],
     enabled,
     placeholderData: (previous) => previous,
     initialPageParam: 0,
-    queryFn: async ({ pageParam, signal }) => {
+    queryFn: async ({ pageParam, signal, units }) => {
+      const params = { ...filters, units };
       const first = pageParam * HOLDER_BATCH_PAGES;
-      const approversOf = loadAllPages((page) => peopleApi.approvers(query, signal, first + page, filters), { maxPages: HOLDER_BATCH_PAGES });
+      const approversOf = loadAllPages((page) => peopleApi.approvers(query, signal, first + page, params), { maxPages: HOLDER_BATCH_PAGES });
       if (pageParam > 0) return { approvers: await approversOf };
       const [approvers, admins] = await Promise.all([
         approversOf,
-        withAdmins ? loadAllPages((page) => peopleApi.admins(query, signal, page, filters)) : Promise.resolve([]),
+        withAdmins ? loadAllPages((page) => peopleApi.admins(query, signal, page, params)) : Promise.resolve([]),
       ]);
       const commanders = mergeRoleHolders([], admins);
+      // findPerson looks among everybody: the chosen units must not hide what these people hold
       const attached = await attachCommanderGrants(commanders, (row) => findPerson({ uuid: row.uuid, personalNumber: row.personalNumber, personalId: row.personalId }, signal));
       const exact = attached.filter((row, index) => row !== commanders[index]).map((row) => [row.uuid, { grants: row.grants, phone: row.phone }]);
       return { approvers, admins, exact };
     },
     getNextPageParam: (last, pages) => (last.approvers.length >= HOLDER_BATCH_PAGES * PAGE_SIZE ? pages.length : undefined),
     select: (data) => mergeHolderBatches(data.pages.map((page) => page.approvers), data.pages[0]?.admins ?? [], new Map(data.pages[0]?.exact ?? [])),
-  });
+  }));
 }
 
 const rowsOf = (page) => page?.data ?? [];
 
 export function usePeopleInfinite(identifier, enabled, { inactive = false, filters = {} } = {}) {
-  return useInfiniteQuery({
+  const { scoped } = useUnitSelection();
+  return useInfiniteQuery(scoped({
     queryKey: keys.users({ identifier, filters }, inactive ? 'inactive' : 'infinite'),
     enabled,
-    queryFn: ({ pageParam, signal }) => peopleApi.usersPage(identifier, pageParam, signal, { inactive, filters }),
+    queryFn: ({ pageParam, signal, units }) => peopleApi.usersPage(identifier, pageParam, signal, { inactive, filters: { ...filters, units } }),
     initialPageParam: 1,
     getNextPageParam: (last, pages) => (rowsOf(last).length >= PAGE_SIZE ? pages.length + 1 : undefined),
     placeholderData: (previous) => previous,
     select: (data) => ({ rows: data.pages.flatMap(rowsOf).map(personFromUser), total: data.pages.at(-1)?.meta?.total ?? null }),
-  });
+  }));
 }
 
 export async function findPerson(target, signal) {

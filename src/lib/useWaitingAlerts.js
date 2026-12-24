@@ -77,10 +77,12 @@ function severalTitle(added, domains) {
   return named ? `${head}: ${named}` : head;
 }
 
-async function describe(added, waiting, domains) {
+async function describe(added, waiting, domains, filtered) {
+  // the list it opens follows the site's chosen units, while the count does not
+  const all = filtered ? ' בכל היחידות' : '';
   const general = {
     title: added === 1 ? 'קריאה חדשה ממתינה לך' : severalTitle(added, domains),
-    body: `סך הכול ${waiting} קריאות ממתינות לטיפולך · לחיצה פותחת את הרשימה`,
+    body: `סך הכול ${waiting} קריאות ממתינות לטיפולך${all} · לחיצה פותחת את הרשימה`,
     icon: APP_ICON,
     open: '/requests?view=mine',
   };
@@ -93,7 +95,7 @@ async function describe(added, waiting, domains) {
     const src = domainIconSrc(booking.booking_type_id);
     return {
       title: `קריאה ${booking.serial_number}${domain}`,
-      body: `קריאה חדשה ממתינה לך · סך הכול ${waiting} ממתינות · לחיצה פותחת אותה`,
+      body: `קריאה חדשה ממתינה לך · סך הכול ${waiting} ממתינות${all} · לחיצה פותחת אותה`,
       icon: (src && (await iconPng(src))) || APP_ICON,
       open: `/requests?view=mine&booking=${booking.uuid}`,
     };
@@ -102,9 +104,9 @@ async function describe(added, waiting, domains) {
   }
 }
 
-async function showAlert(added, waiting, domains, router, signal) {
+async function showAlert(added, waiting, domains, filtered, router, signal) {
   return deliverNotification(async () => {
-    const { title, body, icon: shown, open } = await describe(added, waiting, domains);
+    const { title, body, icon: shown, open } = await describe(added, waiting, domains, filtered);
     const icon = shown === APP_ICON ? (await iconPng('/icons/srvonclick-loading.svg', 192)) || APP_ICON : shown;
     return { title, body, icon, open };
   }, ({ title, body, icon, open }) => {
@@ -127,7 +129,11 @@ async function showAlert(added, waiting, domains, router, signal) {
   }, signal, read);
 }
 
-export function useWaitingAlerts(overview, enabled) {
+/**
+ * overview: of all the person's units, whatever the site is narrowed to, so choosing units changes no count here and is
+ * never news. filtered: the site is narrowed now, which the alert's text takes into account.
+ */
+export function useWaitingAlerts(overview, enabled, filtered = false) {
   const router = useRouter();
   const { me, typeName } = useSession();
   const { on } = useWaitingAlertsSetting();
@@ -157,7 +163,7 @@ export function useWaitingAlerts(overview, enabled) {
     if (before === null || waiting <= before || !document.hidden) return;
     const added = waiting - before;
     const controller = new AbortController();
-    void showAlert(added, waiting, grownDomains(typesBefore, byType, typeName), router, controller.signal).catch(() => {});
+    void showAlert(added, waiting, grownDomains(typesBefore, byType, typeName), filtered, router, controller.signal).catch(() => {});
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, enabled, on, router, scope]);

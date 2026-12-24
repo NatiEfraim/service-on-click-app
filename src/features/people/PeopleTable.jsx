@@ -12,6 +12,7 @@ import { ClippedRoles } from './ClippedRoles';
 import { INACTIVE_LABEL, INACTIVE_PERMISSIONS_TIP, INACTIVE_TIP, peopleColWidths } from './people';
 import { grantChip, holdsControlOfficer } from './permissions';
 import { RoleChips } from './RoleChips';
+import { unitRoleChips } from './unitRoles';
 import { useRoleChipMotion } from './useRoleChipMotion';
 
 const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשות הוא רואה';
@@ -20,7 +21,7 @@ const NO_DEPARTMENT = "טרם שוייך למחלקה";
 const NO_UNIT = "ללא שיוך ליחידה";
 const SEEN_ONLY = 'מנהל מערכת - צפייה בלבד. לא ניתן לעדכן אותו או לשנות את התפקידים וההרשאות שלו';
 
-// the role chips of one row, in the order they show; one chip per role, keyed by role only, so a grant whose
+// the role chips of one row, in the order they show (roles held in other units last, each naming its unit); one chip per role, keyed by role only, so a grant whose
 // domains change updates in place (its label re-enters) instead of a leaving chip and a new one sitting side by side
 function roleChipsOf(row, typeName) {
   const reachGap = mobileReachGap(row);
@@ -45,6 +46,7 @@ function roleChipsOf(row, typeName) {
           title: MOBILE_REACH_TIP[reachGap],
         }
       : null,
+    ...unitRoleChips(row.unitRoles, typeName),
   ].filter(Boolean);
 }
 

@@ -1,11 +1,12 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { EmptyState, ErrorNotice, Loading, Notice } from '@/components/ui/Feedback';
+import { UnitScopeNote } from '@/components/layout/UnitScopeNote';
 import { PageHead } from '@/components/ui/PageHead';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 import { useRowPreview } from '@/components/booking/useRowPreview';
@@ -18,6 +19,7 @@ import { reportTypeIds } from '@/lib/nav';
 import { topicHandlerStages } from '@/lib/topicTypes';
 import { fmtDateTime } from '@/lib/format';
 import { useFitToWindow } from '@/lib/useFitToWindow';
+import { useUnitSelection } from '@/lib/useUnitSelection';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
@@ -60,9 +62,10 @@ const PRINT_COLUMNS = [
   { header: 'פרטי הבקשה', width: 26, value: (row) => row.details },
 ];
 
-function exportMessage(error) {
+// backup: the Excel export is kept in the file storage first, and 503 says that failed; a PDF makes no backup
+function exportMessage(error, { backup = false } = {}) {
   if (!(error instanceof ApiError)) return 'ההורדה נכשלה. נסו שוב.';
-  if (error.status === 503) return 'שמירת הדוח בגיבוי באחסון הקבצים נכשלה, ולכן הקובץ לא נשלח. נסו שוב בעוד כמה דקות.';
+  if (backup && error.status === 503) return 'שמירת הדוח בגיבוי באחסון הקבצים נכשלה, ולכן הקובץ לא נשלח. נסו שוב בעוד כמה דקות.';
   if (error.status === 403) return 'אין לך הרשאה לייצא את הדוח.';
   return error.message || 'ההורדה נכשלה. נסו שוב.';
 }
@@ -79,7 +82,9 @@ export function BookingsReportScreen() {
   const update = (patch) => setFilters((current) => normalizeWorkflowFilters({ ...current, ...patch }, reporter, catalog));
 
   const sent = Object.fromEntries(Object.entries({ ...filters, stage: topicHandlerStages(filters.stage) }).filter(([, value]) => value !== ''));
-  const { query, rows, meta } = useBookingPages(['reports', 'bookings', sent], (page, signal) => bookingsReportApi.list({ ...sent, page, per_page: PER_PAGE }, signal));
+  const { selected, units, offered } = useUnitSelection();
+  const { query, rows, meta } = useBookingPages(['reports', 'bookings', sent], (page, signal, chosen) => bookingsReportApi.list({ ...sent, units: chosen, page, per_page: PER_PAGE }, signal));
+  const exported = selected ? { ...sent, units } : sent; // the file holds what the screen shows
 
   const card = useRef(null);
   const scroller = useRef(null);
@@ -89,19 +94,25 @@ export function BookingsReportScreen() {
   useInfiniteScroll({ sentinel, scroller, query, ahead: 400, remountKey: rows.length });
 
   const exporting = useMutation({
-    mutationFn: () => bookingsReportApi.exportExcel(sent),
+    mutationFn: () => bookingsReportApi.exportExcel(exported),
     // in a tutorial nothing is built or downloaded (lib/api/endpoints.js)
     onSuccess: ({ blob, fileName, tutorial }) => (tutorial ? toast('בהדרכה לא מורידים קובץ. כאן הדו"ח היה יורד כקובץ אקסל.', 'ok') : downloadBlob(blob, fileName)),
   });
 
   const printing = useMutation({
-    mutationFn: () => bookingsReportApi.printable(sent),
-    onSuccess: ({ data, meta: printed, tutorial }) => {
-      if (tutorial) return toast('בהדרכה לא נפתח חלון הדפסה. כאן הדו"ח היה נשמר כ-PDF.', 'ok');
-      printHtml(reportHtml({ title: 'דו"ח קריאות', summary: `${printed.total} קריאות · הופק ${fmtDateTime(printed.generated_at)}`, columns: PRINT_COLUMNS, rows: data }), reportFileName('pdf').replace(/\.pdf$/, ''));
-      return undefined;
+    mutationFn: async () => {
+      const { data, meta: printed, tutorial } = await bookingsReportApi.printable(exported);
+      if (tutorial) return { tutorial };
+      return { html: reportHtml({ title: 'דו"ח קריאות', summary: `${printed.total} קריאות${selected ? ` · ${offered.map((unit) => unit.name).join(', ')}` : ''} · הופק ${fmtDateTime(printed.generated_at)}`, columns: PRINT_COLUMNS, rows: data }) };
     },
   });
+  const cancelPrint = useRef(null);
+  useEffect(() => () => cancelPrint.current?.(), []);
+  // given to mutate(), not to useMutation(): it does not run once the screen was left
+  const openPrint = ({ html, tutorial }) => {
+    if (tutorial) toast('בהדרכה לא נפתח חלון הדפסה. כאן הדו"ח היה נשמר כ-PDF.', 'ok');
+    else cancelPrint.current = printHtml(html, reportFileName('pdf').replace(/\.pdf$/, ''));
+  };
   const failed = exporting.error ?? printing.error;
   const blocked = query.isPlaceholderData || query.isError || !meta || meta.total === 0 || exporting.isPending || printing.isPending;
 
@@ -113,7 +124,7 @@ export function BookingsReportScreen() {
       <PageHead title={'דו"ח קריאות'} hideTitle />
       {failed ? (
         <Notice tone="bad" style={{ marginBottom: 14 }}>
-          {exportMessage(failed)}
+          {exportMessage(failed, { backup: failed === exporting.error })}
         </Notice>
       ) : null}
 
@@ -134,7 +145,7 @@ export function BookingsReportScreen() {
             <Button size="sm" variant="primary" icon="download" data-tour="report-export" loading={exporting.isPending} disabled={blocked} onClick={() => { printing.reset(); exporting.mutate(); }}>
               {exporting.isPending ? 'מכין את הקובץ...' : 'ייצוא לאקסל'}
             </Button>
-            <Button size="sm" icon="download" loading={printing.isPending} disabled={blocked} onClick={() => { exporting.reset(); printing.mutate(); }}>
+            <Button size="sm" icon="download" loading={printing.isPending} disabled={blocked} onClick={() => { exporting.reset(); printing.mutate(undefined, { onSuccess: openPrint }); }}>
               {printing.isPending ? 'מכין את הדו"ח...' : 'ייצוא ל-PDF'}
             </Button>
           </span>
@@ -147,7 +158,7 @@ export function BookingsReportScreen() {
             {invalid ? <Notice tone="bad">{query.error.message}</Notice> : <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />}
           </div>
         ) : rows.length === 0 ? (
-          <div className="card-body"><EmptyState title={filtered ? 'אין קריאות שמתאימות לסינון.' : 'אין קריאות להצגה.'} /></div>
+          <div className="card-body"><EmptyState title={filtered ? 'אין קריאות שמתאימות לסינון.' : 'אין קריאות להצגה.'}><UnitScopeNote /></EmptyState></div>
         ) : (
           <div className={`fit-fill${query.isPlaceholderData ? ' is-stale' : ''}`}>
             {preview.node}
