@@ -20,7 +20,7 @@ import { UserDetailsDialog } from './UserDetailsDialog';
 import { campHoldersOnly, campUsersOnly, managerScope, PAGE_SIZE, totalText } from './people';
 import { usePeopleInfinite, useRoleHolders } from './queries';
 import { LOAD_AHEAD_PX } from '@/features/queue/constants';
-import { parseSearch } from './search';
+import { matchesSearch, parseSearch } from './search';
 import './people.css';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { ListEnd } from '@/components/ui/ListEnd';

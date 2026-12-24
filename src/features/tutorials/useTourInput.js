@@ -1,11 +1,13 @@
 'use client';
 
 import { useLayoutEffect } from 'react';
-import { isReconciling } from './reconcile';
-
+import { findTarget, isReconciling } from './reconcile';
 import { FOCUSABLE } from '@/components/ui/overlay';
 const NATIVE_PRESS = 'button, a[href], input, select, textarea, summary';
-export const interactive = (step) => Boolean(step.click || step.until);
+export const interactive = (step) => Boolean(step.click || step.until || step.free);
+
+/** The tour's own button that takes the focus: the one that moves on, else the first in the bubble. */
+export const tourButton = (tour) => tour?.querySelector('.tour-bubble [data-tour-main]:not(:disabled)') ?? tour?.querySelector('.tour-bubble button:not(:disabled)') ?? null;
 
 export function allowedTarget(node, target, tour) {
   return Boolean(node?.nodeType === 1 && (tour?.querySelector('.tour-bubble')?.contains(node) || tour?.querySelector('.tour-banner')?.contains(node) || target?.contains(node)));
@@ -45,7 +47,7 @@ export function useTourInput({ tourRef, selector, step, ready, onExit, onClick }
     const tour = tourRef.current;
     const marked = new Set();
     const restore = () => releaseBranches(marked);
-    const target = () => ready && interactive(step) ? document.querySelector(selector) : null;
+    const target = () => ready && interactive(step) ? findTarget(selector) : null;
     // re-run on every page change: newly mounted branches go inert, branches now holding the control come back
     const isolate = () => {
       const allowed = [tour, target()].filter(Boolean);
@@ -87,7 +89,7 @@ export function useTourInput({ tourRef, selector, step, ready, onExit, onClick }
       if (focusing || isReconciling() || allowedTarget(event.target, target(), tour)) return;
       event.stopImmediatePropagation();
       focusing = true;
-      tour.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+      tourButton(tour)?.focus({ preventScroll: true });
       focusing = false;
     };
     isolate();

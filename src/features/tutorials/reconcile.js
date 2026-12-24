@@ -31,6 +31,12 @@ export function backFrom(steps, index) {
   return next;
 }
 
+/**
+ * Whether going from step `from` back to `to` has anything to undo in the dummy data: only a press can have changed
+ * it. Going back over steps that are only read leaves the data, and actions still waiting to run, alone.
+ */
+export const undoNeeded = (steps, from, to) => steps.slice(to, from).some((step) => step.click);
+
 /** The step to fall back to when a step's state is gone (its dialog closed): the nearest earlier step that opens it. */
 export function openerOf(steps, index) {
   let next = index;
@@ -50,6 +56,27 @@ export function tourAction(action) {
   }
 }
 
+// a closing dialog or drawer leaves an inert copy of itself for its exit animation (useExitGhost): never a target
+const GHOST = '.modal[aria-hidden="true"], .drawer[aria-hidden="true"]';
+const OPEN_DIALOG = '.modal:not([aria-hidden="true"])';
+
+/** The element a step points at: the first match that is really on screen (not folded to nothing, not on its way out). */
+export function findTarget(selector, doc = document) {
+  if (!selector) return null;
+  for (const node of doc.querySelectorAll(selector)) {
+    const rect = node.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0 && !node.closest(GHOST)) return node;
+  }
+  return null;
+}
+
+/** The page is where the step works: its route is on, and no dialog of an earlier step is still open over it. */
+export function pageReady(steps, index, here, doc = document) {
+  const route = routeAt(steps, index);
+  if (route && !sameRoute(here, route)) return false;
+  return Boolean(steps[index].modal) || !doc.querySelector(OPEN_DIALOG);
+}
+
 const DISCARD = 'סגירה בלי שמירה';
 
 /**
@@ -59,7 +86,7 @@ const DISCARD = 'סגירה בלי שמירה';
  */
 export async function closeOverlays(doc = document, rounds = 10) {
   for (let round = 0; round < rounds; round += 1) {
-    const top = [...doc.querySelectorAll('.modal')].at(-1);
+    const top = [...doc.querySelectorAll(OPEN_DIALOG)].at(-1);
     if (!top) return true;
     const confirmOk = top.querySelector('[data-tour="confirm-ok"]');
     const cancel = top.querySelector('[data-tour="confirm-cancel"], [data-tour="dialog-cancel"]');
@@ -73,5 +100,27 @@ export async function closeOverlays(doc = document, rounds = 10) {
     }
     await new Promise((resolve) => setTimeout(resolve, 80));
   }
-  return !doc.querySelector('.modal');
+  return !doc.querySelector(OPEN_DIALOG);
+}
+
+/**
+ * Ends a tour. Whatever fails on the way (closing a dialog, giving the real data back), the later parts still run and
+ * done() always does: a tour that cannot end would leave the page covered.
+ */
+export async function endTour({ demo, fade, closeDialogs, leave, goBack, done, onError = () => {} }) {
+  const attempt = async (part) => {
+    try {
+      await part();
+    } catch (error) {
+      onError(error);
+    }
+  };
+  try {
+    if (!demo) return void (await attempt(fade));
+    await attempt(closeDialogs);
+    await attempt(leave); // real mode first, so the page returned to reads real data
+    await attempt(goBack);
+  } finally {
+    done();
+  }
 }

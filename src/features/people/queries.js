@@ -7,9 +7,7 @@ import { keys } from '@/lib/api/keys';
 import { useSession } from '@/providers/SessionProvider';
 import { attachCommanderGrants, HOLDER_BATCH_PAGES, loadAllPages, mergeHolderBatches, mergeRoleHolders, PAGE_SIZE, personFromUser } from './people';
 
-const EVERY_PAGE = { maxPages: 100 };
-
-export function useRoleHolders(enabled) {
+export function useRoleHolders(enabled, query = '', filters = {}) {
   const { me } = useSession();
   const withAdmins = me.is_super_admin;
 
@@ -23,8 +21,8 @@ export function useRoleHolders(enabled) {
       const approversOf = loadAllPages((page) => peopleApi.approvers(query, signal, first + page, filters), { maxPages: HOLDER_BATCH_PAGES });
       if (pageParam > 0) return { approvers: await approversOf };
       const [approvers, admins] = await Promise.all([
-        loadAllPages((page) => peopleApi.approvers('', signal, page), EVERY_PAGE),
-        withAdmins ? loadAllPages((page) => peopleApi.admins('', signal, page), EVERY_PAGE) : Promise.resolve([]),
+        approversOf,
+        withAdmins ? loadAllPages((page) => peopleApi.admins(query, signal, page, filters)) : Promise.resolve([]),
       ]);
       const commanders = mergeRoleHolders([], admins);
       const attached = await attachCommanderGrants(commanders, (row) => findPerson({ uuid: row.uuid, personalNumber: row.personalNumber, personalId: row.personalId }, signal));
