@@ -37,9 +37,14 @@ export function UsersScreen() {
   const settledText = useDebounced(text, 300);
   const settled = useMemo(() => parseSearch(settledText), [settledText]);
 
-  const holders = useRoleHolders(tab === 'holders');
-  const everyone = usePeopleInfinite(settled.query, tab === 'all' && settled.kind !== 'invalid');
-  const inactivePeople = usePeopleInfinite(settled.query, tab === 'inactive' && me.is_super_admin && settled.kind !== 'invalid', { inactive: true });
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const params = useMemo(() => peopleParams(filters), [filters]);
+  const filtering = Boolean(filters.role || filters.unit || filters.department);
+  const filtered = Boolean(text.trim()) || filtering;
+
+  const holders = useRoleHolders(tab === 'holders' && settled.kind !== 'invalid', settled.query, params);
+  const everyone = usePeopleInfinite(settled.query, tab === 'all' && settled.kind !== 'invalid', { filters: params });
+  const inactivePeople = usePeopleInfinite(settled.query, tab === 'inactive' && me.is_super_admin && settled.kind !== 'invalid', { inactive: true, filters: params });
   const listing = tab === 'inactive' ? inactivePeople : everyone;
   const inactiveTab = tab === 'inactive';
 
@@ -54,8 +59,9 @@ export function UsersScreen() {
 
   const scroller = useRef(null);
   const sentinel = useRef(null);
-  const { hasNextPage, isFetchingNextPage } = listing;
-  useInfiniteScroll({ sentinel, scroller, query: listing, ahead: LOAD_AHEAD_PX, enabled: tab !== 'holders' });
+  const listQuery = tab === 'holders' ? holders : listing;
+  const { hasNextPage, isFetchingNextPage } = listQuery;
+  useInfiniteScroll({ sentinel, scroller, query: listQuery, ahead: LOAD_AHEAD_PX, remountKey: tab });
 
   const targetOf = (row) => ({ uuid: row.uuid, name: row.name, personalNumber: row.personalNumber, personalId: row.personalId, isDeleted: row.isDeleted === true });
   const openPermissions = (row) => setPermissionsFor(targetOf(row));
@@ -68,7 +74,7 @@ export function UsersScreen() {
       : totalText(listing.data?.total, 'משתמש', 'משתמשים');
 
   const tabs = [
-    { value: 'holders', label: 'בעלי תפקידים', count: shownHolders?.length },
+    { value: 'holders', label: 'בעלי תפקידים', count: filtered || holders.hasNextPage ? undefined : shownHolders?.length },
     { value: 'all', label: 'כל המשתמשים' },
     ...(me.is_super_admin ? [{ value: 'inactive', label: INACTIVE_TAB.label }] : []),
   ];
@@ -128,8 +134,6 @@ export function UsersScreen() {
           ) : (
             <EmptyState title="אין עדיין בעלי תפקידים">אפשר לשבץ תפקיד לכל משתמש דרך &quot;כל המשתמשים&quot;.</EmptyState>
           )
-        ) : settled.kind === 'invalid' ? (
-          <EmptyState title="החיפוש אינו תקין">{settled.message}</EmptyState>
         ) : listing.isPending ? (
           <div className="card-body">
             <Loading rows={6} />
@@ -153,7 +157,7 @@ export function UsersScreen() {
                   </ListEnd>
                 }
               />
-            ) : inactiveTab && !settled.query ? (
+            ) : inactiveTab && !settled.query && !filtering ? (
               <EmptyState title={INACTIVE_TAB.emptyTitle}>{INACTIVE_TAB.emptyText}</EmptyState>
             ) : (
               <EmptyState title={inactiveTab ? 'לא נמצאו משתמשים לא פעילים' : 'לא נמצאו משתמשים'}>אפשר לנסות שם אחר או מספר אישי אחר.</EmptyState>
@@ -168,6 +172,7 @@ export function UsersScreen() {
           onClose={() => setCreating(false)}
           onCreated={(user) => {
             setTab('all');
+            setFilters(NO_FILTERS);
             setText(user.personal_number ?? '');
           }}
         />

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip, NeedsDecision, SourceTag, StatusChip } from '@/components/ui/Chips';
 import { PendingExportTag } from '@/components/ui/PendingExportTag';
 import { Notice } from '@/components/ui/Feedback';
+import { SmoothSize } from '@/components/ui/SmoothSize';
 import { auditSentence } from '@/lib/audit-sentence';
 import { describeValues, uploadAttachments } from '@/lib/booking-values';
 import { fmtDateTime, fmtHours } from '@/lib/format';
@@ -111,6 +112,7 @@ export function Body({ booking }) {
         </header>
         <div className="body">
           <Rail booking={booking} catalog={catalog} history={history} />
+          <SmoothSize>
           <StageTimeline history={history} closed={booking.stage === 'closed'} />
           {isHoldStatus(booking.status_id) ? (
             <Notice tone="warn">{booking.status_label}. {booking.stage?.startsWith('supplier') ? 'זו המתנה קודמת שלא משויך אליה שלב הטיפול המקורי.' : 'הקריאה נשארת באותו שלב: ' + booking.stage_label + '.'}</Notice>
@@ -140,6 +142,7 @@ export function Body({ booking }) {
                   : `${canAct ? 'אין לך פעולה זמינה בשלב הזה.' : 'בתפקידך את/ה צופה בקריאה ואינך מאשר/ת אותה.'} הקריאה ממתינה ל${(booking.stage !== 'realization' && topicHandlerName(booking.booking_type_id)) || STAGE_SHORT[booking.stage] || 'גורם אחר'}, ורק בעל התפקיד שהתור שלו במסלול יכול לאשר או לדחות אותה כעת.`}
             </p>
           )}
+          </SmoothSize>
         </div>
       </section>
 
@@ -192,7 +195,7 @@ export function Body({ booking }) {
             <h2>היסטוריית סטטוסים</h2>
             <span className="hint">{webOnly ? 'כולל מעברים אוטומטיים' : 'כולל פעולות שבוצעו באפליקציה'}</span>
           </header>
-          <div className="body">
+          <SmoothSize className="body">
             <ol className="timeline">
               {history.map((entry, index) => {
                 const next = history[index + 1];
@@ -214,7 +217,7 @@ export function Body({ booking }) {
                 );
               })}
             </ol>
-          </div>
+          </SmoothSize>
         </section>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { awaitsExport } from '@/components/ui/PendingExportTag';
 import { BASE_UNIT_ID } from './rules';
 
 export function syncUnitChoices(vaticanUnits, units) {
@@ -8,7 +9,20 @@ export function syncUnitChoices(vaticanUnits, units) {
 }
 
 export const defaultSyncChoice = (choices) =>
-  choices.find((choice) => choice.unit?.id === BASE_UNIT_ID) ?? choices.find((choice) => choice.unit) ?? null;
+  choices.find((choice) => choice.unit?.id === BASE_UNIT_ID && canPullUsers(choice)) ?? choices.find(canPullUsers) ?? null;
+
+export const UNIT_NOT_CREATED = 'היחידה עוד לא נוצרה במערכת, אי אפשר למשוך את המשתמשים שלה.';
+
+export const UNIT_AWAITS_EXPORT = 'היחידה נוצרה וממתינה לשליחה לאפליקציה (בדרך כלל כ-15 דקות). אפשר יהיה למשוך את המשתמשים שלה אחרי שתישלח.';
+
+/** A created unit that the mobile app has not received yet: its users wait until it is sent. */
+export const unitAwaitsExport = (choice) => Boolean(choice?.unit) && awaitsExport(choice.unit.is_exported);
+
+/** Users are pulled only for units that exist in the system and were already sent to the application. */
+export const canPullUsers = (choice) => Boolean(choice?.unit) && !unitAwaitsExport(choice);
+
+/** The org screen opens its create-unit dialog prefilled with this Vatican unit. */
+export const createUnitHref = (vaticanId) => `/manage/org?newUnit=${encodeURIComponent(vaticanId)}`;
 
 export function missingStep(choice) {
   if (!choice) return null;

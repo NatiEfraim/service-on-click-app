@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSyncChoice, missingStep, syncCountDetail, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices, UNIT_NOT_SYNCABLE, VATICAN_FAILED } from './vaticanSync';
+import { canPullUsers, createUnitHref, defaultSyncChoice, missingStep, syncCountDetail, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices, UNIT_NOT_SYNCABLE, VATICAN_FAILED } from './vaticanSync';
 
 const VATICAN = [{ vatican_id: '55', name: 'בה"ד 1', used: false }, { vatican_id: '1', name: 'חט"ל 99', used: true }, { vatican_id: '2', name: 'מקטנא"ר 58', used: true }];
 const H = { id: 1, code: 'H', vatican_id: '1', booking_type_ids: [1, 2] };
@@ -63,5 +63,24 @@ describe('syncRunMessage', () => {
     expect(syncRunMessage('Vatican returned nobody for חט"ל 99; nothing was changed.')).toContain('חט"ל 99');
     expect(syncRunMessage('הסנכרון נכשל.')).toBe('הסנכרון נכשל.');
     expect(syncRunMessage('Something unknown')).toBe('הסנכרון נכשל.');
+  });
+});
+
+describe('users-by-unit choices', () => {
+  it('only units already in the system can be pulled', () => {
+    expect(canPullUsers({ vatican_id: '1', unit: { id: 1 } })).toBe(true);
+    expect(canPullUsers({ vatican_id: '2', unit: null })).toBe(false);
+    expect(canPullUsers(null)).toBe(false);
+    expect(canPullUsers({ vatican_id: '3', unit: { id: 3, is_exported: false } })).toBe(false);
+    expect(canPullUsers({ vatican_id: '3', unit: { id: 3, is_exported: true } })).toBe(true);
+    expect(defaultSyncChoice([{ vatican_id: '3', unit: { id: 1, is_exported: false } }, { vatican_id: '4', unit: { id: 4, is_exported: true } }]).vatican_id).toBe('4');
+  });
+
+  it('never defaults to a unit that is not created yet', () => {
+    expect(defaultSyncChoice([{ vatican_id: '9', unit: null }])).toBeNull();
+  });
+
+  it('links to the create dialog for that Vatican unit', () => {
+    expect(createUnitHref('A 1')).toBe('/manage/org?newUnit=A%201');
   });
 });

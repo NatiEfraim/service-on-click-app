@@ -8,8 +8,11 @@ import { initials } from '@/lib/format';
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { MOBILE_REACH_LABEL, MOBILE_REACH_TIP, mobileReachGap } from '@/lib/mobileSync';
 import { useSession } from '@/providers/SessionProvider';
-import { INACTIVE_LABEL, INACTIVE_PERMISSIONS_TIP, INACTIVE_TIP } from './people';
+import { ClippedRoles } from './ClippedRoles';
+import { INACTIVE_LABEL, INACTIVE_PERMISSIONS_TIP, INACTIVE_TIP, peopleColWidths } from './people';
 import { grantChip, holdsControlOfficer } from './permissions';
+import { RoleChips } from './RoleChips';
+import { useRoleChipMotion } from './useRoleChipMotion';
 
 const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשות הוא רואה';
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
@@ -164,6 +167,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
             data-tour="people-permissions"
             disabled={!row.canManage}
             data-tip={row.canManage ? undefined : row.isDeleted ? INACTIVE_PERMISSIONS_TIP : SEEN_ONLY}
+            aria-label={`הרשאות של ${labelOf(row)}`}
             onClick={(event) => {
               event.stopPropagation();
               onOpen(row);

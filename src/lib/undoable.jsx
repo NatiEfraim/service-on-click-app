@@ -35,11 +35,18 @@ export function dropTutorialUndoables() {
   tutorialPending.clear();
 }
 
+/** A tutorial moved on: its actions still waiting behind a toast happen now, not later under the next step. */
+export function runTutorialUndoables() {
+  const waiting = [...tutorialPending.values()];
+  dropTutorialUndoables();
+  for (const entry of waiting) entry.run();
+}
+
 export function scheduleUndoable({ message, run, delay = UNDO_MS }) {
   let undone = false;
   // an action from a tutorial runs only inside it, a real one only outside it
   const inTutorial = isTutorialMode();
-  const entry = { dropped: false };
+  const entry = { dropped: false, run };
   hold();
   const id = toastify.info(
     ({ closeToast }) => (

@@ -24,13 +24,17 @@
 .tour-catch { position: fixed; inset: 0; pointer-events: auto; }
 .tour-veil { position: fixed; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease-out); }
 .tour.preparing .tour-veil { opacity: .6; backdrop-filter: blur(6px); transition: none; }
+.tour.closing .tour-veil { opacity: .6; backdrop-filter: blur(6px); }
+.tour.closing .tour-bubble, .tour.closing .tour-banner { opacity: 0; transition: opacity 120ms var(--ease-out); }
+/* the page's own scrollbar comes and goes between screens and would shift everything sideways; it still scrolls */
+html:has(> body > .tour) { scrollbar-width: none; }
 .tour-spot {
   position: fixed; top: 0; left: 0; pointer-events: none; background: transparent;
   box-shadow: 0 0 0 3px var(--accent-teal), 0 0 0 200vmax rgba(43, 36, 51, .45);
   transition: box-shadow 180ms var(--ease-out), background-color 180ms var(--ease-out);
 }
-/* no target: the hole fills with the dim where it is */
-.tour-spot.none { background: rgba(43, 36, 51, .45); box-shadow: 0 0 0 0 transparent, 0 0 0 200vmax rgba(43, 36, 51, .45); }
+/* no target, or on the way out: the hole fills with the dim where it is */
+.tour-spot.none, .tour.closing .tour-spot { background: rgba(43, 36, 51, .45); box-shadow: 0 0 0 0 transparent, 0 0 0 200vmax rgba(43, 36, 51, .45); }
 .tour-bubble {
   position: fixed; top: 0; left: 0; display: flex; flex-direction: column; width: 320px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: hidden;
   padding: 14px 16px 10px; border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-lg); pointer-events: auto;
@@ -40,7 +44,7 @@
 .tour-bubble.off { visibility: hidden; animation: none; }
 /* the text fills what the buttons leave, so they ride the bubble's bottom edge while its height glides */
 .tour-copy { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.tour-bubble .tour-text { margin: 0; padding-bottom: 10px; line-height: 1.5; animation: tour-in 200ms 60ms var(--ease-out) backwards; }
+.tour-bubble .tour-text { margin: 0; padding-bottom: 10px; line-height: 1.5; animation: tour-in 180ms var(--ease-out); }
 .tour-bubble .tour-text.out { position: absolute; inset: 0 0 auto; opacity: 0; animation: tour-out 120ms var(--ease-out); }
 .tour-bubble footer { flex: none; display: flex; align-items: center; gap: 6px; }
 .tour-bubble .tour-off { visibility: hidden; }
@@ -58,5 +62,5 @@
 @keyframes tour-pop { from { opacity: 0; translate: 0 4px; } }
 @media (prefers-reduced-motion: reduce) {
   .tour, .tour .tour-bubble, .tour .tour-bubble .tour-text { animation: none; }
-  .tour, .tour-spot, .tour-veil { transition: none; }
+  .tour, .tour-spot, .tour-veil, .tour.closing .tour-bubble, .tour.closing .tour-banner { transition: none; }
 }

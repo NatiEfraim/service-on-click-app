@@ -1,10 +1,13 @@
 'use client';
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
 
+/**
+ * Changes the query of the page on view. Through the History API, which the router follows (useSearchParams updates):
+ * no screen reads the query on the server, so a round trip to it would only delay what the change opens.
+ */
 export function useSetSearchParams() {
-  const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
 
@@ -16,8 +19,8 @@ export function useSetSearchParams() {
         else next.set(key, value);
       }
       const query = next.toString();
-      router[mode](query ? `${pathname}?${query}` : pathname, { scroll: false });
+      window.history[mode === 'push' ? 'pushState' : 'replaceState'](null, '', query ? `${pathname}?${query}` : pathname);
     },
-    [pathname, router, search],
+    [pathname, search],
   );
 }

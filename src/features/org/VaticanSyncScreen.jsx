@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
@@ -18,7 +19,7 @@ import { BookingTypesDialog } from './BookingTypesDialog';
 import { SyncPreview } from './SyncPreview';
 import { UnitDialog } from './UnitDialog';
 import { useAfterOrgChange } from './useAfterOrgChange';
-import { defaultSyncChoice, missingStep, syncCountDetail, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices } from './vaticanSync';
+import { canPullUsers, createUnitHref, defaultSyncChoice, missingStep, UNIT_AWAITS_EXPORT, UNIT_NOT_CREATED, unitAwaitsExport, syncCountDetail, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices } from './vaticanSync';
 import { useVaticanUnits, VaticanUnitSelect } from './VaticanUnitSelect';
 import './org.css';
 import { useVaticanRuns, runIsBusy, runProgress, runLabel } from './useVaticanRuns';
@@ -40,11 +41,13 @@ export function VaticanSyncScreen() {
   const toast = useToast();
   const confirm = useConfirm();
   const afterOrgChange = useAfterOrgChange();
-  const org = useQuery({ queryKey: keys.org, queryFn: ({ signal }) => orgApi.list(signal) });
+  // while a created unit waits for the export (about 15 minutes), the list is checked again so it opens by itself
+  const org = useQuery({ queryKey: keys.org, queryFn: ({ signal }) => orgApi.list(signal), refetchInterval: (query) => ((query.state.data ?? []).some((unit) => unit.is_exported === false) ? 60_000 : false) });
   const vatican = useVaticanUnits();
   const choices = useMemo(() => (org.data && vatican.data ? syncUnitChoices(vatican.data, org.data) : []), [org.data, vatican.data]);
   const [picked, setPicked] = useState(null);
-  const chosen = choices.find((choice) => choice.vatican_id === picked) ?? defaultSyncChoice(choices);
+  const router = useRouter();
+  const chosen = choices.find((choice) => choice.vatican_id === picked && canPullUsers(choice)) ?? defaultSyncChoice(choices);
   const step = missingStep(chosen);
   const [dialog, setDialog] = useState(null);
   const [results, setResults] = useState({});
@@ -200,6 +203,13 @@ export function VaticanSyncScreen() {
                       options={choices}
                       optionLabel={choiceLabel}
                       onChange={pickUnit}
+                      optionDisabled={(choice) => !canPullUsers(choice)}
+                      optionHint={(choice) => unitAwaitsExport(choice) ? <span>{UNIT_AWAITS_EXPORT}</span> : (
+                        <>
+                          <span>{UNIT_NOT_CREATED}</span>
+                          <Button size="sm" variant="primary" icon="plus" onClick={() => router.push(createUnitHref(choice.vatican_id))}>ליצירת היחידה</Button>
+                        </>
+                      )}
                     />
                   </Field>
                 ) : null}

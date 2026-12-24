@@ -8,6 +8,13 @@ const MARGIN = PAD + 4;
 
 export const shiftBox = (box, by) => (by ? { ...box, top: box.top - by, bottom: box.bottom - by } : box);
 
+/** Whether enough of the target is seen to spotlight it: whole, or at least `enough` px of it. */
+export function inSight(box, scrollers, view, enough = 48) {
+  const top = Math.max(box.top, 0, ...scrollers.map((scroller) => scroller.top));
+  const bottom = Math.min(box.bottom, view.h, ...scrollers.map((scroller) => scroller.bottom));
+  return bottom - top >= Math.min(box.bottom - box.top - 1, enough);
+}
+
 /** The part of the box its scrollers show (a long list is spotlit where it is visible, not where it would continue). */
 export function clipBox(box, clips) {
   let { top, bottom, left, right } = box;
@@ -42,7 +49,7 @@ const within = (delta, scroller, done = 0) => Math.min(Math.max(delta, -(scrolle
 export function scrollPlan({ box, scrollers, size, view }) {
   const deltas = scrollers.map(() => 0);
   let now = box;
-  const region = (scroller) => ({ top: scroller.top + MARGIN, bottom: Math.min(scroller.bottom, scroller.page ? view.h : Infinity) - MARGIN });
+  const region = (scroller) => ({ top: scroller.top + MARGIN, bottom: Math.min(scroller.bottom, view.h) - MARGIN });
   // where scroller i is once those around it have scrolled
   const seen = () => clipBox(now, scrollers.filter((scroller) => !scroller.page).map((scroller) => {
     const moved = deltas.slice(scrollers.indexOf(scroller) + 1).reduce((sum, delta) => sum + delta, 0);

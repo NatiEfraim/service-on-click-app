@@ -123,7 +123,7 @@ export const peopleApi = {
   lookupVatican: async (personalNumber, signal) =>
     validateVaticanPerson(await getData('/users/lookup-vatican', { personal_number: personalNumber }, signal), personalNumber),
   users: async (identifier = '', page = 1, signal, { inactive = false } = {}) => getData(usersPath(identifier), usersParams(page, inactive), signal),
-  usersPage: (identifier = '', page = 1, signal, { inactive = false } = {}) => getPage(usersPath(identifier), usersParams(page, inactive), signal),
+  usersPage: (identifier = '', page = 1, signal, { inactive = false, filters = {} } = {}) => getPage(usersPath(identifier), { ...usersParams(page, inactive), ...filters }, signal),
   createUser: (body) => send('post', '/users', body),
   approvers: (identifier = '', signal, page = 1, filters = {}) =>
     getData(`${ADMIN}/get-approvers`, { identifier: identifier.trim(), page: page > 1 ? page : undefined, ...filters }, signal),

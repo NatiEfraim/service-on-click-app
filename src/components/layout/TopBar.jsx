@@ -36,7 +36,7 @@ export function TopBar() {
     const newUnit = catalog.units?.find((unit) => unit.id === unitId) ?? catalog.units?.[0] ?? null; // the unit the new-user dialog starts on
     return {
       typeId: type?.id,
-      typeLabel: type?.name ?? type?.display_name,
+      typeLabel: type?.display_name || type?.name,
       unitId,
       typeIds: me.managed_booking_types ?? [],
       unitName: catalog.units?.find((unit) => unit.id === unitId)?.name ?? '',

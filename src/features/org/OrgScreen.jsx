@@ -2,7 +2,9 @@
 
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardNotice } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chips';
@@ -34,6 +36,14 @@ export function OrgScreen() {
   const [actionError, setActionError] = useState('');
 
   const units = org.data ?? [];
+  // ?newUnit=<vatican_id> (from the Vatican sync screen) opens the create dialog prefilled with that Vatican unit.
+  const newUnit = useSearchParams().get('newUnit');
+  const setSearchParams = useSetSearchParams();
+  useEffect(() => {
+    if (!newUnit) return;
+    setUnitDialog({ unit: null, vaticanId: newUnit });
+    setSearchParams({ newUnit: null });
+  }, [newUnit, setSearchParams]);
   const selected = units.find((unit) => unit.id === pickedId) ?? units[0] ?? null;
 
   const pick = (id) => setPickedId(id);
@@ -173,7 +183,7 @@ export function OrgScreen() {
 
       {SHOW_DEPARTMENTS && selected ? <DepartmentsCard unit={selected} /> : null}
 
-      {unitDialog ? <UnitDialog unit={unitDialog.unit} units={units} onClose={() => setUnitDialog(null)} onSaved={pick} /> : null}
+      {unitDialog ? <UnitDialog unit={unitDialog.unit} units={units} vaticanId={unitDialog.vaticanId} onClose={() => setUnitDialog(null)} onSaved={pick} /> : null}
       {typesFor ? <BookingTypesDialog unit={typesFor} onClose={() => setTypesFor(null)} /> : null}
     </div>
   );

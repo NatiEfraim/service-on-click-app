@@ -7,7 +7,7 @@ import { createTutorialAdapter, createTutorialDb, HANDLING, NEXT, restoreDb, rou
 import { backFrom, closeOverlays, isReconciling, openerOf, routeAt, sameRoute, undoNeeded } from './reconcile';
 import { isTopicType } from '@/lib/topicTypes';
 import { advance, canRequest, domainFor, handlingRole, navHas, TUTORIALS, tutorialsFor } from './tutorials';
-import { allowedTarget } from './useTourInput';
+import { allowedTarget, heldPress, isPress } from './useTourInput';
 
 const makeMe = (over = {}) => ({ user: { uuid: 'u1' }, permissions: [], capabilities: {}, is_super_admin: false, is_admin: false, is_handler_only: false, ...over });
 const SUPER = makeMe({ is_super_admin: true, capabilities: { 'dashboard.view': true, 'reports.view': true, 'users.manage': true, 'config.global': true, 'audit.view': true, 'sync.view': true } });
@@ -137,6 +137,25 @@ describe('input guard', () => {
     expect(allowedTarget(inner, target, tour)).toBe(true);
     expect(allowedTarget(other, target, tour)).toBe(false);
     expect(allowedTarget(tour.children[2], target, tour)).toBe(false); // the dim panels take the click and drop it
+  });
+  it('a footer of buttons is pressed on a button of it only; any other control anywhere on it', () => {
+    const inButton = Object.assign(tree('label'), { closest: () => ({}) });
+    const empty = Object.assign(tree('space'), { closest: () => null });
+    const footer = tree('footer', [inButton, empty]);
+    expect(isPress({ click: true, buttons: true }, footer, inButton)).toBe(true);
+    expect(isPress({ click: true, buttons: true }, footer, empty)).toBe(false);
+    expect(isPress({ click: true, buttons: true }, footer, Object.assign(footer, { closest: () => null }))).toBe(false);
+    expect(isPress({ click: true }, footer, empty)).toBe(true);
+    expect(isPress({}, footer, inButton)).toBe(false);
+    for (const tutorial of TUTORIALS) for (const item of tutorial.steps(SUPER)) if (item.click && /footer/.test(item.target)) expect(item.buttons).toBe(true);
+  });
+  it('a held Enter or space presses once; held keys still type', () => {
+    const on = (field) => ({ matches: () => field });
+    expect(heldPress({ key: 'Enter', repeat: true, target: on(false) })).toBe(true);
+    expect(heldPress({ key: ' ', repeat: true, target: on(false) })).toBe(true);
+    expect(heldPress({ key: 'Enter', repeat: false, target: on(false) })).toBe(false);
+    expect(heldPress({ key: ' ', repeat: true, target: on(true) })).toBe(false);
+    expect(heldPress({ key: 'ArrowDown', repeat: true, target: on(false) })).toBe(false);
   });
   it('on a step that is only read, the control itself is closed too', () => {
     expect(allowedTarget(inner, null, tour)).toBe(false);

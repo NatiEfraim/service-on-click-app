@@ -35,8 +35,9 @@ function TourText({ id, text, textRef }) {
  * a typing step the spotlit control works as usual (a press moves a click step on, once), on any other step it is
  * covered too. One overlay serves the whole tutorial, so the dim stays put; useTourStage finds each step's target and
  * glides the spotlight and the bubble to it. The bubble keeps the text it shows until then.
+ * leaving: the tour is ending and takes no more input; fading: it fades out (once the real data is back).
  */
-function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leaving = false, preparing = false }) {
+function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leaving = false, fading = false, preparing = false }) {
   const step = steps[index];
   const selector = targetSelector(step.target);
   const [shown, setShown] = useState({ index: null, mode: 'wait' }); // what the bubble says: a step's text, "loading" or "not found"
@@ -88,8 +89,8 @@ function TourOverlayInner({ tutorial, steps, index, onIndex, onExit, demo, leavi
   const forward = !step.click || missing;
 
   return (
-    <div ref={tourRef} className={`tour${still ? ' still' : ''}${leaving ? ' leaving' : ''}${preparing ? ' preparing' : ''}`}>
-      {/* entering: the page is veiled until the dummy answers replace the real ones */}
+    <div ref={tourRef} className={`tour${still ? ' still' : ''}${fading ? ' leaving' : ''}${preparing ? ' preparing' : ''}${leaving && demo ? ' closing' : ''}`}>
+      {/* entering and leaving: the page is veiled while the dummy answers replace the real ones, or the other way round */}
       <div className="tour-veil" />
       {/* takes every click on the page, with a hole over a control the step works with */}
       <div ref={catchRef} className="tour-catch" />

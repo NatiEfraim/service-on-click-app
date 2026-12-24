@@ -105,7 +105,8 @@ export async function closeOverlays(doc = document, rounds = 10) {
 
 /**
  * Ends a tour. Whatever fails on the way (closing a dialog, giving the real data back), the later parts still run and
- * done() always does: a tour that cannot end would leave the page covered.
+ * done() always does: a tour that cannot end would leave the page covered. The overlay stays in full view while the
+ * real data comes back (a slow write may hold it), and only then fades, over the page being returned to.
  */
 export async function endTour({ demo, fade, closeDialogs, leave, goBack, done, onError = () => {} }) {
   const attempt = async (part) => {
@@ -119,7 +120,8 @@ export async function endTour({ demo, fade, closeDialogs, leave, goBack, done, o
     if (!demo) return void (await attempt(fade));
     await attempt(closeDialogs);
     await attempt(leave); // real mode first, so the page returned to reads real data
-    await attempt(goBack);
+    await attempt(goBack); // the page returned to takes its place under the cover, which only then fades
+    await attempt(fade);
   } finally {
     done();
   }

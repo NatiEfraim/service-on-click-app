@@ -4,7 +4,7 @@ import { EASE_DRAWER } from '@/lib/motion';
 import { bezier, createGlide } from './glide';
 import { placeBubble } from './placeBubble';
 import { endTour, findTarget, pageReady, undoNeeded } from './reconcile';
-import { clipBox, deltaInto, scrollPlan } from './scrollPlan';
+import { clipBox, deltaInto, inSight, scrollPlan } from './scrollPlan';
 
 const box = (top, bottom, left = 400, right = 500) => ({ top, bottom, left, right, width: right - left, height: bottom - top });
 const size = { w: 320, h: 140 };
@@ -77,6 +77,16 @@ describe('scroll plan', () => {
     const [delta] = plan(box(560, 590), [page()], { w: 1000, h: 536 });
     expect(590 - delta).toBeLessThanOrEqual(524);
   });
+  it('keeps clear of the demo banner inside a drawer or a dialog too', () => {
+    const [delta] = plan(box(560, 590), [{ top: 0, bottom: 600, at: 0, max: 500 }], { w: 1000, h: 536 });
+    expect(590 - delta).toBeLessThanOrEqual(524);
+  });
+  it('tells a target that is seen from one that is not', () => {
+    expect(inSight(box(100, 140), [page()], view)).toBe(true);
+    expect(inSight(box(50, 90), [page()], view)).toBe(false); // under the top bar
+    expect(inSight(box(590, 640), [page()], view)).toBe(false);
+    expect(inSight(box(-500, 3000), [page()], view)).toBe(true);
+  });
   it('never asks for more than the page can scroll', () => {
     expect(plan(box(900, 940), [page({ at: 990 })])).toEqual([10]);
     expect(plan(box(900, 940), [page({ max: 0 })])).toEqual([0]);
@@ -126,7 +136,21 @@ describe('ending a tour', () => {
   it('gives the real data back before the page returned to, and ends', async () => {
     const log = [];
     await endTour(parts(log));
-    expect(log).toEqual(['close', 'leave', 'back', 'done']);
+    expect(log).toEqual(['close', 'leave', 'back', 'fade', 'done']);
+  });
+  it('stays in view while a slow write holds the way out, and fades only over the page it went back to', async () => {
+    const log = [];
+    let free;
+    let faded;
+    const ended = endTour(parts(log, { leave: () => new Promise((resolve) => { free = resolve; }), fade: () => new Promise((resolve) => { log.push('fade'); faded = resolve; }) }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(log).toEqual(['close']);
+    free();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(log).toEqual(['close', 'back', 'fade']);
+    faded();
+    await ended;
+    expect(log.at(-1)).toBe('done');
   });
   it('a tour without dummy data only fades', async () => {
     const log = [];
@@ -138,7 +162,7 @@ describe('ending a tour', () => {
     const onError = vi.fn();
     await endTour(parts(log, { onError, [name]: () => { throw new ReferenceError('goBack is not defined'); } }));
     expect(log.at(-1)).toBe('done');
-    expect(log).toHaveLength(3);
+    expect(log).toHaveLength(4);
     expect(onError).toHaveBeenCalledTimes(1);
   });
 });

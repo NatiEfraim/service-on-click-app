@@ -7,11 +7,11 @@ import { EASE_DRAWER, prefersReducedMotion } from '@/lib/motion';
 import { bezier, createGlide } from './glide';
 import { EDGE, PAD, placeBubble } from './placeBubble';
 import { findTarget, openerOf, pageReady, tourAction } from './reconcile';
-import { clipBox, scrollPlan, shiftBox } from './scrollPlan';
+import { clipBox, deltaInto, inSight, scrollPlan, shiftBox } from './scrollPlan';
 import { targetSelector } from './tutorials';
 import { interactive, tourButton } from './useTourInput';
 
-const GLIDE = { duration: 400, ease: bezier(EASE_DRAWER) }; // the whole move: spotlight, bubble, its height and the scroll
+const GLIDE = { duration: 320, ease: bezier(EASE_DRAWER) }; // the whole move: spotlight, bubble, its height and the scroll
 const BANNER_H = 64; // the demo banner at the bottom, with its margin
 const GRACE_MS = 400; // a wait shorter than this is not mentioned
 const FIRST_GRACE_MS = 1200; // the same before the bubble first shows: it appears at the target rather than fly to it
@@ -19,10 +19,13 @@ const MISSING_MS = 6500; // "not found"; longer than the undo toast plus the wri
 const LOST_MS = 3000; // a step inside something an earlier click opened: after this, back to that click
 const GONE_MS = 900; // the same, when the step was already shown and what it works in went away
 const PAGE_MS = 2500; // the most to wait for the step's own page before taking the target as it is
-const SETTLE_MS = 500; // the most to wait for a target that keeps moving (a drawer sliding in)
+const SETTLE_MS = 60; // the most to wait for a target whose place on the page keeps changing
 const SLOW_MS = 200; // how often a page at rest is looked at
 const QUIET_FRAMES = 20;
 const JUMP_PX = 32; // a target that moved more than this at once, not by scrolling, is glided to
+const SCROLL_REST_MS = 180; // no scrolling for this long: the user's own scroll is over
+const SMALL_SCROLL_PX = 120; // a scroll of the user up to this far, on the way to a target, does not call the way off
+const REPLANS = 3; // the most times a target out of view is scrolled to again, until it is seen
 const NATIVE = 'button, a[href], input, select, textarea, [tabindex]';
 
 const same = (a, b, by = 0.5) => Math.abs(a.top - b.top) < by && Math.abs(a.left - b.left) < by && Math.abs(a.width - b.width) < by && Math.abs(a.height - b.height) < by;
@@ -30,6 +33,15 @@ const rectOf = (node) => {
   const { top, left, right, bottom, width, height } = node.getBoundingClientRect();
   return { top, left, right, bottom, width, height };
 };
+
+/** It is carried by something on its way in (a drawer sliding, a dialog opening, a fold unfolding): the glide joins it, nothing waits. */
+function carried(target) {
+  const carries = ['transform', 'translate', 'scale', 'height', 'gridTemplateRows'];
+  for (let node = target; node && node !== document.body; node = node.parentElement) {
+    if (node.getAnimations?.().some((animation) => animation.playState === 'running' && animation.effect?.getKeyframes?.().some((frame) => carries.some((name) => name in frame)))) return true;
+  }
+  return false;
+}
 
 /** What scrolls the target, innermost first; the page itself last, unless the target sits in something fixed. */
 function scrollersOf(target) {
@@ -61,11 +73,34 @@ function scrollerBox({ node, page }, target, view) {
   return { top, bottom, left: rect.left, right: rect.right, at: node.scrollTop, max };
 }
 
-/** The spotlight: the target with a little air, inside the window, with the target's own corners. */
-function spotOf(box, radius, view) {
-  const top = Math.min(Math.max(0, box.top - PAD), view.full);
-  const left = Math.min(Math.max(0, box.left - PAD), view.w);
-  return { x: left, y: top, w: Math.max(0, Math.min(view.w, box.right + PAD) - left), h: Math.max(0, Math.min(view.full, box.bottom + PAD) - top), r: radius ? radius + PAD : 10 };
+/** Scrolls sideways what the target is cut by (a wide table), and nothing up or down: that is the glide's part. */
+function scrollSideways(target, view) {
+  for (let node = target.parentElement; node; node = node.parentElement) {
+    const page = node === document.scrollingElement;
+    if (!page && !/auto|scroll/.test(getComputedStyle(node).overflowX)) continue;
+    if (!(node.scrollWidth > node.clientWidth + 1)) continue;
+    const box = rectOf(target);
+    const area = page ? { left: 0, right: view.w } : rectOf(node);
+    const delta = deltaInto({ top: box.left, bottom: box.right }, { top: area.left, bottom: area.right });
+    if (Math.abs(delta) >= 1) node.scrollLeft += delta;
+  }
+}
+
+/** The part of a spotlight that is inside the window. */
+function insideWindow({ x, y, w, h, r }, view) {
+  const left = Math.min(Math.max(0, x), view.w);
+  const top = Math.min(Math.max(0, y), view.full);
+  return { x: left, y: top, w: Math.max(0, Math.min(view.w, x + w) - left), h: Math.max(0, Math.min(view.full, y + h) - top), r };
+}
+
+/** The spotlight: the target with a little air and the target's own corners, wherever it is (also out of the window). */
+const spotOf = (box, radius) => ({ x: box.left - PAD, y: box.top - PAD, w: box.right - box.left + 2 * PAD, h: box.bottom - box.top + 2 * PAD, r: radius ? radius + PAD : 10 });
+
+/** The same, cut to the window when any of it is there. */
+function spotShown(box, radius, view) {
+  const spot = spotOf(box, radius);
+  const cut = insideWindow(spot, view);
+  return cut.w > 0 && cut.h > 0 ? cut : spot;
 }
 
 /** A click step's target that is not a control (a row, a card) can be focused and pressed while the step is on. */
@@ -103,7 +138,11 @@ export function createStage(live) {
   let goneSince = 0;
   let chain = [];
   let scrolling = null; // { started, items: [{ node, from, delta, set }] }
-  let lastScroll = 0;
+  let lastScroll = -Infinity;
+  let seenAt = null; // where its scrollers stood when the target was last in view; null: not seen yet since it was planned
+  let replans = 0;
+  let leftAt = null; // where the scrollers stood when the user's scroll stopped the way to the target
+  let cutOff = false; // the target was replaced while scrolling to it: the way is planned again at once
   let size = { w: 320, h: 140 };
   let textHeight = 0;
   let side = null;
@@ -148,7 +187,7 @@ export function createStage(live) {
     letGo();
     target = node;
     radius = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0;
-    if (step.click) restore = makePressable(node);
+    if (step.click && !step.buttons) restore = makePressable(node);
   };
 
   const show = (mode) => {
@@ -182,7 +221,7 @@ export function createStage(live) {
       seek.still = seek.last && same(seek.last, box) ? seek.still + 1 : 0;
       seek.last = box;
       seek.found ||= now;
-      if (seek.still >= 2 || now - seek.found > SETTLE_MS) arrive(node);
+      if (seek.still >= 1 || now - seek.found > SETTLE_MS || carried(node)) arrive(node);
       return undefined;
     }
     seek.last = null;
@@ -220,13 +259,13 @@ export function createStage(live) {
       goneSince = 0;
       kept = null;
       if (target) {
-        const rect = rectOf(target);
-        if (rect.left < 0 || rect.right > view.w) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        scrollSideways(target, view);
         chain = scrollersOf(target);
-        const deltas = scrollPlan({ box: rectOf(target), scrollers: chain.map((item) => scrollerBox(item, target, view)), size, view });
-        const items = chain.map(({ node }, at) => ({ node, from: node.scrollTop, delta: deltas[at], set: node.scrollTop })).filter((item) => item.delta);
-        scrolling = items.length ? { started: prefersReducedMotion() ? now - GLIDE.duration : now, items } : null;
-        side = null;
+        planScroll(now, view);
+        seenAt = null;
+        leftAt = null;
+        replans = 0;
+        cutOff = false;
       }
       focusStep();
     } else if (mode === 'loading' && bubble.at) size.h = Math.max(size.h, bubble.at.h); // no shrinking for the short text
@@ -238,6 +277,39 @@ export function createStage(live) {
     paint(now);
     box.classList.remove('off');
     wake();
+  }
+
+  /** The scroll that brings the target into view (none when it is there), eased along with the glide. */
+  function planScroll(now, view) {
+    const deltas = scrollPlan({ box: rectOf(target), scrollers: chain.map((item) => scrollerBox(item, target, view)), size, view });
+    const items = chain.map(({ node }, at) => ({ node, from: node.scrollTop, delta: deltas[at], set: node.scrollTop })).filter((item) => item.delta);
+    scrolling = items.length ? { started: prefersReducedMotion() ? now - GLIDE.duration : now, items } : null;
+    side = null;
+  }
+
+  /**
+   * The target was left out of view, and not by the user's choice: replaced while it was scrolled to, pushed away by
+   * content that came late, or the way to it stopped by a small scroll. Once the user's scroll rests it is planned
+   * again. A target that was seen, and then scrolled away from, stays where the user put it.
+   */
+  function planAgain(now, view) {
+    if (phase !== 'shown' || !target || scrolling) return false;
+    if (!cutOff) {
+      if (now - lastScroll < SCROLL_REST_MS) return false;
+      const places = chain.map(({ node }) => node.scrollTop);
+      if (inSight(rectOf(target), chain.map((item) => scrollerBox(item, target, view)), view)) {
+        seenAt = places;
+        leftAt = null;
+        replans = 0;
+        return false;
+      }
+      const beyond = (from, far) => Boolean(from) && places.some((place, at) => Math.abs(place - (from[at] ?? place)) > far);
+      if (beyond(seenAt, 2) || beyond(leftAt, SMALL_SCROLL_PX) || replans >= REPLANS) return false;
+    }
+    cutOff = false;
+    replans += 1;
+    planScroll(now, view);
+    return Boolean(scrolling);
   }
 
   function focusStep() {
@@ -261,29 +333,40 @@ export function createStage(live) {
       return { spot: kept?.spot ?? null, bubble: { ...at, h: size.h } };
     }
     const rect = rectOf(target);
+    // what is still to be scrolled: where the target ends is what the spotlight glides to, moving along with the target,
+    // so one that comes in from outside the window is never squeezed at its edge
     const ahead = scrolling ? chain.map(({ node }) => scrolling.items.find((item) => item.node === node)).map((item) => (item ? item.from + item.delta - item.node.scrollTop : 0)) : chain.map(() => 0);
     const clips = chain.map((item, at) => (item.page ? null : { ...rectOf(item.node), later: ahead.slice(at + 1).reduce((sum, value) => sum + value, 0) }));
     const box = clipBox(rect, clips.filter(Boolean));
-    const final = clipBox(shiftBox(rect, ahead.reduce((sum, value) => sum + value, 0)), clips.filter(Boolean).map((clip) => shiftBox(clip, clip.later)));
+    const rest = ahead.reduce((sum, value) => sum + value, 0);
+    const final = clipBox(shiftBox(rect, rest), clips.filter(Boolean).map((clip) => shiftBox(clip, clip.later)));
     const place = placeBubble(final, size, view, side);
     const flipped = side !== null && place.side !== side;
     side = place.side;
-    return { box, flipped, spot: spotOf(box, radius, view), bubble: { x: place.left, y: place.top, h: size.h } };
+    const shown = spotShown(final, radius, view);
+    return { box, flipped, spot: { ...shown, y: shown.y + rest }, bubble: { x: place.left, y: place.top, h: size.h } };
   }
 
+  /** One frame of the planned scroll. Returns true when the user's own scroll stopped it. */
   function scrollOn(now) {
-    if (!scrolling) return;
+    if (!scrolling) return false;
     const done = GLIDE.ease((now - scrolling.started) / GLIDE.duration);
     for (const item of scrolling.items) {
       // someone else scrolled it meanwhile (the wheel): theirs wins
       if (Math.abs(item.node.scrollTop - item.set) > 2) {
+        leftAt = chain.map(({ node }) => scrolling.items.find((one) => one.node === node)?.set ?? node.scrollTop);
         scrolling = null;
-        return;
+        lastScroll = now;
+        return true;
       }
       item.node.scrollTop = item.from + item.delta * done;
       item.set = item.node.scrollTop;
     }
-    if (done >= 1) scrolling = null;
+    if (done >= 1) {
+      scrolling = null;
+      seenAt = chain.map(({ node }) => node.scrollTop); // brought into view: from here on, where the user scrolls is theirs
+    }
+    return false;
   }
 
   function paint(now) {
@@ -291,11 +374,15 @@ export function createStage(live) {
     if (!box) return;
     const view = viewOf();
     const scrolled = Boolean(scrolling);
-    scrollOn(now);
+    const stopped = scrollOn(now);
+    const again = planAgain(now, view) || stopped; // another place to end at: on from where they are on screen
     const to = targets(view);
-    if (last && !scrolled && now - lastScroll > 120) {
+    if (again) {
+      spot.retarget(to.spot, now, prefersReducedMotion());
+      bubble.retarget(to.bubble, now, prefersReducedMotion());
+    } else if (last && !scrolled && now - lastScroll > 120) {
       const jumped = to.spot && last.spot && Math.max(...['x', 'y', 'w', 'h'].map((key) => Math.abs(to.spot[key] - last.spot[key]))) > JUMP_PX;
-      if (jumped || to.flipped) {
+      if ((jumped && !carried(target)) || to.flipped) {
         const instant = prefersReducedMotion();
         if (jumped) spot.retarget(to.spot, now, instant);
         bubble.retarget(to.bubble, now, instant);
@@ -304,7 +391,7 @@ export function createStage(live) {
     const before = last;
     last = to;
     if (to.spot) {
-      const at = spot.step(to.spot, now);
+      const at = insideWindow(spot.step(to.spot, now), view);
       setStyle(ring, 'transform', `translate(${at.x}px, ${at.y}px)`);
       setStyle(ring, 'width', `${at.w}px`);
       setStyle(ring, 'height', `${at.h}px`);
@@ -317,7 +404,7 @@ export function createStage(live) {
     // a text longer than the window scrolls, once the bubble has its size
     setStyle(copy, 'overflowY', !bubble.moving && textHeight > copy.clientHeight + 2 ? 'auto' : 'hidden');
     // the control itself is open from the moment it is found, wherever the spotlight still is on its way
-    const open = to.box && interactive(step) ? spotOf(to.box, 0, view) : null;
+    const open = to.box && interactive(step) ? insideWindow(spotOf(to.box, 0), view) : null;
     setStyle(catcher, 'clipPath', open ? `path(evenodd, "M0 0H${view.w}V${view.full}H0Z M${open.x} ${open.y}h${open.w}v${open.h}h${-open.w}Z")` : 'none');
     const moved = !before || ['spot', 'bubble'].some((part) => JSON.stringify(before[part]) !== JSON.stringify(to[part]));
     if (moved || spot.moving || bubble.moving || scrolling) quiet = 0;
@@ -334,7 +421,12 @@ export function createStage(live) {
     if (node) {
       take(node);
       chain = scrollersOf(node);
-      scrolling = null;
+      if (scrolling) {
+        cutOff = true;
+        seenAt = null;
+        leftAt = null;
+        scrolling = null;
+      }
       goneSince = 0;
       if (interactive(step) && document.activeElement === document.body) focusStep();
       return true;
@@ -361,8 +453,10 @@ export function createStage(live) {
       wasDone = done;
     }
     if (phase === 'seek') {
-      quiet = 0;
       seekTarget(now);
+      // "not found" is a rest too: a change of the page or the slow look finds it from there
+      const { shown } = live.current;
+      if (seek?.found || shown.mode !== 'missing' || shown.index !== index) quiet = 0;
       if (phase === 'seek' && last) paint(now); // a glide under way ends, the bubble keeps its place
     } else if (phase === 'shown') {
       if (follow(now)) {

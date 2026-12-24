@@ -192,7 +192,7 @@ const USERS_LIST_STEPS = [
 const PERMISSION_STEPS = [
   { target: 'people-permissions', text: 'לחץ "הרשאות" כדי לשבץ או להסיר תפקיד.', click: true },
   { target: '.modal .mb', text: 'מסמנים או מבטלים תפקיד בכל תחום. רמ"ד תו"ב דורש מחלקה המשותפת לאפליקציה; בלעדיה מופיעה הודעה, ואת המחלקה בוחרים ב"פרטי משתמש".', modal: true, after: true },
-  { target: '.modal footer', text: 'שמירה דורשת סיבה. לחץ "שמירה" או "ביטול".', click: true, modal: true, after: true },
+  { target: '.modal footer', text: 'שמירה דורשת סיבה. לחץ "שמירה" או "ביטול".', click: true, buttons: true, modal: true, after: true },
 ];
 // the super admin edits a user's details and adds users; for anyone else the details are to look at only
 const USERS_EDIT_STEPS = [
@@ -272,7 +272,7 @@ const REPORT_STEPS = [
 const AUDIT_STEPS = [
   { route: '/audit', target: '.toolbar', text: 'כל שינוי באתר נרשם כאן: מי, מה ומתי. מסננים לפי סוג פעולה, תחום ותוצאה. הרשומות כאן לדוגמה.' },
   { target: '.audit-scroll tbody tr', text: 'לחץ על שורה כדי לראות מה השתנה.', click: true, toggle: true },
-  { target: '.audit-open', text: 'לפני ואחרי: מה היה ומה נהיה.', after: true },
+  { target: '.audit-open + .expand-row', text: 'לפני ואחרי: מה היה ומה נהיה.', after: true },
   { target: 'audit-verify', text: '"אימות ההיסטוריה" בודק שאף רשומה לא שונתה בדיעבד. לחץ.', click: true },
   { target: '.toolbar .chip', text: 'ההיסטוריה תקינה, וכאן רואים כמה רשומות נבדקו.', after: true },
 ];

@@ -86,6 +86,116 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The page itself scrolls: every target moves with it. */
+const scrollable = (rects) => {
+  const scroller = document.scrollingElement;
+  Object.assign(scroller, { scrollHeight: 4000, scrollTop: 0 });
+  for (const [selector, rect] of Object.entries(rects)) {
+    page[selector] = node(rect);
+    page[selector].getBoundingClientRect = function box() {
+      const top = this.rect.top - scroller.scrollTop;
+      return { top, left: this.rect.left, width: this.rect.width, height: this.rect.height, right: this.rect.left + this.rect.width, bottom: top + this.rect.height };
+    };
+  }
+  return scroller;
+};
+const settle = () => {
+  for (let i = 0; i < 80; i += 1) {
+    step(5);
+    slow();
+  }
+};
+
+describe('the stage on a page that scrolls', () => {
+  const far = { top: 2000, left: 500, width: 100, height: 40 };
+
+  it('glides to a target out of the window without squeezing the spotlight or overshooting', () => {
+    scrollable({ '.a': { top: 100, left: 500, width: 100, height: 40 }, '.c': far });
+    step(40);
+    goTo(2);
+    for (let i = 0; i < 60; i += 1) {
+      step();
+      expect(spot().h).toBeCloseTo(56, 0);
+      expect(spot().y).toBeGreaterThanOrEqual(91);
+      expect(spot().y).toBeLessThanOrEqual(744);
+    }
+    expect(page['.c'].getBoundingClientRect().bottom).toBeLessThanOrEqual(788);
+    expect(spot().y).toBeCloseTo(page['.c'].getBoundingClientRect().top - 8, 0);
+  });
+
+  it('plans the way again when the target is replaced while it is scrolled to', () => {
+    const scroller = scrollable({ '.c': far });
+    step(40);
+    goTo(2);
+    step(12);
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+    expect(scroller.scrollTop).toBeLessThan(1200);
+    scrollable({ '.c': far });
+    scroller.scrollTop = 300;
+    settle();
+    expect(page['.c'].getBoundingClientRect().bottom).toBeLessThanOrEqual(788);
+    expect(spot().h).toBe(56);
+  });
+
+  it('a small scroll of the user stops it, and it goes on once that rests', () => {
+    const scroller = scrollable({ '.c': far });
+    step(40);
+    goTo(2);
+    step(12);
+    scroller.scrollTop += 30;
+    const there = scroller.scrollTop;
+    step(6);
+    expect(scroller.scrollTop).toBe(there); // no fight
+    settle();
+    expect(page['.c'].getBoundingClientRect().bottom).toBeLessThanOrEqual(788);
+    expect(spot().h).toBe(56);
+  });
+
+  it('follows a target that late content pushed out of the window, not one the user scrolled away from', () => {
+    const scroller = scrollable({ '.c': { ...far, top: 400 } });
+    step(40);
+    goTo(2);
+    settle();
+    expect(scroller.scrollTop).toBe(0);
+    page['.c'].rect = { ...far, top: 1500 };
+    settle();
+    expect(page['.c'].getBoundingClientRect().bottom).toBeLessThanOrEqual(788);
+    scroller.scrollTop = 0;
+    settle();
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('a long scroll of the user, on the way or right after it, is never taken back', () => {
+    for (const frame of [12, 27]) {
+      const scroller = scrollable({ '.a': { top: 100, left: 500, width: 100, height: 40 }, '.c': far });
+      goTo(0);
+      settle();
+      goTo(2);
+      let before = 0;
+      for (let i = 0; i < 200 && (scroller.scrollTop === 0 || i < before + frame); i += 1) {
+        step();
+        if (!before && scroller.scrollTop > 0) before = i;
+      }
+      scroller.scrollTop += 900;
+      const put = scroller.scrollTop;
+      settle();
+      expect(scroller.scrollTop).toBe(put);
+    }
+  });
+
+  it('a target cut at the side is scrolled to sideways only', () => {
+    const scroller = scrollable({ '.c': { top: 2000, left: 1300, width: 100, height: 40 } });
+    Object.assign(scroller, { scrollWidth: 2000, clientWidth: 1200, scrollLeft: 0 });
+    page['.c'].parentElement = scroller;
+    step(40);
+    goTo(2);
+    step(3);
+    expect(scroller.scrollLeft).toBe(200);
+    expect(scroller.scrollTop).toBeLessThan(200); // up and down belongs to the glide
+    expect(page['.c'].scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
 describe('the stage', () => {
   it('appears at the first target, without a way through the centre', () => {
     step(6);
@@ -111,6 +221,28 @@ describe('the stage', () => {
     }
     expect(spot()).toEqual({ x: 892, y: 92, w: 216, h: 76 });
     expect(place()).toEqual({ x: 840, y: 180, h: 180 });
+  });
+
+  it('sets out with a target that a drawer still carries in, and lands on it with the drawer', () => {
+    step(60);
+    const slide = node({ top: 300, left: -400, width: 200, height: 60 });
+    let running = true;
+    slide.getAnimations = () => (running ? [{ playState: 'running', effect: { getKeyframes: () => [{ transform: 'translateX(-100%)' }] } }] : []);
+    page['.b'] = slide;
+    const from = place();
+    goTo(1);
+    step(4);
+    expect(place()).not.toEqual(from); // on its way within a few frames, while the drawer moves
+    const seen = [];
+    for (let i = 0; i < 30; i += 1) {
+      slide.rect = { ...slide.rect, left: Math.min(500, slide.rect.left + 45) };
+      if (slide.rect.left === 500) running = false;
+      step();
+      seen.push(spot().x);
+    }
+    step(30);
+    expect(spot()).toMatchObject({ x: 492, y: 292 });
+    expect(Math.max(...seen.map((x, i) => (i ? Math.abs(x - seen[i - 1]) : 0)))).toBeLessThan(150);
   });
 
   it('turning back half way goes on from the place on screen', () => {
@@ -148,6 +280,17 @@ describe('the stage', () => {
     step(450);
     expect(live.current.shown.mode).toBe('missing');
     expect(tour.spot.classList.contains('none')).toBe(true);
+  });
+
+  it('rests while it says "not found", and still finds the target when it comes', () => {
+    step(40);
+    goTo(2);
+    step(500);
+    expect(live.current.shown.mode).toBe('missing');
+    expect(frames).toHaveLength(0);
+    page['.c'] = node({ top: 300, left: 500, width: 100, height: 40 });
+    step(60);
+    expect(live.current.shown).toEqual({ index: 2, mode: 'step' });
   });
 
   it('sleeps at rest, sets no state then, and follows the target exactly when it moves', () => {

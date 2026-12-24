@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { attachCommanderGrants, campHoldersOnly, campUsersOnly, COMMANDER_LOOKUPS_MAX, compareByName, INACTIVE_TAB, managerScope, loadAllPages, mergeRoleHolders, personFromUser, totalText } from './people';
+import { attachCommanderGrants, mergeHolderBatches, campHoldersOnly, campUsersOnly, COMMANDER_LOOKUPS_MAX, compareByName, INACTIVE_TAB, managerScope, loadAllPages, mergeRoleHolders, personFromUser, totalText } from './people';
 
 const user = (patch) => ({
   uuid: 'u1',
@@ -271,5 +271,26 @@ describe('the inactive tab', () => {
     expect(INACTIVE_TAB.note).toContain('Vatican');
     expect(totalText(3, 'משתמש לא פעיל', 'משתמשים לא פעילים')).toBe('סה"כ 3 משתמשים לא פעילים');
     expect(totalText(1, 'משתמש לא פעיל', 'משתמשים לא פעילים')).toBe('סה"כ משתמש לא פעיל אחד');
+  });
+});
+
+describe('mergeHolderBatches', () => {
+  const approver = (uuid, name, role = 'approver', id = 1) => ({ uuid, full_name: name, permissions: [{ role, booking_type_id: id }] });
+
+  it('appends each batch in its own name order, so rows on screen never move', () => {
+    const rows = mergeHolderBatches([[approver('b', 'ב'), approver('d', 'ד')], [approver('a', 'א'), approver('c', 'ג')]], []);
+    expect(rows.map((row) => row.uuid)).toEqual(['b', 'd', 'a', 'c']);
+  });
+
+  it('gives a person met again in a later batch only the grants they lacked', () => {
+    const rows = mergeHolderBatches([[approver('a', 'א')], [approver('a', 'א', 'vice_approver', 2)]], []);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].grants.map((grant) => grant.role)).toEqual(['approver', 'vice_approver']);
+  });
+
+  it('merges the commanders into the first batch and takes their exact grants', () => {
+    const exact = new Map([['k', { grants: [{ role: 'admin', bookingTypeIds: [1] }], phone: '050' }]]);
+    const rows = mergeHolderBatches([[approver('a', 'א')]], [{ uuid: 'k', full_name: 'כ' }], exact);
+    expect(rows.find((row) => row.uuid === 'k')).toMatchObject({ grants: [{ role: 'admin', bookingTypeIds: [1] }], phone: '050' });
   });
 });

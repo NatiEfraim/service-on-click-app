@@ -36,11 +36,11 @@ export function useRoleHolders(enabled, query = '', filters = {}) {
 
 const rowsOf = (page) => page?.data ?? [];
 
-export function usePeopleInfinite(identifier, enabled, { inactive = false } = {}) {
+export function usePeopleInfinite(identifier, enabled, { inactive = false, filters = {} } = {}) {
   return useInfiniteQuery({
-    queryKey: keys.users(identifier, inactive ? 'inactive' : 'infinite'),
+    queryKey: keys.users({ identifier, filters }, inactive ? 'inactive' : 'infinite'),
     enabled,
-    queryFn: ({ pageParam, signal }) => peopleApi.usersPage(identifier, pageParam, signal, { inactive }),
+    queryFn: ({ pageParam, signal }) => peopleApi.usersPage(identifier, pageParam, signal, { inactive, filters }),
     initialPageParam: 1,
     getNextPageParam: (last, pages) => (rowsOf(last).length >= PAGE_SIZE ? pages.length + 1 : undefined),
     placeholderData: (previous) => previous,

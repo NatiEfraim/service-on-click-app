@@ -341,4 +341,8 @@ select.input.requests-sort-select { font-size: 14px; gap: 10px; }
   color: var(--accent);
   font-weight: 650;
 }
+.search-select-off { border-radius: 9px; }
+.search-select-off { transition: background-color 180ms var(--ease-out); }
+.search-select-off:has(.reveal.open) { background: var(--surface-2); }
+.search-select-hint { display: grid; gap: 8px; justify-items: start; padding: 0 12px 10px; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; }
 .search-select-empty { margin: 0; padding: 14px 12px; color: var(--ink-2); font-size: 14px; text-align: center; }

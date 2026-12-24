@@ -1,4 +1,5 @@
 import { ownerLabel } from './booking-owner';
+import { TUTORIAL_ID_MARK } from './tutorialMode';
 
 const RECENT_MAX = 5;
 export const VIEW_NAME_MAX = 40;
@@ -15,6 +16,12 @@ export function parseList(raw) {
   } catch {
     return [];
   }
+}
+
+/** Without entries of a tutorial's dummy bookings (an earlier version kept them); the same list when there are none. */
+export function withoutTutorial(list) {
+  const real = list.filter((item) => !String(item.key ?? '').startsWith(TUTORIAL_ID_MARK));
+  return real.length === list.length ? list : real;
 }
 
 export function pushRecent(list, item, max = RECENT_MAX) {
