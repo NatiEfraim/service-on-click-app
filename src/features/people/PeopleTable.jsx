@@ -12,7 +12,7 @@ import {
   mobileReachGap,
 } from "@/lib/mobileSync";
 import { useSession } from "@/providers/SessionProvider";
-import { peopleColWidths } from "./people";
+import { INACTIVE_LABEL, INACTIVE_PERMISSIONS_TIP, INACTIVE_TIP, peopleColWidths } from "./people";
 import { grantChip, holdsControlOfficer } from "./permissions";
 import { ClippedRoles } from "./ClippedRoles";
 import { RoleChips } from "./RoleChips";
@@ -88,6 +88,11 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
               <b className={row.name ? undefined : "nameless"}>
                 {row.name ?? "ללא שם"}
               </b>
+              {row.isDeleted ? (
+                <Chip tone="bad" title={INACTIVE_TIP}>
+                  {INACTIVE_LABEL}
+                </Chip>
+              ) : null}
               {awaitsExport(row.exportedRole) ? <PendingExportTag /> : null}
             </div>
             <div className="ppl-ids">
@@ -167,7 +172,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
             data-tour="people-permissions"
             aria-label={`הרשאות של ${labelOf(row)}`}
             disabled={!row.canManage}
-            data-tip={row.canManage ? undefined : SEEN_ONLY}
+            data-tip={row.canManage ? undefined : row.isDeleted ? INACTIVE_PERMISSIONS_TIP : SEEN_ONLY}
             onClick={(event) => {
               event.stopPropagation();
               onOpen(row);

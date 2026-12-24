@@ -52,7 +52,7 @@ export async function findPerson(target, signal) {
   const identifier = target.personalNumber ?? target.personalId;
   const pages = identifier ? 3 : MAX_SCAN_PAGES;
   for (let page = 1; page <= pages; page++) {
-    const rows = (await peopleApi.users(identifier ?? '', page, signal)) ?? [];
+    const rows = (await peopleApi.users(identifier ?? '', page, signal, { inactive: target.isDeleted === true })) ?? [];
     const found = rows.find((row) => row.uuid === target.uuid);
     if (found) return found;
     if (rows.length < PAGE_SIZE) return null;

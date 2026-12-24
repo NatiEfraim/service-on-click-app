@@ -17,6 +17,7 @@ import { useToast } from '@/providers/UiProvider';
 import { DepartmentField } from './DepartmentField';
 import { catalogDepartmentsOf, departmentChoices, departmentProblem, holdsControlOfficerPermission } from './departmentOptions';
 import { phoneError } from './newUser';
+import { INACTIVE_DETAILS } from './people';
 import { DETAILS_VIEW_ONLY, NO_DEPARTMENTS_YET, PHONE_LOCKED_HINT } from './userDepartment';
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
@@ -40,8 +41,9 @@ export function UserDetailsDialog({ target, onClose }) {
   const formId = useId();
   const person = usePerson(target);
   const user = person.data;
-  const canEdit = Boolean(me?.is_super_admin);
-  const superAdmin = user?.can_manage === false;
+  const inactive = user?.is_deleted === true;
+  const canEdit = Boolean(me?.is_super_admin) && !inactive;
+  const superAdmin = user?.can_manage === false && !inactive;
   const rankEditable = Boolean(user) && !user.is_rank_from_vatican;
   const phoneLocked = Boolean(user) && String(user.phone ?? '').trim() !== '';
   const unitFromVatican = Boolean(user?.is_unit_from_vatican);
@@ -159,7 +161,7 @@ export function UserDetailsDialog({ target, onClose }) {
       ) : (
         <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
           {awaitsExport(user.is_exported_role) ? <div><PendingExportTag /></div> : null}
-          {canEdit ? null : <Notice tone="info">{DETAILS_VIEW_ONLY}</Notice>}
+          {inactive ? <Notice tone="warn">{INACTIVE_DETAILS}</Notice> : canEdit ? null : <Notice tone="info">{DETAILS_VIEW_ONLY}</Notice>}
           {superAdmin ? <Notice tone="info">מנהל מערכת: ניתן לעדכן את הפרטים, היחידה והמחלקה שלו. התפקידים וההרשאות שלו לצפייה בלבד.</Notice> : null}
           <div className="cols2">
             <Field label="מספר אישי">

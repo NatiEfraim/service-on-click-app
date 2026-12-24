@@ -17,7 +17,7 @@ import { PeopleTable } from './PeopleTable';
 import { NO_FILTERS, peopleParams } from './constants';
 import { PermissionsDialog } from './PermissionsDialog';
 import { UserDetailsDialog } from './UserDetailsDialog';
-import { campHoldersOnly, campUsersOnly, managerScope, PAGE_SIZE, totalText } from './people';
+import { campHoldersOnly, campUsersOnly, INACTIVE_TAB, managerScope, PAGE_SIZE, totalText } from './people';
 import { usePeopleInfinite, useRoleHolders } from './queries';
 import { LOAD_AHEAD_PX } from '@/features/queue/constants';
 import { parseSearch } from './search';
@@ -43,28 +43,41 @@ export function UsersScreen() {
 
   const holders = useRoleHolders(tab === 'holders' && settled.kind !== 'invalid', settled.query, params);
   const everyone = usePeopleInfinite(settled.query, tab === 'all' && settled.kind !== 'invalid', params);
+  const inactivePeople = usePeopleInfinite(settled.query, tab === 'inactive' && me.is_super_admin && settled.kind !== 'invalid', { ...params, inactive: true });
+  const listing = tab === 'inactive' ? inactivePeople : everyone;
+  const inactiveTab = tab === 'inactive';
 
   const shownHolders = useMemo(() => (holders.data ? (me.is_super_admin ? holders.data : campHoldersOnly(holders.data, managerScope(me))) : null), [holders.data, me]);
   const holderRows = shownHolders ?? [];
-  const allRows = useMemo(() => (everyone.data ? (me.is_super_admin ? everyone.data.rows : campUsersOnly(everyone.data.rows, managerScope(me))) : []), [everyone.data, me]);
+  const allRows = useMemo(() => (listing.data ? (me.is_super_admin ? listing.data.rows : campUsersOnly(listing.data.rows, managerScope(me))) : []), [listing.data, me]);
 
   const card = useRef(null);
   useFitToWindow(card);
-  const bodyState = tab === 'holders' ? (holders.isPending ? 'loading' : `holders:${holderRows.length}`) : everyone.isPending ? 'loading' : `all:${allRows.length ? 'rows' : 'empty'}`;
+  const bodyState = tab === 'holders' ? (holders.isPending ? 'loading' : `holders:${holderRows.length}`) : listing.isPending ? 'loading' : `${tab}:${allRows.length ? 'rows' : 'empty'}`;
   useSmoothHeight(card, `${tab}|${bodyState}`);
 
   const scroller = useRef(null);
   const sentinel = useRef(null);
-  const listQuery = tab === 'holders' ? holders : everyone;
+  const listQuery = tab === 'holders' ? holders : listing;
   const { hasNextPage, isFetchingNextPage } = listQuery;
   useInfiniteScroll({ sentinel, scroller, query: listQuery, ahead: LOAD_AHEAD_PX, remountKey: tab });
 
-  const targetOf = (row) => ({ uuid: row.uuid, name: row.name, personalNumber: row.personalNumber, personalId: row.personalId });
+  const targetOf = (row) => ({ uuid: row.uuid, name: row.name, personalNumber: row.personalNumber, personalId: row.personalId, isDeleted: row.isDeleted === true });
   const openPermissions = (row) => setPermissionsFor(targetOf(row));
   const openDetails = (row) => setDetailsFor(targetOf(row));
 
   const holdersCount = hasNextPage ? `${holderRows.length}+ בעלי תפקידים` : totalText(holderRows.length, 'בעל תפקיד', 'בעלי תפקידים');
-  const count = tab === 'holders' ? (holders.isSuccess ? holdersCount : '') : totalText(everyone.data?.total, 'משתמש', 'משתמשים');
+  const count = tab === 'holders'
+    ? (holders.isSuccess ? holdersCount : '')
+    : inactiveTab
+      ? totalText(listing.data?.total, 'משתמש לא פעיל', 'משתמשים לא פעילים')
+      : totalText(listing.data?.total, 'משתמש', 'משתמשים');
+
+  const tabs = [
+    { value: 'holders', label: 'בעלי תפקידים', count: filtered || holders.hasNextPage ? undefined : shownHolders?.length },
+    { value: 'all', label: 'כל המשתמשים' },
+    ...(me.is_super_admin ? [{ value: 'inactive', label: INACTIVE_TAB.label }] : []),
+  ];
 
   return (
     <div>
@@ -72,15 +85,7 @@ export function UsersScreen() {
 
       <section ref={card} className="card fit-card">
         <div className="toolbar">
-          <Seg
-            label="תצוגה"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'holders', label: 'בעלי תפקידים', count: filtered || holders.hasNextPage ? undefined : shownHolders?.length },
-              { value: 'all', label: 'כל המשתמשים' },
-            ]}
-          />
+          <Seg label="תצוגה" value={tab} onChange={setTab} options={tabs} />
           <SearchField width={260} value={text} placeholder="שם או מספר אישי" aria-label="חיפוש לפי שם או מספר אישי" autoComplete="off" onChange={setText} />
           <PeopleFilters filters={filters} onChange={setFilters} />
           <span className="grow" />
@@ -93,6 +98,8 @@ export function UsersScreen() {
             </Button>
           ) : null}
         </div>
+
+        {inactiveTab ? <p className="ppl-tab-note">{INACTIVE_TAB.note}</p> : null}
 
         <FadeIn key={tab} className="fit-fill">
         {settled.kind === 'invalid' ? (
@@ -127,16 +134,16 @@ export function UsersScreen() {
           ) : (
             <EmptyState title="אין עדיין בעלי תפקידים">אפשר לשבץ תפקיד לכל משתמש דרך &quot;כל המשתמשים&quot;.</EmptyState>
           )
-        ) : everyone.isPending ? (
+        ) : listing.isPending ? (
           <div className="card-body">
             <Loading rows={6} />
           </div>
-        ) : everyone.isError ? (
+        ) : listing.isError ? (
           <div className="card-body">
-            <ErrorNotice error={everyone.error} onRetry={() => void everyone.refetch()} />
+            <ErrorNotice error={listing.error} onRetry={() => void listing.refetch()} />
           </div>
         ) : (
-          <div className={`fit-fill${everyone.isPlaceholderData ? ' is-stale' : ''}`}>
+          <div className={`fit-fill${listing.isPlaceholderData ? ' is-stale' : ''}`}>
             {allRows.length ? (
               <PeopleTable
                 scroll
@@ -146,12 +153,14 @@ export function UsersScreen() {
                 onDetails={openDetails}
                 footer={
                   <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage}>
-                    {allRows.length > PAGE_SIZE ? `הוצגו כל ${allRows.length} המשתמשים.` : null}
+                    {allRows.length > PAGE_SIZE ? `הוצגו כל ${allRows.length} ${inactiveTab ? 'המשתמשים הלא פעילים' : 'המשתמשים'}.` : null}
                   </ListEnd>
                 }
               />
+            ) : inactiveTab && !filtered ? (
+              <EmptyState title={INACTIVE_TAB.emptyTitle}>{INACTIVE_TAB.emptyText}</EmptyState>
             ) : (
-              <EmptyState title="לא נמצאו משתמשים">אפשר לנסות שם אחר או מספר אישי אחר.</EmptyState>
+              <EmptyState title={inactiveTab ? 'לא נמצאו משתמשים לא פעילים' : 'לא נמצאו משתמשים'}>אפשר לנסות שם אחר או מספר אישי אחר.</EmptyState>
             )}
           </div>
         )}

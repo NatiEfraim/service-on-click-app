@@ -5,6 +5,18 @@ import { INFOSEC_TYPES, isTopicType } from '@/lib/topicTypes';
 
 export const PAGE_SIZE = 20;
 
+export const INACTIVE_LABEL = 'משתמש אינו פעיל';
+export const INACTIVE_TIP = 'לא מופיע יותר ב-Vatican ביחידה שלו: התפקידים וההרשאות הוסרו והקריאות הפתוחות שלו בוטלו.';
+export const INACTIVE_PERMISSIONS_TIP = 'משתמש אינו פעיל - אין לו תפקידים והרשאות, ולא ניתן לשבץ לו.';
+export const INACTIVE_TAB = {
+  label: 'משתמשים לא פעילים',
+  note: 'משתמשים שכבר לא מופיעים ב-Vatican ביחידה שלהם. הם נשמרים במערכת לצפייה בלבד, בלי תפקידים והרשאות. מי שיופיע שוב בסנכרון יחזור כמשתמש רגיל.',
+  emptyTitle: 'אין משתמשים לא פעילים',
+  emptyText: 'כאן יופיעו משתמשים שהסנכרון מ-Vatican סימן כלא פעילים.',
+};
+export const INACTIVE_DETAILS =
+  'משתמש אינו פעיל: הוא כבר לא מופיע ב-Vatican ביחידה שלו, ולכן התפקידים וההרשאות שלו הוסרו והקריאות הפתוחות שלו בוטלו. אם יופיע שוב בסנכרון, יחזור כמשתמש רגיל.';
+
 const departmentOf = (row) => (row.department_id == null ? null : { id: row.department_id, name: row.department_name ?? null });
 
 export function personFromUser(user) {
@@ -20,6 +32,7 @@ export function personFromUser(user) {
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
     grants: [...grantsFromPermissionNames(user.permissions.map((permission) => permission.name)), ...otherUnitGrants(user.unit_roles)],
     exportedRole: user.is_exported_role,
+    isDeleted: user.is_deleted === true,
   };
 }
 
