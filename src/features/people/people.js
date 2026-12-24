@@ -1,6 +1,7 @@
 import { grantsFromApprover, grantsFromPermissionNames } from './permissions';
 import { ICT_ROUTE_TYPES } from '@/lib/routeTypes';
 import { INFOSEC_TYPES, isTopicType } from '@/lib/topicTypes';
+import { COMMANDS } from '@/lib/nav';
 import { unitRolesOf } from './unitRoles';
 
 export const PAGE_SIZE = 20;
@@ -27,6 +28,7 @@ export function personFromUser(user) {
     personalNumber: user.personal_number,
     personalId: user.personal_id,
     phone: user.phone,
+    unitId: user.unit_id ?? null,
     affiliation: { unitName: user.unit_name },
     department: departmentOf(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
@@ -61,6 +63,7 @@ const holderRow = (row, grants, phone) => ({
   personalNumber: row.personal_number,
   personalId: null,
   phone,
+  unitId: row.unit_id ?? null,
   affiliation: row.unit_name == null ? null : { unitName: row.unit_name },
   department: departmentOf(row),
   isSuperAdmin: row.is_super_admin === true,
@@ -133,7 +136,8 @@ const isIctType = (id) => ICT_ROUTE_TYPES.includes(Number(id));
 const isInfosecType = (id) => INFOSEC_TYPES.includes(Number(id));
 
 export function managerScope(me) {
-  const commanded = (me.commanded_booking_types ?? []).map(Number);
+  const elsewhere = (me.view_as ? [] : (me.unit_roles ?? [])).flatMap((entry) => entry.permissions ?? []).filter((permission) => COMMANDS.test(permission)).map((permission) => permission.split('_').at(-1));
+  const commanded = [...(me.commanded_booking_types ?? []), ...elsewhere].map(Number);
   const scopes = [];
   if (commanded.some(isCampType) || Boolean(me.is_admin && !me.is_ict_admin && !me.is_infosec_admin)) scopes.push(isCampType);
   if (commanded.some(isIctType) || Boolean(me.is_ict_admin)) scopes.push(isIctType);

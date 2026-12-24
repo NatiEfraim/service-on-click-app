@@ -29,7 +29,7 @@ import { PermissionChanges } from './PermissionChanges';
 import { SAVED_MESSAGE, SaveFailure, saveUnitPermissions } from './savePermissions';
 import { SeparateRoles } from './SeparateRoles';
 import { UnitPicker } from './UnitPicker';
-import { chosenRoles, INVALID_GRANT, unitDepartment, withoutRoles } from './unitRoles';
+import { chosenRoles, DEPARTMENT_LOCKED, INVALID_GRANT, NOT_MINE_TO_EDIT, unitDepartment, withoutRoles } from './unitRoles';
 import { useMatrixFit } from './useMatrixFit';
 import { useUnitPermissions } from './useUnitPermissions';
 import { markSaved, settlePending } from './recentlySaved';
@@ -62,7 +62,8 @@ export function PermissionsDialog({ target, onClose }) {
   // another unit: its roles as they will be saved, and the department that limits all of them
   const chosen = !own && matrix ? chosenRoles(matrix, edits) : { roles: [], invalid: false };
   const departments = unit?.departments ?? [];
-  const limit = unitDepartment({ placement, departments, picked: department, officer, hasRoles: chosen.roles.length > 0 });
+  const limit = unitDepartment({ placement, departments, picked: department, officer, hasRoles: chosen.roles.length > 0, only: unit?.department_limit ?? null });
+  const notMine = !own && placement?.can_edit === false;
 
   // taken off with a DELETE: all of another unit's roles once none is left, or the ones given apart in the own unit
   const removing = Boolean(placement) && (own ? removeAsked : !chosen.roles.length && (removeAsked || changes.length > 0));
@@ -114,7 +115,7 @@ export function PermissionsDialog({ target, onClose }) {
     },
   });
   const busy = mutation.isPending;
-  const ready = Boolean(matrix) && !view.error && !view.loading;
+  const ready = Boolean(matrix) && !view.error && !view.loading && !notMine;
 
   function ruleProblem() {
     if (!own) {
@@ -138,7 +139,7 @@ export function PermissionsDialog({ target, onClose }) {
         title: own ? 'להסיר את התפקידים שניתנו בנפרד?' : 'להסיר את כל התפקידים ביחידה זו?',
         body: own
           ? 'התפקידים שניתנו למשתמש בנפרד ביחידה שלו יוסרו. התפקידים שבטבלה נשמרים כפי שסומנו.'
-          : `כל התפקידים של המשתמש ביחידה ${placement.unit_name ?? unit.name} יוסרו.`,
+          : `כל התפקידים של המשתמש ביחידה ${placement.unit_name ?? unit.name}${me.is_super_admin ? '' : ', בתחומים שבניהולך,'} יוסרו.`,
         confirmLabel: 'הסרה',
         tone: 'danger',
       });
@@ -188,7 +189,7 @@ export function PermissionsDialog({ target, onClose }) {
     <FormDialog dirty={dirty} title={`הרשאות: ${displayName}`} wide onClose={onClose} busy={busy} submitDisabled={!ready} onSubmit={() => void submit()}>
       <div className="ppl-unitbar">
         <div className="who">
-          {me.is_super_admin ? null : <b>{unitLabel}</b>}
+          {view.picksUnit ? null : <b>{unitLabel}</b>}
           <span>
             {person?.personal_number ? (
               <>
@@ -204,7 +205,7 @@ export function PermissionsDialog({ target, onClose }) {
           </span>
           {awaitsExport(person?.is_exported_role) ? <PendingExportTag /> : null}
         </div>
-        {me.is_super_admin ? (
+        {view.picksUnit ? (
           <UnitPicker
             unitId={unitId}
             choices={view.choices}
@@ -231,10 +232,11 @@ export function PermissionsDialog({ target, onClose }) {
           ) : (
             <>
               {ownRowClosed ? <Notice tone="warn">לא ניתן לשנות את ההרשאות של עצמך.</Notice> : null}
+              {notMine ? <Notice tone="warn">{NOT_MINE_TO_EDIT}</Notice> : null}
 
               {matrix.rows.length ? (
                 <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
-                  <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
+                  <PermissionsCards matrix={matrix} edits={edits} busy={busy || notMine} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
                 </div>
               ) : (
                 <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>
@@ -251,13 +253,13 @@ export function PermissionsDialog({ target, onClose }) {
                     options={departments}
                     currentOutside={limit.outside}
                     officer={officer}
-                    disabled={busy}
+                    disabled={busy || limit.locked || notMine}
                     onChange={(value) => {
                       setDepartment(value === '' ? null : Number(value));
                       setFormError('');
                     }}
                   />
-                  <p>המחלקה מגבילה את כל התפקידים של המשתמש ביחידה הזו.</p>
+                  <p>{placement?.has_other_roles ? DEPARTMENT_LOCKED : 'המחלקה מגבילה את כל התפקידים של המשתמש ביחידה הזו.'}</p>
                   {limit.narrows ? <Notice tone="warn">{'התפקידים הקיימים ביחידה חלים היום על כולה. בחירת מחלקה לרמ"ד תו"ב תצמצם גם אותם למחלקה הזו.'}</Notice> : null}
                   {limit.wholeUnit ? <Notice tone="warn">אחרי השמירה כל התפקידים ביחידה הזו יחולו על כל היחידה.</Notice> : null}
                   {limit.outside && limit.id === limit.outside.id ? <Notice tone="warn">{limit.problem}</Notice> : null}
@@ -265,7 +267,7 @@ export function PermissionsDialog({ target, onClose }) {
               ) : null}
 
               {placement && own ? <SeparateRoles placement={placement} removing={removing} disabled={busy} typeName={typeName} onToggle={toggleRemoval} /> : null}
-              {placement && !own ? (
+              {placement?.roles.length && !own && !notMine ? (
                 <div>
                   <Button size="sm" variant={removing ? 'default' : 'danger'} disabled={busy} onClick={toggleRemoval}>
                     {removing ? 'ביטול ההסרה' : 'הסרת כל התפקידים ביחידה זו'}

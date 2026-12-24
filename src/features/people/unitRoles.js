@@ -8,26 +8,32 @@ export const DEPARTMENT_GONE_NO_OTHER = 'המחלקה שאליה מוגבלים 
 /** For roles that may cover a whole unit: not a control officer's, who must have a department. */
 export const DEPARTMENT_GONE_OR_WHOLE_UNIT = 'המחלקה שאליה מוגבלים התפקידים ביחידה זו כבר לא זמינה, ואין ביחידה מחלקה אחרת לבחור. אפשר לבחור "כל היחידה", או להסיר את כל התפקידים ביחידה.';
 
+export const NOT_MINE_TO_EDIT = 'התפקידים של המשתמש ביחידה הזו אינם מוגבלים למחלקה שלך. רק מנהל מערכת יכול לשנות אותם.';
+export const DEPARTMENT_LOCKED = 'למשתמש יש ביחידה הזו תפקידים גם בתחומים שאינם בניהולך, ולכן רק מנהל מערכת יכול לשנות את המחלקה.';
+
 /**
  * The department that limits every role of another unit. `picked`: undefined until the user touches it, null when they
  * cleared it (the whole unit). A limit that is saved is never dropped by itself: when its department can no longer be
- * saved (the server takes active ones only) `problem` blocks the save. `shown`: there is a limit to show or to set.
+ * saved (the server takes active ones only) `problem` blocks the save. `only`: the one department the caller may give
+ * roles in. `locked`: roles of types the caller does not command share the limit, so the caller cannot change it. `shown`: there is a limit to show or to set.
  */
-export function unitDepartment({ placement, departments, picked, officer, hasRoles }) {
+export function unitDepartment({ placement, departments, picked, officer, hasRoles, only = null }) {
   const savedId = placement?.department_id ?? null;
-  const shown = hasRoles && (officer || savedId !== null);
-  const id = shown && picked !== undefined ? picked : savedId;
+  const locked = placement?.has_other_roles === true;
+  const shown = hasRoles && (officer || savedId !== null || only !== null);
+  const id = only !== null && !placement ? only : shown && !locked && picked !== undefined ? picked : savedId;
   const offered = (wanted) => departments.some((department) => department.id === wanted);
   const gone = id !== null && !offered(id);
   return {
     shown,
     id,
-    changed: shown && id !== savedId,
+    locked: locked || only !== null,
+    changed: shown && only === null && id !== savedId,
     wholeUnit: shown && savedId !== null && id === null && !officer,
     // roles that covered the whole unit until now, about to be limited because of the control officer role
-    narrows: shown && Boolean(placement) && savedId === null,
+    narrows: shown && !locked && Boolean(placement) && savedId === null,
     outside: savedId !== null && !offered(savedId) ? { id: savedId, name: placement.department_name ?? 'מחלקה', why: 'לא זמינה' } : null,
-    problem: !shown ? null : gone ? (departments.length ? DEPARTMENT_GONE : officer ? DEPARTMENT_GONE_NO_OTHER : DEPARTMENT_GONE_OR_WHOLE_UNIT) : officer && id === null ? DEPARTMENT_REQUIRED : null,
+    problem: !shown ? null : locked && (gone || (officer && id === null)) ? DEPARTMENT_LOCKED : gone ? (departments.length ? DEPARTMENT_GONE : officer ? DEPARTMENT_GONE_NO_OTHER : DEPARTMENT_GONE_OR_WHOLE_UNIT) : officer && id === null ? DEPARTMENT_REQUIRED : null,
   };
 }
 
@@ -77,7 +83,7 @@ export function otherUnitChoices(units, placements, ownUnitId, catalogUnits = []
   const rank = (unit) => (unit.holds ? 0 : unit.in_system ? 1 : 2);
   return [...units, ...unlisted]
     .filter((unit) => unit.id !== ownUnitId)
-    .map((unit) => ({ ...unit, holds: held.has(unit.id) }))
+    .map((unit) => ({ ...unit, holds: held.has(unit.id) && !(held.get(unit.id).has_other_roles && !held.get(unit.id).roles.length) }))
     .sort((a, b) => rank(a) - rank(b));
 }
 

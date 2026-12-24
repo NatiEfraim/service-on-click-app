@@ -59,5 +59,14 @@ export const administersForm = (me, unitId, bookingTypeId) => Boolean(me.is_supe
 /** The form's files are one for every unit: a role held in another unit does not reach them. */
 export const editsSharedFiles = (me, bookingTypeId) => Boolean(me.is_super_admin) || coversForm(me.permissions ?? [], bookingTypeId);
 
+/** The units other than their own a person commands types in, as camp, ICT or infosec commander. */
+export const commandedUnitIds = (me) => otherRoles(me).filter((entry) => entry.unit_id !== me.user.unit_id && (entry.permissions ?? []).some((permission) => COMMANDS.test(permission))).map((entry) => entry.unit_id);
+
+/**
+ * Whether a person may give roles in a unit other than the one a user belongs to: a super admin, or a commander of another
+ * unit, for the people of their own unit. The people of the other unit get theirs in it, as the roles of their own unit.
+ */
+export const givesRolesElsewhere = (me, userUnitId) => Boolean(me.is_super_admin) || (userUnitId === me.user.unit_id && commandedUnitIds(me).length > 0);
+
 /** The units whose settings a person may open, out of `units` ([{ id }]). */
 export const settingsUnits = (me, units) => (me.is_super_admin ? units : units.filter((unit) => settingsTypeIds(me, unit.id).length > 0));
