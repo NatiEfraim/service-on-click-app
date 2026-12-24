@@ -58,6 +58,7 @@ export function FormDialog({
         ) : (
           <>
             <Button
+              data-tour="dialog-submit"
               variant={submitVariant}
               loading={busy}
               disabled={submitDisabled}
@@ -65,7 +66,7 @@ export function FormDialog({
             >
               {submitLabel}
             </Button>
-            <Button onClick={requestClose} disabled={busy}>
+            <Button data-tour="dialog-cancel" onClick={requestClose} disabled={busy}>
               ביטול
             </Button>
           </>

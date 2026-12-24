@@ -87,7 +87,7 @@ export function UsersScreen() {
             {count}
           </span>
           {me.is_super_admin ? (
-            <Button size="sm" variant="primary" icon="plus" onClick={() => setCreating(true)}>
+            <Button size="sm" variant="primary" icon="plus" data-tour="new-user" onClick={() => setCreating(true)}>
               משתמש חדש
             </Button>
           ) : null}
