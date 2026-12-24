@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addView, cleanViewName, listKey, parseList, pushRecent, recentFromBooking, removeByKey, renameView, viewNameError, viewQuery } from './localList';
+import { addView, cleanViewName, listKey, parseList, pushRecent, recentFromBooking, removeByKey, renameView, viewNameError, viewQuery, withoutTutorial } from './localList';
+import { TUTORIAL_ID_MARK } from './tutorialMode';
 
 describe('listKey', () => {
   it('is per user and empty without one', () => {
@@ -15,6 +16,14 @@ describe('parseList', () => {
     expect(parseList('{"a":1}')).toEqual([]);
     expect(parseList('not json')).toEqual([]);
     expect(parseList(null)).toEqual([]);
+  });
+});
+
+describe('withoutTutorial', () => {
+  it('drops the dummy bookings of a tutorial, and gives back the same list when there are none', () => {
+    const real = [{ key: 'a' }, { name: 'no key' }];
+    expect(withoutTutorial([{ key: `${TUTORIAL_ID_MARK}000000000001` }, ...real])).toEqual(real);
+    expect(withoutTutorial(real)).toBe(real);
   });
 });
 

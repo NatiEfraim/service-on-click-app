@@ -1,4 +1,5 @@
-import { isConfigGet, rememberedConfig, TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
+import { TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
+import { createConfigWorld, routeConfig } from './configFixtures';
 import { createAdminWorld, routeAdmin } from './adminFixtures';
 
 export const tutorialUuid = (n) => `${TUTORIAL_ID_MARK}${String(n).padStart(12, '0')}`;
@@ -90,10 +91,11 @@ export function createTutorialDb({ flow = 'approve', typeId = 1, typeLabel = 'ש
     { uuid: tutorialUuid(902), serial_number: 24001087, typeId: REQUEST_TYPE_ID + 1, statusId: 8, created_at: ago(80) },
     { uuid: tutorialUuid(903), serial_number: 24001040, typeId: REQUEST_TYPE_ID, statusId: 5, created_at: ago(300) },
   ];
-  return { flow, label, bookings, sent, userName, nextSerial: 24001190, admin: createAdminWorld({ typeId, unitId, ...adminOptions }) };
+  return { flow, label, bookings, sent, userName, nextSerial: 24001190, admin: createAdminWorld({ typeId, unitId, ...adminOptions }), config: createConfigWorld({ unitId, unitName: adminOptions.unitName, departments: adminOptions.departments, typeIds: adminOptions.typeIds?.length ? adminOptions.typeIds : [typeId] }) };
 }
 
-const STATE_KEYS = ['bookings', 'sent', 'nextSerial', 'admin'];
+// the parts of the dummy world a step can change: kept per step, so going back restores that step's world exactly
+const STATE_KEYS = ['bookings', 'sent', 'nextSerial', 'admin', 'config'];
 export function snapshotDb(db) {
   return structuredClone(Object.fromEntries(STATE_KEYS.map((key) => [key, db[key]])));
 }
@@ -193,16 +195,31 @@ function myBookings(db) {
 }
 
 const ok = (data) => ({ status: 200, data });
+const SESSION_PATHS = { '/bookings-approver-management/me': 'me', '/bookings-approver-management/catalog': 'catalog', '/user': 'user' };
+// the dashboards are not part of any tour, but one can be started from them: empty answers in the shape they read
+const DASHBOARDS = {
+  '/bookings-admin-management/home': () => ({ domains: [], by_type_stage: {} }),
+  '/bookings-approver-management/statistics': () => ({ totals: { total: 0, open: 0, closed: 0 }, booking_types: [] }),
+  '/bookings-approver-management/bottlenecks': () => ({ pools: [], handlers: [] }),
+  '/bookings-approver-management/dashboard/barber-booking': () => ({ dashboard: {} }),
+  '/bookings-approver-management/domain-dashboard': (params) => ({
+    booking_type_ids: String(params?.types ?? '').split(',').filter(Boolean).map(Number), window_days: Number(params?.days) || 30,
+    stages: [], by_stage: {}, trend: [], oldest: [], target: null, last_activity: null,
+    totals: { total: 0, open: 0, overdue: 0, stale: 0, needs_decision: 0 },
+  }),
+};
 const page = (rows) => ok({ data: rows, meta: { total: rows.length, page: 1, last_page: 1, per_page: Math.max(rows.length, 20) } });
 
 export function routeRequest(db, { method = 'get', url = '', params, data } = {}) {
   const verb = method.toLowerCase();
   const path = url.split('?')[0].replace(/^\/api/, '');
   let m;
-  if (isConfigGet(verb, path)) {
-    const kept = rememberedConfig(path, params);
-    return kept === undefined ? { status: 404, data: { message: 'המסך הזה לא זמין בהדרכה. פתחו אותו פעם אחת מחוץ להדרכה.' } } : ok(kept);
-  }
+  // who the user is stays real (db.session, the answers known on entry): never replaced by a dummy one
+  const own = verb === 'get' ? SESSION_PATHS[path] : undefined;
+  if (own && db.session?.[own] !== undefined) return ok({ data: db.session[own] });
+  if (own && own !== 'user') return { status: 503, data: { message: 'לא זמין בהדרכה.' } };
+  const configured = routeConfig(db.config, { verb, path, data });
+  if (configured) return configured;
   const admin = routeAdmin(db, { verb, path, params: params ?? {}, data });
   if (admin) return admin;
 
@@ -230,6 +247,9 @@ export function routeRequest(db, { method = 'get', url = '', params, data } = {}
       const row = db.sent.find((item) => item.uuid === m[1]);
       return row ? ok({ data: { ...myBookings(db).find((item) => item.uuid === row.uuid), user: { full_name: db.userName, personal_id: '0000001', phone: '' }, booking_values: [{ field_name: 'details', field_display_name: 'פירוט הבקשה', value: 'מחשב נייד לעובד חדש' }], attachments: [], comments: [], history: [] } }) : { status: 404, data: { message: 'הקריאה לא נמצאה.' } };
     }
+    if (DASHBOARDS[path]) return ok({ data: DASHBOARDS[path](params) });
+    if (/\/sync\/files\/[^/]+$/.test(path)) return ok({ data: { records: [] } });
+    // anything else a screen asks for while the tutorial runs: an empty answer
     return page([]);
   }
 
@@ -245,7 +265,8 @@ export function routeRequest(db, { method = 'get', url = '', params, data } = {}
   return ok({ message: 'בוצע (הדרכה, שום דבר לא נשמר).', data: null });
 }
 
-export function createTutorialAdapter(db, { delay = 250 } = {}) {
+/** An axios adapter over routeRequest: answers after a short pause, as a server would, and never sends anything. */
+export function createTutorialAdapter(db, { delay = 40 } = {}) {
   return (config) => {
     const answer = routeRequest(db, config);
     return new Promise((resolve, reject) => {

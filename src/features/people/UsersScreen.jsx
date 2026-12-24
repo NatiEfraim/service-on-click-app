@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import { UnitScopeNote } from '@/components/layout/UnitScopeNote';
 import { Button } from '@/components/ui/Button';
 import { Seg } from '@/components/ui/Controls';
 import { FadeIn } from '@/components/ui/FadeIn';
@@ -10,23 +11,25 @@ import { SearchField } from '@/components/ui/SearchField';
 import { useSmoothHeight } from '@/components/ui/SmoothSize';
 import { useDebounced } from '@/lib/useDebounced';
 import { useFitToWindow } from '@/lib/useFitToWindow';
+import { useUnitSelection } from '@/lib/useUnitSelection';
 import { useSession } from '@/providers/SessionProvider';
 import { NewUserDialog } from './NewUserDialog';
 import { PeopleFilters } from './PeopleFilters';
 import { PeopleTable } from './PeopleTable';
-import { NO_FILTERS, peopleParams } from './constants';
+import { filtersWithin, NO_FILTERS, peopleParams } from './constants';
 import { PermissionsDialog } from './PermissionsDialog';
 import { UserDetailsDialog } from './UserDetailsDialog';
 import { campHoldersOnly, campUsersOnly, INACTIVE_TAB, managerScope, PAGE_SIZE, totalText } from './people';
 import { usePeopleInfinite, useRoleHolders } from './queries';
 import { LOAD_AHEAD_PX } from '@/features/queue/constants';
-import { parseSearch } from './search';
+import { matchesSearch, parseSearch } from './search';
 import './people.css';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { ListEnd } from '@/components/ui/ListEnd';
 
 export function UsersScreen() {
-  const { me } = useSession();
+  const { me, catalog } = useSession();
+  const { selected, includes, select, reset } = useUnitSelection();
   const [tab, setTab] = useState('holders');
   const [text, setText] = useState('');
   const [creating, setCreating] = useState(false);
@@ -37,23 +40,28 @@ export function UsersScreen() {
   const settledText = useDebounced(text, 300);
   const settled = useMemo(() => parseSearch(settledText), [settledText]);
 
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const [picked, setFilters] = useState(NO_FILTERS);
+  const filters = useMemo(() => filtersWithin(picked, selected, catalog.departments), [picked, selected, catalog]);
+  // anyone but the super admin gets the people of their own unit alone: without it chosen there is nobody to list
+  const ownUnitLeftOut = !me.is_super_admin && !includes(me.user.unit_id);
+  const searching = settled.kind !== 'invalid' && !ownUnitLeftOut;
   const params = useMemo(() => peopleParams(filters), [filters]);
-  const filtered = Boolean(text.trim() || filters.role || filters.unit || filters.department);
+  const filtering = Boolean(filters.role || filters.unit || filters.department);
+  const filtered = Boolean(text.trim()) || filtering;
 
-  const holders = useRoleHolders(tab === 'holders' && settled.kind !== 'invalid', settled.query, params);
-  const everyone = usePeopleInfinite(settled.query, tab === 'all' && settled.kind !== 'invalid', params);
-  const inactivePeople = usePeopleInfinite(settled.query, tab === 'inactive' && me.is_super_admin && settled.kind !== 'invalid', { ...params, inactive: true });
+  const holders = useRoleHolders(tab === 'holders' && searching, settled.query, params);
+  const everyone = usePeopleInfinite(settled.query, tab === 'all' && searching, { filters: params });
+  const inactivePeople = usePeopleInfinite(settled.query, tab === 'inactive' && me.is_super_admin && searching, { inactive: true, filters: params });
   const listing = tab === 'inactive' ? inactivePeople : everyone;
   const inactiveTab = tab === 'inactive';
 
   const shownHolders = useMemo(() => (holders.data ? (me.is_super_admin ? holders.data : campHoldersOnly(holders.data, managerScope(me))) : null), [holders.data, me]);
-  const holderRows = shownHolders ?? [];
+  const holderRows = useMemo(() => (shownHolders ?? []).filter((person) => matchesSearch(person, typed)), [shownHolders, typed]);
   const allRows = useMemo(() => (listing.data ? (me.is_super_admin ? listing.data.rows : campUsersOnly(listing.data.rows, managerScope(me))) : []), [listing.data, me]);
 
   const card = useRef(null);
   useFitToWindow(card);
-  const bodyState = tab === 'holders' ? (holders.isPending ? 'loading' : `holders:${holderRows.length}`) : listing.isPending ? 'loading' : `${tab}:${allRows.length ? 'rows' : 'empty'}`;
+  const bodyState = ownUnitLeftOut ? 'left-out' : tab === 'holders' ? (holders.isPending ? 'loading' : `holders:${holderRows.length}`) : listing.isPending ? 'loading' : `${tab}:${allRows.length ? 'rows' : 'empty'}`;
   useSmoothHeight(card, `${tab}|${bodyState}`);
 
   const scroller = useRef(null);
@@ -66,9 +74,8 @@ export function UsersScreen() {
   const openPermissions = (row) => setPermissionsFor(targetOf(row));
   const openDetails = (row) => setDetailsFor(targetOf(row));
 
-  const holdersCount = hasNextPage ? `${holderRows.length}+ בעלי תפקידים` : totalText(holderRows.length, 'בעל תפקיד', 'בעלי תפקידים');
   const count = tab === 'holders'
-    ? (holders.isSuccess ? holdersCount : '')
+    ? totalText(holders.isSuccess ? holderRows.length : null, 'בעל תפקיד', 'בעלי תפקידים')
     : inactiveTab
       ? totalText(listing.data?.total, 'משתמש לא פעיל', 'משתמשים לא פעילים')
       : totalText(listing.data?.total, 'משתמש', 'משתמשים');
@@ -90,7 +97,7 @@ export function UsersScreen() {
           <PeopleFilters filters={filters} onChange={setFilters} />
           <span className="grow" />
           <span className="ppl-count" aria-live="polite">
-            {count}
+            {ownUnitLeftOut ? null : count}
           </span>
           {me.is_super_admin ? (
             <Button size="sm" variant="primary" icon="plus" data-tour="new-user" onClick={() => setCreating(true)}>
@@ -102,7 +109,19 @@ export function UsersScreen() {
         {inactiveTab ? <p className="ppl-tab-note">{INACTIVE_TAB.note}</p> : null}
 
         <FadeIn key={tab} className="fit-fill">
-        {settled.kind === 'invalid' ? (
+        {ownUnitLeftOut ? (
+          <EmptyState title="היחידה שלך אינה בין היחידות שנבחרו">
+            במסך הזה מוצגים רק אנשים מהיחידה שלך, והאתר מסונן כרגע ליחידות אחרות.
+            <div style={{ marginTop: 10, display: 'flex', gap: 8, justifyContent: 'center' }}>
+              <Button size="sm" onClick={() => select([...selected, me.user.unit_id])}>
+                הוספת היחידה שלי
+              </Button>
+              <Button size="sm" variant="ghost" onClick={reset}>
+                הצגת כל היחידות
+              </Button>
+            </div>
+          </EmptyState>
+        ) : settled.kind === 'invalid' ? (
           <EmptyState title="החיפוש אינו תקין">{settled.message}</EmptyState>
         ) : tab === 'holders' ? (
           holders.isPending ? (
@@ -130,9 +149,10 @@ export function UsersScreen() {
                   חיפוש בכל המשתמשים
                 </Button>
               </div>
+              <UnitScopeNote />
             </EmptyState>
           ) : (
-            <EmptyState title="אין עדיין בעלי תפקידים">אפשר לשבץ תפקיד לכל משתמש דרך &quot;כל המשתמשים&quot;.</EmptyState>
+            <EmptyState title="אין עדיין בעלי תפקידים">אפשר לשבץ תפקיד לכל משתמש דרך &quot;כל המשתמשים&quot;.<UnitScopeNote /></EmptyState>
           )
         ) : listing.isPending ? (
           <div className="card-body">
@@ -157,10 +177,10 @@ export function UsersScreen() {
                   </ListEnd>
                 }
               />
-            ) : inactiveTab && !filtered ? (
-              <EmptyState title={INACTIVE_TAB.emptyTitle}>{INACTIVE_TAB.emptyText}</EmptyState>
+            ) : inactiveTab && !settled.query && !filtering ? (
+              <EmptyState title={INACTIVE_TAB.emptyTitle}>{INACTIVE_TAB.emptyText}<UnitScopeNote /></EmptyState>
             ) : (
-              <EmptyState title={inactiveTab ? 'לא נמצאו משתמשים לא פעילים' : 'לא נמצאו משתמשים'}>אפשר לנסות שם אחר או מספר אישי אחר.</EmptyState>
+              <EmptyState title={inactiveTab ? 'לא נמצאו משתמשים לא פעילים' : 'לא נמצאו משתמשים'}>אפשר לנסות שם אחר או מספר אישי אחר.<UnitScopeNote /></EmptyState>
             )}
           </div>
         )}
@@ -172,6 +192,7 @@ export function UsersScreen() {
           onClose={() => setCreating(false)}
           onCreated={(user) => {
             setTab('all');
+            setFilters(NO_FILTERS);
             setText(user.personal_number ?? '');
           }}
         />

@@ -28,6 +28,9 @@ describe('workflow-aware filters',()=>{
  it('clears stale filters after changing roles or selecting another domain, retaining search and sorting',()=>{
   expect(normalizeWorkflowFilters({types:'1',stage:'barber',statuses:'11,1',q:'123',sort:'serial_number'}, {managed_booking_types:[1]},catalog)).toEqual({types:'1',stage:'',statuses:'1',q:'123',sort:'serial_number'});
  });
+ it('keeps every chosen stage the domains have, and drops the others',()=>{
+  expect(normalizeWorkflowFilters({types:'1',stage:'approver,barber,closed',statuses:''}, {managed_booking_types:[1,5]},catalog).stage).toBe('approver,closed');
+ });
  it('offers super admins the union of domains and honors their selected domain',()=>{
   const me={is_super_admin:true,managed_booking_types:[]};
   expect(workflowFilterOptions(me,catalog).stages).toContain('barber');

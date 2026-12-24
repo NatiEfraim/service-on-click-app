@@ -79,6 +79,28 @@
 /* the brand and the menu keep their size; the tools give way first (the search shrinks down to 120px) */
 .brand, .tabs-nav { flex: none; }
 .top-tools { margin-inline-start: auto; display: flex; align-items: center; gap: 12px; flex: 0 1 auto; min-width: 0; }
+/* the site-wide unit selector, beside the brand. While it narrows the site it is filled like the user's chip, so it is noticed */
+.unit-pick { display: flex; align-items: center; flex: 0 1 auto; inline-size: 212px; min-width: 84px; transition: background-color var(--dur-resize) var(--ease-out), border-color var(--dur-resize) var(--ease-out); margin-inline-start: -10px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .4); }
+.unit-pick .search-select {
+  inline-size: auto; min-inline-size: 0; flex: 1 1 0; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-resize) var(--ease-out); min-block-size: 36px; padding-block: 4px; padding-inline: 12px 6px; gap: 6px;
+  border: 0; border-radius: 11px; box-shadow: none; background: transparent; color: var(--nav-ink); font-size: 14px;
+}
+.unit-pick .search-select-value { min-inline-size: 0; }
+/* no frame around the name while open or focused: it would cut the pill before its X. A darker fill marks it instead */
+.unit-pick .search-select:is(:focus-visible, [aria-expanded="true"]) { outline: none; box-shadow: none; background: rgba(255, 255, 255, .14); }
+.unit-pick .search-select:hover:not(:disabled) { background: rgba(255, 255, 255, .1); }
+.unit-pick .search-select .search-select-icon { background: transparent; color: inherit; }
+.unit-pick[data-filtered] { background: var(--nav-chip); border-color: var(--nav-chip); }
+.unit-pick[data-filtered] .search-select { color: var(--nav-chip-ink); }
+html[data-a11y="on"] .unit-pick .search-select { font-size: 16px; }
+.unit-pick[data-filtered] .search-select:hover:not(:disabled) { background: rgba(0, 0, 0, .05); }
+.unit-pick[data-filtered] .search-select:is(:focus-visible, [aria-expanded="true"]) { background: transparent; }
+.unit-pick[data-filtered]:has(.search-select:is(:focus-visible, [aria-expanded="true"])) { background: color-mix(in srgb, var(--nav-chip) 88%, #000); }
+.unit-pick-reset { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 0; height: 36px; overflow: hidden; opacity: 0; visibility: hidden; border-radius: 11px; color: var(--nav-chip-ink); cursor: pointer; transition: width var(--dur-resize) var(--ease-out), opacity var(--dur-base) var(--ease-out), visibility var(--dur-resize), background-color var(--dur-fast) var(--ease-out); }
+.unit-pick[data-filtered] .unit-pick-reset { width: 30px; opacity: 1; visibility: visible; }
+.unit-pick-reset .ico { width: 16px; height: 16px; }
+.unit-pick-reset:hover { background: rgba(0, 0, 0, .08); }
+.unit-pick .search-select-pop :focus-visible { outline-color: var(--accent); }
 /* a handler's domains: icon + name each, the picked one filled */
 /* one row; if the domains outgrow it, the row scrolls sideways rather than breaking onto a second line */
 .domain-filter { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding: 2px; scrollbar-width: none; }
@@ -170,6 +192,41 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
 @media (max-width: 1180px) {
   .g-7-5, .g-3 { grid-template-columns: 1fr; }
   .tabs-nav > a, .tabs-nav > .dd > button { padding: 0 8px; }
+}
+/* with the unit selector on the bar the other parts give way earlier, so all of it still fits */
+@media (max-width: 1700px) {
+  .topbar-in:has(.unit-pick) .userbtn .nm { display: none; }
+  .topbar-in:has(.unit-pick) .userbtn { padding: 4px 6px; }
+}
+@media (min-width: 1101px) {
+  .topbar-in:has(.unit-pick) .top-tools { flex: none; }
+  .topbar-in:has(.unit-pick) .top-tools .search { width: 172px; }
+  .topbar-in:has(.unit-pick) .userbtn .nm { max-width: 120px; }
+}
+/* the search folds to its icon, so the unit's name keeps its room; in use it opens over the menu */
+@media (min-width: 1101px) and (max-width: 1560px) {
+  .topbar-in:has(.unit-pick) .top-tools .search { width: 40px; min-width: 40px; flex: none; }
+  .topbar-in:has(.unit-pick) .top-tools .search-kbd { display: none; }
+  .topbar-in:has(.unit-pick) .top-tools .search:not([data-open]) input { padding-inline: 0; color: transparent; cursor: pointer; }
+  .topbar-in:has(.unit-pick) .top-tools .search:not([data-open]) input::placeholder { color: transparent; }
+  .topbar-in:has(.unit-pick) .top-tools .search[data-open] { z-index: 2; height: 40px; }
+  .topbar-in:has(.unit-pick) .top-tools .search[data-open] input { position: absolute; top: 0; inset-inline-end: 0; width: 340px; padding-inline-end: 12px; }
+  .topbar-in:has(.unit-pick) .top-tools .search[data-open] > .ico { z-index: 1; inset-inline: auto 311px; }
+  .topbar-in:has(.unit-pick) .top-tools .search-results { inset-inline: auto 0; width: 340px; }
+}
+@media (min-width: 1101px) and (max-width: 1440px) {
+  .topbar-in:has(.unit-pick) .tabs-nav > a, .topbar-in:has(.unit-pick) .tabs-nav > .dd > button { padding: 0 10px; }
+}
+@media (min-width: 1101px) and (max-width: 1340px) {
+  .topbar-in:has(.unit-pick) .brand > div { display: none; }
+}
+@media (min-width: 1101px) and (max-width: 1290px) {
+  .topbar-in:has(.unit-pick) .tabs-nav > a, .topbar-in:has(.unit-pick) .tabs-nav > .dd > button { padding: 0 8px; }
+}
+@media (min-width: 1101px) and (max-width: 1200px) {
+  .topbar-in:has(.unit-pick) { gap: 10px; }
+  .topbar-in:has(.unit-pick) .tabs-nav { gap: 2px; }
+  .topbar-in:has(.unit-pick) .tabs-nav > a, .topbar-in:has(.unit-pick) .tabs-nav > .dd > button { padding: 0 6px; font-size: 14px; }
 }
 /* the menu folds into the menu button: below this, its seven items no longer fit beside the brand and the tools */
 @media (max-width: 1100px) {

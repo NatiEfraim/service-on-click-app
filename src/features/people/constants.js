@@ -1,3 +1,4 @@
+/** The role filter of the people screens: one entry per label (the two רמ"ד תו"ב roles are one), by Spatie role names. */
 export const ROLE_FILTERS = [
   { value: 'admin', roles: ['admin'] },
   { value: 'approver', roles: ['approver'] },
@@ -13,6 +14,15 @@ export const ROLE_FILTERS = [
 
 export const NO_FILTERS = { role: '', unit: '', department: '' };
 
+/** The filters inside the site's chosen units (null: all): a unit or a department of another one is dropped. */
+export function filtersWithin(filters, selected, departments) {
+  if (!selected) return filters;
+  const unit = selected.length > 1 && selected.includes(Number(filters.unit)) ? filters.unit : '';
+  const of = (departments ?? []).find((department) => String(department.id) === String(filters.department));
+  return { ...filters, unit, department: of && selected.includes(of.unit_id) ? filters.department : '' };
+}
+
+/** The filters as the server takes them: ?roles=a,b&unit_id=&department_id= (empty ones are dropped by the request). */
 export function peopleParams({ role, unit, department }) {
   return {
     roles: ROLE_FILTERS.find((option) => option.value === role)?.roles,
@@ -24,5 +34,6 @@ export function peopleParams({ role, unit, department }) {
 export const SAVED_PART_LABEL = {
   roles: 'ההרשאות לתחומים',
   admin: 'תפקידי הפיקוד (מפקד מחנה / מפקד תקשוב)',
-  units: 'חלק מהתפקידים ביחידות הנוספות',
+  separate: 'הסרת התפקידים שניתנו בנפרד',
+  unit: 'התפקידים ביחידה',
 };

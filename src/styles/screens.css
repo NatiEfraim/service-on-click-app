@@ -901,6 +901,12 @@ tr[data-preview-row] > td > * { transition: opacity 200ms var(--ease-out); }
 .user-roles { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); display: grid; gap: 6px; font-size: 13px; }
 .user-roles li { display: grid; gap: 1px; }
 .user-roles .muted { font-size: 12px; }
+/* the same roles by unit; in the menu a long list of units scrolls inside its own box */
+.unit-roles { list-style: none; margin: 0; padding: 0; display: grid; font-size: 13px; }
+.unit-roles > li { padding: 10px 0; border-top: 1px solid var(--line); min-width: 0; }
+.unit-roles-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.unit-roles .user-roles { margin-top: 6px; padding: 0; border: 0; }
+.user-units { margin: 8px 0; max-height: min(300px, 36vh); overflow-y: auto; border-bottom: 1px solid var(--line); }
 
 /* ---------- Sync conflict: the site's status and the app's status side by side (ResolveConflictDialog) ---------- */
 .conflict-lead { margin: 0 0 16px; color: var(--ink-2); line-height: 1.6; }

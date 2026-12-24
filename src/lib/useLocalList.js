@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useSyncExternalStore } from 'react';
-import { parseList } from './localList';
+import { parseList, withoutTutorial } from './localList';
 
 const EMPTY = [];
 const cache = new Map();
@@ -12,7 +12,9 @@ function read(key) {
   if (cache.has(key)) return cache.get(key);
   let value = EMPTY;
   try {
-    value = parseList(window.localStorage.getItem(key));
+    const stored = parseList(window.localStorage.getItem(key));
+    value = withoutTutorial(stored);
+    if (value !== stored) window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
     value = EMPTY;
   }

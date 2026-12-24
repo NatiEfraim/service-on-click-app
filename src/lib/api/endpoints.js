@@ -32,6 +32,7 @@ export const requesterApi = {
   personLookup: (bookingTypeId, personalNumber, signal) => getData('/requester/person-lookup', { booking_type_id: bookingTypeId, personal_number: personalNumber }, signal),
   counters: (signal) => getData('/requester/counters', undefined, signal),
   ranks: (signal) => getData('/requester/ranks', undefined, signal),
+  // attachments on a slow link: longer than the default, and the key lets a resend find the booking already made
   create: async (bookingTypeId, formData, idempotencyKey) =>
     (await http.post(`/bookings/${bookingTypeId}`, formData, { timeout: 120_000, headers: { 'Idempotency-Key': idempotencyKey } })).data?.data,
   myBookings: async (page, statusIds, signal, serialNumber = '') => {
@@ -55,30 +56,34 @@ export const bookingsApi = {
   setHandler: (uuid, body) =>
     send('put', `${APPROVER}/bookings/${uuid}/handler`, body),
   handlerCandidates: (uuid, signal) => getData(`${APPROVER}/bookings/${uuid}/handler-candidates`, undefined, signal),
-  handlers: (signal) => getData(`${APPROVER}/handlers`, undefined, signal),
+  handlers: (signal, units) => getData(`${APPROVER}/handlers`, { units }, signal),
 };
 
 export const insightsApi = {
-  overview: (signal) => getData(`${APPROVER}/overview`, undefined, signal),
-  statistics: (signal) => getData(`${APPROVER}/statistics`, undefined, signal),
-  home: (signal) => getData(`${ADMIN}/home`, undefined, signal),
+  // units: the chosen units, a comma list (lib/unitSelection.js); left out, everything the person may see
+  overview: (signal, units) => getData(`${APPROVER}/overview`, { units }, signal),
+  superiors: (signal, unit) => getData(`${APPROVER}/superiors`, { unit }, signal),
+  statistics: (signal, units) => getData(`${APPROVER}/statistics`, { units }, signal),
+  home: (signal, units) => getData(`${ADMIN}/home`, { units }, signal),
   barberDashboard: (signal) => getData(`${APPROVER}/dashboard/barber-booking`, undefined, signal),
   domainDashboard: (params, signal) => getData(`${APPROVER}/domain-dashboard`, params, signal),
   bottlenecks: (params, signal) => getData(`${APPROVER}/bottlenecks`, params, signal),
   targets: (signal) => getData(`${ADMIN}/targets`, undefined, signal),
+  targetsView: (signal) => getData(`${APPROVER}/targets`, undefined, signal),
   setTarget: (body) =>
     send('put', `${ADMIN}/targets`, body),
 };
 
 export const settingsApi = {
-  barberDays: (signal) => getData(`${APPROVER}/barber-bookings/dates`, undefined, signal),
-  barberDayBookings: (date, signal) => getData(`${APPROVER}/barber-bookings/order-bookings`, { date }, signal),
+  barberDays: (unitId, signal) => getData(`${APPROVER}/barber-bookings/dates`, { unit_id: unitId }, signal),
+  barberDayBookings: (unitId, date, signal) => getData(`${APPROVER}/barber-bookings/order-bookings`, { date, unit_id: unitId }, signal),
   get: (unitId, bookingTypeId, signal, departmentId = null) =>
     getData(`${APPROVER}/settings/${unitId}/${bookingTypeId}`, departmentId ? { department_id: departmentId } : undefined, signal),
   restrictionImpact: (referenceId, dates) =>
     send('post', `${APPROVER}/settings/references/${referenceId}/impact`, { dates }),
-  saveSystemReferences: (bookingTypeId, details) =>
-    send('put', `${APPROVER}/system-references`, { booking_type_id: bookingTypeId, details_values: details }),
+  // always with the edited unit: without it the API takes the user's own
+  saveSystemReferences: (unitId, bookingTypeId, details) =>
+    send('put', `${APPROVER}/system-references`, { unit_id: unitId, booking_type_id: bookingTypeId, details_values: details }),
 
   saveOption: (isSuper, formFieldId, body) => send('put', `${isSuper ? SUPER : ADMIN}/update-option/${formFieldId}`, body),
   removeOption: (isSuper, formFieldId, optionId) =>
@@ -116,12 +121,13 @@ const usersPath = (identifier) => {
   return `/users${id ? `/${encodeURIComponent(id)}` : ''}`;
 };
 const pageParam = (page) => ({ page: page > 1 ? page : undefined });
+const usersParams = (page, inactive) => ({ ...pageParam(page), inactive: inactive ? 1 : undefined });
 
 export const peopleApi = {
   lookupVatican: async (personalNumber, signal) =>
     validateVaticanPerson(await getData('/users/lookup-vatican', { personal_number: personalNumber }, signal), personalNumber),
-  users: async (identifier = '', page = 1, signal, filters = {}) => getData(usersPath(identifier), { ...pageParam(page), ...filters }, signal),
-  usersPage: (identifier = '', page = 1, signal, filters = {}) => getPage(usersPath(identifier), { ...pageParam(page), ...filters }, signal),
+  users: async (identifier = '', page = 1, signal, { inactive = false } = {}) => getData(usersPath(identifier), usersParams(page, inactive), signal),
+  usersPage: (identifier = '', page = 1, signal, { inactive = false, filters = {} } = {}) => getPage(usersPath(identifier), { ...usersParams(page, inactive), ...filters }, signal),
   createUser: (body) => send('post', '/users', body),
   approvers: (identifier = '', signal, page = 1, filters = {}) =>
     getData(`${ADMIN}/get-approvers`, { identifier: identifier.trim(), page: page > 1 ? page : undefined, ...filters }, signal),
@@ -137,12 +143,11 @@ export const peopleApi = {
   ranks: (signal) => getData(`${ADMIN}/users/ranks`, undefined, signal),
   setUnit: (userUuid, unitId, departmentId) =>
     send('put', `${SUPER}/users/${userUuid}/unit`, { unit_id: unitId, department_id: departmentId }),
-
   unitRoleOptions: (signal) => getData(`${SUPER}/unit-roles/options`, undefined, signal),
-  unitRoles: (userUuid, signal) => getData(`${SUPER}/users/${userUuid}/unit-roles`, undefined, signal),
-  addUnitRoles: (userUuid, body) => send('post', `${SUPER}/users/${userUuid}/unit-roles`, body),
-  saveUnitRoles: (userUuid, unitId, body) => send('put', `${SUPER}/users/${userUuid}/unit-roles/${unitId}`, body),
-  removeUnitRoles: (userUuid, unitId, reason) => send('delete', `${SUPER}/users/${userUuid}/unit-roles/${unitId}`, { reason }),
+  unitRoles: (uuid, signal) => getData(`${SUPER}/users/${uuid}/unit-roles`, undefined, signal),
+  addUnitRoles: (uuid, body) => send('post', `${SUPER}/users/${uuid}/unit-roles`, body),
+  updateUnitRoles: (uuid, unitId, body) => send('put', `${SUPER}/users/${uuid}/unit-roles/${unitId}`, body),
+  removeUnitRoles: (uuid, unitId, reason) => send('delete', `${SUPER}/users/${uuid}/unit-roles/${unitId}`, { reason }),
 };
 
 export const orgApi = {
@@ -176,6 +181,11 @@ export const auditApi = {
 
 export const bookingsReportApi = {
   list: (params, signal) => getPage(`${ADMIN}/bookings-report`, params, signal),
+  /** The rows of the report with their form details, for printing (the browser saves the PDF). */
+  async printable(filters) {
+    if (isTutorialMode()) return { tutorial: true };
+    return (await http.post(`${ADMIN}/bookings-report/export`, { ...filters, format: 'pdf' }, { timeout: 120_000 })).data;
+  },
   async exportExcel(filters) {
     if (isTutorialMode()) return { blob: null, fileName: null, tutorial: true };
     const response = await http.post(`${ADMIN}/bookings-report/export`, filters, {
@@ -196,6 +206,7 @@ export const hatchApi = {
   exportUsers: (body) => hatchRun('export-users', body),
   exportSystemReferences: (body) => hatchRun('export-system-references', body),
   exportOrg: (body) => hatchRun('export-org', body),
+  // The camp forms whose options the super admin changed (2026-12-20)
   exportFormFields: (body) => hatchRun('export-form-fields', body),
   importBookingJson: (body) => hatchRun('import-booking-json', body),
   importApplicationLogJson: (body) => hatchRun('import-application-log-json', body),

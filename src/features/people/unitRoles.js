@@ -1,159 +1,123 @@
-import { cellKey, compareRoles, pendingChanges, shownValue } from './permissions';
+// Roles given for one unit alone (the unit-roles API): in other units, or in the user's own before it became theirs.
+import { byRole, cellKey, DEPARTMENT_REQUIRED, grantChip, groupGrants, REQUESTER, roleLabel, shownValue, UNKNOWN_ROLE } from './permissions';
 
-export const NO_DEPARTMENT_VALUE = '';
+export const INVALID_GRANT = 'התפקיד הזה כבר לא קיים בסוג הקריאה. יש להסיר אותו כדי לשמור.';
 
-export const OTHER_UNITS_TITLE = 'תפקידים ביחידות נוספות';
-export const OTHER_UNITS_HINT = 'שיבוץ באותם תפקידים ביחידה אחרת - לכל היחידה, או למחלקה אחת בה. התפקידים ביחידה של המשתמש נקבעים למעלה.';
-export const NOT_IN_SYSTEM = 'לא במערכת';
-export const NOT_IN_SYSTEM_TIP = 'יחידה מרשימת Vatican שעוד לא צורפה למערכת: התפקידים בה ייכנסו לתוקף כשתצורף.';
-export const OFFICER_NEEDS_UNIT_DEPARTMENT = 'רמ"ד תו"ב ביחידה נוספת חייב מחלקה של אותה יחידה - יש לבחור מחלקה';
+export const DEPARTMENT_GONE = 'המחלקה שאליה מוגבלים התפקידים ביחידה זו כבר לא זמינה. יש לבחור מחלקה כדי לשמור.';
+export const DEPARTMENT_GONE_NO_OTHER = 'המחלקה שאליה מוגבלים התפקידים ביחידה זו כבר לא זמינה, ואין ביחידה מחלקה אחרת לבחור. אפשר להסיר את כל התפקידים ביחידה.';
+/** For roles that may cover a whole unit: not a control officer's, who must have a department. */
+export const DEPARTMENT_GONE_OR_WHOLE_UNIT = 'המחלקה שאליה מוגבלים התפקידים ביחידה זו כבר לא זמינה, ואין ביחידה מחלקה אחרת לבחור. אפשר לבחור "כל היחידה", או להסיר את כל התפקידים ביחידה.';
 
-export function unitMatrix(options, entry) {
-  const held = new Map((entry?.roles ?? []).map((grant) => [Number(grant.booking_type_id), grant.role]));
-  const rows = (options?.booking_types ?? [])
-    .filter((type) => (type.roles ?? []).length)
-    .map((type) => ({
-      bookingTypeId: Number(type.id),
-      cells: Object.fromEntries(type.roles.map((role) => [role, { value: held.get(Number(type.id)) === role, lock: null }])),
-    }));
-
-  for (const [bookingTypeId, role] of held) {
-    if (!role) continue;
-    let row = rows.find((candidate) => candidate.bookingTypeId === bookingTypeId);
-    if (!row) {
-      row = { bookingTypeId, cells: {} };
-      rows.push(row);
-    }
-    if (!row.cells[role]) row.cells[role] = { value: true, lock: null };
-  }
-
-  rows.sort((a, b) => a.bookingTypeId - b.bookingTypeId);
-  const roles = [...new Set(rows.flatMap((row) => Object.keys(row.cells)))].sort(compareRoles);
-  return { roles, rows };
+/**
+ * The department that limits every role of another unit. `picked`: undefined until the user touches it, null when they
+ * cleared it (the whole unit). A limit that is saved is never dropped by itself: when its department can no longer be
+ * saved (the server takes active ones only) `problem` blocks the save. `shown`: there is a limit to show or to set.
+ */
+export function unitDepartment({ placement, departments, picked, officer, hasRoles }) {
+  const savedId = placement?.department_id ?? null;
+  const shown = hasRoles && (officer || savedId !== null);
+  const id = shown && picked !== undefined ? picked : savedId;
+  const offered = (wanted) => departments.some((department) => department.id === wanted);
+  const gone = id !== null && !offered(id);
+  return {
+    shown,
+    id,
+    changed: shown && id !== savedId,
+    wholeUnit: shown && savedId !== null && id === null && !officer,
+    // roles that covered the whole unit until now, about to be limited because of the control officer role
+    narrows: shown && Boolean(placement) && savedId === null,
+    outside: savedId !== null && !offered(savedId) ? { id: savedId, name: placement.department_name ?? 'מחלקה', why: 'לא זמינה' } : null,
+    problem: !shown ? null : gone ? (departments.length ? DEPARTMENT_GONE : officer ? DEPARTMENT_GONE_NO_OTHER : DEPARTMENT_GONE_OR_WHOLE_UNIT) : officer && id === null ? DEPARTMENT_REQUIRED : null,
+  };
 }
 
-export function chosenRole(row, edits) {
-  return Object.keys(row.cells).find((role) => shownValue(row, role, edits) === true) ?? null;
+/** The [{ booking_type_id, role }] of one unit as grants, like those of the own unit. */
+export const unitGrants = (roles) => groupGrants(roles.map((grant) => ({ role: grant.role ?? UNKNOWN_ROLE, bookingTypeId: grant.booking_type_id })));
+
+/** The roles given apart in the user's own unit, or null. They are never part of the own-unit matrix. */
+export const separateOwnRoles = (placements) => placements?.find((placement) => placement.is_own_unit === true) ?? null;
+
+/** The `unit_roles` of a list row, for the people table; the own unit's (given apart from its regular roles) come first. */
+export function unitRolesOf(row) {
+  return (row.unit_roles ?? [])
+    .map((entry) => ({
+      unitId: entry.unit_id,
+      unitName: entry.unit_name ?? `יחידה ${entry.unit_id}`,
+      departmentName: entry.department_name ?? null,
+      own: entry.unit_id === row.unit_id,
+      grants: unitGrants(entry.roles),
+    }))
+    .filter((entry) => entry.grants.length)
+    .sort((a, b) => Number(b.own) - Number(a.own));
 }
 
-export function pickRole(edits, row, role) {
-  const updated = { ...edits };
-  for (const [other, cell] of Object.entries(row.cells)) {
-    if (cell.lock === null) updated[cellKey(other, row.bookingTypeId)] = other === role;
-  }
-  return updated;
-}
-
-const unitById = (options, unitId) => (options?.units ?? []).find((unit) => Number(unit.id) === Number(unitId)) ?? null;
-
-export function buildUnitEntries({ data, options, drafts }) {
-  const server = data?.units ?? [];
-  const onServer = new Map(server.map((entry) => [Number(entry.unit_id), entry]));
-  const added = Object.entries(drafts ?? {})
-    .filter(([unitId, draft]) => draft?.added && !onServer.has(Number(unitId)))
-    .map(([unitId]) => Number(unitId));
-
-  return [...onServer.keys(), ...added].map((unitId) => {
-    const entry = onServer.get(unitId) ?? null;
-    const draft = drafts?.[unitId] ?? {};
-    const option = unitById(options, unitId);
-    const matrix = unitMatrix(options, entry);
-    const edits = draft.edits ?? {};
-    const serverDepartment = entry?.department_id ?? null;
-    const departmentId = draft.departmentId !== undefined ? draft.departmentId : serverDepartment;
-    const departments = option?.departments ?? [];
-    const isNew = entry === null;
-    const removed = Boolean(draft.removed);
-    const cellChanges = removed ? [] : pendingChanges(matrix, edits);
-    const departmentChanged = !removed && departmentId !== serverDepartment;
-
-    const changes = removed
-      ? (isNew ? [] : [{ kind: 'remove' }])
-      : [
-          ...(isNew ? [{ kind: 'add' }] : []),
-          ...cellChanges.map((change) => ({ kind: 'cell', ...change })),
-          ...(departmentChanged ? [{ kind: 'department' }] : []),
-        ];
-
-    return {
-      unitId,
-      unitName: entry?.unit_name ?? option?.name ?? `יחידה ${unitId}`,
-      inSystem: entry?.in_system ?? option?.in_system ?? true,
-      isOwnUnit: Boolean(entry?.is_own_unit),
-      departments,
-      departmentId,
-      departmentName: departmentId == null ? null : (departments.find((department) => department.id === departmentId)?.name ?? entry?.department_name ?? null),
-      matrix,
-      edits,
-      isNew,
-      removed,
-      changes,
-      chosen: removed ? [] : matrix.rows.map((row) => ({ bookingTypeId: row.bookingTypeId, role: chosenRole(row, edits) })).filter((grant) => grant.role),
-    };
+/** One chip per role held in each unit, naming the unit; `unit` is its heading in the roles panel. */
+export function unitRoleChips(unitRoles, domainName) {
+  return (unitRoles ?? []).flatMap(({ unitId, unitName, departmentName, own, grants }) => {
+    const unit = `${own ? `${unitName} (ניתן בנפרד)` : unitName}${departmentName ? `, מחלקה ${departmentName}` : ''}`;
+    return grants.map((grant) => {
+      const chip = grantChip(grant, domainName);
+      return { key: `unit:${unitId}:${grant.role}`, tone: '', label: `${own ? 'ניתן בנפרד' : unitName} · ${chip.label}`, title: chip.title, unit, elsewhere: !own };
+    });
   });
 }
 
-export function changedCells(unit) {
-  return new Set(unit.changes.filter((change) => change.kind === 'cell').map((change) => cellKey(change.role, change.bookingTypeId)));
+/**
+ * The other units to pick from: those the user holds roles in first, then created ones, then those not created yet.
+ * `catalogUnits` name a held unit the options lack as the options would: by the site's name, not Vatican's.
+ */
+export function otherUnitChoices(units, placements, ownUnitId, catalogUnits = []) {
+  const held = new Map((placements ?? []).map((placement) => [placement.unit_id, placement]));
+  const known = new Set(units.map((unit) => unit.id));
+  // a unit the user holds roles in but the options no longer list: still here, so the roles can be removed
+  const siteName = (id) => catalogUnits.find((unit) => unit.id === id)?.name;
+  const unlisted = [...held.values()]
+    .filter((placement) => !known.has(placement.unit_id))
+    .map((placement) => ({ id: placement.unit_id, name: siteName(placement.unit_id) ?? placement.unit_name ?? `יחידה ${placement.unit_id}`, in_system: placement.in_system, vatican_id: null, departments: [] }));
+  const rank = (unit) => (unit.holds ? 0 : unit.in_system ? 1 : 2);
+  return [...units, ...unlisted]
+    .filter((unit) => unit.id !== ownUnitId)
+    .map((unit) => ({ ...unit, holds: held.has(unit.id) }))
+    .sort((a, b) => rank(a) - rank(b));
 }
 
-export function unitChoices(options, ownUnitId, listedUnitIds) {
-  const listed = new Set([...(listedUnitIds ?? [])].map(Number));
-  return (options?.units ?? [])
-    .filter((unit) => Number(unit.id) !== Number(ownUnitId) && !listed.has(Number(unit.id)))
-    .map((unit) => ({ value: String(unit.id), label: unit.in_system ? unit.name : `${unit.name} (${NOT_IN_SYSTEM})` }));
-}
-
-export function departmentRequiredRolesOf(options) {
-  return new Set(options?.department_required_roles ?? ['transportation_control_officer', 'out_unit_food_control_officer']);
-}
-
-export function unitProblem(unit, departmentRequired) {
-  if (unit.removed) return null;
-  if (unit.isNew && unit.chosen.length === 0) return `לא נבחר תפקיד ביחידה ${unit.unitName} - יש לבחור תפקיד אחד לפחות, או להסיר אותה.`;
-  if (unit.departmentId == null && unit.chosen.some((grant) => departmentRequired.has(grant.role))) {
-    return `רמ"ד תו"ב ביחידה ${unit.unitName} חייב מחלקה של אותה יחידה - יש לבחור מחלקה.`;
+/** A matrix for PermissionsCards: the roles each booking type offers, plus what is held and no longer offered. */
+export function buildUnitMatrix(bookingTypes, placement) {
+  const rows = new Map();
+  const rowOf = (bookingTypeId) => {
+    const row = rows.get(bookingTypeId) ?? { bookingTypeId, cells: {} };
+    rows.set(bookingTypeId, row);
+    return row;
+  };
+  for (const type of bookingTypes) {
+    for (const role of type.roles) rowOf(type.id).cells[role] = { value: false, lock: null };
   }
-  return null;
+  for (const grant of placement?.roles ?? []) {
+    const role = grant.role ?? UNKNOWN_ROLE;
+    const cells = rowOf(grant.booking_type_id).cells;
+    const offered = Boolean(cells[role]) && grant.is_valid !== false;
+    cells[role] = { value: true, lock: null, ...(offered ? {} : { invalid: INVALID_GRANT, label: grant.role_label ?? roleLabel(role, grant.booking_type_id) }) };
+  }
+  const sorted = [...rows.values()].sort((a, b) => a.bookingTypeId - b.bookingTypeId);
+  const roles = [...new Set(sorted.flatMap((row) => Object.keys(row.cells)))].filter((role) => role !== REQUESTER).sort(byRole);
+  return { roles, rows: sorted };
 }
 
-export function unitSteps(units, reason) {
-  const why = reason?.trim() ? reason.trim() : null;
-  const steps = [];
+/** The edits that take every role of the matrix off. */
+export function withoutRoles(matrix) {
+  return Object.fromEntries(matrix.rows.flatMap((row) => Object.keys(row.cells).map((role) => [cellKey(role, row.bookingTypeId), false])));
+}
 
-  for (const unit of units) {
-    if (!unit.changes.length) continue;
-
-    const roles = unit.chosen.map((grant) => ({ booking_type_id: grant.bookingTypeId, role: grant.role }));
-
-    if (unit.removed || roles.length === 0) {
-      if (!unit.isNew) steps.push({ action: 'remove', unitId: unit.unitId, reason: why });
-      continue;
+/** The roles as they will be saved, one per booking type, and whether an invalid one is still among them. */
+export function chosenRoles(matrix, edits) {
+  const roles = [];
+  let invalid = false;
+  for (const row of matrix.rows) {
+    for (const [role, cell] of Object.entries(row.cells)) {
+      if (shownValue(row, role, edits) !== true) continue;
+      if (cell.invalid) invalid = true;
+      roles.push({ booking_type_id: row.bookingTypeId, role });
     }
-
-    const body = { department_id: unit.departmentId ?? null, roles, reason: why };
-    steps.push(unit.isNew ? { action: 'add', unitId: unit.unitId, body: { unit_id: unit.unitId, ...body } } : { action: 'save', unitId: unit.unitId, body });
   }
-
-  return steps;
-}
-
-export function unitSummary(unit) {
-  if (unit.removed) return 'תוסר בשמירה';
-  const where = unit.departmentId == null ? 'כל היחידה' : `מחלקה: ${unit.departmentName ?? 'מחלקה'}`;
-  const count = unit.chosen.length;
-  return `${where} · ${count ? `${count} תחומים משובצים` : 'אין שיבוץ'}`;
-}
-
-export function otherUnitGrants(unitRoles) {
-  return (unitRoles ?? [])
-    .filter((unit) => (unit.roles ?? []).length)
-    .map((unit) => ({
-      role: `unit:${unit.unit_id}`,
-      unitId: Number(unit.unit_id),
-      unitName: unit.unit_name ?? `יחידה ${unit.unit_id}`,
-      departmentName: unit.department_name ?? null,
-      roles: unit.roles.map((grant) => ({ bookingTypeId: Number(grant.booking_type_id), role: grant.role })),
-      bookingTypeIds: [...new Set(unit.roles.map((grant) => Number(grant.booking_type_id)))].sort((a, b) => a - b),
-    }));
+  return { roles, invalid };
 }

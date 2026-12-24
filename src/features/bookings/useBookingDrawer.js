@@ -2,6 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
+import { TUTORIAL_ID_MARK, useTutorialMode } from '@/lib/tutorialMode';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -15,7 +16,10 @@ export function useBookingDrawer() {
   const setParams = useSetSearchParams();
 
   const raw = search.get('booking');
-  const key = raw && (UUID.test(raw) || /^\d+$/.test(raw)) ? raw : null;
+  const tutorial = useTutorialMode();
+  // a tutorial's dummy booking left in the address (a tour cut short, the browser's history) never opens in real mode
+  const stale = Boolean(raw) && !tutorial && raw.toLowerCase().startsWith(TUTORIAL_ID_MARK);
+  const key = raw && !stale && (UUID.test(raw) || /^\d+$/.test(raw)) ? raw : null;
 
   const open = useCallback((next) => setParams({ booking: String(next) }, 'push'), [setParams]);
   const close = useCallback(() => setParams({ booking: null }), [setParams]);

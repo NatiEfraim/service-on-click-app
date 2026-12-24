@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advancedCount, legacyQueueTarget, DEFAULT_FILTERS, parseFilters, toApiParams, toSearchParams } from './filters';
+import { advancedCount, legacyQueueTarget, DEFAULT_FILTERS, withinUnits, parseFilters, toApiParams, toSearchParams } from './filters';
 
 const parse = (query) => parseFilters(new URLSearchParams(query));
 
@@ -67,6 +67,13 @@ describe('toApiParams', () => {
   });
 });
 
+describe('several stages at once', () => {
+  it('go to the API as a list, the officer\'s stage in the API\'s own words', () => {
+    expect(toApiParams({ ...DEFAULT_FILTERS, stage: 'approver,closed' })).toMatchObject({ stage: 'approver,closed', types: '' });
+    expect(toApiParams({ ...DEFAULT_FILTERS, stage: 'closed,topic_handler' })).toMatchObject({ stage: 'closed,vice_approver:15,approver:15,vice_approver:16,approver:16', types: '', statuses: '' });
+  });
+});
+
 describe('advancedCount', () => {
   it('counts only the filters behind the "advanced" button', () => {
     expect(advancedCount({ ...DEFAULT_FILTERS, q: 'x', ids: '1' })).toBe(0);
@@ -88,5 +95,20 @@ describe('unified work queue filters', () => {
     const next = parse(toSearchParams({ ...current, view: 'all' }).toString());
     expect(next).toEqual({ ...current, view: 'all' });
     expect(toApiParams(next)).toMatchObject({ mine: false, open_only: false });
+  });
+});
+
+describe('withinUnits', () => {
+  const catalog = { units: [{ id: 1 }, { id: 3 }], departments: [{ id: 10, unit_id: 1 }, { id: 30, unit_id: 3 }] };
+  const within = (units, departments, selected) => {
+    const filters = withinUnits({ ...DEFAULT_FILTERS, units, departments }, selected, catalog);
+    return [filters.units, filters.departments];
+  };
+
+  it('leaves a link alone while all units are shown', () => expect(within('5', '50', null)).toEqual(['5', '50']));
+  it('drops the units and departments that are not chosen, so an old link never empties the list', () => {
+    expect(within('5', '', [1, 3])).toEqual(['', '']);
+    expect(within('1,5', '10,30', [1, 3])).toEqual(['1', '10']);
+    expect(within('1', '10,30', [1])).toEqual(['', '10']);
   });
 });

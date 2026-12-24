@@ -9,6 +9,7 @@ export function userDetails(person, draft) {
   return result;
 }
 
+/** Thrown by saveUserDetails when a step fails: `saved` lists the steps that went through before it ('details'). */
 export class DetailsSaveFailure extends Error {
   constructor(cause, failed, saved) {
     super(cause?.message ?? 'השמירה נכשלה.');
@@ -18,13 +19,16 @@ export class DetailsSaveFailure extends Error {
   }
 }
 
-export async function saveUserDetails(api, uuid, { body, unitId, departmentId }) {
+/**
+ * Saves the details dialog one step after the other: the phone / rank (body, or null to skip), then the department
+ * (departmentId, or undefined to skip). Returns the server messages of the steps that ran.
+ */
+export async function saveUserDetails(api, uuid, { body, departmentId }) {
   const saved = [];
   const messages = [];
   const steps = [];
   if (body) steps.push(['details', () => api.setDetails(uuid, body)]);
-  if (unitId !== undefined) steps.push(['unit', () => api.setUnit(uuid, unitId, departmentId ?? null)]);
-  else if (departmentId !== undefined) steps.push(['department', () => api.setDepartment(uuid, departmentId)]);
+  if (departmentId !== undefined) steps.push(['department', () => api.setDepartment(uuid, departmentId)]);
   for (const [name, run] of steps) {
     try {
       const result = await run();

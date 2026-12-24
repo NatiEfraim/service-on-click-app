@@ -5,10 +5,11 @@ import { useConfirm } from '@/providers/UiProvider';
 import { Button } from './Button';
 import { Modal } from './Modal';
 
-export function useDiscardGuard({ dirty, busy = false }) {
+export function useDiscardGuard({ dirty = false, busy = false }) {
   const confirm = useConfirm();
   const asking = useRef(false);
-  return async (then) => {
+  /** `words` replaces the dialog's texts, when leaving means something other than closing. */
+  return async (then, words) => {
     if (busy || asking.current) return;
     if (!dirty) {
       then();
@@ -21,6 +22,7 @@ export function useDiscardGuard({ dirty, busy = false }) {
       confirmLabel: 'סגירה בלי שמירה',
       cancelLabel: 'המשך עריכה',
       tone: 'danger',
+      ...words,
     });
     asking.current = false;
     if (ok) then();
@@ -54,9 +56,7 @@ export function FormDialog({
       initialFocus={initialFocus}
       footer={
         readOnly ? (
-          <Button data-tour="dialog-cancel" onClick={requestClose}>
-            סגירה
-          </Button>
+          <Button data-tour="dialog-cancel" onClick={requestClose}>סגירה</Button>
         ) : (
           <>
             <Button

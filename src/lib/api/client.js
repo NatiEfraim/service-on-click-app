@@ -1,6 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { endViewAs, readViewAs, VIEW_AS_HEADER, viewAsHeader } from '@/lib/viewAs';
-import { isTutorialMode, rememberConfig, TUTORIAL_ID_MARK, tutorialAdapter } from '@/lib/tutorialMode';
+import { isTutorialMode, TUTORIAL_ID_MARK, tutorialAdapter } from '@/lib/tutorialMode';
 
 export const http = axios.create({
   baseURL: '/api',
@@ -110,6 +110,7 @@ export function toApiError(error, fallbackMessage) {
 }
 
 http.interceptors.request.use((config) => {
+  // tutorial mode: answered locally with dummy data, never sent (lib/tutorialMode.js)
   if (isTutorialMode()) {
     config.adapter = tutorialAdapter();
     return config;
@@ -130,10 +131,7 @@ export function setUnauthorizedHandler(handler) {
 }
 
 http.interceptors.response.use(
-  (response) => {
-    if (response.config) rememberConfig(response.config, response.data);
-    return response;
-  },
+  (response) => response,
   async (error) => {
     if (axios.isCancel(error)) return Promise.reject(error);
     const body = axios.isAxiosError(error) ? error.response?.data : undefined;

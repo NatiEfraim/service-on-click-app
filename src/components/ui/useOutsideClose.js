@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
+/** close gets the event: a press outside `refs`, or Escape. */
 export function useOutsideClose(open, close, refs) {
   const latest = useRef(close);
   useEffect(() => {
@@ -11,10 +12,10 @@ export function useOutsideClose(open, close, refs) {
     if (!open) return undefined;
     const onPointer = (event) => {
       if (refs.some((ref) => ref.current?.contains(event.target))) return;
-      latest.current();
+      latest.current(event);
     };
     const onKey = (event) => {
-      if (event.key === 'Escape') latest.current();
+      if (event.key === 'Escape') latest.current(event);
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);

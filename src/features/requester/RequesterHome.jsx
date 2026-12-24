@@ -1,6 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { Logo } from '@/components/layout/Logo';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +12,8 @@ import { Loading } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
 import { requesterApi } from '@/lib/api/endpoints';
 import { APP_NAME } from '@/lib/config';
+import { PROFILE_PATH } from '@/lib/nav';
+import { RequesterProfile } from '@/features/profile/RequesterProfile';
 import { initials } from '@/lib/format';
 import { RequesterContent, useRequesterView } from './RequesterContent';
 import { useCatalog } from './useRequester';
@@ -67,14 +71,20 @@ export function useRequesterUser() {
   return { user, name, role };
 }
 
+// the tutorials' view of a requester-only user: no management roles, the requester menu
 function requesterProfile(data) {
   const id = data?.uuid ?? data?.personal_number ?? null;
   return { requesterOnly: true, user: id ? { uuid: String(id) } : null, permissions: [], is_super_admin: false, is_admin: false, is_handler_only: false };
 }
 
-export function RequesterHome({ onSignOut, fallback }) {
+/** `profile`: the profile page in the same frame; the menu then leads back to the home screen's address. */
+export function RequesterHome({ onSignOut, fallback, profile = false }) {
   const { user, name, role } = useRequesterUser();
-  const { view, go, openType } = useRequesterView();
+  const router = useRouter();
+  const requesterView = useRequesterView();
+  const view = profile ? 'profile' : requesterView.view;
+  const go = (patch) => (profile ? router.push(`/?${new URLSearchParams(patch)}`) : requesterView.go(patch));
+  const openType = (id) => go({ type: String(id) });
   const catalog = useCatalog();
   const a11y = useAccessibilityMode(accessibilityUserKey(user.data));
   const tutorialProfile = useMemo(() => requesterProfile(user.data), [user.data]);
@@ -96,14 +106,15 @@ export function RequesterHome({ onSignOut, fallback }) {
             </div>
           </span>
           <nav className="tabs-nav" aria-label="ניווט ראשי">
-            <a href="?" data-tour="nav-start" aria-current={view === 'home' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go({}); }}>
+            <Link href="/" data-tour="nav-start" aria-current={view === 'home' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go({}); }}>
               <Icon name="home" />
               דף הבית
-            </a>
-            <a href="?rq=mine" data-tour="nav-mine" aria-current={view === 'mine' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go({ rq: 'mine' }); }}>
+            </Link>
+            <Link href="/?rq=mine" data-tour="nav-mine" aria-current={view === 'mine' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go({ rq: 'mine' }); }}>
               <Icon name="list" />
               הקריאות שלי
-            </a>
+            </Link>
+            {/* same look as the top bar's menu button (.dd > button); opens the tutorials picker */}
             <div className="dd" data-tour="nav-tutorials">
               <button type="button" onClick={() => setTutorialsOpen(true)}>
                 מדריכים
@@ -112,13 +123,13 @@ export function RequesterHome({ onSignOut, fallback }) {
           </nav>
           <div className="top-tools">
             <TypeSearch topics={topics} onPick={openType} />
-            <span className="userbtn" style={{ cursor: 'default' }}>
+            <Link className="userbtn" href={PROFILE_PATH} title="הפרופיל שלי" aria-current={profile ? 'page' : undefined}>
               <span className="avatar">{initials(name)}</span>
               <span className="nm">
                 {name}
                 <small>{role}</small>
               </span>
-            </span>
+            </Link>
             <Button size="sm" icon="eye" variant={a11y.on ? 'primary' : 'default'} aria-pressed={a11y.on} data-tip="טקסט גדול, ניגודיות גבוהה, מיקוד בולט וללא אנימציות" onClick={() => a11y.setOn(!a11y.on)}>
               תצוגת נגישות
             </Button>
@@ -129,7 +140,7 @@ export function RequesterHome({ onSignOut, fallback }) {
         </div>
       </header>
       <main className="page">
-        <RequesterContent name={name} />
+        {profile ? <RequesterProfile user={user.data} /> : <RequesterContent name={name} />}
       </main>
       <TutorialsHost me={tutorialProfile} dataOptions={tutorialData} />
     </>

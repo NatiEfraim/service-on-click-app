@@ -14,33 +14,22 @@ import { peopleApi } from '@/lib/api/endpoints';
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
-import { DepartmentField } from './DepartmentField';
-import { catalogDepartmentsOf, departmentChoices, departmentProblem, holdsControlOfficerPermission } from './departmentOptions';
 import { phoneError } from './newUser';
 import { INACTIVE_DETAILS } from './people';
-import { DETAILS_VIEW_ONLY, NO_DEPARTMENTS_YET, PHONE_LOCKED_HINT } from './userDepartment';
+import { DEPARTMENT_REQUIRED } from './permissions';
+import { DETAILS_VIEW_ONLY, ownUnitDepartments, PHONE_LOCKED_HINT } from './userDepartment';
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { invalidatePeople, usePerson } from './queries';
-import { DetailsSaveFailure, saveUserDetails } from './userDetails';
 import { UNIT_ADD_FIRST_HINT, UNIT_FROM_VATICAN_HINT, unitChoices } from './unitChoices';
-
-const SAVED_TOAST = {
-  details: 'פרטי המשתמש עודכנו.',
-  department: 'המחלקה עודכנה.',
-  unit: 'היחידה עודכנה.',
-  'details,department': 'פרטי המשתמש והמחלקה עודכנו.',
-  'details,unit': 'פרטי המשתמש והיחידה עודכנו.',
-};
-const FAILED = { details: 'עדכון פרטי המשתמש נכשל.', department: 'עדכון המחלקה נכשל.', unit: 'עדכון היחידה נכשל.' };
 
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
   const toast = useToast();
-  const { me, catalog, departmentName } = useSession();
   const formId = useId();
   const person = usePerson(target);
   const user = person.data;
+  const { me, catalog } = useSession();
   const inactive = user?.is_deleted === true;
   const canEdit = Boolean(me?.is_super_admin) && !inactive;
   const superAdmin = user?.can_manage === false && !inactive;
@@ -54,59 +43,45 @@ export function UserDetailsDialog({ target, onClose }) {
   const [editedPhone, setPhone] = useState(null);
   const [editedRank, setRankId] = useState(null);
   const [editedUnit, setUnitId] = useState(null);
-  const [editedDepartment, setDepartment] = useState(null);
+  const [editedDepartment, setDepartmentId] = useState(null);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
-  const [alreadySaved, setAlreadySaved] = useState('');
 
   const phone = editedPhone ?? user?.phone ?? '';
   const rankId = editedRank ?? user?.rank_id ?? '';
   const phoneChanged = canEdit && Boolean(user) && !phoneLocked && phone !== (user.phone ?? '');
   const rankChanged = canEdit && rankEditable && String(rankId) !== String(user.rank_id ?? '');
-  const detailsChanged = phoneChanged || rankChanged;
-
-  const currentUnit = user?.unit_id ?? null;
-  const chosenUnit = unitEditable && editedUnit ? Number(editedUnit) : currentUnit;
-  const unitChanged = Boolean(user) && chosenUnit !== currentUnit;
-  const currentDepartment = user?.department_id ?? null;
-  const chosenDepartment = editedDepartment === null ? currentDepartment : editedDepartment === '' ? null : Number(editedDepartment);
-  const departmentChanged = SHOW_DEPARTMENTS && canEdit && Boolean(user) && chosenDepartment !== currentDepartment;
-  const officer = holdsControlOfficerPermission(user?.permissions);
-  const departments = user ? catalogDepartmentsOf(catalog, chosenUnit) : [];
-  const { options, knowsShared, currentOutside } = departmentChoices({
-    departments,
-    officer,
-    currentDepartment,
-    currentName: user?.department_name ?? departmentName(currentDepartment),
-    unitChanged,
-  });
+  const savedUnit = user?.unit_id == null ? '' : String(user.unit_id);
+  const savedDepartment = user?.department_id == null ? '' : String(user.department_id);
+  const unitId = editedUnit ?? savedUnit;
+  const departmentId = editedDepartment ?? savedDepartment;
+  const unitChanged = unitEditable && unitId !== '' && unitId !== savedUnit;
+  const departmentChanged = canEdit && Boolean(user) && departmentId !== savedDepartment;
+  const departmentChoice = ownUnitDepartments(user, catalog, savedDepartment, unitId === '' ? null : Number(unitId));
+  const noDepartmentOption = !departmentChoice.mustHave
+    ? 'ללא מחלקה'
+    : unitChanged
+      ? departmentId === '' ? 'יש לבחור מחלקה' : undefined
+      : savedDepartment !== '' ? undefined : 'ללא מחלקה';
 
   const mutation = useMutation({
-    mutationFn: (plan) => saveUserDetails(peopleApi, user.uuid, plan),
-    onSuccess: async ({ saved }) => {
-      toast(SAVED_TOAST[saved.join()] ?? SAVED_TOAST.details, 'ok');
+    mutationFn: async ({ details, unit, department }) => {
+      if (details) await peopleApi.setDetails(user.uuid, details);
+      if (unit) await peopleApi.setUnit(user.uuid, unit.unitId, unit.departmentId);
+      else if (department !== undefined) await peopleApi.setDepartment(user.uuid, department);
+    },
+    onSuccess: async () => {
+      toast('פרטי המשתמש עודכנו.', 'ok');
       onClose();
       await invalidatePeople(client);
     },
-    onError: async (e, plan) => {
-      const failure = e instanceof DetailsSaveFailure ? e : new DetailsSaveFailure(e, 'details', []);
-      const what = FAILED[failure.failed] ?? FAILED.details;
-      const apiError = toApiError(failure.cause, what);
+    onError: (e) => {
+      const apiError = toApiError(e, 'עדכון פרטי המשתמש נכשל.');
       const fromServer = {};
       if (apiError.fieldErrors.phone?.[0]) fromServer.phone = apiError.fieldErrors.phone[0];
       if (apiError.fieldErrors.rank_id?.[0]) fromServer.rankId = apiError.fieldErrors.rank_id[0];
-      if (apiError.fieldErrors.unit_id?.[0]) fromServer.unit = apiError.fieldErrors.unit_id[0];
-      if (apiError.fieldErrors.department_id?.[0]) fromServer.department = apiError.fieldErrors.department_id[0];
       setErrors(fromServer);
-      setFormError(Object.keys(fromServer).length ? '' : apiError.message === what ? what : `${what} ${apiError.message}`);
-      if (failure.saved.includes('details')) {
-        const sent = [plan?.body && 'phone' in plan.body && 'הטלפון', plan?.body && 'rank_id' in plan.body && 'הדרגה'].filter(Boolean);
-        const notSaved = failure.failed === 'unit' ? 'היחידה' : 'המחלקה';
-        setAlreadySaved(`${sent.join(' ו') || 'הפרטים'} ${sent.length === 1 ? 'נשמר' : 'נשמרו'}; רק ${notSaved} לא עודכנה.`);
-        await Promise.all([invalidatePeople(client), person.refetch()]);
-        setPhone(null);
-        setRankId(null);
-      }
+      setFormError(Object.keys(fromServer).length ? '' : apiError.message);
     },
   });
 
@@ -114,28 +89,25 @@ export function UserDetailsDialog({ target, onClose }) {
     event.preventDefault();
     if (!canEdit || !user || person.isError || person.isPending || mutation.isPending) return;
     const badPhone = phoneError(phone);
-    const badDepartment = (departmentChanged || unitChanged) && !superAdmin ? departmentProblem({ chosen: chosenDepartment, departments, options, knowsShared, officer }) : null;
-    const problems = {};
-    if (badPhone) problems.phone = badPhone;
-    if (badDepartment) problems.department = badDepartment;
-    setErrors(problems);
+    setErrors(badPhone ? { phone: badPhone } : {});
     setFormError('');
-    setAlreadySaved('');
-    if (badPhone || badDepartment) return;
-    if (!detailsChanged && !unitChanged && !departmentChanged) {
+    if (badPhone) return;
+    if (!phoneChanged && !rankChanged && !unitChanged && !departmentChanged) {
       onClose();
       return;
     }
-    let body = null;
-    if (detailsChanged) {
-      body = {};
-      if (phoneChanged) body.phone = phone || null;
-      if (rankChanged) body.rank_id = rankId === '' ? null : Number(rankId);
+    if (unitChanged && departmentChoice.mustHave && departmentId === '') {
+      setFormError(DEPARTMENT_REQUIRED);
+      return;
     }
+    const details = {};
+    if (phoneChanged) details.phone = phone || null;
+    if (rankChanged) details.rank_id = rankId === '' ? null : Number(rankId);
+    const departmentValue = departmentId === '' ? null : Number(departmentId);
     mutation.mutate({
-      body,
-      unitId: unitChanged ? chosenUnit : undefined,
-      departmentId: unitChanged || departmentChanged ? chosenDepartment : undefined,
+      details: phoneChanged || rankChanged ? details : null,
+      unit: unitChanged ? { unitId: Number(unitId), departmentId: departmentValue } : null,
+      department: !unitChanged && departmentChanged ? departmentValue : undefined,
     });
   }
 
@@ -146,7 +118,7 @@ export function UserDetailsDialog({ target, onClose }) {
       title={`פרטי משתמש: ${target.name ?? target.personalNumber ?? ''}`}
       onClose={onClose}
       readOnly={!canEdit}
-      dirty={detailsChanged || unitChanged || departmentChanged}
+      dirty={phoneChanged || rankChanged || unitChanged || departmentChanged}
       busy={mutation.isPending}
       submitLabel="שמירה"
       submitDisabled={!user || person.isError || person.isPending}
@@ -205,9 +177,9 @@ export function UserDetailsDialog({ target, onClose }) {
 
           <div className="cols2">
             {unitEditable ? (
-              <Field as="div" label="יחידה" hint={UNIT_ADD_FIRST_HINT} error={fieldError('unit')}>
+              <Field as="div" label="יחידה" hint={UNIT_ADD_FIRST_HINT}>
                 <SearchSelect
-                  value={chosenUnit === null ? '' : String(chosenUnit)}
+                  value={unitId}
                   options={units}
                   optionValue={(choice) => choice.value}
                   optionLabel={(choice) => choice.label}
@@ -216,11 +188,10 @@ export function UserDetailsDialog({ target, onClose }) {
                   placeholder={vaticanUnits.isPending ? 'טוען את רשימת היחידות…' : 'בחרו יחידה'}
                   searchPlaceholder="חיפוש לפי שם יחידה"
                   emptyText="לא נמצאו יחידות"
-                  {...a11y('unit')}
                   onChange={(value) => {
                     setUnitId(value);
-                    setDepartment(Number(value) === currentUnit && currentDepartment !== null ? String(currentDepartment) : '');
-                    setErrors((current) => ({ ...current, unit: undefined, department: undefined }));
+                    setDepartmentId(value === savedUnit ? savedDepartment : '');
+                    setFormError('');
                   }}
                 />
               </Field>
@@ -229,46 +200,29 @@ export function UserDetailsDialog({ target, onClose }) {
                 <input className="input" value={user.unit_name ?? ''} disabled />
               </Field>
             )}
-            {!SHOW_DEPARTMENTS ? null : canEdit && superAdmin ? (
-              <Field label="מחלקה" error={fieldError('department')}>
-                <Select
-                  className="input"
-                  options={departments}
-                  all="ללא מחלקה"
-                  value={chosenDepartment === null ? '' : String(chosenDepartment)}
-                  disabled={mutation.isPending}
-                  {...a11y('department')}
-                  onChange={(event) => {
-                    setDepartment(event.target.value);
-                    setErrors((current) => ({ ...current, department: undefined }));
-                  }}
-                />
-              </Field>
-            ) : canEdit && departments.length ? (
-              <DepartmentField
-                value={editedDepartment ?? (currentDepartment === null ? '' : String(currentDepartment))}
-                chosen={chosenDepartment}
-                departments={departments}
-                options={options}
-                currentOutside={currentOutside}
-                officer={officer}
-                disabled={mutation.isPending}
-                onChange={(value) => {
-                  setDepartment(value);
-                  setErrors((current) => ({ ...current, department: undefined }));
-                  setFormError('');
-                }}
-                a11y={a11y('department')}
-                error={fieldError('department')}
-              />
-            ) : (
-              <Field label="מחלקה" hint={departments.length ? undefined : NO_DEPARTMENTS_YET} tour="department-field">
-                <input className="input" value={unitChanged ? 'ללא מחלקה' : user.department_name ?? 'ללא מחלקה'} disabled />
-              </Field>
-            )}
+            {SHOW_DEPARTMENTS ? (
+              canEdit && departmentChoice.options.length ? (
+                <Field label="מחלקה" tour="department-field" hint={departmentChoice.hint}>
+                  <Select
+                    className="input"
+                    options={departmentChoice.options}
+                    all={noDepartmentOption}
+                    value={departmentId}
+                    disabled={mutation.isPending}
+                    onChange={(event) => {
+                      setDepartmentId(event.target.value);
+                      setFormError('');
+                    }}
+                  />
+                </Field>
+              ) : (
+                <Field label="מחלקה" tour="department-field" hint={departmentChoice.hint}>
+                  <input className="input" value={unitChanged ? 'ללא מחלקה' : user.department_name ?? 'ללא מחלקה'} disabled />
+                </Field>
+              )
+            ) : null}
           </div>
 
-          {alreadySaved ? <Notice tone="warn">{alreadySaved}</Notice> : null}
           <FormError>{formError}</FormError>
         </form>
       )}

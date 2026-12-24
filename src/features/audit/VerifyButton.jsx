@@ -11,7 +11,7 @@ export function VerifyButton() {
   const verify = useQuery({ queryKey: keys.auditVerify, queryFn: ({ signal }) => auditApi.verify(signal), enabled: asked, staleTime: 0 });
   if (verify.isSuccess) {
     return verify.data.valid ? (
-      <span className="chip ok">ההיסטוריה תקינה ({verify.data.checked} רשומות נבדקו)</span>
+      <span className="chip ok" data-tour="audit-verify">ההיסטוריה תקינה ({verify.data.checked} רשומות נבדקו)</span>
     ) : (
       <span className="chip bad">נמצא שינוי חשוד ברשומה {verify.data.broken_at}</span>
     );

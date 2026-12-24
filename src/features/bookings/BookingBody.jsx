@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip, NeedsDecision, SourceTag, StatusChip } from '@/components/ui/Chips';
 import { PendingExportTag } from '@/components/ui/PendingExportTag';
 import { Notice } from '@/components/ui/Feedback';
+import { SmoothSize } from '@/components/ui/SmoothSize';
 import { auditSentence } from '@/lib/audit-sentence';
 import { describeValues, uploadAttachments } from '@/lib/booking-values';
 import { fmtDateTime, fmtHours } from '@/lib/format';
@@ -19,6 +20,7 @@ import { actionTone, actionVariant, STAGE_SHORT } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { actionBlock, orderedActions } from '@/lib/booking-actions';
 import { isHoldStatus } from '@/lib/booking-workflow';
+import { canActOn } from '@/lib/nav';
 import { hasOwnRoute, sectionLabel } from '@/lib/routeTypes';
 import { isTopicType, topicHandlerName } from '@/lib/topicTypes';
 import { AttachmentsPanel } from './Attachments';
@@ -58,7 +60,8 @@ function FadingTag({ value, children }) {
 
 export function Body({ booking }) {
   const session = useSession();
-  const { catalog, can, canAct, unitName, typeName, departmentName, statusLabel } = session;
+  const { me, catalog, can, unitName, typeName, departmentName, statusLabel } = session;
+  const acts = canActOn(me, booking); // null: it cannot be told, and the text below says neither
   const status = useStatusAction({ onDone: useContext(DrawerDecisionContext) ?? undefined });
   const [resolving, setResolving] = useState(null);
 
@@ -111,6 +114,7 @@ export function Body({ booking }) {
         </header>
         <div className="body">
           <Rail booking={booking} catalog={catalog} history={history} />
+          <SmoothSize>
           <StageTimeline history={history} closed={booking.stage === 'closed'} />
           {isHoldStatus(booking.status_id) ? (
             <Notice tone="warn">{booking.status_label}. {booking.stage?.startsWith('supplier') ? 'זו המתנה קודמת שלא משויך אליה שלב הטיפול המקורי.' : 'הקריאה נשארת באותו שלב: ' + booking.stage_label + '.'}</Notice>
@@ -136,10 +140,11 @@ export function Body({ booking }) {
               {booking.stage === 'closed'
                 ? 'הקריאה סגורה. אין פעולות זמינות.'
                 : routeType
-                  ? `${canAct ? 'אין לך פעולה זמינה בשלב הזה.' : 'בתפקידך את/ה צופה בקריאה.'} הקריאה בשלב "${booking.stage_label}"; רק בעל התפקיד שתורו במסלול יכול להעביר אותה כעת.`
-                  : `${canAct ? 'אין לך פעולה זמינה בשלב הזה.' : 'בתפקידך את/ה צופה בקריאה ואינך מאשר/ת אותה.'} הקריאה ממתינה ל${(booking.stage !== 'realization' && topicHandlerName(booking.booking_type_id)) || STAGE_SHORT[booking.stage] || 'גורם אחר'}, ורק בעל התפקיד שהתור שלו במסלול יכול לאשר או לדחות אותה כעת.`}
+                  ? `${{ true: 'אין לך פעולה זמינה בשלב הזה. ', false: 'בתפקידך את/ה צופה בקריאה. ' }[acts] ?? ''}הקריאה בשלב "${booking.stage_label}"; רק בעל התפקיד שתורו במסלול יכול להעביר אותה כעת.`
+                  : `${{ true: 'אין לך פעולה זמינה בשלב הזה. ', false: 'בתפקידך את/ה צופה בקריאה ואינך מאשר/ת אותה. ' }[acts] ?? ''}הקריאה ממתינה ל${(booking.stage !== 'realization' && topicHandlerName(booking.booking_type_id)) || STAGE_SHORT[booking.stage] || 'גורם אחר'}, ורק בעל התפקיד שהתור שלו במסלול יכול לאשר או לדחות אותה כעת.`}
             </p>
           )}
+          </SmoothSize>
         </div>
       </section>
 
@@ -192,7 +197,7 @@ export function Body({ booking }) {
             <h2>היסטוריית סטטוסים</h2>
             <span className="hint">{webOnly ? 'כולל מעברים אוטומטיים' : 'כולל פעולות שבוצעו באפליקציה'}</span>
           </header>
-          <div className="body">
+          <SmoothSize className="body">
             <ol className="timeline">
               {history.map((entry, index) => {
                 const next = history[index + 1];
@@ -214,7 +219,7 @@ export function Body({ booking }) {
                 );
               })}
             </ol>
-          </div>
+          </SmoothSize>
         </section>
         </div>
       </div>

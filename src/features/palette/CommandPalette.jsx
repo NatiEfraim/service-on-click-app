@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { SearchField } from '@/components/ui/SearchField';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 import { useBookingSearch } from '@/features/bookings/useBookingSearch';
+import { useUnitSelection } from '@/lib/useUnitSelection';
 import { useRecentBookings } from '@/features/bookings/useRecentBookings';
 import { useSavedViews } from '@/features/requests/useSavedViews';
 import { fmtAgo } from '@/lib/format';
@@ -42,6 +43,7 @@ export function CommandPalette({ onClose }) {
   const query = useDebounced(text.trim(), 200);
   const serial = typedSerial(text);
   const search = useBookingSearch(query, { enabled: !me.is_handler_only });
+  const { selected } = useUnitSelection();
   const listId = useId();
   const listRef = useRef(null);
 
@@ -149,7 +151,7 @@ export function CommandPalette({ onClose }) {
             })}
           </div>
         ))}
-        {!items.length ? <div className="empty small">{searching ? 'מחפש…' : text.trim() ? 'לא נמצאו תוצאות' : 'אפשר להקליד מספר קריאה, שם או מסך'}</div> : null}
+        {!items.length ? <div className="empty small">{searching ? 'מחפש…' : text.trim() ? (selected ? 'לא נמצאו תוצאות. קריאות מחופשות רק ביחידות שנבחרו.' : 'לא נמצאו תוצאות') : 'אפשר להקליד מספר קריאה, שם או מסך'}</div> : null}
         {items.length && searching ? <div className="empty small" role="status">מחפש קריאות…</div> : null}
       </div>
       <div className="palette-foot small muted" aria-hidden="true">

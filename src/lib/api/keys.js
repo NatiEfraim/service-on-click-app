@@ -9,6 +9,7 @@ export const keys = {
   handlerCandidates: (uuid) => ['bookings', 'handler-candidates', uuid],
 
   overview: ['overview'],
+  superiors: (unitId = null) => ['superiors', unitId],
   statistics: ['statistics'],
   home: ['home'],
   domainDashboard: (params) => ['domain-dashboard', params],
@@ -34,9 +35,9 @@ export const keys = {
   admins: (query) => ['admins', query],
   permissions: (kind, uuid) => ['permissions', kind, uuid],
   permissionsAll: ['permissions'],
-  unitRoleOptions: ['unit-role-options'],
 
   org: ['org'],
+  vaticanUnits: ['org', 'vatican-units'],
   ranks: ['org', 'ranks'],
   vaticanUnits: ['org', 'vatican-units'],
   orgBookingTypes: (kind, id) => ['org', 'booking-types', kind, id],

@@ -1,0 +1,62 @@
+.profile { display: grid; gap: 16px; }
+.profile > * { min-width: 0; }
+
+/* who the person is: one strip */
+.profile-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 14px 20px; }
+.profile-identity .avatar { width: 48px; height: 48px; font-size: 18px; background: var(--accent); color: #fff; }
+.profile-identity h1 { margin: 0; font-size: 24px; line-height: 1.2; }
+.profile-identity dl { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; margin-inline-start: 16px; }
+.profile-identity dt { font-size: 13px; line-height: 1.3; color: var(--mute); }
+.profile-identity dd { margin: 0; font-weight: 600; line-height: 1.4; }
+
+/* the units beside the picked unit's roles; each side scrolls by itself */
+.profile-access > .profile-access-body { flex: 1 1 auto; min-height: 0; display: flex; }
+.profile-access-content { flex: 1 1 auto; min-width: 0; overflow-y: auto; padding: 4px 24px; animation: profile-in var(--dur-base) var(--ease-out); }
+@keyframes profile-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .profile-access-content { animation: none; } }
+.profile-units { flex: 0 0 270px; min-height: 0; display: flex; flex-direction: column; border-inline-end: 1px solid var(--line); background: var(--surface-2); }
+.profile-units > .search { width: auto; margin: 10px; }
+/* no room kept for a scroll bar that is not there: the mark of the picked unit touches the card's edge */
+.profile-units > .scroll-y { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: auto; }
+.profile-no-units { margin: 0; padding: 10px 14px; }
+
+.profile-limit { margin: 14px 0 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--warn-w); font-size: 14px; }
+.card-head > .profile-limit { margin: 0; margin-inline-start: auto; padding-block: 5px; }
+.profile-limit b { color: var(--warn); }
+.profile-separate { margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--line-2); font-size: 14px; color: var(--mute); }
+
+/* the approval chain: the held step is large and marked, the steps below it filled in */
+.profile-ladder { padding: 18px 0 8px; }
+.profile-ladder h3 { margin: 0 0 14px; font-size: 14px; color: var(--mute); }
+.profile-ladder ol { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.profile-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.profile-step:not(:last-child)::before { content: ''; position: absolute; top: 22px; inset-inline-start: 50%; width: 100%; height: 3px; border-radius: 2px; background: var(--line); }
+.profile-step:is(.is-done, .is-also):not(:last-child)::before { background: var(--accent); }
+.profile-step-dot { position: relative; z-index: 1; width: 30px; height: 30px; margin-block: 8px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; background: var(--surface); border: 2px solid var(--line); color: var(--mute); }
+.profile-step.is-done .profile-step-dot { background: var(--accent-wash); border-color: var(--accent-wash); color: var(--accent); }
+.profile-step.is-here .profile-step-dot { width: 46px; height: 46px; margin-block: 0; font-size: 18px; background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 6px var(--accent-wash); }
+.profile-step.is-also .profile-step-dot { background: var(--surface); border-color: var(--accent); color: var(--accent); }
+.profile-step.is-also .profile-step-name, .profile-step.is-also .profile-step-tag { color: var(--accent); }
+.profile-step-name { font-size: 14px; font-weight: 600; color: var(--mute); }
+.profile-step.is-done .profile-step-name { color: var(--ink); }
+.profile-step.is-here .profile-step-name { font-size: 17px; font-weight: 800; color: var(--accent); }
+.profile-step-tag { min-height: 20px; font-size: 12px; font-weight: 700; color: #fff; }
+.profile-step.is-here .profile-step-tag { padding: 2px 12px; border-radius: 999px; background: var(--accent); }
+
+/* what the person can do, beside the domains */
+.profile-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding: 14px 0; }
+.profile-card { border: 1px solid var(--line); border-radius: var(--r-md, 12px); padding: 18px 20px; }
+.profile-card h3 { margin: 0 0 12px; font-size: 16px; }
+.profile-can, .profile-chips { list-style: none; margin: 0; padding: 0; }
+.profile-can { display: grid; gap: 10px; }
+.profile-can li { display: flex; align-items: flex-start; gap: 10px; line-height: 1.45; }
+.profile-can svg { flex: none; margin-top: 2px; }
+.profile-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-chips .chip { display: inline-flex; align-items: center; gap: 8px; padding-block: 4px; }
+
+/* who works above and below the person, per domain */
+.profile-chain { margin: 18px 0; }
+.profile-chain h3 { margin: 0 0 8px; font-size: 16px; }
+.profile-chain-type { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+.profile-chain-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.profile-roles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }

@@ -2,7 +2,6 @@
 
 /* ---------- the list */
 .ppl-user { display: flex; gap: 10px; align-items: center; justify-content: center; min-width: 0; }
-.ppl-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; }
 .ppl-user b { display: block; overflow-wrap: anywhere; }
 .ppl-user b.nameless { color: var(--mute); font-weight: 600; }
 .ppl-ids { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; font-size: 13px; color: var(--mute); }
@@ -21,6 +20,14 @@
 .ppl-head .who span { font-size: 13px; color: var(--mute); }
 .ppl-head .field { min-width: 200px; }
 
+/* permissions window: who on one side, the unit list on the other; the area below keeps its height between units */
+.ppl-unitbar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.ppl-unitbar .who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; min-height: 40px; }
+.ppl-unitbar .who b { font-size: 15px; }
+.ppl-unitbar .who span { font-size: 13px; color: var(--mute); }
+.ppl-unit-pick { flex: 0 1 300px; min-width: 240px; }
+.ppl-unit-body { display: flex; flex-direction: column; gap: 14px; }
+
 @supports (appearance: base-select) {
   .ppl-head select.input::picker(select) {
     position-area: block-end span-left;
@@ -29,6 +36,19 @@
     max-inline-size: anchor-size(width);
   }
 }
+
+/* roles given apart in the user's own unit (SeparateRoles), under the cards */
+.ppl-separate { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.ppl-separate-text { min-width: 0; }
+.ppl-separate-text b { font-size: 14px; margin-inline-end: 8px; }
+.ppl-separate-text p { margin: 2px 0 8px; font-size: 13px; color: var(--mute); }
+.ppl-separate-roles { display: flex; flex-wrap: wrap; gap: 6px; transition: opacity 150ms var(--ease-out); }
+.ppl-separate.removing .ppl-separate-roles { opacity: .45; }
+.ppl-separate > .btn { flex: none; }
+
+/* the department that limits another unit's roles */
+.ppl-limit { display: flex; flex-direction: column; gap: 6px; }
+.ppl-limit > p { margin: 0; font-size: 13px; color: var(--mute); }
 
 .ppl-matrix-wrap { border: 1px solid var(--line); border-radius: var(--r-sm); overflow-x: auto; }
 .ppl-summary { margin: 0; font-size: 13px; color: var(--mute); }
@@ -149,6 +169,11 @@ table.t.ppl-table td, table.t.ppl-table th { overflow-wrap: anywhere; }
    Hover / focus opens .ppl-roles-pop, a fixed panel on the page (a portal), so nothing in the table moves. */
 .ppl-clip { position: relative; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: var(--r-sm); outline: none; }
 .ppl-clip-in { max-height: 26px; overflow: hidden; width: 100%; }
+/* the cell shows the first line only: the saving spinner is centred in that line, not in the whole (taller) box, where it was cut off */
+.ppl-clip-in .ppl-roles > .ppl-roles-spin { max-block-size: 26px; }
+/* a chip never takes a second line: a long one is cut with an ellipsis, and the panel has its full text */
+.ppl-clip-in .ppl-roles > [class^="ppl-chip"] { max-width: 100%; }
+.ppl-clip-in .chip { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ppl-clip[data-overflowing] { cursor: default; }
 .ppl-clip[data-overflowing]:focus-visible { box-shadow: 0 0 0 2px var(--accent-soft); }
 .ppl-clip-more { font-size: 12px; font-weight: 600; color: var(--mute); line-height: 1; padding: 3px 8px; border-radius: 999px; transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out); }
@@ -183,6 +208,9 @@ table.t.ppl-table td, table.t.ppl-table th { overflow-wrap: anywhere; }
 .ppl-roles-pop-list li + li { border-top: 1px solid var(--line-2); }
 .ppl-roles-pop-list b { display: block; font-size: 14px; font-weight: 600; }
 .ppl-roles-pop-list span:not(.ppl-roles-pop-dot) { display: block; margin-top: 2px; font-size: 13px; color: var(--mute); line-height: 1.45; }
+/* a heading per unit, only when some of the roles are in other units */
+.ppl-roles-pop-list .ppl-roles-pop-unit { padding: 8px 8px 4px; font-size: 12px; font-weight: 700; color: var(--mute); }
+.ppl-roles-pop-list .ppl-roles-pop-unit + li { border-top: 0; }
 .ppl-roles-pop-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--ink-2); }
 .ppl-roles-pop-dot.acc { background: var(--accent-mid); }
 .ppl-roles-pop-dot.hold { background: var(--hold); }

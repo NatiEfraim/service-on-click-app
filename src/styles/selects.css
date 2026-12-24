@@ -194,6 +194,7 @@ select.input.requests-sort-select option { white-space: nowrap; }
 .requests-filters > .field { align-self: flex-start; }
 .requests-filters > .field > span { font-size: 13px; line-height: 20px; }
 .requests-filters select.input,
+.requests-filters .search-select,
 .requests-filters .drp-btn {
   box-sizing: border-box;
   height: 44px;
@@ -341,4 +342,14 @@ select.input.requests-sort-select { font-size: 14px; gap: 10px; }
   color: var(--accent);
   font-weight: 650;
 }
+.search-select-off { border-radius: 9px; }
+.search-select-off { transition: background-color 180ms var(--ease-out); }
+.search-select-off:has(.reveal.open) { background: var(--surface-2); }
+.search-select-hint { display: grid; gap: 8px; justify-items: start; padding: 0 12px 10px; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; }
 .search-select-empty { margin: 0; padding: 14px 12px; color: var(--ink-2); font-size: 14px; text-align: center; }
+/* multiple: a row is a checkbox (ui/Checkbox.jsx), tinted while it is ticked */
+.search-select-option.cbx { display: flex; box-sizing: border-box; }
+.search-select-option.cbx:has(input:checked) { background: var(--accent-wash); color: var(--accent); font-weight: 650; }
+.search-select-option.cbx.is-active:has(input:checked) { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.search-select-option.cbx:has(input:disabled) { opacity: .55; }
+.toolbar > .search-select { inline-size: auto; }

@@ -11,7 +11,7 @@ import { RowConflictDialog } from '@/features/bookings/RowConflictDialog';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 
 import { actionVariant, domainColor, STAGE_SHORT } from '@/lib/labels';
-import { fmtDateTime } from '@/lib/format';
+import { fmtDate, fmtDateTime } from '@/lib/format';
 import { DRAWER_EXIT_MS, prefersReducedMotion, ROW_STAMP_MS } from '@/lib/motion';
 import { usePresence } from '@/components/ui/usePresence';
 import { useSession } from '@/providers/SessionProvider';
@@ -125,6 +125,14 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
             <>
               <span>·</span>
               <span>{booking.handler_name ? `מטפל: ${booking.handler_name}` : 'ללא מטפל'}</span>
+            </>
+          ) : null}
+          {booking.highlight && booking.stage !== 'closed' ? (
+            <>
+              <span>·</span>
+              <span>
+                {booking.highlight.label}: <bdi>{fmtDate(booking.highlight.value)}</bdi>
+              </span>
             </>
           ) : null}
           {booking.stage_due_at && booking.stage !== 'closed' ? (

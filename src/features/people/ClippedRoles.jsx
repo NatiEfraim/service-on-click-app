@@ -1,14 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePresence } from '@/components/ui/usePresence';
-import { hiddenCount, placePopover, roleRows } from './rolesPopover';
+import { hiddenCount, OWN_UNIT, placePopover, roleRows } from './rolesPopover';
 
 const OPEN_DELAY_MS = 150;
 const CLOSE_DELAY_MS = 160;
 const EXIT_MS = 140;
 
+/**
+ * Keeps every row the same height: the role chips show on one line, and when more do not fit a quiet "+N נוספים"
+ * under them says so; a chip too long for the line is cut with an ellipsis. In both cases hovering or focusing the cell opens a panel under it (above, near the window's bottom) listing
+ * every role with all its domains. The panel is a fixed layer on the page (a portal): it changes nothing in the table,
+ * so nothing moves. `chips` are the row's chips; the children (RoleChips, with its save motion) stay as they are.
+ */
 export function ClippedRoles({ chips, children }) {
   const panelId = useId();
   const box = useRef(null);
@@ -16,18 +22,27 @@ export function ClippedRoles({ chips, children }) {
   const panel = useRef(null);
   const timer = useRef(0);
   const [hidden, setHidden] = useState(0);
+  const [cut, setCut] = useState(false);
   const [open, setOpen] = useState(false);
 
   useLayoutEffect(() => {
     const el = box.current;
     const list = el?.firstElementChild;
     if (!el || !list) return undefined;
-    const measure = () =>
+    const measure = () => {
+      setCut([...list.querySelectorAll('.chip')].some((chip) => chip.scrollWidth > chip.clientWidth));
       setHidden(hiddenCount([...list.children].filter((child) => child.offsetHeight > 0).map((child) => ({ top: child.offsetTop, height: child.offsetHeight })), el.clientHeight));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(list);
-    return () => observer.disconnect();
+    // a chip can change its text without changing the size of the line
+    const texts = new MutationObserver(measure);
+    texts.observe(list, { childList: true, characterData: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      texts.disconnect();
+    };
   }, []);
 
   const later = useCallback((next, delay) => {
@@ -50,7 +65,7 @@ export function ClippedRoles({ chips, children }) {
     };
   }, [open]);
 
-  const overflowing = hidden > 0;
+  const overflowing = hidden > 0 || cut;
   const presence = usePresence(open && overflowing, EXIT_MS);
 
   useLayoutEffect(() => {
@@ -65,6 +80,9 @@ export function ClippedRoles({ chips, children }) {
 
   const shown = open && overflowing;
   const rows = presence.mounted ? roleRows(chips) : [];
+  // the chips of other units come last, so once anything is hidden some of them are
+  const elsewhere = chips.some((chip) => chip.elsewhere && !chip.leaving);
+  const byUnit = rows.some((row) => row.unit);
 
   return (
     <div
@@ -83,7 +101,7 @@ export function ClippedRoles({ chips, children }) {
       <div ref={box} className="ppl-clip-in">
         {children}
       </div>
-      {overflowing ? <span className="ppl-clip-more">+{hidden} נוספים</span> : null}
+      {hidden > 0 ? <span className="ppl-clip-more">+{hidden} נוספים{elsewhere ? ', גם ביחידות נוספות' : ''}</span> : null}
       {presence.mounted
         ? createPortal(
             <div
@@ -99,14 +117,17 @@ export function ClippedRoles({ chips, children }) {
                 {rows.length} תפקידים
               </div>
               <ul className="ppl-roles-pop-list">
-                {rows.map((row) => (
-                  <li key={row.key}>
-                    <span className={`ppl-roles-pop-dot ${row.tone ?? ''}`} aria-hidden="true" />
-                    <div>
-                      <b>{row.role}</b>
-                      {row.domains.length ? <span>{row.domains.join(' · ')}</span> : null}
-                    </div>
-                  </li>
+                {rows.map((row, index) => (
+                  <Fragment key={row.key}>
+                    {byUnit && (index === 0 || rows[index - 1].unit !== row.unit) ? <li className="ppl-roles-pop-unit">{row.unit ?? OWN_UNIT}</li> : null}
+                    <li>
+                      <span className={`ppl-roles-pop-dot ${row.tone ?? ''}`} aria-hidden="true" />
+                      <div>
+                        <b>{row.role}</b>
+                        {row.domains.length ? <span>{row.domains.join(' · ')}</span> : null}
+                      </div>
+                    </li>
+                  </Fragment>
                 ))}
               </ul>
             </div>,

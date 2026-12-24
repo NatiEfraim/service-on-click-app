@@ -8,8 +8,11 @@ import { Icon } from '@/components/ui/Icon';
 import { StatusChip } from '@/components/ui/Chips';
 import { openPalette, PALETTE_SHORTCUT } from '@/features/palette/openPalette';
 import { useBookingSearch } from '@/features/bookings/useBookingSearch';
+import { useUnitSelection } from '@/lib/useUnitSelection';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 import { ownerLabel } from '@/lib/booking-owner';
+
+const FOLDED_WIDTH = 48; // px: narrower than this it is only the icon (layout.css)
 
 export function GlobalSearch() {
   const router = useRouter();
@@ -26,18 +29,34 @@ export function GlobalSearch() {
   }, [value]);
 
   const results = useBookingSearch(query);
+  const { selected } = useUnitSelection();
 
-  useOutsideClose(open, () => setOpen(false), [wrap]);
+  const clear = () => {
+    setValue('');
+    setQuery('');
+  };
+  // the box and the results close as one. Folded to its icon it cannot show left text, so it lets go of it
+  const close = () => {
+    setOpen(false);
+    input.current?.blur();
+    if (wrap.current?.offsetWidth < FOLDED_WIDTH) clear();
+  };
+
+  useOutsideClose(open, (event) => {
+    const focused = document.activeElement;
+    // Escape on a result steps back to the field; there it closes
+    if (event.type === 'keydown' && focused !== input.current && wrap.current?.contains(focused)) input.current?.focus();
+    else close();
+  }, [wrap]);
 
   const showAll = (q) => {
-    setOpen(false);
+    close();
     router.push(`/requests?view=all&q=${encodeURIComponent(q)}`);
   };
 
   const pick = (key) => {
-    setOpen(false);
-    setValue('');
-    setQuery('');
+    close();
+    clear();
     drawer.open(key);
   };
 
@@ -45,7 +64,15 @@ export function GlobalSearch() {
   const total = results.data?.meta.total ?? 0;
 
   return (
-    <div className="search" ref={wrap} role="search">
+    <div
+      className="search"
+      ref={wrap}
+      role="search"
+      data-open={open || value ? 'true' : undefined}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close();
+      }}
+    >
       <Icon name="search" />
       <input
         ref={input}
@@ -60,10 +87,6 @@ export function GlobalSearch() {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            setOpen(false);
-            input.current?.blur();
-          }
           if (event.key === 'Enter' && value.trim()) showAll(value.trim());
         }}
       />
@@ -75,7 +98,7 @@ export function GlobalSearch() {
           {results.isPending ? (
             <div className="empty small">מחפש…</div>
           ) : rows.length === 0 ? (
-            <div className="empty small">לא נמצאו קריאות</div>
+            <div className="empty small">{selected ? 'לא נמצאו קריאות ביחידות שנבחרו' : 'לא נמצאו קריאות'}</div>
           ) : (
             <>
               {rows.map((row) => (

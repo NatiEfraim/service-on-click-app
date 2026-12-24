@@ -23,8 +23,6 @@ import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { lookupState } from './vaticanLookup';
 import { userDetails } from './userDetails';
-import { catalogDepartmentsOf } from './departmentOptions';
-import { BASE_UNIT_ID } from '@/features/org/rules';
 import { UNIT_ADD_FIRST_HINT, UNIT_FROM_VATICAN_HINT, unitChoices, vaticanUnitOf } from './unitChoices';
 
 export function NewUserDialog({ onClose, onCreated }) {
@@ -37,7 +35,7 @@ export function NewUserDialog({ onClose, onCreated }) {
   const [surname, setSurname] = useState('');
   const [personalNumber, setPersonalNumber] = useState('');
   const [phone, setPhone] = useState('');
-  const [chosenUnit, setChosenUnit] = useState(BASE_UNIT_ID);
+  const [chosenUnit, setChosenUnit] = useState(me.user.unit_id ?? catalog.units[0]?.id ?? 0);
   const [departmentId, setDepartmentId] = useState('');
   const [rankId, setRankId] = useState('');
   const [errors, setErrors] = useState({});
@@ -67,7 +65,7 @@ export function NewUserDialog({ onClose, onCreated }) {
   const vaticanUnits = useVaticanUnits(Boolean(me.is_super_admin) && ready && !vaticanUnit.locked);
   const units = useMemo(() => unitChoices(catalog.units, vaticanUnits.data), [catalog.units, vaticanUnits.data]);
   const unitId = vaticanUnit.locked ? vaticanUnit.unitId : me.is_super_admin ? chosenUnit : me.user.unit_id;
-  const departments = catalogDepartmentsOf(catalog, unitId);
+  const departments = catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
   const vaticanDepartment = departments.find((department) => department.name === person?.department?.trim()) ?? null;
   const pickedDepartment = vaticanDepartment ? String(vaticanDepartment.id) : departmentId;
 
@@ -144,8 +142,7 @@ export function NewUserDialog({ onClose, onCreated }) {
               disabled={mutation.isPending} aria-describedby={formId + '-lookup-status'}
               onChange={(event) => {
                 setPersonalNumber(digitsOnly(event.target.value, PERSONAL_NUMBER_MAX));
-                setFirstName(''); setSurname(''); setPhone(''); setDepartmentId(''); setRankId('');
-                setChosenUnit(BASE_UNIT_ID);
+                setFirstName(''); setSurname(''); setPhone(''); setChosenUnit(me.user.unit_id ?? catalog.units[0]?.id ?? 0); setDepartmentId(''); setRankId('');
                 setErrors({}); setFormError('');
               }} {...a11y('personalNumber')} />
           </Field>

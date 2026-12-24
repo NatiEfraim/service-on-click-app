@@ -48,7 +48,7 @@ export function normalizeWorkflowFilters(filters, me, catalog) {
   const options = workflowFilterOptions(me, catalog, filters.types);
   const validStatuses = new Set(options.statuses.map((status) => String(status.id)));
   return { ...filters,
-    stage: options.stages.includes(filters.stage) ? filters.stage : '',
+    stage: String(filters.stage ?? '').split(',').filter((stage) => options.stages.includes(stage)).join(','),
     statuses: String(filters.statuses ?? '').split(',').filter((id) => validStatuses.has(id)).join(','),
   };
 }
