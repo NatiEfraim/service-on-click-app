@@ -22,8 +22,10 @@ export const COUNT_LABEL = {
   unchanged: 'ללא שינוי',
   deactivated: 'הושבתו',
   linked: 'קושרו',
-  restored: 'שוחזרו',
-  deleted: 'נמחקו',
+  restored: 'חזרו לפעילות',
+  moved: 'הועברו ליחידה כמשתמשים רגילים',
+  deleted: 'סומנו כלא פעילים',
+  canceled_bookings: 'קריאות פתוחות בוטלו',
   kept_with_role: 'נשמרו (בעלי תפקיד)',
   in_other_unit: 'ביחידה אחרת',
   skipped: 'דולגו',
@@ -39,9 +41,11 @@ export function syncCountDetail(kind, key, count) {
   if (key === 'unchanged') return `${number} ${subject} נמשכו — לא בוצעו בהם שינויים.`;
   if (key === 'created') return `${number} ${subject} נוספו למערכת.`;
   if (key === 'updated') return `${number} ${subject} עודכנו.`;
-  if (key === 'deleted') return `${number} ${subject} נמחקו.`;
+  if (key === 'deleted') return `${number} ${subject} סומנו כלא פעילים - התפקידים וההרשאות שלהם הוסרו.`;
+  if (key === 'canceled_bookings') return `${number} קריאות פתוחות של משתמשים לא פעילים בוטלו.`;
+  if (key === 'moved') return `${number} ${subject} הועברו ליחידה מיחידה אחרת, כמשתמשים רגילים - בלי התפקידים והמחלקה הקודמים.`;
   if (key === 'deactivated') return `${number} ${subject} הושבתו.`;
-  if (key === 'restored') return `${number} ${subject} שוחזרו.`;
+  if (key === 'restored') return `${number} ${subject} חזרו לפעילות.`;
   if (key === 'skipped') return `${number} ${subject} דולגו.`;
   return `${number} ${COUNT_LABEL[key] ?? key}.`;
 }

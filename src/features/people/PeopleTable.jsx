@@ -1,22 +1,15 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
-import { awaitsExport, PendingExportTag } from "@/components/ui/PendingExportTag";
-import { Chip } from "@/components/ui/Chips";
-import { DataTable } from "@/components/ui/DataTable";
-import { initials } from "@/lib/format";
-import { SHOW_DEPARTMENTS } from "@/lib/labels";
-import {
-  MOBILE_REACH_LABEL,
-  MOBILE_REACH_TIP,
-  mobileReachGap,
-} from "@/lib/mobileSync";
-import { useSession } from "@/providers/SessionProvider";
-import { peopleColWidths } from "./people";
-import { grantChip, holdsControlOfficer } from "./permissions";
-import { ClippedRoles } from "./ClippedRoles";
-import { RoleChips } from "./RoleChips";
-import { useRoleChipMotion } from "./useRoleChipMotion";
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chips';
+import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
+import { DataTable } from '@/components/ui/DataTable';
+import { initials } from '@/lib/format';
+import { SHOW_DEPARTMENTS } from '@/lib/labels';
+import { MOBILE_REACH_LABEL, MOBILE_REACH_TIP, mobileReachGap } from '@/lib/mobileSync';
+import { useSession } from '@/providers/SessionProvider';
+import { INACTIVE_LABEL, INACTIVE_PERMISSIONS_TIP, INACTIVE_TIP } from './people';
+import { grantChip, holdsControlOfficer } from './permissions';
 
 const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשות הוא רואה';
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
@@ -87,9 +80,12 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
             {initials(row.name) || "?"}
           </span>
           <div>
-            <b className={row.name ? undefined : "nameless"}>
-              {row.name ?? "ללא שם"}
-            </b>
+            <b className={row.name ? undefined : 'nameless'}>{row.name ?? 'ללא שם'}</b>
+            {row.isDeleted ? (
+              <Chip tone="bad" title={INACTIVE_TIP}>
+                {INACTIVE_LABEL}
+              </Chip>
+            ) : null}
             {awaitsExport(row.exportedRole) ? <PendingExportTag /> : null}
             <div className="ppl-ids">
               {row.personalNumber ? (
@@ -167,8 +163,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
             size="sm"
             data-tour="people-permissions"
             disabled={!row.canManage}
-            data-tip={row.canManage ? undefined : SEEN_ONLY}
-            aria-label={`הרשאות של ${labelOf(row)}`}
+            data-tip={row.canManage ? undefined : row.isDeleted ? INACTIVE_PERMISSIONS_TIP : SEEN_ONLY}
             onClick={(event) => {
               event.stopPropagation();
               onOpen(row);

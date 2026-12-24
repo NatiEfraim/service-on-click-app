@@ -23,7 +23,14 @@ describe('findPerson (the permissions dialog finds the person it opened for)', (
     const users = vi.spyOn(peopleApi, 'users').mockResolvedValueOnce(page(1, 'target'));
     const found = await findPerson({ uuid: 'target', personalNumber: '7000105' });
     expect(found?.uuid).toBe('target');
-    expect(users).toHaveBeenCalledWith('7000105', 1, undefined);
+    expect(users).toHaveBeenCalledWith('7000105', 1, undefined, { inactive: false });
+  });
+
+  it('looks for an inactive person in the inactive list, where a person already sent to the app still is', async () => {
+    const users = vi.spyOn(peopleApi, 'users').mockResolvedValueOnce(page(1, 'target'));
+    const found = await findPerson({ uuid: 'target', personalNumber: '7000105', isDeleted: true });
+    expect(found?.uuid).toBe('target');
+    expect(users).toHaveBeenCalledWith('7000105', 1, undefined, { inactive: true });
   });
 
   it('answers null when the person is not in the list', async () => {
