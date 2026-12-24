@@ -1,3 +1,5 @@
+import { TUTORIAL_ID_MARK } from '@/lib/tutorialMode';
+
 /*
  * Bringing the real page to the state a tutorial step expects: the route (with the query that opens a drawer), and no
  * dialog left open unless the step works inside one.
@@ -10,6 +12,14 @@ export function routeAt(steps, index) {
     if (steps[i].route) return steps[i].route;
   }
   return null;
+}
+
+/** A route without the tutorial's dummy ids in its query (booking=<dummy id>): where a tour may return to. */
+export function realRoute(route) {
+  const url = new URL(route, 'http://x');
+  for (const [key, value] of [...url.searchParams.entries()]) if (value.toLowerCase().startsWith(TUTORIAL_ID_MARK)) url.searchParams.delete(key);
+  const query = url.searchParams.toString();
+  return url.pathname + (query ? '?' + query : '') + url.hash;
 }
 
 /** Same path and the same query, in any order. */

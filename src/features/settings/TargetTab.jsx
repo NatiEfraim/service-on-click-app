@@ -17,10 +17,11 @@ export function TargetTab({ bookingTypeId }) {
   const [editing, setEditing] = useState(false);
 
   const canSee = can('targets.manage');
+  const readOnly = !canSee && me.permissions.includes(`approver_${bookingTypeId}`);
   const canEdit = canSee && (me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`));
-  const query = useQuery({ queryKey: keys.targets, queryFn: ({ signal }) => insightsApi.targets(signal), enabled: canSee, staleTime: 60_000 });
+  const query = useQuery({ queryKey: keys.targets, queryFn: ({ signal }) => (canSee ? insightsApi.targets(signal) : insightsApi.targetsView(signal)), enabled: canSee || readOnly, staleTime: 60_000 });
 
-  if (!canSee) {
+  if (!canSee && !readOnly) {
     return (
       <div className="st-panel-body st-readable-settings">
         <p style={{ margin: 0 }}>יעד הטיפול של התחום מוגדר על ידי מפקד המחנה או מנהל המערכת.</p>

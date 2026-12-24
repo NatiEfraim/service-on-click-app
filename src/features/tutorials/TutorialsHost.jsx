@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Icon } from '@/components/ui/Icon';
@@ -11,7 +11,7 @@ import { DIALOG_EXIT_MS } from '@/lib/motion';
 import { dropTutorialUndoables, runTutorialUndoables, undoPending } from '@/lib/undoable';
 import { createDemoWorld, settle } from './demoWorld';
 import { createTutorialAdapter, createTutorialDb, restoreDb, snapshotDb } from './fixtures';
-import { closeOverlays, endTour, routeAt, sameRoute, undoNeeded } from './reconcile';
+import { closeOverlays, endTour, realRoute, routeAt, sameRoute, undoNeeded } from './reconcile';
 import { TourOverlay } from './TourOverlay';
 import { markDone, markWelcomed, setTutorialsOpen, useProgress, useTutorialsOpen } from './tutorialStore';
 import { GROUPS, TUTORIALS, tutorialsFor } from './tutorials';
@@ -22,6 +22,7 @@ const BACK_MS = 1200; // the most the cover waits for the page the tour returns 
 const WELCOME = TUTORIALS.find((tutorial) => tutorial.id === 'welcome');
 
 const here = () => window.location.pathname + window.location.search;
+const origin = () => realRoute(here()); // where a tour returns to: never a dummy booking left in the address
 
 /**
  * The "במה צריך עזרה?" picker, the running tour, and the first-visit welcome.
@@ -54,7 +55,7 @@ export function TutorialsHost({ me, dataOptions = () => ({}) }) {
       if (runRef.current || entering.current) return;
       if (!tutorial.data) {
         world.current = null;
-        apply({ tutorial, index: 0, returnTo: here(), demo: false });
+        apply({ tutorial, index: 0, returnTo: origin(), demo: false });
         return;
       }
       const busy = () => toast('יש פעולה שממתינה לשליחה. אפשר להתחיל את ההדרכה בעוד כמה שניות.', 'bad');
@@ -69,7 +70,7 @@ export function TutorialsHost({ me, dataOptions = () => ({}) }) {
         const db = createTutorialDb({ flow: tutorial.data, ...dataOptions(tutorial.data), ...(tutorial.options?.(me) ?? {}) });
         world.current = { db, demo, snaps: new Map() };
         // the tour veils the page at once, so the real rows are not seen turning into dummy ones
-        apply({ tutorial, index: 0, returnTo: here(), demo: true, preparing: true });
+        apply({ tutorial, index: 0, returnTo: origin(), demo: true, preparing: true });
         return demo.enter((session) => createTutorialAdapter(Object.assign(db, { session })), { allowed: () => mounted.current });
       };
       entering.current = enter();
@@ -95,6 +96,14 @@ export function TutorialsHost({ me, dataOptions = () => ({}) }) {
     },
     [client, router, dataOptions, toast, me, apply],
   );
+
+  // no tour running: a dummy id left in the address (a tour cut short, the browser's history) is taken out of it
+  const searchKey = useSearchParams().toString();
+  useEffect(() => {
+    if (run || entering.current) return;
+    const real = realRoute(here());
+    if (!sameRoute(here(), real)) router.replace(real, { scroll: false });
+  }, [run, searchKey, router]);
 
   useEffect(() => {
     if (!welcomeDue) return undefined;

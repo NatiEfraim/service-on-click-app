@@ -67,6 +67,7 @@ export const insightsApi = {
   domainDashboard: (params, signal) => getData(`${APPROVER}/domain-dashboard`, params, signal),
   bottlenecks: (params, signal) => getData(`${APPROVER}/bottlenecks`, params, signal),
   targets: (signal) => getData(`${ADMIN}/targets`, undefined, signal),
+  targetsView: (signal) => getData(`${APPROVER}/targets`, undefined, signal),
   setTarget: (body) =>
     send('put', `${ADMIN}/targets`, body),
 };
