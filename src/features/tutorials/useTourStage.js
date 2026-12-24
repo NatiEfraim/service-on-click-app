@@ -87,7 +87,7 @@ function makePressable(target) {
  * per frame. While something moves it runs on every frame; at rest it sleeps, and scrolling, resizing, changes of the
  * page and a slow look wake it.
  */
-function createStage(live) {
+export function createStage(live) {
   const spot = createGlide(GLIDE);
   const bubble = createGlide(GLIDE);
   let frame = 0;

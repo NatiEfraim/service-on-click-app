@@ -144,10 +144,11 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   useEffect(() => {
     if (!openId || !requests.isSuccess) return;
     const row = ownedRows.find((candidate) => candidate.id === openId);
+    if (!row && requests.isFetching) return; // just sent: the list on hand is from before it, its refresh is on the way
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (row) open(row);
     onOpened();
-  }, [openId, requests.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openId, requests.isSuccess, requests.isFetching]); // eslint-disable-line react-hooks/exhaustive-deps
   const [arrived, setArrived] = useState(null);
   const [slotOpened, setSlotOpened] = useState(null);
   const arriving = (row) => full && sent != null && String(row.serial) === String(sent) && arrived !== String(sent);

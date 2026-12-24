@@ -4,7 +4,7 @@ import { http } from '@/lib/api/client';
 import { enterTutorialMode, exitTutorialMode } from '@/lib/tutorialMode';
 import { settingsOf } from './configFixtures';
 import { createTutorialAdapter, createTutorialDb, HANDLING, NEXT, restoreDb, routeRequest, snapshotDb, tutorialUuid } from './fixtures';
-import { backFrom, closeOverlays, isReconciling, openerOf, routeAt, sameRoute } from './reconcile';
+import { backFrom, closeOverlays, isReconciling, openerOf, routeAt, sameRoute, undoNeeded } from './reconcile';
 import { isTopicType } from '@/lib/topicTypes';
 import { advance, canRequest, domainFor, handlingRole, navHas, TUTORIALS, tutorialsFor } from './tutorials';
 import { allowedTarget } from './useTourInput';
@@ -154,7 +154,7 @@ function simulate(steps, db) {
   enter();
   const move = (next) => {
     if (next < index) {
-      restoreDb(db, snaps.get(next));
+      if (undoNeeded(steps, index, next)) restoreDb(db, snaps.get(next));
       for (const key of [...snaps.keys()]) if (key > next) snaps.delete(key);
     }
     index = next;
@@ -197,6 +197,20 @@ describe('sequences', () => {
     click(tour, 'dialog-submit');
     expect(status(db)).toBe(19);
     expect(tour.index).toBe(4);
+  });
+  it('back over steps that are only read keeps what was done, also when it landed after the step was entered', () => {
+    const db = createTutorialDb({ flow: 'close' });
+    const tour = simulate(steps, db);
+    tour.send({ type: 'next' });
+    click(tour, steps[1].target);
+    click(tour, 'drawer-act-19');
+    click(tour, 'dialog-submit');
+    expect(tour.index).toBe(4);
+    write(db, 19); // the undo toast ran out only now
+    tour.send({ type: 'next' });
+    tour.send({ type: 'back' });
+    expect(tour.index).toBe(4);
+    expect(status(db)).toBe(19);
   });
   it('a click elsewhere, a "next" on a click step and a double click do not move or skip', () => {
     const tour = simulate(steps, createTutorialDb({ flow: 'close' }));
@@ -270,6 +284,30 @@ describe('the network guard, round 2', () => {
     expect((await http.get('/requester/ranks')).data.data[0]).toEqual({ id: expect.any(Number), name: expect.any(String) });
     expect(settingsOf(20).managers.every((manager) => !/\d{7}/.test(manager.full_name))).toBe(true);
     expect(network).not.toHaveBeenCalled();
+  });
+});
+
+describe('texts and answers match the real screens', () => {
+  it('only the super admin edits a user or adds one; anyone else looks at the details', () => {
+    const users = TUTORIALS.find((tutorial) => tutorial.id === 'users');
+    const targets = (me) => users.steps(me).map((step) => step.target);
+    expect(targets(SUPER)).toEqual(expect.arrayContaining(['department-field', 'dialog-submit', 'new-user']));
+    for (const target of ['department-field', 'dialog-submit', 'new-user']) expect(targets(makeMe({ is_admin: true }))).not.toContain(target);
+  });
+  it('the users preview and a repeated pull answer what the Vatican screen reads', () => {
+    const db = createTutorialDb({ flow: 'admin', typeIds: [] });
+    const post = (url) => routeRequest(db, { method: 'post', url: `/bookings-super-admin-management/vatican/${url}` }).data;
+    expect(post('sync-users/preview').data).toEqual({ created: expect.any(Number), existing: expect.any(Number), kept_with_role: expect.any(Number), skipped: expect.any(Number), deleted: expect.any(Number), deleted_bookings: expect.any(Number) });
+    const before = snapshotDb(db);
+    const first = post('sync-units').run.id;
+    restoreDb(db, before);
+    expect(post('sync-units').run.id).not.toBe(first); // the screen ignores an id it already showed
+    expect(db.config.units[0].booking_type_ids.length).toBeGreaterThan(0); // else the users row offers "types", not the pull
+  });
+  it('the new-user lookup names the unit its department belongs to', () => {
+    const db = createTutorialDb({ flow: 'admin', newUserUnit: { id: 4, name: 'יחידה' }, newUserDepartment: 'מחלקה' });
+    const { data } = routeRequest(db, { method: 'get', url: '/users/lookup-vatican', params: { personal_number: '0000099' } }).data;
+    expect(data).toMatchObject({ department: 'מחלקה', system_unit: { in_system: true, id: 4 } });
   });
 });
 
