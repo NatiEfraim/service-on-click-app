@@ -200,7 +200,7 @@ export function UserDetailsDialog({ target, onClose }) {
             )}
             {SHOW_DEPARTMENTS ? (
               canEdit && departmentChoice.options.length ? (
-                <Field label="מחלקה" hint={departmentChoice.hint}>
+                <Field label="מחלקה" tour="department-field" hint={departmentChoice.hint}>
                   <Select
                     className="input"
                     options={departmentChoice.options}
@@ -214,7 +214,7 @@ export function UserDetailsDialog({ target, onClose }) {
                   />
                 </Field>
               ) : (
-                <Field label="מחלקה" hint={departmentChoice.hint}>
+                <Field label="מחלקה" tour="department-field" hint={departmentChoice.hint}>
                   <input className="input" value={unitChanged ? 'ללא מחלקה' : user.department_name ?? 'ללא מחלקה'} disabled />
                 </Field>
               )

@@ -105,7 +105,7 @@ export function createTutorialDb({ flow = 'approve', typeId = 1, typeLabel = 'ש
     { uuid: tutorialUuid(902), serial_number: 24001087, typeId: REQUEST_TYPE_ID + 1, statusId: 8, created_at: ago(80) },
     { uuid: tutorialUuid(903), serial_number: 24001040, typeId: REQUEST_TYPE_ID, statusId: 5, created_at: ago(300) },
   ];
-  return { flow, label, bookings, sent, userName, nextSerial: 24001190, admin: createAdminWorld({ typeId, unitId, ...adminOptions }), config: createConfigWorld({ unitId, unitName: adminOptions.unitName, departments: adminOptions.departments, typeIds: adminOptions.typeIds ?? [typeId] }) };
+  return { flow, label, bookings, sent, userName, nextSerial: 24001190, admin: createAdminWorld({ typeId, unitId, ...adminOptions }), config: createConfigWorld({ unitId, unitName: adminOptions.unitName, departments: adminOptions.departments, typeIds: adminOptions.typeIds?.length ? adminOptions.typeIds : [typeId] }) };
 }
 
 // the parts of the dummy world a step can change: kept per step, so going back restores that step's world exactly

@@ -15,8 +15,8 @@ import { Icon } from '@/components/ui/Icon';
 import { PaletteHost } from '@/features/palette/PaletteHost';
 import { TutorialsHost } from '@/features/tutorials/TutorialsHost';
 import { setTutorialsOpen } from '@/features/tutorials/tutorialStore';
+import { tutorialTypeOf } from '@/features/tutorials/tutorials';
 import { catalogDepartmentsOf } from '@/features/people/departmentOptions';
-import { BASE_UNIT_ID } from '@/features/org/rules';
 import { GlobalSearch } from './GlobalSearch';
 import { Logo } from './Logo';
 import { ManageMenu } from './ManageMenu';
@@ -31,9 +31,9 @@ export function TopBar() {
   const nav = buildNav(me);
   // the tutorials' dummy bookings borrow a real type and unit of this user, so routes and chips draw as usual
   const tutorialData = useCallback(() => {
-    const type = catalog.booking_types.find((item) => me.managed_booking_types.includes(item.id)) ?? catalog.booking_types[0];
+    const type = tutorialTypeOf(me, catalog.booking_types);
     const unitId = me.user?.unit_id ?? null;
-    const newUnit = me.is_super_admin ? BASE_UNIT_ID : unitId;
+    const newUnit = catalog.units?.find((unit) => unit.id === unitId) ?? catalog.units?.[0] ?? null; // the unit the new-user dialog starts on
     return {
       typeId: type?.id,
       typeLabel: type?.name ?? type?.display_name,
@@ -41,7 +41,8 @@ export function TopBar() {
       typeIds: me.managed_booking_types ?? [],
       unitName: catalog.units?.find((unit) => unit.id === unitId)?.name ?? '',
       departments: catalogDepartmentsOf(catalog, unitId).map((department) => ({ id: department.id, name: department.name })),
-      newUserDepartment: catalogDepartmentsOf(catalog, newUnit)[0]?.name ?? null,
+      newUserUnit: newUnit ? { id: newUnit.id, name: newUnit.name } : null,
+      newUserDepartment: catalogDepartmentsOf(catalog, newUnit?.id)[0]?.name ?? null,
       userName: me.user?.full_name,
       statusLabel: (id) => catalog.statuses?.find((status) => status.id === id)?.display_name ?? null,
     };

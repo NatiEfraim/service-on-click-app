@@ -10,6 +10,8 @@ import { backFrom } from './reconcile';
  *  keepRoute – from this step on the URL is whatever the user's clicks made (e.g. a settings page of a real domain)
  *  target    – a data-tour key on a real element, or a CSS selector (null: no spotlight, bubble centred)
  *  click     – the step waits for a click on the target instead of "הבא"
+ *  toggle    – the click opens and closes: entering the step (also by going back) closes what is open first
+ *  free      – the control works while the step is on, and "הבא" moves on
  *  until     – the step moves on by itself once this turns true (e.g. a field was filled in)
  *  modal     – the step works inside a dialog; any other step closes stray dialogs first
  *  after     – the step needs what an earlier click opened (a dialog, a form's summary): going back passes over it,
@@ -60,6 +62,17 @@ export function handlingRole(me) {
   if (typeIdsOf(me, /^interview_coordinator_(\d+)$/).length) return 'interview';
   if (typeIdsOf(me, /^(?:infosec_officer|admin_infosec)_(\d+)$/).length || approves.some((id) => INFOSEC_TYPES.includes(id))) return 'infosec';
   return null;
+}
+
+// the domains whose dummy card fits each handling role (interviews are the clearance type)
+const ROLE_TYPES = { desk: ICT_TYPES, interview: [14], infosec: INFOSEC_TYPES };
+
+/** The real type the dummy bookings borrow: one this user manages that fits their handling role, so the card's name and route match its actions. */
+export function tutorialTypeOf(me, types) {
+  const fits = ROLE_TYPES[handlingRole(me)];
+  const managed = types.filter((type) => (me.managed_booking_types ?? []).includes(type.id));
+  const match = (list) => (fits ? list.find((type) => fits.includes(type.id)) : list.find((type) => !isTopicType(type.id)));
+  return match(managed) ?? match(types) ?? managed[0] ?? types[0];
 }
 
 /** The screen is in this user's menu (the same rules as the top bar). */
@@ -118,9 +131,9 @@ const picked = (serial) => () => document.querySelector(`[data-tour="pick-${seri
 
 const LIST_STEPS = [
   { route: LIST, target: '.tickets', text: 'זו רשימת הקריאות. נטפל בקריאות על המסך האמיתי. הקריאות כאן לדוגמה ושום דבר לא נשמר.' },
-  { target: '.toolbar .seg', text: 'בוחרים תצוגה. "ממתינות לי" מציגה רק את מה שמחכה לך.' },
+  { target: '.toolbar .seg', text: 'בוחרים תצוגה. למשל "פתוחות" או "חורגות מיעד".' },
   { target: '#requests-q', text: 'אפשר לחפש לפי מספר קריאה, מספר אישי או שם.' },
-  { target: 'filters-toggle', text: 'לחץ על "סינון" כדי לסנן לפי תחום, שלב, סטטוס ותאריך.', click: true },
+  { target: 'filters-toggle', text: 'לחץ על "סינון" כדי לסנן לפי תחום, שלב, סטטוס ותאריך.', click: true, toggle: true },
   { target: '.requests-filters', text: 'בוחרים כאן את הסינון. הרשימה מתעדכנת מיד.', after: true },
   { target: `ticket-open-${SERIAL[0]}`, text: 'לחץ על הקריאה כדי לפתוח את הכרטיס שלה.', click: true },
   { route: CARD, target: 'route', text: 'המסלול מראה מי כבר טיפל, איפה הקריאה עכשיו ומי הבא בתור.' },
@@ -141,10 +154,12 @@ const HANDLING_STEPS = {
   ],
   desk: [
     ...press(151, 'קריאה חדשה במוקד? לחץ "העבר לטיפול המוקד".'),
+    { target: 'route', text: 'יש כמה שניות לבטל בהודעה, ואז הקריאה עוברת לטיפול המוקד.' },
     { target: 'drawer-act-5', text: 'בסוף הטיפול: "סיום טיפול". ואם אין מה לעשות, "נסגרה ללא ביצוע" עם סיבה.' },
   ],
   interview: [
     ...press(102, 'קבעת מועד עם המועמד? לחץ "נקבע מול המועמד".'),
+    { target: 'route', text: 'יש כמה שניות לבטל בהודעה, ואז המועד נרשם והקריאה עוברת לשלב הבא.' },
     { target: 'drawer-act-103', text: 'אחרי התחקיר מסמנים "תוחקר", והקריאה עוברת לקצין ביטחון מידע.' },
   ],
   infosec: [
@@ -169,21 +184,33 @@ const CLOSE_STEPS = [
   { target: 'route', text: 'עוד רגע הקריאה נסגרת והמבקש מקבל עדכון. כל הכבוד!' },
 ];
 
-const USERS_STEPS = [
+const USERS_LIST_STEPS = [
   { route: '/manage/users', target: '.toolbar .search', text: 'מחפשים משתמש לפי שם או מספר אישי. האנשים כאן לדוגמה ושום דבר לא נשמר.' },
   { target: '.toolbar .seg', text: '"בעלי תפקידים" מציג מי שיש לו תפקיד; "כל המשתמשים" את כולם.' },
   { target: 'people-details', text: 'לחץ "פרטים" כדי לפתוח את פרטי המשתמש.', click: true },
-  { target: 'department-field', text: 'כאן משנים מחלקה (וטלפון או דרגה כשאין מ-Vatican). בחר מחלקה אחרת.', modal: true, after: true },
-  { target: 'dialog-submit', text: 'לחץ "שמירה".', click: true, modal: true, after: true },
+];
+const PERMISSION_STEPS = [
   { target: 'people-permissions', text: 'לחץ "הרשאות" כדי לשבץ או להסיר תפקיד.', click: true },
   { target: '.modal .mb', text: 'מסמנים או מבטלים תפקיד בכל תחום. רמ"ד תו"ב דורש מחלקה המשותפת לאפליקציה; בלעדיה מופיעה הודעה, ואת המחלקה בוחרים ב"פרטי משתמש".', modal: true, after: true },
   { target: '.modal footer', text: 'שמירה דורשת סיבה. לחץ "שמירה" או "ביטול".', click: true, modal: true, after: true },
+];
+// the super admin edits a user's details and adds users; for anyone else the details are to look at only
+const USERS_EDIT_STEPS = [
+  { target: 'department-field', text: 'כאן משנים מחלקה (וטלפון או דרגה, כשהם לא מגיעים מ-Vatican). אפשר לבחור מחלקה אחרת.', free: true, modal: true, after: true },
+  { target: 'dialog-submit', text: 'לחץ "שמירה".', click: true, modal: true, after: true },
+];
+const USERS_VIEW_STEPS = [
+  { target: '.modal .mb', text: 'אלה פרטי המשתמש: יחידה, מחלקה, טלפון ודרגה. כאן הם לצפייה בלבד, מעדכן אותם מנהל המערכת.', modal: true, after: true },
+  { target: 'dialog-cancel', text: 'לחץ "סגירה".', click: true, modal: true, after: true },
+];
+const NEW_USER_STEPS = [
   { target: 'new-user', text: 'עכשיו נוסיף משתמש חדש. לחץ "משתמש חדש".', click: true },
   { target: '.modal input[inputmode="numeric"]', text: 'הקלד מספר אישי, למשל 0000099. הפרטים יגיעו מ-Vatican.', until: filled('.modal input[inputmode="numeric"]', /^\d{7,8}$/), modal: true, after: true },
   { target: '.modal .mb', text: 'השם, הדרגה והמחלקה מולאו לפי Vatican. אפשר להשלים טלפון.', modal: true, after: true },
   { target: 'dialog-submit', text: 'לחץ "יצירה".', click: true, modal: true, after: true },
   { target: '.toolbar .search', text: 'המשתמש נוצר ומופיע בחיפוש. (בהדרכה שום דבר לא נשמר.)', after: true },
 ];
+const usersSteps = (me) => [...USERS_LIST_STEPS, ...(me.is_super_admin ? USERS_EDIT_STEPS : USERS_VIEW_STEPS), ...PERMISSION_STEPS, ...(me.is_super_admin ? NEW_USER_STEPS : [])];
 
 /**
  * The domain the tutorial opens, so every step points at a tab the real settings screen shows this user:
@@ -216,13 +243,13 @@ function domainSteps(me) {
   if (domain.tab === 'form') {
     steps.push(
       { target: 'tab-form', text: 'לחץ "מבנה הטופס".', click: true },
-      { target: '.st-tabs-card', text: 'אלה שדות הטופס שהמבקש ממלא. אפשר לשנות שם שדה, חובה ואפשרויות בחירה.', after: true },
+      { route: `${settings}?tab=form`, target: '.st-tabs-card', text: 'אלה שדות הטופס שהמבקש ממלא. אפשר לשנות שם שדה, חובה ואפשרויות בחירה.', after: true },
     );
     return steps;
   }
   steps.push(
     { target: 'tab-target', text: 'לחץ "יעד טיפול".', click: true },
-    { target: '.st-tabs-card', text: 'יעד הטיפול: תוך כמה זמן קריאה צריכה להיסגר.', after: true },
+    { route: `${settings}?tab=target`, target: '.st-tabs-card', text: 'יעד הטיפול: תוך כמה זמן קריאה צריכה להיסגר.', after: true },
   );
   if (domain.edit) {
     steps.push(
@@ -244,15 +271,15 @@ const REPORT_STEPS = [
 
 const AUDIT_STEPS = [
   { route: '/audit', target: '.toolbar', text: 'כל שינוי באתר נרשם כאן: מי, מה ומתי. מסננים לפי סוג פעולה, תחום ותוצאה. הרשומות כאן לדוגמה.' },
-  { target: '.audit-scroll tbody tr', text: 'לחץ על שורה כדי לראות מה השתנה.', click: true },
+  { target: '.audit-scroll tbody tr', text: 'לחץ על שורה כדי לראות מה השתנה.', click: true, toggle: true },
   { target: '.audit-open', text: 'לפני ואחרי: מה היה ומה נהיה.', after: true },
   { target: 'audit-verify', text: '"אימות ההיסטוריה" בודק שאף רשומה לא שונתה בדיעבד. לחץ.', click: true },
-  { target: '.toolbar .chip', text: 'ההיסטוריה תקינה.', after: true },
+  { target: '.toolbar .chip', text: 'ההיסטוריה תקינה, וכאן רואים כמה רשומות נבדקו.', after: true },
 ];
 
 const SYNC_STEPS = [
   { route: '/sync', target: '.sync-strip', text: 'מצב השליחה לאפליקציה במבט אחד: האם הכול נשלח, ומה ממתין. הנתונים כאן לדוגמה.' },
-  { target: 'sync-run', text: '"שליחה עכשיו" שולחת מיד את מה שממתין. לחץ (בהדרכה לא נשלח דבר).', click: true },
+  { target: 'sync-run', text: '"סנכרון עכשיו" שולח מיד את מה שממתין. לחץ (בהדרכה לא נשלח דבר).', click: true },
   { target: '.sync-strip', text: 'השליחה הופעלה. קבצים שנכשלו או התנגשויות יופיעו ב"דורש טיפול".' },
 ];
 const SYNC_VIEW_STEPS = [
@@ -276,16 +303,16 @@ const ORG_STEPS = [
 
 const RANK_STEPS = [
   { route: '/manage/ranks', target: '.rank-card', text: 'הדרגות מגיעות מ-Vatican כל לילה. לכל דרגה: כמה משתמשים, מזהה SAP ומזהה באפליקציה. המסך לצפייה בלבד.' },
-  { target: '.rank-bar', text: 'מסננים לפי דרגות פעילות או שכבר לא מופיעות ב-Vatican.' },
+  { target: '.rank-bar', text: '"עם משתמשים" משאיר רק דרגות שיש להן משתמשים; "הכל" מציג את כולן.' },
 ];
 
 const VATICAN_STEPS = [
   { route: '/manage/vatican-sync', target: '.vsync-control-room', text: 'משיכה ידנית מ-Vatican של היחידות, הדרגות והמשתמשים, במקום לחכות ללילה. בהדרכה שום דבר לא נמשך.' },
   { target: 'vsync-run-units', text: 'לחץ "סנכרן" כדי למשוך את היחידות.', click: true },
-  { target: 'vsync-units', text: 'הסנכרון הסתיים ומוצג כמה עודכנו.' },
+  { target: '.vsync-history', text: 'הסנכרון הסתיים. ב"סנכרונים אחרונים" רואים כמה יחידות עודכנו וכמה נשארו בלי שינוי.' },
   { target: 'vsync-users', text: 'זהירות: משיכת משתמשים מוחקת לצמיתות את מי ש-Vatican כבר לא מכיר ביחידה. לכן קודם מוצג מה יקרה.' },
   { target: 'vsync-run-users', text: 'לחץ "סנכרן" כדי לראות את התצוגה המקדימה.', click: true },
-  { target: '.modal .mb', text: 'כאן רואים כמה ייווספו, יעודכנו וכמה יימחקו. במציאות אישור כאן מוחק אנשים מהמערכת.', modal: true, after: true },
+  { target: '.modal .mb', text: 'כאן רואים כמה ייווצרו, כמה ייבדקו ויעודכנו וכמה יימחקו. במציאות אישור כאן מוחק אנשים מהמערכת.', modal: true, after: true },
   { target: 'confirm-cancel', text: 'לחץ "ביטול".', click: true, modal: true, after: true },
 ];
 
@@ -297,12 +324,12 @@ export const TUTORIALS = [
   { id: 'handle-request', group: 'daily', title: 'טיפול בקריאה', blurb: 'סינון, פתיחת קריאה והפעולות שלך בה', icon: 'check', data: 'approve', options: (me) => ({ role: handlingRole(me) }), allowed: (me) => handlingRole(me) !== null, steps: handleSteps },
   { id: 'close-request', group: 'daily', title: 'סגירת קריאה', blurb: 'המתנה, סיום וביטול', icon: 'x', data: 'close', allowed: (me) => !me.requesterOnly && canClose(me), steps: () => CLOSE_STEPS },
   { id: 'reports', group: 'daily', title: 'דו"חות', blurb: 'סינון, תוצאות וייצוא', icon: 'list', data: 'approve', allowed: (me) => navHas(me, 'reports'), steps: () => REPORT_STEPS },
-  { id: 'users', group: 'manage', title: 'משתמשים והרשאות', blurb: 'פרטים, מחלקה, תפקידים ומשתמש חדש', icon: 'users', data: 'admin', allowed: (me) => navHas(me, 'users'), steps: () => USERS_STEPS },
+  { id: 'users', group: 'manage', title: 'משתמשים והרשאות', blurb: 'חיפוש, פרטים ותפקידים', icon: 'users', data: 'admin', allowed: (me) => navHas(me, 'users'), steps: usersSteps },
   { id: 'domains', group: 'manage', title: 'תחומי שירות', blurb: 'מסלול אישור, טופס ויעד טיפול', icon: 'layers', data: 'admin', allowed: (me) => navHas(me, 'domains'), steps: domainSteps },
   { id: 'org', group: 'manage', title: 'יחידות ומחלקות', blurb: 'הוספה ועריכה של יחידות', icon: 'building', data: 'admin', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'org'), steps: () => ORG_STEPS },
   { id: 'ranks', group: 'manage', title: 'דרגות', blurb: 'הדרגות מ-Vatican', icon: 'shield', data: 'admin', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'ranks'), steps: () => RANK_STEPS },
   { id: 'audit', group: 'manage', title: 'היסטוריית שינויים', blurb: 'מי שינה מה ואימות', icon: 'eye', data: 'approve', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'audit'), steps: () => AUDIT_STEPS },
-  { id: 'sync', group: 'manage', title: 'סנכרון עם האפליקציה', blurb: 'מצב השליחה ושליחה עכשיו', icon: 'sync', data: 'approve', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'sync'), options: (me) => ({ canOperateSync: can(me, 'sync.operate') }), steps: (me) => (can(me, 'sync.operate') ? SYNC_STEPS : SYNC_VIEW_STEPS) },
+  { id: 'sync', group: 'manage', title: 'סנכרון עם האפליקציה', blurb: 'מצב השליחה וסנכרון עכשיו', icon: 'sync', data: 'approve', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'sync'), options: (me) => ({ canOperateSync: can(me, 'sync.operate') }), steps: (me) => (can(me, 'sync.operate') ? SYNC_STEPS : SYNC_VIEW_STEPS) },
   { id: 'hatch', group: 'manage', title: 'צוהר דיגיטלי', blurb: 'שליחה וקבלה ידנית של קבצים', icon: 'download', data: 'admin', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'hatch'), steps: () => HATCH_STEPS },
   { id: 'vatican', group: 'manage', title: 'משיכה מ-Vatican', blurb: 'יחידות, דרגות ומשתמשים', icon: 'sync', data: 'admin', allowed: (me) => Boolean(me.is_super_admin) && navHas(me, 'vatican-sync'), steps: () => VATICAN_STEPS },
 ];

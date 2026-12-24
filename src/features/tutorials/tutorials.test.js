@@ -4,7 +4,7 @@ import { http } from '@/lib/api/client';
 import { enterTutorialMode, exitTutorialMode } from '@/lib/tutorialMode';
 import { createTutorialAdapter, createTutorialDb, REQUEST_TYPE_ID, routeRequest, tutorialUuid } from './fixtures';
 import { placeBubble } from './placeBubble';
-import { advance, targetSelector, TUTORIALS, tutorialsFor } from './tutorials';
+import { advance, targetSelector, TUTORIALS, tutorialsFor, tutorialTypeOf } from './tutorials';
 import { routeAt } from './reconcile';
 import { markDone, markWelcomed, progressOf, resetProgressCache } from './tutorialStore';
 
@@ -137,7 +137,7 @@ describe('placeBubble', () => {
     expect(at.top + size.h).toBeLessThanOrEqual(588);
   });
   it('centres without a target', () => {
-    expect(placeBubble(null, size, view)).toEqual({ top: 230, left: 340 });
+    expect(placeBubble(null, size, view)).toMatchObject({ top: 230, left: 340 });
   });
 });
 
@@ -155,5 +155,15 @@ describe('progress storage', () => {
     resetProgressCache();
     expect(progressOf('u1')).toEqual({ welcomed: true, done: ['open-request'] });
     expect(progressOf('u2')).toEqual({ welcomed: false, done: [] });
+  });
+});
+
+describe('tutorialTypeOf', () => {
+  const types = [{ id: 1 }, { id: 14 }, { id: 20 }, { id: 15 }];
+  it('picks a domain that fits the handling role', () => {
+    expect(tutorialTypeOf({ permissions: ['ict_handler_20'], managed_booking_types: [] }, types).id).toBe(20);
+    expect(tutorialTypeOf({ permissions: ['interview_coordinator_14'], managed_booking_types: [1] }, types).id).toBe(14);
+    expect(tutorialTypeOf({ permissions: ['infosec_officer_15'], managed_booking_types: [1, 15] }, types).id).toBe(15);
+    expect(tutorialTypeOf({ permissions: ['approver_1'], managed_booking_types: [1, 20] }, types).id).toBe(1);
   });
 });

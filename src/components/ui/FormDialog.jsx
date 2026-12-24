@@ -54,7 +54,7 @@ export function FormDialog({
       initialFocus={initialFocus}
       footer={
         readOnly ? (
-          <Button onClick={requestClose}>סגירה</Button>
+          <Button data-tour="dialog-cancel" onClick={requestClose}>סגירה</Button>
         ) : (
           <>
             <Button

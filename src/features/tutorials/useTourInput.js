@@ -47,7 +47,7 @@ export function useTourInput({ tourRef, selector, step, ready, onExit, onClick }
     const tour = tourRef.current;
     const marked = new Set();
     const restore = () => releaseBranches(marked);
-    const target = () => ready && interactive(step) ? findTarget(selector) : null;
+    const target = () => ready && interactive(step) ? (findTarget(selector) ?? document.querySelector(selector)) : null;
     // re-run on every page change: newly mounted branches go inert, branches now holding the control come back
     const isolate = () => {
       const allowed = [tour, target()].filter(Boolean);
