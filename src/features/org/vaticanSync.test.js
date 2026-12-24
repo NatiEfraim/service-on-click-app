@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSyncChoice, missingStep, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices, UNIT_NOT_SYNCABLE, VATICAN_FAILED } from './vaticanSync';
+import { defaultSyncChoice, missingStep, syncCountDetail, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices, UNIT_NOT_SYNCABLE, VATICAN_FAILED } from './vaticanSync';
 
 const VATICAN = [{ vatican_id: '55', name: 'בה"ד 1', used: false }, { vatican_id: '1', name: 'חט"ל 99', used: true }, { vatican_id: '2', name: 'מקטנא"ר 58', used: true }];
 const H = { id: 1, code: 'H', vatican_id: '1', booking_type_ids: [1, 2] };
@@ -26,7 +26,14 @@ describe('the units of the people sync', () => {
 
 describe('syncSummary', () => {
   it('lists the non-zero counts in Hebrew, in order', () => {
-    expect(syncSummary({ created: 3, updated: 12, unchanged: 0, deleted: 1 })).toBe('נוצרו 3 · עודכנו 12 · נמחקו 1');
+    expect(syncSummary({ created: 3, updated: 12, unchanged: 0, deleted: 1 })).toBe('נוצרו 3 · עודכנו 12 · סומנו כלא פעילים 1');
+  });
+  it('names what happens to the people who left Vatican or moved: inactive with their open bookings canceled, or moved as plain users', () => {
+    expect(syncSummary({ moved: 2, deleted: 4, canceled_bookings: 7 })).toBe('הועברו ליחידה כמשתמשים רגילים 2 · סומנו כלא פעילים 4 · קריאות פתוחות בוטלו 7');
+    expect(syncCountDetail('users', 'moved', 2)).toBe('2 משתמשים הועברו ליחידה מיחידה אחרת, כמשתמשים רגילים - בלי התפקידים והמחלקה הקודמים.');
+    expect(syncCountDetail('users', 'deleted', 4)).toBe('4 משתמשים סומנו כלא פעילים - התפקידים וההרשאות שלהם הוסרו.');
+    expect(syncCountDetail('users', 'canceled_bookings', 7)).toBe('7 קריאות פתוחות של משתמשים לא פעילים בוטלו.');
+    expect(syncCountDetail('users', 'restored', 1)).toBe('1 משתמשים חזרו לפעילות.');
   });
   it('shows an unknown key by its own name', () => {
     expect(syncSummary({ mystery: 2 })).toBe('mystery 2');

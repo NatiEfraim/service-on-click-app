@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { attachCommanderGrants, campHoldersOnly, campUsersOnly, COMMANDER_LOOKUPS_MAX, compareByName, managerScope, loadAllPages, mergeRoleHolders, personFromUser } from './people';
+import { attachCommanderGrants, campHoldersOnly, campUsersOnly, COMMANDER_LOOKUPS_MAX, compareByName, INACTIVE_TAB, managerScope, loadAllPages, mergeRoleHolders, personFromUser, totalText } from './people';
 
 const user = (patch) => ({
   uuid: 'u1',
@@ -52,6 +52,15 @@ describe('personFromUser', () => {
     expect(person.name).toBeNull();
     expect(person.personalNumber).toBeNull();
     expect(person.personalId).toBe('315552810');
+  });
+
+  it('marks a person the Vatican sync made inactive, who cannot be managed', () => {
+    const person = personFromUser(user({ is_deleted: true, can_manage: false }));
+    expect(person.isDeleted).toBe(true);
+    expect(person.canManage).toBe(false);
+    expect(person.grants).toEqual([]);
+    expect(personFromUser(user()).isDeleted).toBe(false);
+    expect(personFromUser(user({ is_deleted: false })).isDeleted).toBe(false);
   });
 });
 
@@ -247,5 +256,14 @@ describe('managerScope (whose domains a system commander sees people on)', () =>
     const folders = [{ uuid: 'folders', name: 'c', isSuperAdmin: false, grants: [{ role: 'vice_approver', bookingTypeIds: [26] }] }];
     expect(campHoldersOnly(folders, managerScope({ is_ict_admin: true })).map((p) => p.uuid)).toEqual(['folders']);
     expect(campHoldersOnly(folders, managerScope({ is_admin: true })).map((p) => p.uuid)).toEqual([]);
+  });
+});
+
+describe('the inactive tab', () => {
+  it('names the tab and says who is in it', () => {
+    expect(INACTIVE_TAB.label).toBe('משתמשים לא פעילים');
+    expect(INACTIVE_TAB.note).toContain('Vatican');
+    expect(totalText(3, 'משתמש לא פעיל', 'משתמשים לא פעילים')).toBe('סה"כ 3 משתמשים לא פעילים');
+    expect(totalText(1, 'משתמש לא פעיל', 'משתמשים לא פעילים')).toBe('סה"כ משתמש לא פעיל אחד');
   });
 });

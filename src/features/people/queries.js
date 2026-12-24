@@ -28,11 +28,11 @@ export function useRoleHolders(enabled) {
 
 const rowsOf = (page) => page?.data ?? [];
 
-export function usePeopleInfinite(identifier, enabled) {
+export function usePeopleInfinite(identifier, enabled, { inactive = false } = {}) {
   return useInfiniteQuery({
-    queryKey: keys.users(identifier, 'infinite'),
+    queryKey: keys.users(identifier, inactive ? 'inactive' : 'infinite'),
     enabled,
-    queryFn: ({ pageParam, signal }) => peopleApi.usersPage(identifier, pageParam, signal),
+    queryFn: ({ pageParam, signal }) => peopleApi.usersPage(identifier, pageParam, signal, { inactive }),
     initialPageParam: 1,
     getNextPageParam: (last, pages) => (rowsOf(last).length >= PAGE_SIZE ? pages.length + 1 : undefined),
     placeholderData: (previous) => previous,
@@ -44,7 +44,7 @@ export async function findPerson(target, signal) {
   const identifier = target.personalNumber ?? target.personalId;
   const pages = identifier ? 3 : MAX_SCAN_PAGES;
   for (let page = 1; page <= pages; page++) {
-    const rows = (await peopleApi.users(identifier ?? '', page, signal)) ?? [];
+    const rows = (await peopleApi.users(identifier ?? '', page, signal, { inactive: target.isDeleted === true })) ?? [];
     const found = rows.find((row) => row.uuid === target.uuid);
     if (found) return found;
     if (rows.length < PAGE_SIZE) return null;

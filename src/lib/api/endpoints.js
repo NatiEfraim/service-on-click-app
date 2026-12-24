@@ -114,12 +114,13 @@ const usersPath = (identifier) => {
   return `/users${id ? `/${encodeURIComponent(id)}` : ''}`;
 };
 const pageParam = (page) => ({ page: page > 1 ? page : undefined });
+const usersParams = (page, inactive) => ({ ...pageParam(page), inactive: inactive ? 1 : undefined });
 
 export const peopleApi = {
   lookupVatican: async (personalNumber, signal) =>
     validateVaticanPerson(await getData('/users/lookup-vatican', { personal_number: personalNumber }, signal), personalNumber),
-  users: async (identifier = '', page = 1, signal) => getData(usersPath(identifier), pageParam(page), signal),
-  usersPage: (identifier = '', page = 1, signal) => getPage(usersPath(identifier), pageParam(page), signal),
+  users: async (identifier = '', page = 1, signal, { inactive = false } = {}) => getData(usersPath(identifier), usersParams(page, inactive), signal),
+  usersPage: (identifier = '', page = 1, signal, { inactive = false } = {}) => getPage(usersPath(identifier), usersParams(page, inactive), signal),
   createUser: (body) => send('post', '/users', body),
   approvers: (identifier = '', signal, page = 1) =>
     getData(`${ADMIN}/get-approvers`, { identifier: identifier.trim(), page: page > 1 ? page : undefined }, signal),
