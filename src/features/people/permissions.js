@@ -19,7 +19,7 @@ const roleRank = (role) => {
   return index === -1 ? ROLE_ORDER.length : index;
 };
 
-const byRole = (a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b);
+export const byRole = (a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b);
 
 export const roleLabel = (role, bookingTypeId) => (bookingTypeId != null ? routeRoleLabel(role, bookingTypeId) : null) ?? ROLE_NAME[role] ?? role;
 

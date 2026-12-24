@@ -262,9 +262,9 @@ function domainSteps(me) {
 }
 
 const REPORT_STEPS = [
-  { route: '/reports', target: '.toolbar', text: 'בוחרים תחום, סטטוס וטווח תאריכים. הנתונים כאן לדוגמה.' },
+  { route: '/reports', target: '.toolbar', text: 'בוחרים תחום, שלב, סטטוס וטווח תאריכים. הנתונים כאן לדוגמה.' },
   { target: '.audit-scroll', text: 'אלה הקריאות שמתאימות לסינון.' },
-  { target: 'report-export', text: 'לחץ "ייצוא לאקסל". בהדרכה לא יורד קובץ.', click: true },
+  { target: 'report-export', text: 'לחץ "ייצוא לאקסל". אפשר גם לייצא ל-PDF. בהדרכה לא יורד קובץ.', click: true },
   { target: '.audit-scroll tbody tr', text: 'לחיצה על שורה פותחת את הקריאה. לחץ על השורה.', click: true },
   { route: `/reports?booking=${tutorialUuid(1)}`, target: 'route', text: 'כאן רואים את כל פרטי הקריאה, בלי לעזוב את הדו"ח.' },
 ];

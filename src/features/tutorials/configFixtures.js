@@ -76,6 +76,7 @@ export function createConfigWorld({ unitId = null, unitName = '', departments = 
     name: unitName || 'יחידה לדוגמה',
     code: 'א',
     vatican_id: '8801',
+    vatican_name: unitName || 'יחידה לדוגמה',
     application_id: 41,
     application_name: unitName || 'יחידה לדוגמה',
     is_exported: true,

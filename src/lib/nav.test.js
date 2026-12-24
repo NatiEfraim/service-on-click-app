@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildNav, canAct, canOpenDomains, commandedTypeIds, viceApprovedCampTypeIds, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref } from './nav';
+import { buildNav, canAct, canOpenDomains, commandedTypeIds, viceApprovedCampTypeIds, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref, reportTypeIds } from './nav';
 
 const NO_CAPABILITIES = {
   'audit.view': false,
@@ -257,5 +257,12 @@ describe('isRequesterPath', () => {
     for (const path of ['/sync', '/audit', '/reports', '/overview', '/dashboard', '/requests', '/queue', '/manage/hatch', '/manage/users', '/manage/org', '/manage/ranks', '/manage/domains', '/manage/settings/1/2', '/manage/choices/1/2']) {
       expect(isRequesterPath(path)).toBe(false);
     }
+  });
+});
+
+describe('reportTypeIds', () => {
+  it('holds the domains a person commands or approves, not those they only handle', () => {
+    expect(reportTypeIds({ permissions: ['approver_3', 'vice_approver_4', 'admin_1', 'admin_ict_20', 'infosec_officer_15'], commanded_booking_types: [1] })).toEqual([1, 3, 20]);
+    expect(reportTypeIds({})).toEqual([]);
   });
 });

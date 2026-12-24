@@ -1,11 +1,11 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
-import { EmptyState, ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
-import { Field } from '@/components/ui/Field';
-import { FormDialog } from '@/components/ui/FormDialog';
+import { EmptyState, ErrorNotice, FormError, Loading, Notice } from '@/components/ui/Feedback';
+import { FadeIn } from '@/components/ui/FadeIn';
+import { FormDialog, useDiscardGuard } from '@/components/ui/FormDialog';
 import { ApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
@@ -23,13 +23,13 @@ import {
   needsDepartment,
   pendingChanges,
   reasonError,
-  REASON_MAX,
   REQUESTER,
 } from './permissions';
 import { invalidatePeople, usePerson } from './queries';
 import { PermissionsCards } from './PermissionsPicker';
 import { SAVED_PART_LABEL } from './constants';
-import { Reveal } from '@/components/ui/Reveal';
+import { PermissionChanges } from './PermissionChanges';
+import { OtherUnitRoles, UnitPicker, useOtherUnitRoles } from './OtherUnitRoles';
 import { SaveFailure, savePermissionsPlan, successMessage } from './savePermissions';
 import { useMatrixFit } from './useMatrixFit';
 import { markSaved, settlePending } from './recentlySaved';
@@ -40,7 +40,6 @@ export function PermissionsDialog({ target, onClose }) {
   const toast = useToast();
   const { me, catalog, typeName, unitName } = useSession();
   const caller = useMemo(() => callerFrom(me), [me]);
-  const ids = useId();
 
   const person = usePerson(target);
   const approver = useQuery({
@@ -76,6 +75,8 @@ export function PermissionsDialog({ target, onClose }) {
   const [reasonProblem, setReasonProblem] = useState('');
   const [formError, setFormError] = useState('');
   const [alreadySaved, setAlreadySaved] = useState('');
+
+  const other = useOtherUnitRoles({ target, onClose, ownUnitId: person.data?.unit_id ?? null });
 
   const personData = person.data ?? null;
   const loadError = person.error ?? approver.error ?? admin.error;
@@ -172,86 +173,108 @@ export function PermissionsDialog({ target, onClose }) {
   const unitLabel = personData ? (personData.unit_name ?? unitName(personData.unit_id)) : '';
   const ownRowClosed = !me.is_super_admin && target.uuid === me.user.uuid;
   const busy = mutation.isPending;
-  const { a11y: reasonA11y, error: reasonFieldError } = fieldErrors(ids, { reason: reasonProblem });
+  const ownDirty = changes.length > 0 || reason.trim() !== '';
+  const elsewhere = other.unitId !== null;
+  const guard = useDiscardGuard({ dirty: elsewhere ? other.dirty : ownDirty, busy: busy || other.busy });
+  const leave = (then) =>
+    guard(then, { title: 'לעבור בלי לשמור?', confirmLabel: 'מעבר בלי שמירה' });
 
-  const matrixWrap = useMatrixFit(Boolean(matrix));
+  // while the picked unit loads, the area keeps the height it had, so the window does not collapse and grow back
+  const body = useRef(null);
+  const [heldHeight, setHeldHeight] = useState(0);
+  const bodyReady = elsewhere ? Boolean(other.matrix) || Boolean(other.loadError) : !loading;
+
+  function switchUnit(unitId) {
+    if (unitId === other.unitId) return;
+    void leave(() => {
+      setHeldHeight(body.current?.offsetHeight ?? 0);
+      setEdits({});
+      setReason('');
+      setReasonProblem('');
+      setFormError('');
+      other.select(unitId);
+    });
+  }
+
+  const matrixWrap = useMatrixFit(Boolean(matrix) && !elsewhere);
 
   return (
     <FormDialog
-      dirty={changes.length > 0 || reason.trim() !== ''}
+      dirty={elsewhere ? other.dirty : ownDirty}
       title={`הרשאות: ${displayName}`}
       wide
       onClose={onClose}
-      busy={busy}
-      submitDisabled={!matrix || Boolean(loadError) || loading}
-      onSubmit={submit}
+      busy={busy || other.busy}
+      submitDisabled={elsewhere ? !other.ready : !matrix || Boolean(loadError) || loading}
+      onSubmit={elsewhere ? other.submit : submit}
     >
-      {loadError ? (
-        <ErrorNotice error={loadError} onRetry={() => void reload()} title="לא ניתן לטעון את ההרשאות." />
-      ) : loading ? (
-        <Loading rows={5} />
-      ) : !personData ? (
-        <Notice tone="bad">לא ניתן למצוא את פרטי המשתמש. ייתכן שהוא הוסר או שאינו שייך ליחידה שלך.</Notice>
-      ) : matrix ? (
-        <>
-          <div className="ppl-head">
-            <div className="who">
-              <b>{unitLabel}</b>
-              {awaitsExport(personData.is_exported_role) ? <PendingExportTag /> : null}
-              <span>
-                {personData.personal_number ? (
-                  <>
-                    מספר אישי <bdi>{personData.personal_number}</bdi>
-                  </>
-                ) : null}
-                {personData.personal_number && personData.personal_id ? ' · ' : null}
-                {personData.personal_id ? (
-                  <>
-                    ת״ז <bdi>{personData.personal_id}</bdi>
-                  </>
-                ) : null}
-              </span>
-            </div>
-          </div>
+      <div className="ppl-unitbar">
+        <div className="who">
+          {other.enabled ? null : <b>{unitLabel}</b>}
+          <span>
+            {personData?.personal_number ? (
+              <>
+                מספר אישי <bdi>{personData.personal_number}</bdi>
+              </>
+            ) : null}
+            {personData?.personal_number && personData?.personal_id ? ' · ' : null}
+            {personData?.personal_id ? (
+              <>
+                ת״ז <bdi>{personData.personal_id}</bdi>
+              </>
+            ) : null}
+          </span>
+          {awaitsExport(personData?.is_exported_role) ? <PendingExportTag /> : null}
+        </div>
+        <UnitPicker
+          other={other}
+          ownUnitLabel={personData ? unitLabel : 'היחידה של המשתמש'}
+          disabled={busy || other.busy}
+          onSelect={switchUnit}
+          onLeave={leave}
+        />
+      </div>
+      {/* one steady area under the header: switching units swaps its content without resizing the window */}
+      <div ref={body} style={bodyReady ? undefined : { minHeight: heldHeight }}>
+      <FadeIn key={other.unitId ?? 'own'} className="ppl-unit-body" rise={false}>
+        {elsewhere ? (
+          <OtherUnitRoles key={other.unitId} other={other} person={personData} />
+        ) : loadError ? (
+          <ErrorNotice error={loadError} onRetry={() => void reload()} title="לא ניתן לטעון את ההרשאות." />
+        ) : loading ? (
+          <Loading rows={5} />
+        ) : !personData ? (
+          <Notice tone="bad">לא ניתן למצוא את פרטי המשתמש. ייתכן שהוא הוסר או שאינו שייך ליחידה שלך.</Notice>
+        ) : matrix ? (
+          <>
+            {ownRowClosed ? <Notice tone="warn">לא ניתן לשנות את ההרשאות של עצמך.</Notice> : null}
 
-          {ownRowClosed ? <Notice tone="warn">לא ניתן לשנות את ההרשאות של עצמך.</Notice> : null}
+            {matrix.rows.length ? (
+              <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
+                <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
+              </div>
+            ) : (
+              <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>
+            )}
 
-          {matrix.rows.length ? (
-            <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
-              <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
-            </div>
-          ) : (
-            <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>
-          )}
-
-          <p className={`ppl-summary${changes.length ? ' has' : ''}`} role="status">
-            {changes.length ? `${changes.length} שינויים ממתינים לשמירה.` : 'לא סומנו שינויים.'}
-          </p>
-
-          <Reveal open={changes.length > 0} className="ppl-reason-reveal" innerClassName="ppl-reason">
-            <Field label="סיבת שינוי ההרשאות (חובה כשמשנים הרשאות)">
-            <input
-              className="input"
-              value={reason}
-              maxLength={REASON_MAX}
-              placeholder='לדוגמה: מינוי למש"ק תחום המזון'
-              aria-required="true"
-              {...reasonA11y('reason')}
+            <PermissionChanges
+              count={changes.length}
+              reason={reason}
+              problem={reasonProblem}
               disabled={busy}
-              onChange={(event) => {
-                setReason(event.target.value);
+              onReason={(value) => {
+                setReason(value);
                 if (reasonProblem) setReasonProblem('');
               }}
             />
-            </Field>
-            {reasonFieldError('reason')}
-          </Reveal>
 
-          {mobileGap ? <Notice tone="warn">{MOBILE_GRANT_WARNING}</Notice> : null}
-          {alreadySaved ? <Notice tone="warn">{alreadySaved}</Notice> : null}
-          <FormError>{formError}</FormError>
-        </>
-      ) : null}
+            {mobileGap ? <Notice tone="warn">{MOBILE_GRANT_WARNING}</Notice> : null}
+            {alreadySaved ? <Notice tone="warn">{alreadySaved}</Notice> : null}
+            <FormError>{formError}</FormError>
+          </>
+        ) : null}
+      </FadeIn>
+      </div>
     </FormDialog>
   );
 }

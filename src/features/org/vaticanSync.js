@@ -38,6 +38,8 @@ export const COUNT_LABEL = {
   linked: 'קושרו',
   restored: 'חזרו לפעילות',
   moved: 'הועברו ליחידה כמשתמשים רגילים',
+  moved_away: 'יועברו ליחידה אחרת במערכת',
+  unanswered: 'ללא תשובה מ-Vatican',
   deleted: 'סומנו כלא פעילים',
   canceled_bookings: 'קריאות פתוחות בוטלו',
   kept_with_role: 'נשמרו (בעלי תפקיד)',

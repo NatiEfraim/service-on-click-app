@@ -20,6 +20,14 @@
 .ppl-head .who span { font-size: 13px; color: var(--mute); }
 .ppl-head .field { min-width: 200px; }
 
+/* permissions window: who on one side, the unit list on the other; the area below keeps its height between units */
+.ppl-unitbar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.ppl-unitbar .who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; min-height: 40px; }
+.ppl-unitbar .who b { font-size: 15px; }
+.ppl-unitbar .who span { font-size: 13px; color: var(--mute); }
+.ppl-unit-pick { flex: 0 1 300px; min-width: 240px; }
+.ppl-unit-body { display: flex; flex-direction: column; gap: 14px; }
+
 @supports (appearance: base-select) {
   .ppl-head select.input::picker(select) {
     position-area: block-end span-left;

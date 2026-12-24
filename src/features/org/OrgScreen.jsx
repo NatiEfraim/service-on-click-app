@@ -18,7 +18,6 @@ import { useConfirm } from '@/providers/UiProvider';
 
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentsCard } from './DepartmentsCard';
-import { UnitBadge } from './UnitBadge';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { BASE_UNIT_ID, isUnnamed, UNIT_BASE_LOCKED, UNIT_HAS_DEPARTMENTS_LOCKED, UNIT_HAS_USERS_LOCKED } from './rules';
 import { UnitDialog } from './UnitDialog';
@@ -78,7 +77,7 @@ export function OrgScreen() {
   }
 
   const unitColumns = [
-    { id: 'code', header: 'אות', sortValue: (unit) => unit.code, cell: (unit) => <UnitBadge code={unit.code} selected={SHOW_DEPARTMENTS && unit.id === selected?.id} /> },
+    { id: 'vatican', header: 'שם ב-Vatican', sortValue: (unit) => unit.vatican_name ?? '', cell: (unit) => unit.vatican_name || <span className="muted">לא מקושרת</span> },
     {
       id: 'application',
       header: 'באפליקציה',

@@ -34,6 +34,12 @@ export function commandedTypeIds(me) {
   return [...new Set([...(me.commanded_booking_types ?? []).map(Number), ...ids.filter((id) => !isTopicType(id)), ...officer])];
 }
 
+/** The types a person may report on: those they command or finally approve (the API's AccessScope::reportBookingTypeIds). */
+export function reportTypeIds(me) {
+  const ids = (me.permissions ?? []).map((permission) => /^(?:admin|admin_ict|admin_infosec|approver)_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
+  return [...new Set([...(me.commanded_booking_types ?? []).map(Number), ...ids])];
+}
+
 export function viceApprovedCampTypeIds(me) {
   const ids = (me.permissions ?? []).map((permission) => /^vice_approver_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
   return [...new Set(ids.filter((id) => !isTopicType(id)))];

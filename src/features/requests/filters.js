@@ -1,4 +1,4 @@
-import { topicHandlerQuery } from '@/lib/topicTypes';
+import { topicHandlerQuery, topicHandlerStages } from '@/lib/topicTypes';
 
 export const DEFAULT_FILTERS = {
   view: 'open',
@@ -67,7 +67,7 @@ export function toApiParams(filters, perPage = 25) {
   return {
     q: filters.q,
     types: filters.types,
-    stage: filters.stage,
+    stage: topicHandlerStages(filters.stage),
     statuses: filters.statuses,
     ...(filters.stage === 'topic_handler' ? topicHandlerQuery(filters.types, filters.statuses) : {}),
     units: filters.units,

@@ -67,6 +67,13 @@ describe('toApiParams', () => {
   });
 });
 
+describe('several stages at once', () => {
+  it('go to the API as a list, the officer\'s stage in the API\'s own words', () => {
+    expect(toApiParams({ ...DEFAULT_FILTERS, stage: 'approver,closed' })).toMatchObject({ stage: 'approver,closed', types: '' });
+    expect(toApiParams({ ...DEFAULT_FILTERS, stage: 'closed,topic_handler' })).toMatchObject({ stage: 'closed,vice_approver:15,approver:15,vice_approver:16,approver:16', types: '', statuses: '' });
+  });
+});
+
 describe('advancedCount', () => {
   it('counts only the filters behind the "advanced" button', () => {
     expect(advancedCount({ ...DEFAULT_FILTERS, q: 'x', ids: '1' })).toBe(0);

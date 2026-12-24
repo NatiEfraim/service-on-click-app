@@ -140,6 +140,11 @@ export const peopleApi = {
   ranks: (signal) => getData(`${ADMIN}/users/ranks`, undefined, signal),
   setUnit: (userUuid, unitId, departmentId) =>
     send('put', `${SUPER}/users/${userUuid}/unit`, { unit_id: unitId, department_id: departmentId }),
+  unitRoleOptions: (signal) => getData(`${SUPER}/unit-roles/options`, undefined, signal),
+  unitRoles: (uuid, signal) => getData(`${SUPER}/users/${uuid}/unit-roles`, undefined, signal),
+  addUnitRoles: (uuid, body) => send('post', `${SUPER}/users/${uuid}/unit-roles`, body),
+  updateUnitRoles: (uuid, unitId, body) => send('put', `${SUPER}/users/${uuid}/unit-roles/${unitId}`, body),
+  removeUnitRoles: (uuid, unitId, reason) => send('delete', `${SUPER}/users/${uuid}/unit-roles/${unitId}`, { reason }),
 };
 
 export const orgApi = {
@@ -173,6 +178,11 @@ export const auditApi = {
 
 export const bookingsReportApi = {
   list: (params, signal) => getPage(`${ADMIN}/bookings-report`, params, signal),
+  /** The rows of the report with their form details, for printing (the browser saves the PDF). */
+  async printable(filters) {
+    if (isTutorialMode()) return { tutorial: true };
+    return (await http.post(`${ADMIN}/bookings-report/export`, { ...filters, format: 'pdf' }, { timeout: 120_000 })).data;
+  },
   async exportExcel(filters) {
     if (isTutorialMode()) return { blob: null, fileName: null, tutorial: true };
     const response = await http.post(`${ADMIN}/bookings-report/export`, filters, {

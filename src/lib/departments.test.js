@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { unitDepartments } from './departments';
+import { departmentsOfUnits, keepDepartments, unitDepartments } from './departments';
 
 const catalog = {
   departments: [
@@ -15,5 +15,24 @@ describe('unitDepartments', () => {
     expect(unitDepartments(catalog, '3').map((row) => row.id)).toEqual([9, 10]);
     expect(unitDepartments(catalog, 4)).toEqual([]);
     expect(unitDepartments({}, 3)).toEqual([]);
+  });
+});
+
+const twoUnits = {
+  units: [{ id: 1, name: 'א' }, { id: 2, name: 'ב' }],
+  departments: [{ id: 10, unit_id: 1, name: 'לוגיסטיקה' }, { id: 20, unit_id: 2, name: 'לוגיסטיקה' }, { id: 30, unit_id: 3, name: 'אחרת' }],
+};
+
+describe('departments of several units', () => {
+  it('names the unit only when more than one is picked', () => {
+    expect(departmentsOfUnits(twoUnits, '1').map((item) => item.label)).toEqual(['לוגיסטיקה']);
+    expect(departmentsOfUnits(twoUnits, '1,2').map((item) => item.label)).toEqual(['לוגיסטיקה · א', 'לוגיסטיקה · ב']);
+    expect(departmentsOfUnits(twoUnits, '')).toEqual([]);
+  });
+
+  it('drops only the departments of a unit that was cleared', () => {
+    expect(keepDepartments(twoUnits, '1,2', '10,20')).toBe('10,20');
+    expect(keepDepartments(twoUnits, '2', '10,20')).toBe('20');
+    expect(keepDepartments(twoUnits, '', '10')).toBe('');
   });
 });

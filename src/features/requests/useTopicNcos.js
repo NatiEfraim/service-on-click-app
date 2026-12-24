@@ -26,10 +26,11 @@ export function topicNcos(handlers, roleHolders, types = []) {
   return (handlers ?? []).filter((person) => ncos.has(person.uuid));
 }
 
+/** chosenUuid: one, or a comma list. */
 export function withChosen(options, handlers, chosenUuid) {
-  if (!chosenUuid || options.some((person) => person.uuid === chosenUuid)) return options;
-  const known = (handlers ?? []).find((person) => person.uuid === chosenUuid);
-  return [...options, { uuid: chosenUuid, full_name: known?.full_name ?? 'משתמש שנבחר' }];
+  const missing = String(chosenUuid ?? '').split(',').filter((uuid) => uuid && !options.some((person) => person.uuid === uuid));
+  if (!missing.length) return options;
+  return [...options, ...missing.map((uuid) => ({ uuid, full_name: (handlers ?? []).find((person) => person.uuid === uuid)?.full_name ?? 'משתמש שנבחר' }))];
 }
 
 export function useTopicNcos(enabled, types = '', chosenUuid = '') {

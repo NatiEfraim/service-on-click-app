@@ -18,8 +18,9 @@ import { useConfirm, useToast } from '@/providers/UiProvider';
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { SyncPreview } from './SyncPreview';
 import { UnitDialog } from './UnitDialog';
+import { UnitNotCreatedHint } from './UnitNotCreatedHint';
 import { useAfterOrgChange } from './useAfterOrgChange';
-import { canPullUsers, createUnitHref, defaultSyncChoice, missingStep, UNIT_AWAITS_EXPORT, UNIT_NOT_CREATED, unitAwaitsExport, syncCountDetail, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices } from './vaticanSync';
+import { canPullUsers, defaultSyncChoice, missingStep, UNIT_AWAITS_EXPORT, unitAwaitsExport, syncCountDetail, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices } from './vaticanSync';
 import { useVaticanUnits, VaticanUnitSelect } from './VaticanUnitSelect';
 import './org.css';
 import { useVaticanRuns, runIsBusy, runProgress, runLabel } from './useVaticanRuns';
@@ -204,12 +205,7 @@ export function VaticanSyncScreen() {
                       optionLabel={choiceLabel}
                       onChange={pickUnit}
                       optionDisabled={(choice) => !canPullUsers(choice)}
-                      optionHint={(choice) => unitAwaitsExport(choice) ? <span>{UNIT_AWAITS_EXPORT}</span> : (
-                        <>
-                          <span>{UNIT_NOT_CREATED}</span>
-                          <Button size="sm" variant="primary" icon="plus" onClick={() => router.push(createUnitHref(choice.vatican_id))}>ליצירת היחידה</Button>
-                        </>
-                      )}
+                      optionHint={(choice) => unitAwaitsExport(choice) ? <span>{UNIT_AWAITS_EXPORT}</span> : <UnitNotCreatedHint vaticanId={choice.vatican_id} onCreate={(href) => router.push(href)} />}
                     />
                   </Field>
                 ) : null}

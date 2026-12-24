@@ -25,7 +25,7 @@ export function useMatrixFit(ready) {
     fit();
     window.addEventListener('resize', fit);
     const observer = new ResizeObserver(fit);
-    for (const part of modal.querySelectorAll(':scope > header, :scope > footer, .ppl-head, .ppl-summary, .ppl-reason-reveal')) observer.observe(part);
+    for (const part of modal.querySelectorAll(':scope > header, :scope > footer, .ppl-head, .ppl-unitbar, .ppl-summary, .ppl-reason-reveal')) observer.observe(part);
     const flips = new MutationObserver(fit);
     const reveal = modal.querySelector('.ppl-reason-reveal');
     if (reveal) flips.observe(reveal, { attributes: true, attributeFilter: ['class'] });

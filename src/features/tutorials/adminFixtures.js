@@ -72,6 +72,7 @@ const reportRows = (bookings) =>
     serial_number: row.serial_number,
     booking_type_label: row.booking_type_label,
     status_label: row.status_label,
+    stage_label: row.stage_label,
     owner_name: row.owner_name,
     owner_personal_number: row.owner_personal_id,
     unit_name: null,
@@ -132,6 +133,8 @@ export function routeAdmin(db, { verb, path, params = {}, data }) {
   if (verb === 'get') {
     if (path === `${ADMIN}/get-approvers`) return ok({ data: world.people.filter((person) => person.permissions.length && matches(person, params.identifier)).map(approverRow) });
     if (path === `${SUPER}/get-admins`) return ok({ data: [] });
+    if (path === `${SUPER}/unit-roles/options`) return ok({ data: { units: [], booking_types: [], roles: [], department_required_roles: [] } });
+    if (new RegExp(`^${SUPER}/users/[^/]+/unit-roles$`).test(path)) return ok({ data: { user: null, units: [] } });
     if (path === '/users/lookup-vatican') {
       const number = String(params.personal_number ?? '');
       return ok({ data: { personal_number: number, full_name: 'רועי חדש', first_name: 'רועי', surname: 'חדש', personal_id: null, phone: null, rank: 'סמל', department: world.newUserDepartment, system_unit: world.newUserUnit ? { in_system: true, ...world.newUserUnit } : null } });
