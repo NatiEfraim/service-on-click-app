@@ -1,7 +1,9 @@
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
 import { routeFor, routePosition, withExternalParty, withThirdParty } from '@/features/bookings/route';
+import { loadAllPages } from '@/features/people/people';
 import { parsePermissionName } from '@/features/people/permissions';
 import { fieldKind, fieldRules } from '@/lib/form-fields';
+import { HIDDEN_TYPE_IDS, isHiddenType } from '@/lib/hiddenTypes';
 import { domainIconSrc, requesterIconSrc } from '@/lib/labels';
 import { routeStageOf } from '@/lib/routeTypes';
 import { isTopicType, topicStatusLabel } from '@/lib/topicTypes';
@@ -246,18 +248,25 @@ export async function submitRequest(typeId, values, files, typed = {}) {
   return requesterApi.create(typeId, body);
 }
 
-export async function fetchCounters(signal) {
-  return requesterApi.counters(signal);
-}
-
 const PAGE_SIZE = 20;
 const MAX_PAGES = 10;
 
+export async function fetchCounters(signal) {
+  const counters = await requesterApi.counters(signal);
+  if (!HIDDEN_TYPE_IDS.length || !(counters.open || counters.done)) return counters;
+  const hidden = await loadAllPages((page) => requesterApi.myBookings(page, null, signal, '', HIDDEN_TYPE_IDS).then((answer) => answer.data), { maxPages: 100 });
+  const count = (test) => hidden.filter((booking) => test(booking.status?.id)).length;
+  const open = count((statusId) => !TERMINAL_STATUS_IDS.includes(statusId));
+  const action = count((statusId) => statusId === WAITING_FOR_USER);
+  const done = count((statusId) => COMPLETED_STATUS_IDS.includes(statusId));
+  return { open: counters.open - open, action: counters.action - action, handling: counters.handling - (open - action), done: counters.done - done };
+}
+
 export async function fetchMyRequests(signal, { openOnly = false } = {}) {
   const bookings = [];
-  for (let page = 1; openOnly || page <= MAX_PAGES; page += 1) {
+  for (let page = 1; openOnly || bookings.length < MAX_PAGES * PAGE_SIZE; page += 1) {
     const rows = (await requesterApi.myBookings(page, openOnly ? OPEN_STATUS_IDS : null, signal)).data ?? [];
-    bookings.push(...rows);
+    bookings.push(...rows.filter((booking) => !isHiddenType(booking.booking_type?.id)));
     if (rows.length < PAGE_SIZE) break;
   }
   return bookings.map((booking) => ({

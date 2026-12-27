@@ -39,6 +39,11 @@ describe('personFromUser', () => {
     expect(person.isSuperAdmin).toBe(false);
   });
 
+  it('names no role in the hidden barber type', () => {
+    const permissions = ['approver_5', 'approver_1', 'user_5'].map((name, id) => ({ id, name, display_name: 'x' }));
+    expect(personFromUser(user({ permissions })).grants).toEqual([{ role: 'approver', bookingTypeIds: [1] }]);
+  });
+
   it('reads the department as { id, name }, and null when the person has none', () => {
     expect(personFromUser(user({ department_id: 7, department_name: 'לוגיסטיקה' })).department).toEqual({ id: 7, name: 'לוגיסטיקה' });
     expect(personFromUser(user()).department).toBeNull();
@@ -80,6 +85,16 @@ describe('mergeRoleHolders', () => {
     expect(rows.find((row) => row.uuid === '3')?.grants.map((grant) => grant.role)).toEqual(['commander', 'vice_approver']);
     expect(rows.find((row) => row.uuid === '1')?.grants).toEqual([{ role: 'commander', bookingTypeIds: null }]);
     expect(rows.every((row) => row.affiliation === null)).toBe(true);
+  });
+
+  it('leaves out a person whose only role is in the hidden barber type, unless they command a domain', () => {
+    const rows = mergeRoleHolders(
+      [approver('2', 'דניאל', [['approver', 5]]), approver('3', 'אורי', [['approver', 5], ['approver', 1]]), approver('4', 'גיל', [['approver', 5]])],
+      [admin('4', 'גיל')],
+    );
+    expect(rows.map((row) => row.name)).toEqual(['אורי', 'גיל']);
+    expect(rows[0].grants).toEqual([{ role: 'approver', bookingTypeIds: [1] }]);
+    expect(rows[1].grants).toEqual([{ role: 'commander', bookingTypeIds: null }]);
   });
 
   it('shows a super admin of the commanders list as one, to be seen only and with no command of a domain', () => {

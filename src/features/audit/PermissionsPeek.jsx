@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { usePresence } from '@/components/ui/usePresence';
 import { useSession } from '@/providers/SessionProvider';
-import { grantsFromPermissionNames, roleLabel } from '@/features/people/permissions';
+import { roleLabel, shownGrants } from '@/features/people/permissions';
 import { useOutsideClose } from '@/components/ui/useOutsideClose';
 import { useWindowMeasure } from '@/components/ui/useWindowMeasure';
 
@@ -34,7 +34,7 @@ export function PermissionsPeek({ person }) {
 
   useOutsideClose(open, () => setOpen(false), [ref, popRef]);
 
-  const grants = person.permissions ? grantsFromPermissionNames(person.permissions.map((permission) => permission.name)) : [];
+  const grants = person.permissions ? shownGrants(person.permissions) : [];
 
   return (
     <span ref={ref} className="audit-peek">

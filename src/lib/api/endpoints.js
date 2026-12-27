@@ -1,10 +1,32 @@
-import { getData, getPage, http, send } from './client';
+import { ApiError, getData, getPage, http, send } from './client';
 import { validateVaticanPerson } from './vatican';
+import {
+  isHiddenType,
+  loadVisiblePage,
+  visibleAuditRow,
+  visibleCatalog,
+  visibleHome,
+  visibleMe,
+  visibleOverview,
+  visibleRequesterCatalog,
+  visibleStatistics,
+  visibleSync,
+  visibleSyncFile,
+  visibleTypesText,
+} from '@/lib/hiddenTypes';
 import { topicBooking } from '@/lib/topicTypes';
 
 const APPROVER = '/bookings-approver-management';
 const ADMIN = '/bookings-admin-management';
 const SUPER = '/bookings-super-admin-management';
+
+let shownTypes = '';
+const withShownTypes = (params) => ({ ...params, types: visibleTypesText(params?.types) || shownTypes });
+
+function shownBooking(booking) {
+  if (isHiddenType(booking?.booking_type_id)) throw new ApiError(404, 'הקריאה לא נמצאה.');
+  return booking;
+}
 
 export const authApi = {
   async login(personalNumber) {
@@ -26,26 +48,30 @@ export const OPEN_STATUS_IDS = [1, 2, 3, 8, 9, 10, 14, 15, 16, 17, 18, 101, 102,
 export const requesterApi = {
   user: (signal) => getData('/user', undefined, signal),
   booking: (uuid, signal) => getData(`/bookings/${uuid}`, undefined, signal),
-  catalog: (signal) => getData('/requester/catalog', undefined, signal),
+  catalog: (signal) => getData('/requester/catalog', undefined, signal).then(visibleRequesterCatalog),
   form: (bookingTypeId, signal) => getPage(`/requester/form/${bookingTypeId}`, undefined, signal),
   personLookup: (bookingTypeId, personalNumber, signal) => getData('/requester/person-lookup', { booking_type_id: bookingTypeId, personal_number: personalNumber }, signal),
   counters: (signal) => getData('/requester/counters', undefined, signal),
   ranks: (signal) => getData('/requester/ranks', undefined, signal),
   create: async (bookingTypeId, formData) => (await http.post(`/bookings/${bookingTypeId}`, formData)).data?.data,
-  myBookings: async (page, statusIds, signal, serialNumber = '') => {
-    const response = await http.get('/bookings/my-bookings', { params: { page, status_id: statusIds?.length ? statusIds : undefined, serial_number: serialNumber || undefined }, signal });
+  myBookings: async (page, statusIds, signal, serialNumber = '', typeIds = []) => {
+    const response = await http.get('/bookings/my-bookings', { params: { page, status_id: statusIds?.length ? statusIds : undefined, booking_type_id: typeIds.length ? typeIds : undefined, serial_number: serialNumber || undefined }, signal });
     return response.data;
   },
 };
 
 export const startupApi = {
-  me: (signal) => getData(`${APPROVER}/me`, undefined, signal),
-  catalog: (signal) => getData(`${APPROVER}/catalog`, undefined, signal),
+  me: (signal) => getData(`${APPROVER}/me`, undefined, signal).then(visibleMe),
+  catalog: async (signal) => {
+    const catalog = visibleCatalog(await getData(`${APPROVER}/catalog`, undefined, signal));
+    shownTypes = catalog.booking_types.map((type) => type.id).join(',');
+    return catalog;
+  },
 };
 
 export const bookingsApi = {
-  list: (params, signal) => getPage(`${APPROVER}/bookings`, params, signal).then((page) => ({ ...page, data: Array.isArray(page?.data) ? page.data.map(topicBooking) : page?.data })),
-  get: (uuid, signal) => getData(`${APPROVER}/bookings/${uuid}`, undefined, signal).then(topicBooking),
+  list: (params, signal) => getPage(`${APPROVER}/bookings`, withShownTypes(params), signal).then((page) => ({ ...page, data: Array.isArray(page?.data) ? page.data.map(topicBooking) : page?.data })),
+  get: (uuid, signal) => getData(`${APPROVER}/bookings/${uuid}`, undefined, signal).then(topicBooking).then(shownBooking),
   changeStatus: (uuid, body, idempotencyKey) =>
     send('post', `${APPROVER}/bookings/${uuid}/status`, body, { headers: { 'Idempotency-Key': idempotencyKey } }),
   updateValues: (uuid, body) =>
@@ -56,13 +82,26 @@ export const bookingsApi = {
   handlers: (signal) => getData(`${APPROVER}/handlers`, undefined, signal),
 };
 
+async function waitingCount(overview, byType, signal) {
+  const waiting = overview.awaiting_me?.count ?? 0;
+  const types = Object.keys(byType);
+  if (!waiting || types.length === Object.keys(overview.by_type ?? {}).length) return waiting;
+  if (!types.length) return 0;
+  const page = await bookingsApi.list({ mine: true, open_only: true, types: types.join(','), per_page: 1 }, signal);
+  return page.meta.total;
+}
+
 export const insightsApi = {
-  overview: (signal) => getData(`${APPROVER}/overview`, undefined, signal),
-  statistics: (signal) => getData(`${APPROVER}/statistics`, undefined, signal),
-  home: (signal) => getData(`${ADMIN}/home`, undefined, signal),
+  overview: async (signal) => {
+    const overview = await getData(`${APPROVER}/overview`, undefined, signal);
+    const shown = visibleOverview(overview);
+    return { ...shown, awaiting_me: { ...overview.awaiting_me, count: await waitingCount(overview, shown.by_type, signal) } };
+  },
+  statistics: (signal) => getData(`${APPROVER}/statistics`, undefined, signal).then(visibleStatistics),
+  home: (signal) => getData(`${ADMIN}/home`, undefined, signal).then(visibleHome),
   barberDashboard: (signal) => getData(`${APPROVER}/dashboard/barber-booking`, undefined, signal),
-  domainDashboard: (params, signal) => getData(`${APPROVER}/domain-dashboard`, params, signal),
-  bottlenecks: (params, signal) => getData(`${APPROVER}/bottlenecks`, params, signal),
+  domainDashboard: (params, signal) => getData(`${APPROVER}/domain-dashboard`, withShownTypes(params), signal),
+  bottlenecks: (params, signal) => getData(`${APPROVER}/bottlenecks`, withShownTypes(params), signal),
   targets: (signal) => getData(`${ADMIN}/targets`, undefined, signal),
   setTarget: (body) =>
     send('put', `${ADMIN}/targets`, body),
@@ -163,12 +202,15 @@ export const orgApi = {
 const VATICAN_SYNC_TIMEOUT = 600_000;
 
 export const auditApi = {
-  list: (params, signal) => getPage(`${SUPER}/audit`, params, signal),
+  list: async (params, signal) => {
+    const page = await loadVisiblePage((asked) => getPage(`${SUPER}/audit`, asked, signal), params, 'type');
+    return { ...page, data: page.data.map(visibleAuditRow) };
+  },
   verify: (signal) => getData(`${SUPER}/audit/verify`, undefined, signal),
 };
 
 export const bookingsReportApi = {
-  list: (params, signal) => getPage(`${ADMIN}/bookings-report`, params, signal),
+  list: (params, signal) => loadVisiblePage((asked) => getPage(`${ADMIN}/bookings-report`, asked, signal), params, 'booking_type_id'),
   async exportExcel(filters) {
     const response = await http.post(`${ADMIN}/bookings-report/export`, filters, {
       responseType: 'blob',
@@ -200,8 +242,8 @@ export const hatchApi = {
 };
 
 export const syncApi = {
-  overview: (signal) => getData(`${SUPER}/sync`, undefined, signal),
-  file: (id, signal) => getData(`${SUPER}/sync/files/${id}`, undefined, signal),
+  overview: (signal) => getData(`${SUPER}/sync`, undefined, signal).then(visibleSync),
+  file: (id, signal) => getData(`${SUPER}/sync/files/${id}`, undefined, signal).then(visibleSyncFile),
   retry: (id) => send('post', `${SUPER}/sync/files/${id}/retry`),
   run: () => send('post', `${SUPER}/sync/run`),
   resolveConflict: (id, body) => send('post', `${SUPER}/sync/conflicts/${id}/resolve`, body),

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { autofillValue, counterOf, fetchForm, fetchMyRequests, fetchRequestDetails, leafChoices, requestCategories, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
+import { autofillValue, counterOf, fetchCounters, fetchForm, fetchMyRequests, fetchRequestDetails, leafChoices, requestCategories, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
 
 const CONSTRUCTION = 13;
 const TRANSPORT = 8;
@@ -21,6 +21,36 @@ describe('fetchMyRequests', () => {
       expect(myBookings).toHaveBeenCalledWith(11, OPEN_STATUS_IDS, signal);
       expect(requests.at(-1)).toMatchObject({ id: 'older', statusId: 8 });
     } finally {
+      myBookings.mockRestore();
+    }
+  });
+});
+
+describe('the hidden barber type in my requests', () => {
+  const request = (uuid, type, status) => ({ uuid, booking_type: { id: type }, status: { id: status } });
+
+  it('lists the other requests, and reads on after a page that was full before the barber left it', async () => {
+    const full = Array.from({ length: 20 }, (_, index) => request(String(index), index < 19 ? BARBER : TRANSPORT, 1));
+    const myBookings = vi.spyOn(requesterApi, 'myBookings').mockImplementation(async (page) => ({ data: page === 1 ? full : [request('last', TRANSPORT, 5)] }));
+    try {
+      expect((await fetchMyRequests()).map((row) => row.id)).toEqual(['19', 'last']);
+    } finally {
+      myBookings.mockRestore();
+    }
+  });
+
+  it('takes the barber requests off the counters, and asks nothing more of a person who has no request', async () => {
+    const counters = vi.spyOn(requesterApi, 'counters').mockResolvedValue({ open: 7, action: 2, handling: 5, done: 4 });
+    const barber = [1, 11, 12, 13, 6].map((status, index) => request(String(index), BARBER, status));
+    const myBookings = vi.spyOn(requesterApi, 'myBookings').mockResolvedValue({ data: barber });
+    try {
+      expect(await fetchCounters()).toEqual({ open: 5, action: 2, handling: 3, done: 4 });
+      expect(myBookings).toHaveBeenCalledExactlyOnceWith(1, null, undefined, '', [BARBER]);
+      counters.mockResolvedValue({ open: 0, action: 0, handling: 0, done: 0 });
+      expect(await fetchCounters()).toEqual({ open: 0, action: 0, handling: 0, done: 0 });
+      expect(myBookings).toHaveBeenCalledOnce();
+    } finally {
+      counters.mockRestore();
       myBookings.mockRestore();
     }
   });

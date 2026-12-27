@@ -1,3 +1,4 @@
+import { isHiddenPermission, isHiddenType } from '@/lib/hiddenTypes';
 import { ROLE_NAME } from '@/lib/labels';
 import { hasOwnRoute, routeRoleLabel, routeRoles } from '@/lib/routeTypes';
 import { INFOSEC_TYPES, isTopicType, topicHandlerRole } from '@/lib/topicTypes';
@@ -53,8 +54,10 @@ export function grantsFromPermissionNames(names) {
   return grants;
 }
 
+export const shownGrants = (permissions) => grantsFromPermissionNames(permissions.map((permission) => permission.name).filter((name) => !isHiddenPermission(name)));
+
 export function grantsFromApprover(row) {
-  return groupGrants(row.permissions.map((permission) => ({ role: permission.role, bookingTypeId: permission.booking_type_id })));
+  return groupGrants(row.permissions.filter((permission) => !isHiddenType(permission.booking_type_id)).map((permission) => ({ role: permission.role, bookingTypeId: permission.booking_type_id })));
 }
 
 const MAX_NAMED_DOMAINS = 2;

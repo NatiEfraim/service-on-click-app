@@ -1,4 +1,5 @@
-import { grantsFromApprover, grantsFromPermissionNames } from './permissions';
+import { grantsFromApprover, shownGrants } from './permissions';
+import { isHiddenType } from '@/lib/hiddenTypes';
 import { ICT_ROUTE_TYPES } from '@/lib/routeTypes';
 import { INFOSEC_TYPES, isTopicType } from '@/lib/topicTypes';
 
@@ -29,7 +30,7 @@ export function personFromUser(user) {
     affiliation: { unitName: user.unit_name },
     department: departmentOf(user),
     isSuperAdmin: user.roles.some((role) => role.name === 'super_admin'),
-    grants: grantsFromPermissionNames(user.permissions.map((permission) => permission.name)),
+    grants: shownGrants(user.permissions),
     exportedRole: user.is_exported_role,
     isDeleted: user.is_deleted === true,
   };
@@ -66,7 +67,9 @@ export function mergeRoleHolders(approvers, admins) {
   const people = new Map();
 
   for (const row of approvers) {
-    people.set(row.uuid, holderRow(row, grantsFromApprover(row), row.phone));
+    const grants = grantsFromApprover(row);
+    if (!grants.length && row.permissions.some((permission) => isHiddenType(permission.booking_type_id))) continue;
+    people.set(row.uuid, holderRow(row, grants, row.phone));
   }
 
   for (const row of admins) {
@@ -129,7 +132,7 @@ export async function attachCommanderGrants(rows, loadUser) {
   commanders.forEach((row, index) => {
     const record = records[index];
     if (!record?.permissions) return;
-    const exact = grantsFromPermissionNames(record.permissions.map((permission) => permission.name)).filter((grant) => grant.role !== 'user');
+    const exact = shownGrants(record.permissions).filter((grant) => grant.role !== 'user');
     if (exact.length) named.set(row.uuid, { grants: exact, phone: record.phone });
   });
   return rows.map((row) => (named.has(row.uuid) ? { ...row, ...named.get(row.uuid) } : row));

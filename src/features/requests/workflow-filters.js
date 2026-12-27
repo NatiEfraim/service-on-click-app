@@ -1,3 +1,4 @@
+import { visibleTypesText } from '@/lib/hiddenTypes';
 import { STAGE_FILTER_ORDER } from '@/lib/labels';
 import { hasOwnRoute, ROUTE_STAGE_ORDER, routeStageOf } from '@/lib/routeTypes';
 import { topicHandlerRole } from '@/lib/topicTypes';
@@ -45,9 +46,11 @@ export function workflowFilterOptions(me, catalog, selectedTypes = '') {
 }
 
 export function normalizeWorkflowFilters(filters, me, catalog) {
-  const options = workflowFilterOptions(me, catalog, filters.types);
+  const types = visibleTypesText(filters.types);
+  const options = workflowFilterOptions(me, catalog, types);
   const validStatuses = new Set(options.statuses.map((status) => String(status.id)));
   return { ...filters,
+    types,
     stage: options.stages.includes(filters.stage) ? filters.stage : '',
     statuses: String(filters.statuses ?? '').split(',').filter((id) => validStatuses.has(id)).join(','),
   };

@@ -9,6 +9,7 @@ import { FormDialog } from '@/components/ui/FormDialog';
 import { ApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
+import { isHiddenType } from '@/lib/hiddenTypes';
 import { isMobilePhone, isMobileSyncedType, MOBILE_GRANT_WARNING } from '@/lib/mobileSync';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
@@ -92,6 +93,7 @@ export function PermissionsDialog({ target, onClose }) {
     });
   }, [personData, approver.data, admin.data, me.is_super_admin, caller, target.uuid, catalog]);
 
+  const shownRows = (matrix?.rows ?? []).filter((row) => !isHiddenType(row.bookingTypeId));
   const changes = matrix ? pendingChanges(matrix, edits) : [];
   const changed = new Set(changes.map((change) => cellKey(change.role, change.bookingTypeId)));
   const mobileGap = !isMobilePhone(personData?.phone) && changes.some((change) => change.to && isMobileSyncedType(change.bookingTypeId));
@@ -210,9 +212,9 @@ export function PermissionsDialog({ target, onClose }) {
 
           {ownRowClosed ? <Notice tone="warn">לא ניתן לשנות את ההרשאות של עצמך.</Notice> : null}
 
-          {matrix.rows.length ? (
+          {shownRows.length ? (
             <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
-              <PermissionsCards matrix={matrix} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
+              <PermissionsCards matrix={{ ...matrix, rows: shownRows }} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
             </div>
           ) : (
             <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>

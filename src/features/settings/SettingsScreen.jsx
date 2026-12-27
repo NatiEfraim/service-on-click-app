@@ -10,6 +10,7 @@ import { FadeIn } from '@/components/ui/FadeIn';
 import { Icon } from '@/components/ui/Icon';
 import { PageHead } from '@/components/ui/PageHead';
 import { useFitToWindow } from '@/lib/useFitToWindow';
+import { isHiddenType } from '@/lib/hiddenTypes';
 import { useLeaveGuard } from '@/lib/useLeaveGuard';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { useSession } from '@/providers/SessionProvider';
@@ -38,7 +39,8 @@ export function SettingsScreen() {
 
   const unitId = toId(params.unitId);
   const bookingTypeId = toId(params.bookingTypeId);
-  const query = useSettingsQuery(unitId, bookingTypeId, unitId > 0 && bookingTypeId > 0);
+  const closed = isHiddenType(bookingTypeId);
+  const query = useSettingsQuery(unitId, bookingTypeId, unitId > 0 && bookingTypeId > 0 && !closed);
 
   const card = useRef(null);
   useFitToWindow(card, 180, query.isSuccess);
@@ -75,7 +77,7 @@ export function SettingsScreen() {
   const tab = tabs.find((candidate) => candidate.id === requested)?.id ?? tabs[0]?.id ?? null;
 
   if (!unitId || !bookingTypeId) return <Denied>הכתובת אינה תקינה.</Denied>;
-  if (query.data && !tabs.length) return <Denied>אין בתחום הזה הגדרות שפתוחות לך.</Denied>;
+  if (closed || (query.data && !tabs.length)) return <Denied>אין בתחום הזה הגדרות שפתוחות לך.</Denied>;
 
   const setTab = async (id) => {
     if (id !== tab && !(await confirmLeave())) return;
