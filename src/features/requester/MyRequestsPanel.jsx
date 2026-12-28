@@ -165,7 +165,7 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   const [markAllCount, setMarkAllCount] = useState(changedRows.length);
   if (changedRows.length && changedRows.length !== markAllCount) setMarkAllCount(changedRows.length);
   const STAGE_ORDER = ['control_officer', 'vice_approver', 'approver', 'supplier_files', 'supplier_approval', 'supplier_number', 'barber', 'realization', ...ROUTE_STAGE_ORDER, 'closed'];
-  const stageOptions = STAGE_ORDER.filter((id) => allRows.some((row) => stageOf(row.statusId, row.bookingTypeId) === id));
+  const stageOptions = STAGE_ORDER.filter((id) => allRows.some((row) => stageOf(row.statusId, row.bookingTypeId, row.parkedStatusId) === id));
   const statusNames = [...new Set(allRows.map(statusNameOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'he'));
   const inRange = (row) => {
     if (!range.from && !range.to) return true;
@@ -178,7 +178,7 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
           (view === 'all' || isOpen(row)) &&
           matches(row, query) &&
           (!bucket || inBucket(row, bucket)) &&
-          (stage === '' || stageOf(row.statusId, row.bookingTypeId) === stage) &&
+          (stage === '' || stageOf(row.statusId, row.bookingTypeId, row.parkedStatusId) === stage) &&
           (!status || statusNameOf(row) === status) &&
           inRange(row),
       )

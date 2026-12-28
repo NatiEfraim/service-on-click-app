@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { usePresence } from '@/components/ui/usePresence';
-import { bookingRoute, EXTERNAL_PARTY_STATUS, THIRD_PARTY } from '@/features/bookings/route';
+import { bookingRoute, THIRD_PARTY } from '@/features/bookings/route';
 
 import { bookingsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
+import { EXTERNAL_PARTY_STATUS } from '@/lib/booking-workflow';
 import { fmtDateTime, fmtHours, hoursText, minutesText } from '@/lib/format';
 import { DEFAULT_WARN_RATIO, targetHoursOr } from '@/lib/targets';
 import { SLOW_STAGE_HOURS, stageTimes } from '@/features/bookings/stageTimes';
@@ -38,7 +39,7 @@ export function ApprovalTrack(props) {
 
   return (
     <div className="rail" dir="rtl" role="img" aria-label={`מסלול הקריאה: ${label}`}>
-      <div className={`rail-track ${mode}`} data-branch-closing={closing || undefined} style={{
+      <div className={`rail-track ${mode}${branch && mode !== 'branch' ? ' branch' : ''}`} data-branch-closing={closing || undefined} style={{
         '--rail-min-width': `${stations.length * 86}px`,
         '--rail-start': `${stepWidth / 2}%`,
         '--rail-progress': `${here * stepWidth}%`,
@@ -47,7 +48,7 @@ export function ApprovalTrack(props) {
         <span className="rail-progress" aria-hidden="true" />
         <span className="rail-marker" aria-hidden="true" />
         {stations.map((station, index) => {
-          const state = index < here || (branch && index === here) ? 'done' : index === here ? mode : '';
+          const state = index < here || (mode === 'branch' && index === here) ? 'done' : index === here ? mode : '';
           const extra = station.id === THIRD_PARTY ? ' third-party' : '';
           return (
             <div key={station.id} className={`station ${state}${extra}`.trim()}>
@@ -74,7 +75,7 @@ export function ApprovalTrack(props) {
 }
 
 export function MiniRoute({ booking, catalog }) {
-  const atExternal = Number(booking.status_id) === EXTERNAL_PARTY_STATUS && Boolean(booking.uuid) && (booking.parked_status_id == null || [1, 14].includes(Number(booking.parked_status_id)));
+  const atExternal = Number(booking.status_id) === EXTERNAL_PARTY_STATUS && booking.stage === 'external_party' && Boolean(booking.uuid) && (booking.parked_status_id == null || [1, 14].includes(Number(booking.parked_status_id)));
   const detail = useQuery({
     queryKey: keys.bookingDetail(booking.uuid),
     queryFn: ({ signal }) => bookingsApi.get(booking.uuid, signal),
@@ -83,15 +84,14 @@ export function MiniRoute({ booking, catalog }) {
     retry: false,
   });
   const known = atExternal && detail.data ? { ...booking, vice_approver: detail.data.vice_approver } : booking;
-  const { stations, here, mode } = bookingRoute(known, catalog, atExternal ? detail.data?.history : undefined);
+  const { stations, here, mode, branch } = bookingRoute(known, catalog, atExternal ? detail.data?.history : undefined);
   const waiting = atExternal && detail.isPending;
-  const branch = mode === 'branch';
   const modeClass = { here: 'h', hold: 'hold', stopped: 'stop', finished: 'fin' }[mode];
 
   return (
     <span className={waiting ? 'mr waiting' : 'mr'} data-tip={mode === 'hold' || mode === 'branch' ? `${booking.stage_label} · ${booking.status_label}` : booking.stage_label}>
       {stations.map((station, index) => (
-        <i key={station.id} className={`${index < here || (branch && index === here) ? 'd' : index === here ? modeClass : ''}${station.id === THIRD_PARTY ? ' third-party' : ''}`.trim() || undefined}>
+        <i key={station.id} className={`${index < here || (mode === 'branch' && index === here) ? 'd' : index === here ? modeClass : ''}${station.id === THIRD_PARTY ? ' third-party' : ''}`.trim() || undefined}>
           {branch && index === here && !waiting ? <b className="mr-branch" aria-hidden="true" /> : null}
         </i>
       ))}

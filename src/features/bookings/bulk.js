@@ -1,5 +1,6 @@
 import { ApiError } from '@/lib/api/client';
 import { actionBlock, hasOpenConflict, orderedActions } from '@/lib/booking-actions';
+import { isHoldStatus } from '@/lib/booking-workflow';
 import { actionTone } from '@/lib/labels';
 
 export const BULK_MAX = 25;
@@ -43,6 +44,11 @@ export function bulkActions(bookings, statusLabel = (id) => String(id)) {
     .map((move, index) => ({ move, index, rank: TONE_ORDER.indexOf(actionTone(move)) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .map(({ move }) => move);
+}
+
+export function leavingSerials(moved, bookings, statusId) {
+  const typeOf = new Map(bookings.map((booking) => [booking.serial_number, booking.booking_type_id]));
+  return moved.filter((serial) => !isHoldStatus(statusId, typeOf.get(serial)));
 }
 
 const pause = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));

@@ -13,7 +13,7 @@ import { isHoldStatus } from '@/lib/booking-workflow';
 import { actionTone, commentError } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
-import { retryTargets, runBulkMove } from './bulk';
+import { leavingSerials, retryTargets, runBulkMove } from './bulk';
 import { BulkTargetList } from './BulkTargetList';
 import { CommentField } from './CommentField';
 import { UNDO_MS } from '@/lib/undoable';
@@ -92,7 +92,7 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
     });
     movedTotal.current += moved.length;
     onFinished(moved);
-    const settle = decideMany && !isHoldStatus(action.status_id) ? decideMany(moved, tone === 'bad' ? 'bad' : 'ok') : invalidateWork(client);
+    const settle = decideMany ? decideMany(leavingSerials(moved, targets, action.status_id), tone === 'bad' ? 'bad' : 'ok') : invalidateWork(client);
     if (!failed.length) {
       const total = movedTotal.current;
       toast(total === 1 ? `${action.label}: הקריאה עודכנה.` : `${action.label}: ${total} קריאות עודכנו.`, 'ok');

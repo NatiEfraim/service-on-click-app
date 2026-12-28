@@ -110,7 +110,7 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
             </span>
           ) : null}
           {booking.has_conflict || booking.sync_state === 'conflict' ? <NeedsDecision /> : null}
-          {isHoldStatus(booking.status_id) ? <StatusChip statusId={booking.status_id} label={booking.status_label} bookingTypeId={booking.booking_type_id} /> : null}
+          {isHoldStatus(booking.status_id, booking.booking_type_id) ? <StatusChip statusId={booking.status_id} label={booking.status_label} bookingTypeId={booking.booking_type_id} /> : null}
           {booking.sync_state === 'pending' ? <PendingExportTag feminine /> : null}
         </div>
         <div className="t2">

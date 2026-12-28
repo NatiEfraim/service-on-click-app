@@ -112,7 +112,7 @@ export function Body({ booking }) {
         <div className="body">
           <Rail booking={booking} catalog={catalog} history={history} />
           <StageTimeline history={history} closed={booking.stage === 'closed'} />
-          {isHoldStatus(booking.status_id) ? (
+          {isHoldStatus(booking.status_id, booking.booking_type_id) ? (
             <Notice tone="warn">{booking.status_label}. {booking.stage?.startsWith('supplier') ? 'זו המתנה קודמת שלא משויך אליה שלב הטיפול המקורי.' : 'הקריאה נשארת באותו שלב: ' + booking.stage_label + '.'}</Notice>
           ) : null}
           {routeType ? <HandlerBlock booking={booking} /> : null}

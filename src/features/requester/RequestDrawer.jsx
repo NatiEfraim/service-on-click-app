@@ -63,9 +63,9 @@ function RequestStepper({ row, rows, onGo }) {
 
 const CELEBRATION_EXIT_MS = 450;
 
-function ProgressRail({ statusId, bookingTypeId, progress, label, since, celebrate = false, onCelebrated }) {
+function ProgressRail({ statusId, bookingTypeId, parkedStatusId, progress, label, since, celebrate = false, onCelebrated }) {
   const stopped = CLOSED_STATUS_IDS.includes(Number(statusId)) && !isFinishedStatus(statusId) ? label : null;
-  const { stations, here, mode, branch } = progress ? progressRoute(progress, stopped) : requestRoute(statusId, bookingTypeId);
+  const { stations, here, mode, branch } = progress ? progressRoute(progress, stopped) : requestRoute(statusId, bookingTypeId, parkedStatusId);
   const waited = mode === 'here' || mode === 'hold' ? waitedLabel(daysSince(since)) : '';
   const presence = usePresence(Boolean(celebrate), CELEBRATION_EXIT_MS);
   const [lastCelebration, setLastCelebration] = useState(celebrate);
@@ -139,12 +139,12 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
               <span className="hint">{details.statusName}</span>
             </header>
             <div className="body">
-              <ProgressRail statusId={details.statusId} bookingTypeId={row.bookingTypeId} progress={details.progress} label={details.statusName} since={details.updatedAt || details.createdAt} celebrate={celebrate} onCelebrated={onCelebrated} />
+              <ProgressRail statusId={details.statusId} bookingTypeId={row.bookingTypeId} parkedStatusId={details.parkedStatusId} progress={details.progress} label={details.statusName} since={details.updatedAt || details.createdAt} celebrate={celebrate} onCelebrated={onCelebrated} />
             </div>
           </section>
 
-          {details.statusMessage || isHoldStatus(details.statusId) ? (
-            <Notice tone={isHoldStatus(details.statusId) ? 'warn' : ''}>
+          {details.statusMessage || isHoldStatus(details.statusId, row.bookingTypeId) ? (
+            <Notice tone={isHoldStatus(details.statusId, row.bookingTypeId) ? 'warn' : ''}>
               {details.statusMessage || holdDescription(details.statusId)}
             </Notice>
           ) : null}

@@ -1,4 +1,4 @@
-import { isHoldStatus, isThirdPartyStatus } from '@/lib/booking-workflow';
+import { EXTERNAL_PARTY_STATUS, isHoldStatus, isThirdPartyStatus } from '@/lib/booking-workflow';
 import { hasOwnRoute, routeStatusLabel, routeSteps } from '@/lib/routeTypes';
 import { topicHandlerName } from '@/lib/topicTypes';
 
@@ -55,7 +55,7 @@ export function routePosition(booking, stations) {
   }
   const handlerAt = stations.findIndex((station) => station.id === 'handler');
   if (handlerAt >= 0 && booking.stage !== 'closed' && booking.stage !== 'realization') here = handlerAt;
-  if (isHoldStatus(booking.status_id)) mode = 'hold';
+  if (isHoldStatus(booking.status_id, booking.booking_type_id)) mode = 'hold';
   if (booking.stage === ('closed')) {
     here = stations.length - 1;
     mode = FINISHED_STATUSES.includes(booking.status_id) ? 'finished' : 'stopped';
@@ -100,8 +100,6 @@ export function withThirdParty(statusId, route) {
   return { ...route, stations, here: at, mode: 'hold' };
 }
 
-export const EXTERNAL_PARTY_STATUS = 19;
-
 function senderStage(statusId, stations) {
   const id = Number(statusId);
   const hasControlOfficer = stations.some((station) => station.id === 'control_officer');
@@ -113,6 +111,7 @@ function senderStage(statusId, stations) {
 
 export function withExternalParty(statusId, route, history, booking = null) {
   if (Number(statusId) !== EXTERNAL_PARTY_STATUS) return route;
+  if (isHoldStatus(statusId, booking?.booking_type_id) && booking.stage !== 'external_party') return { ...route, branch: { label: 'גורם חיצוני' } };
   const moved = [...(history ?? [])].reverse().find((entry) => Number(entry.status_id) === EXTERNAL_PARTY_STATUS);
   const handler = booking?.vice_approver?.full_name;
   const byHandler = Boolean(handler && moved?.actor_name && moved.actor_name.trim() === handler.trim());

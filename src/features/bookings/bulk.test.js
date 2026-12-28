@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
-import { bulkActions, canBulkSelect, runEach } from './bulk';
+import { bulkActions, canBulkSelect, leavingSerials, runEach } from './bulk';
 
 const action = (status_id, extra = {}) => ({ status_id, label: String(status_id), comment_required: false, ...extra });
 const booking = (serial, actions, extra = {}) => ({ serial_number: serial, booking_type_id: 1, actions, ...extra });
@@ -131,6 +131,15 @@ describe('runEach', () => {
     const onSettled = vi.fn();
     await runEach([1, 2], async (n) => n, { onSettled });
     expect(onSettled).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('leavingSerials (the rows that leave the list after a bulk move)', () => {
+  const rows = [{ serial_number: 1, booking_type_id: 10 }, { serial_number: 2, booking_type_id: 11 }, { serial_number: 3, booking_type_id: 8 }];
+  it('keeps the requests that only wait at their stage: every hold, and the external party (19) for transportation and out-unit food', () => {
+    expect(leavingSerials([1, 2, 3], rows, 19)).toEqual([2]);
+    expect(leavingSerials([3], rows, 9)).toEqual([]);
+    expect(leavingSerials([1, 3], rows, 17)).toEqual([1, 3]);
   });
 });
 

@@ -19,6 +19,13 @@ describe('workflow-aware filters',()=>{
   const stages=workflowFilterOptions({managed_booking_types:[8]},catalog).stages;
   expect(stages).toEqual(['control_officer','vice_approver','approver','supplier_files','supplier_approval','supplier_number','realization','closed']);
  });
+ it('offers the external party as a stage only for a type that leaves its stage there (19)',()=>{
+  const withWait={...catalog,booking_types:[...catalog.booking_types,{id:10,name:'out_unit_food_booking'},{id:11,name:'in_unit_food_booking'}],booking_type_statuses:{8:[1,14,17,18,15,16,3,4,8,9,10,19],10:[1,14,17,18,15,16,3,4,19],11:[1,15,16,3,4,19]},statuses:[...catalog.statuses,{id:19}]};
+  const of=(types)=>workflowFilterOptions({managed_booking_types:types},withWait);
+  expect(of([8,10]).stages).not.toContain('external_party');
+  expect(of([8,10]).statuses.map(s=>s.id)).toContain(19);
+  expect(of([10,11]).stages).toContain('external_party');
+ });
  it('narrows to the selected domain and never includes an unauthorized domain',()=>{
   const me={managed_booking_types:[1,5]};
   expect(workflowFilterOptions(me,catalog,'1').stages).not.toContain('barber');

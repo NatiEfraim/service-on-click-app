@@ -11,7 +11,7 @@ import { invalidateWork, keys } from '@/lib/api/keys';
 
 import { newKey } from '@/lib/id';
 import { notifyBookingDecision } from '@/lib/booking-decisions';
-import { isHoldStatus } from '@/lib/booking-workflow';
+import { holdMoveNote, isHoldStatus } from '@/lib/booking-workflow';
 import { fieldKind, fieldRules, validateValue } from '@/lib/form-fields';
 import { actionTone, COMMENT_MAX, commentError } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
@@ -30,6 +30,7 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   const [fieldError, setFieldError] = useState('');
   const attempt = useRef({ key: newKey(), fingerprint: '' });
   const deferred = useRef(false);
+  const hold = isHoldStatus(action.status_id, booking.booking_type_id);
 
   const requiredIds = (action.required_fields ?? []).map(Number);
   const clearedIds = (action.clears_fields ?? []).map(Number);
@@ -60,7 +61,7 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
     },
     onSuccess: async (result) => {
       toast(result.message || 'הקריאה עודכנה.', 'ok');
-      if (isHoldStatus(action.status_id)) {
+      if (hold) {
         if (!deferred.current) onDone?.({ hold: true });
         onClose();
         await invalidateWork(client);
@@ -112,7 +113,7 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
     setError('');
     if (!needsFields) {
       deferred.current = true;
-      onDone?.({ hold: isHoldStatus(action.status_id) });
+      onDone?.({ hold });
       onClose();
       scheduleUndoable({ message: `${action.label} · קריאה ${booking.serial_number}`, run: () => mutation.mutate() });
       return;
@@ -136,7 +137,7 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
       <p style={{ margin: 0 }}>
         קריאה <span className="serial">{booking.serial_number}</span> ({booking.booking_type_label}) תעבור מ&quot;{booking.status_label}&quot; ל&quot;{nextLabel}&quot;.
       </p>
-      {isHoldStatus(action.status_id) ? <p className="small muted">{booking.stage?.startsWith('supplier') ? 'סיבת ההמתנה תשתנה; ההמתנה הקודמת נשארת באחריות מפקד התחום.' : 'זו השהיה בלבד. הקריאה נשארת באותו שלב: ' + booking.stage_label + '. הסטטוס יועבר לאפליקציה בסבב הסנכרון הבא.'}</p> : null}
+      {hold ? <p className="small muted">{holdMoveNote(booking, action.status_id)}</p> : null}
       {clearedIds.length ? (
         <Notice tone="warn">
           {clearedNames.length ? `הפרטים שמילאו הגורמים המטפלים יימחקו: ${clearedNames.join(', ')}.` : 'פרטי התחקיר (מקום, תאריך ושעה) יימחקו.'} המטפל נשאר.

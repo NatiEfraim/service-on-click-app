@@ -337,7 +337,8 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 /* an external party (status 19): the route splits - the main line stops at the station that sent the request out, and a
    dashed branch grows down from it to the external party, where the marker waits (breathing in the hold colour) */
 .rail-track.branch { padding-bottom: 92px; }
-.rail-track.branch .rail-marker { opacity: 0; }
+/* a request that only waits (transportation, out-unit food) is still at its station: the marker stays on it */
+.rail-track.branch:not(.hold) .rail-marker { opacity: 0; }
 /* the external party is done: the split closes in reverse (name, node, then the line back up into the station), and
    only then does the space under the line fold away and the marker fade back onto it and move on */
 .rail-track { transition: padding-bottom 240ms var(--ease-out); }

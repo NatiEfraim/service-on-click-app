@@ -1,3 +1,4 @@
+import { EXTERNAL_PARTY_STATUS, isHoldStatus } from '@/lib/booking-workflow';
 import { visibleTypesText } from '@/lib/hiddenTypes';
 import { STAGE_FILTER_ORDER } from '@/lib/labels';
 import { hasOwnRoute, ROUTE_STAGE_ORDER, routeStageOf } from '@/lib/routeTypes';
@@ -36,7 +37,7 @@ export function workflowFilterOptions(me, catalog, selectedTypes = '') {
       else if (id === 8) stages.add('supplier_files');
       else if (id === 9) stages.add('supplier_approval');
       else if (id === 10) stages.add('supplier_number');
-      else if (id === 19) stages.add('external_party');
+      else if (id === EXTERNAL_PARTY_STATUS && !isHoldStatus(id, type.id)) stages.add('external_party');
     }
   }
   return {

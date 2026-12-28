@@ -2,6 +2,7 @@ import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
 import { routeFor, routePosition, withExternalParty, withThirdParty } from '@/features/bookings/route';
 import { loadAllPages } from '@/features/people/people';
 import { parsePermissionName } from '@/features/people/permissions';
+import { CONTROL_OFFICER_TYPE_IDS, EXTERNAL_PARTY_STATUS, isHoldStatus } from '@/lib/booking-workflow';
 import { fieldKind, fieldRules } from '@/lib/form-fields';
 import { HIDDEN_TYPE_IDS, isHiddenType } from '@/lib/hiddenTypes';
 import { domainIconSrc, requesterIconSrc } from '@/lib/labels';
@@ -278,6 +279,7 @@ export async function fetchMyRequests(signal, { openOnly = false } = {}) {
     updatedAt: booking.updated_at,
     statusId: booking.status?.id,
     statusName: topicStatusLabel(booking.status?.id, booking.booking_type?.id) ?? booking.status?.display_name ?? '',
+    parkedStatusId: booking.parked_status_id ?? null,
   }));
 }
 
@@ -311,6 +313,7 @@ export async function fetchRequestDetails(row, signal) {
     statusId: booking.status?.id ?? row.statusId,
     statusName: topicStatusLabel(booking.status?.id ?? row.statusId, row.bookingTypeId) ?? booking.status?.display_name ?? row.statusName,
     statusMessage: booking.status?.additional_message ?? null,
+    parkedStatusId: booking.parked_status_id ?? null,
     stage: booking.status?.stage ?? null,
     createdAt: booking.created_at ?? row.createdAt,
     updatedAt: booking.updated_at ?? null,
@@ -369,14 +372,14 @@ export function waitedLabel(days) {
 }
 
 const BARBER_TYPE_ID = 5;
-const CONTROL_OFFICER_TYPE_IDS = [8, 10];
 export const isRejectedRequest = (statusId) => [4, 12, 16, 18].includes(Number(statusId));
 
 const TERMINAL_STATUS_IDS = [4, 5, 6, 7, 12, 13, 105];
 
-export function stageOf(statusId, bookingTypeId) {
+export function stageOf(statusId, bookingTypeId, parkedStatusId = null) {
   const routeStage = routeStageOf(statusId, bookingTypeId);
   if (routeStage) return routeStage;
+  if (statusId === EXTERNAL_PARTY_STATUS && isHoldStatus(statusId, bookingTypeId)) return stageOf(parkedStatusId ?? 1, bookingTypeId);
   if (bookingTypeId === BARBER_TYPE_ID) return TERMINAL_STATUS_IDS.includes(statusId) || statusId === 11 ? 'closed' : 'barber';
   if (TERMINAL_STATUS_IDS.includes(statusId)) return 'closed';
   switch (statusId) {
@@ -406,8 +409,8 @@ const ROUTE_CATALOG = {
   },
 };
 
-export function requestRoute(statusId, bookingTypeId) {
-  const booking = { booking_type_id: bookingTypeId, status_id: statusId, stage: stageOf(statusId, bookingTypeId) };
+export function requestRoute(statusId, bookingTypeId, parkedStatusId = null) {
+  const booking = { booking_type_id: bookingTypeId, status_id: statusId, stage: stageOf(statusId, bookingTypeId, parkedStatusId) };
   const stations = routeFor(booking, ROUTE_CATALOG);
-  return { stage: booking.stage, ...withExternalParty(statusId, withThirdParty(statusId, { stations, ...routePosition(booking, stations) })) };
+  return { stage: booking.stage, ...withExternalParty(statusId, withThirdParty(statusId, { stations, ...routePosition(booking, stations) }), undefined, booking) };
 }

@@ -294,6 +294,32 @@ describe('requestRoute (drawn as the management screens draw it)', () => {
   });
 });
 
+describe('a request that waits for an external party (19)', () => {
+  it('stays at the stage it was sent from for transportation and out-unit food, at the first one when that is not known', () => {
+    for (const type of [TRANSPORT, 10]) {
+      expect([1, 17, 15, null].map((parked) => stageOf(19, type, parked))).toEqual(['control_officer', 'vice_approver', 'approver', 'control_officer']);
+    }
+    const waiting = requestRoute(19, TRANSPORT, 17);
+    expect(waiting).toMatchObject({ stage: 'vice_approver', mode: 'hold', branch: { label: 'גורם חיצוני' } });
+    expect(waiting.stations[waiting.here].id).toBe('vice_approver');
+  });
+
+  it('leaves the other types as they were', () => {
+    const other = requestRoute(19, CONSTRUCTION, 1);
+    expect(other).toMatchObject({ stage: 'closed', mode: 'branch' });
+    expect(other.stations[other.here].id).toBe('approver');
+  });
+
+  it('reads where each request was sent from', async () => {
+    const myBookings = vi.spyOn(requesterApi, 'myBookings').mockResolvedValue({ data: [{ uuid: 'a', booking_type: { id: 10 }, status: { id: 19 }, parked_status_id: 17 }, { uuid: 'b', booking_type: { id: 10 }, status: { id: 1 } }] });
+    try {
+      expect((await fetchMyRequests()).map((row) => row.parkedStatusId)).toEqual([17, null]);
+    } finally {
+      myBookings.mockRestore();
+    }
+  });
+});
+
 describe('the clearance grant (14): a route of its own', () => {
   it('stages its statuses by its steps, closed at the end or the refusal', () => {
     expect(stageOf(101, 14)).toBe('interview_assignment');

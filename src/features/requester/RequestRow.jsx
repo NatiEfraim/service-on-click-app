@@ -60,7 +60,7 @@ function AgeDays({ updatedAt, createdAt }) {
 }
 
 export function RequestRow({ row, img, changed, selected, celebrating, arriving = false, onArrived, onOpen, onCelebrated }) {
-  const route = requestRoute(row.statusId, row.bookingTypeId);
+  const route = requestRoute(row.statusId, row.bookingTypeId, row.parkedStatusId);
   const closed = route.stage === 'closed';
   return (
     <button
@@ -76,7 +76,7 @@ export function RequestRow({ row, img, changed, selected, celebrating, arriving 
       <span className="rq-ticket-main">
         <span className="t1">
           {row.typeName} <span className="serial">{row.serial}</span>
-          {isHoldStatus(row.statusId) ? <StatusChip statusId={row.statusId} label={row.statusName} /> : null}
+          {isHoldStatus(row.statusId, row.bookingTypeId) ? <StatusChip statusId={row.statusId} label={row.statusName} /> : null}
         </span>
         <span className="t2">
           <span>נפתחה בתאריך {fmtDateTime(row.createdAt)}</span>
