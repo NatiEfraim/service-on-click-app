@@ -58,54 +58,17 @@ export function SmoothSize({ children, as: Tag = 'div', easing = EASE_OUT, durat
   );
 }
 
-export function naturalHeight(el, except) {
-  const hidden = except ? [...el.querySelectorAll(except)] : [];
-  const display = hidden.map((node) => node.style.display);
-  for (const node of hidden) node.style.display = "none";
-  const height = el.getBoundingClientRect().height;
-  hidden.forEach((node, index) => (node.style.display = display[index]));
-  return height;
-}
-
-export function heightStep(key, gliding) {
-  if (key == null) return gliding ? "keep" : "record";
-  return "glide";
-}
-
-export function useSmoothHeight(ref, key, { track = false, except } = {}) {
+export function useSmoothHeight(ref, key) {
   const last = useRef(null);
-  const running = useRef(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const playing = running.current;
-    const step = heightStep(key, Boolean(playing));
-    if (step === "keep") return;
-    const from = playing ? el.getBoundingClientRect().height : last.current;
-    playing?.cancel();
-    running.current = null;
-    const next = naturalHeight(el, except);
+    const next = el.getBoundingClientRect().height;
+    const from = last.current;
     last.current = next;
-    if (step === "record" || from === null || Math.abs(from - next) < 1 || prefersReducedMotion()) return;
-    const glide = el.animate([{ height: `${from}px`, overflow: "clip" }, { height: `${next}px`, overflow: "clip" }], { duration: RESIZE_MS, easing: EASE_OUT });
-    running.current = glide;
-    glide.onfinish = () => {
-      if (running.current !== glide) return;
-      running.current = null;
-      last.current = el.getBoundingClientRect().height;
-    };
-  }, [ref, key, except]);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!track || !el || typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(() => {
-      if (!running.current) last.current = el.getBoundingClientRect().height;
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref, track]);
-
-  useLayoutEffect(() => () => running.current?.cancel(), []);
+    if (from === null || Math.abs(from - next) < 1 || prefersReducedMotion()) return;
+    const glide = el.animate([{ height: `${from}px`, overflow: 'clip' }, { height: `${next}px`, overflow: 'clip' }], { duration: RESIZE_MS, easing: EASE_OUT });
+    return () => glide.cancel();
+  }, [ref, key]);
 }

@@ -1,3 +1,5 @@
+import { EXTERNAL_PARTY_STATUS, isHoldStatus } from '@/lib/booking-workflow';
+import { visibleTypesText } from '@/lib/hiddenTypes';
 import { STAGE_FILTER_ORDER } from '@/lib/labels';
 import { hasOwnRoute, ROUTE_STAGE_ORDER, routeStageOf } from '@/lib/routeTypes';
 import { topicHandlerRole } from '@/lib/topicTypes';
@@ -30,12 +32,12 @@ export function workflowFilterOptions(me, catalog, selectedTypes = '') {
       if (TERMINAL.has(id)) stages.add('closed');
       else if (id === 1) stages.add(officer ? 'control_officer' : 'vice_approver');
       else if ([14, 17, 18].includes(id)) stages.add('vice_approver');
-      else if ([2, 15, 16].includes(id)) stages.add('approver');
+      else if ([2, 15, 16, 20].includes(id)) stages.add('approver');
       else if (id === 3) stages.add('realization');
       else if (id === 8) stages.add('supplier_files');
       else if (id === 9) stages.add('supplier_approval');
       else if (id === 10) stages.add('supplier_number');
-      else if (id === 19) stages.add('external_party');
+      else if (id === EXTERNAL_PARTY_STATUS && !isHoldStatus(id, type.id)) stages.add('external_party');
     }
   }
   return {
@@ -45,10 +47,12 @@ export function workflowFilterOptions(me, catalog, selectedTypes = '') {
 }
 
 export function normalizeWorkflowFilters(filters, me, catalog) {
-  const options = workflowFilterOptions(me, catalog, filters.types);
+  const types = visibleTypesText(filters.types);
+  const options = workflowFilterOptions(me, catalog, types);
   const validStatuses = new Set(options.statuses.map((status) => String(status.id)));
   return { ...filters,
-    stage: String(filters.stage ?? '').split(',').filter((stage) => options.stages.includes(stage)).join(','),
+    types,
+    stage: options.stages.includes(filters.stage) ? filters.stage : '',
     statuses: String(filters.statuses ?? '').split(',').filter((id) => validStatuses.has(id)).join(','),
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { attachCommanderGrants, mergeHolderBatches, campHoldersOnly, campUsersOnly, COMMANDER_LOOKUPS_MAX, compareByName, INACTIVE_TAB, managerScope, loadAllPages, mergeRoleHolders, personFromUser, totalText } from './people';
+import { attachCommanderGrants, campHoldersOnly, campUsersOnly, COMMANDER_LOOKUPS_MAX, compareByName, INACTIVE_TAB, managerScope, loadAllPages, mergeRoleHolders, personFromUser, totalText } from './people';
 
 const user = (patch) => ({
   uuid: 'u1',
@@ -37,6 +37,11 @@ describe('personFromUser', () => {
     ]);
     expect(person.affiliation).toEqual({ unitName: 'N' });
     expect(person.isSuperAdmin).toBe(false);
+  });
+
+  it('names no role in the hidden barber type', () => {
+    const permissions = ['approver_5', 'approver_1', 'user_5'].map((name, id) => ({ id, name, display_name: 'x' }));
+    expect(personFromUser(user({ permissions })).grants).toEqual([{ role: 'approver', bookingTypeIds: [1] }]);
   });
 
   it('reads the department as { id, name }, and null when the person has none', () => {
@@ -80,6 +85,16 @@ describe('mergeRoleHolders', () => {
     expect(rows.find((row) => row.uuid === '3')?.grants.map((grant) => grant.role)).toEqual(['commander', 'vice_approver']);
     expect(rows.find((row) => row.uuid === '1')?.grants).toEqual([{ role: 'commander', bookingTypeIds: null }]);
     expect(rows.every((row) => row.affiliation === null)).toBe(true);
+  });
+
+  it('leaves out a person whose only role is in the hidden barber type, unless they command a domain', () => {
+    const rows = mergeRoleHolders(
+      [approver('2', 'דניאל', [['approver', 5]]), approver('3', 'אורי', [['approver', 5], ['approver', 1]]), approver('4', 'גיל', [['approver', 5]])],
+      [admin('4', 'גיל')],
+    );
+    expect(rows.map((row) => row.name)).toEqual(['אורי', 'גיל']);
+    expect(rows[0].grants).toEqual([{ role: 'approver', bookingTypeIds: [1] }]);
+    expect(rows[1].grants).toEqual([{ role: 'commander', bookingTypeIds: null }]);
   });
 
   it('shows a super admin of the commanders list as one, to be seen only and with no command of a domain', () => {
@@ -155,46 +170,6 @@ describe('attachCommanderGrants', () => {
   });
 });
 
-describe('roles in other units', () => {
-  const there = (role, id) => [{ unit_id: 9, unit_name: 'אחרת', roles: [{ booking_type_id: id, role }] }];
-
-  it('carries them from both lists, apart from the own-unit grants', () => {
-    const person = personFromUser(user({ unit_roles: there('approver', 3) }));
-    expect(person.grants).toEqual([]);
-    expect(person.unitRoles).toMatchObject([{ unitId: 9, own: false, grants: [{ role: 'approver', bookingTypeIds: [3] }] }]);
-    const [holder] = mergeRoleHolders([{ ...approver('2', 'דניאל', []), unit_id: 9, unit_roles: there('approver', 3) }], []);
-    expect(holder.unitRoles[0].own).toBe(true);
-  });
-
-  it('a camp commander sees only the camp ones, and keeps a person who holds nothing else', () => {
-    const holders = mergeRoleHolders([{ ...approver('camp', 'א', []), unit_roles: there('approver', 3) }, { ...approver('ict', 'ב', []), unit_roles: there('ict_handler', 20) }], []);
-    expect(campHoldersOnly(holders).map((row) => row.uuid)).toEqual(['camp']);
-  });
-
-  it('does not show a commander of another unit as a commander of their own', async () => {
-    const rows = mergeRoleHolders([], [{ ...admin('1', 'נתנאל'), unit_roles: there('admin', 3) }]);
-    const [named] = await attachCommanderGrants(rows, async () => user({ uuid: '1', permissions: [{ name: 'user_1' }] }));
-    expect(named.grants).toEqual([]);
-    expect(named.unitRoles).toHaveLength(1);
-  });
-
-  it('claims no own command it cannot know of: a failed lookup, or too many commanders to look up', async () => {
-    const elsewhere = { ...admin('x', 'רון'), unit_roles: there('admin', 3) };
-    const failing = await attachCommanderGrants(mergeRoleHolders([], [elsewhere, admin('1', 'נתנאל')]), async () => null);
-    expect(failing.find((row) => row.uuid === 'x').grants).toEqual([]);
-    expect(failing.find((row) => row.uuid === '1').grants).toEqual([{ role: 'commander', bookingTypeIds: null }]);
-    const many = mergeRoleHolders([], [elsewhere, ...Array.from({ length: COMMANDER_LOOKUPS_MAX }, (_, i) => admin(String(i), `מפקד ${i}`))]);
-    expect((await attachCommanderGrants(many, async () => null)).find((row) => row.uuid === 'x').grants).toEqual([]);
-  });
-
-  it('keeps the approver roles of such a person, and still finds an own command by lookup', async () => {
-    const [merged] = mergeRoleHolders([{ ...approver('x', 'רון', [['approver', 1]]), unit_roles: there('admin', 3) }], [{ ...admin('x', 'רון'), unit_roles: there('admin', 3) }]);
-    expect(merged.grants.map((grant) => grant.role)).toEqual(['approver']);
-    const [named] = await attachCommanderGrants(mergeRoleHolders([], [{ ...admin('x', 'רון'), unit_roles: there('admin', 3) }]), async () => user({ permissions: [{ name: 'admin_1' }] }));
-    expect(named.grants).toEqual([{ role: 'admin', bookingTypeIds: [1] }]);
-  });
-});
-
 describe('compareByName', () => {
   it('puts the people without a name last', () => {
     const names = [{ name: null }, { name: 'ב' }, { name: 'א' }].sort(compareByName).map((row) => row.name);
@@ -221,12 +196,6 @@ describe('loadAllPages', () => {
   it('stops after one request when the first page is short or missing', async () => {
     expect(await loadAllPages(async () => pageOf(3, 1), { pageSize: 20 })).toHaveLength(3);
     expect(await loadAllPages(async () => undefined)).toEqual([]);
-  });
-
-  it('reads past 10 pages (200 people) to the last one', async () => {
-    const pageOf = (length) => Array.from({ length }, (_, index) => ({ id: index }));
-    const rows = await loadAllPages(async (page) => (page <= 14 ? pageOf(20) : pageOf(7)));
-    expect(rows).toHaveLength(14 * 20 + 7);
   });
 
   it('never asks for more than maxPages', async () => {
@@ -311,26 +280,5 @@ describe('the inactive tab', () => {
     expect(INACTIVE_TAB.note).toContain('Vatican');
     expect(totalText(3, 'משתמש לא פעיל', 'משתמשים לא פעילים')).toBe('סה"כ 3 משתמשים לא פעילים');
     expect(totalText(1, 'משתמש לא פעיל', 'משתמשים לא פעילים')).toBe('סה"כ משתמש לא פעיל אחד');
-  });
-});
-
-describe('mergeHolderBatches', () => {
-  const approver = (uuid, name, role = 'approver', id = 1) => ({ uuid, full_name: name, permissions: [{ role, booking_type_id: id }] });
-
-  it('appends each batch in its own name order, so rows on screen never move', () => {
-    const rows = mergeHolderBatches([[approver('b', 'ב'), approver('d', 'ד')], [approver('a', 'א'), approver('c', 'ג')]], []);
-    expect(rows.map((row) => row.uuid)).toEqual(['b', 'd', 'a', 'c']);
-  });
-
-  it('gives a person met again in a later batch only the grants they lacked', () => {
-    const rows = mergeHolderBatches([[approver('a', 'א')], [approver('a', 'א', 'vice_approver', 2)]], []);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].grants.map((grant) => grant.role)).toEqual(['approver', 'vice_approver']);
-  });
-
-  it('merges the commanders into the first batch and takes their exact grants', () => {
-    const exact = new Map([['k', { grants: [{ role: 'admin', bookingTypeIds: [1] }], phone: '050' }]]);
-    const rows = mergeHolderBatches([[approver('a', 'א')]], [{ uuid: 'k', full_name: 'כ' }], exact);
-    expect(rows.find((row) => row.uuid === 'k')).toMatchObject({ grants: [{ role: 'admin', bookingTypeIds: [1] }], phone: '050' });
   });
 });

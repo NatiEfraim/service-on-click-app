@@ -36,10 +36,12 @@ describe('stationsForType', () => {
     expect(stations.map((s) => s.people)).toEqual([['גיל'], ['דנה', 'נעם']]);
   });
 
-  it('gives the barber type only the barber step, held by the approver', () => {
+  it('gives the barber type only the barber step, held by the approver until somebody is the barber', () => {
     const stations = stationsForType(5, catalog, managers);
     expect(stations.map((s) => s.id)).toEqual(['barber']);
     expect(stations[0].people).toEqual(['דנה', 'נעם']);
+    expect(stationsForType(5, catalog, [...managers, manager('רון', 'barber')])[0].people).toEqual(['רון']);
+    expect(hasEmptyStation(stationsForType(5, catalog, [manager('גיל', 'vice_approver')]))).toBe(true);
   });
 
   it('adds the control officer where his statuses can be reached, and flags the station nobody holds', () => {

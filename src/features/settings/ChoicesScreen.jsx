@@ -15,26 +15,26 @@ import { REQUESTER_KEY } from '@/features/requester/useRequester';
 import { keys } from '@/lib/api/keys';
 import { fieldPath } from './options';
 import { isTopicType } from '@/lib/topicTypes';
-import { administersForm, editsSharedFiles } from '@/lib/unitPermissions';
 import { useSession } from '@/providers/SessionProvider';
 import { FieldLabelDialog } from './FieldLabelDialog';
 import { FieldChoices } from './FieldChoices';
 import { FormTemplateFile, GuidelinesFile } from './ChoicesDocs';
-import { reloadSettings, useReloadSettings, useSettingsQuery } from './useSettings';
+import { useSettingsQuery } from './useSettings';
 import { toId } from './constants';
 import './settings.css';
 
-/** After a save: this unit's settings, the changed field's choices, and the request form when it is the user's own unit's. */
-function useReloadChoices(unitId, bookingTypeId, fieldId, ownUnit) {
+const ADMINISTERS = ['admin_', 'admin_ict_', 'infosec_officer_'];
+
+function useReloadChoices(bookingTypeId) {
   const client = useQueryClient();
   return useCallback(
     () =>
       Promise.all([
-        client.invalidateQueries({ queryKey: keys.selectOptions(fieldId) }),
-        reloadSettings(client, unitId, bookingTypeId),
-        ownUnit ? client.invalidateQueries({ queryKey: [...REQUESTER_KEY, 'form', bookingTypeId] }) : null,
+        client.invalidateQueries({ queryKey: keys.selectsAll }),
+        client.invalidateQueries({ queryKey: keys.settingsAll }),
+        client.invalidateQueries({ queryKey: [...REQUESTER_KEY, 'form', bookingTypeId] }),
       ]),
-    [client, unitId, bookingTypeId, fieldId, ownUnit],
+    [client, bookingTypeId],
   );
 }
 
@@ -46,13 +46,12 @@ export function ChoicesScreen() {
   const bookingTypeId = toId(params.bookingTypeId);
   const isSuper = Boolean(me.is_super_admin);
   const campType = bookingTypeId > 0 && !isTopicType(bookingTypeId);
-  const administers = !campType && administersForm(me, unitId, bookingTypeId);
-  const reloadEveryUnit = useReloadSettings(unitId, bookingTypeId, true);
-  const sharedFiles = editsSharedFiles(me, bookingTypeId);
+  const administers = !campType && (isSuper || ADMINISTERS.some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`)));
+  const reload = useReloadChoices(bookingTypeId);
 
   const settings = useSettingsQuery(unitId, bookingTypeId, administers && unitId > 0);
 
-  const canEditGuidelines = sharedFiles && Boolean(settings.data?.can_edit_guidelines);
+  const canEditGuidelines = Boolean(settings.data?.can_edit_guidelines);
   const attachmentsNote = settings.data?.attachments_note ?? [];
   const attachmentsTemplateUrl = settings.data?.attachments_template_url ?? null;
   const fields = useMemo(() => {
@@ -72,11 +71,10 @@ export function ChoicesScreen() {
   const [pickedId, setPickedId] = useState(null);
   const [renaming, setRenaming] = useState(null);
   const current = fields.find((field) => field.id === pickedId) ?? fields[0] ?? null;
-  const reload = useReloadChoices(unitId, bookingTypeId, current?.id, unitId === me.user.unit_id);
 
   const name = typeName(bookingTypeId);
   const back = (
-    <Link href={`/manage/domains?unit=${unitId}`} className="btn sm ghost back">
+    <Link href={`/manage/domains${isSuper ? `?unit=${unitId}` : ''}`} className="btn sm ghost back">
       <Icon name="right" />
       חזרה לתחומי שירות
     </Link>
@@ -84,7 +82,7 @@ export function ChoicesScreen() {
 
   if (!unitId || !bookingTypeId) return <Denied>הכתובת אינה תקינה.</Denied>;
   if (campType) return <Denied>לא ניתן לערוך את מבנה הטופס בתחומי מפקדת מחנה.</Denied>;
-  if (!administers) return <Denied>ניהול הבחירות שמור למנהל סוג הקריאה ביחידה הזו.</Denied>;
+  if (!administers) return <Denied>ניהול הבחירות שמור למנהל סוג הקריאה ביחידתו.</Denied>;
 
   return (
     <>
@@ -97,7 +95,7 @@ export function ChoicesScreen() {
             <ErrorNotice error={settings.error} title="לא ניתן לטעון את שדות הטופס." onRetry={() => void settings.refetch()} />
           </div>
         ) : !fields.length ? (
-          <EmptyState title="ביחידה הזו עדיין אין טופס לסוג הקריאה" />
+          <EmptyState title="אין שדות בטופס של סוג קריאה זה" />
         ) : (
           <div className="st-opt-split">
             <SideNav
@@ -125,13 +123,13 @@ export function ChoicesScreen() {
                   </p>
                 )}
                 {canEditGuidelines && current.helpUrl ? <GuidelinesFile isSuper={isSuper} helpUrl={current.helpUrl} /> : null}
-                {sharedFiles && attachmentsNote.length && current.id === fields[0]?.id ? (
+                {attachmentsNote.length && current.id === fields[0]?.id ? (
                   <FormTemplateFile
                     isSuper={isSuper}
                     bookingTypeId={bookingTypeId}
                     note={attachmentsNote}
                     currentUrl={attachmentsTemplateUrl}
-                    onUploaded={() => void reloadEveryUnit()}
+                    onUploaded={() => void settings.refetch()}
                   />
                 ) : null}
               </div>

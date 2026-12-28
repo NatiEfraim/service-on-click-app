@@ -8,10 +8,7 @@ export function SideNav({ items, currentId, onSelect, label, className = '' }) {
 
   useLayoutEffect(() => {
     const button = navRef.current?.querySelector('[aria-current="true"]');
-    if (!button) {
-      setIndicator(null); // the chosen item is not in the list (filtered out): nothing is highlighted
-      return;
-    }
+    if (!button) return;
     const top = button.offsetTop;
     const height = button.offsetHeight;
     setIndicator((prev) => (prev && prev.top === top && prev.height === height ? prev : { top, height, instant: !prev }));

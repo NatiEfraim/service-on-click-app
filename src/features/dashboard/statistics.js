@@ -35,12 +35,14 @@ export function stageItems(domains) {
     });
 }
 
+export const statusName = (catalog, id) => catalog?.statuses?.find((status) => status.id === id)?.display_name ?? `סטטוס ${id}`;
+
 export function statusItems(counts, catalog) {
   return Object.entries(counts ?? {})
     .map(([id, count]) => ({ id: Number(id), count }))
     .filter(({ count }) => count > 0)
     .sort((a, b) => b.count - a.count)
-    .map(({ id, count }) => ({ id, label: catalog?.statuses?.find((status) => status.id === id)?.display_name ?? `סטטוס ${id}`, count, color: TONE_COLOR[statusTone(id)] }));
+    .map(({ id, count }) => ({ id, label: statusName(catalog, id), count, color: TONE_COLOR[statusTone(id)] }));
 }
 
 const query = (parts) => `/requests?${Object.entries(parts).filter(([, value]) => value !== '' && value != null).map(([key, value]) => `${key}=${value}`).join('&')}`;

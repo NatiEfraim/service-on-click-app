@@ -6,6 +6,7 @@ import { ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
+import { isHiddenType } from '@/lib/hiddenTypes';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
 import { useAfterOrgChange } from './useAfterOrgChange';
@@ -30,6 +31,7 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
   const [formError, setFormError] = useState('');
 
   const rows = query.data ?? [];
+  const shownRows = rows.filter((row) => !isHiddenType(row.id));
   const checkedOf = (row) => edits[row.id] ?? row.assigned;
   const dirty = rows.some((row) => checkedOf(row) !== row.assigned);
 
@@ -100,9 +102,9 @@ export function BookingTypesDialog({ unit, department = null, onClose }) {
           <Loading rows={4} />
         ) : query.isError ? (
           <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
-        ) : rows.length ? (
+        ) : shownRows.length ? (
           <DomainToggleCards
-            rows={rows}
+            rows={shownRows}
             isOn={checkedOf}
             savedOn={(row) => row.assigned}
             disabled={mutation.isPending}

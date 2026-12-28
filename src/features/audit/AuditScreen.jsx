@@ -5,7 +5,6 @@ import { DataTable } from '@/components/ui/DataTable';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { ExpandRow } from '@/components/ui/ExpandRow';
 import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
-import { UnfilteredNote } from '@/components/layout/UnitScopeNote';
 import { PageHead } from '@/components/ui/PageHead';
 import { SearchField } from '@/components/ui/SearchField';
 import { Select } from '@/components/ui/Select';
@@ -135,7 +134,6 @@ export function AuditScreen() {
       <PageHead title="היסטוריית שינויים" hideTitle />
       {query.isError && rows.length > 0 ? <ErrorNotice error={query.error} onRetry={() => void query.refetch()} /> : null}
       <section ref={card} className="card fit-card">
-        <UnfilteredNote style={{ margin: '12px 14px 0' }} />
         <div className="toolbar">
           <SearchField id="audit-search" width={220} value={searchText} placeholder="חיפוש" aria-label="חיפוש לפי מספר קריאה או מספר אישי" inputMode="numeric" onChange={setSearchText} />
           <Select autoWidth value={filters.action} aria-label="סוג פעולה" onChange={(event) => update({ action: event.target.value })} all="כל הפעולות" options={ACTION_GROUPS} />

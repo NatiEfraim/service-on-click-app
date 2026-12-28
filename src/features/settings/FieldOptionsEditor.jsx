@@ -5,7 +5,6 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/Feedback';
 import { settingsApi } from '@/lib/api/endpoints';
-import { isTopicType } from '@/lib/topicTypes';
 import { useSession } from '@/providers/SessionProvider';
 import { useConfirm, useToast } from '@/providers/UiProvider';
 import { OptionDialog } from './OptionDialog';
@@ -19,7 +18,6 @@ export function FieldOptionsEditor({ unitId, bookingTypeId, settings, field, can
   const reload = useReloadSettings(unitId, bookingTypeId);
   const { me } = useSession();
   const isSuper = Boolean(me.is_super_admin);
-  const campForm = !isTopicType(bookingTypeId);
   const [target, setTarget] = useState(null);
   const tree = useMemo(() => buildOptionTree(settings.options ?? [], field.id), [settings.options, field.id]);
 
@@ -39,9 +37,7 @@ export function FieldOptionsEditor({ unitId, bookingTypeId, settings, field, can
   async function askRemove(node) {
     const ok = await confirm({
       title: 'הסרת אפשרות',
-      body: campForm
-        ? `להסיר את "${node.option.name}"? היא תוסר מהטופס כאן ובאפליקציה. ערכים שכבר נבחרו בקריאות קיימות יישארו.`
-        : `להסיר את "${node.option.name}"? אם היא נבחרה בקריאות קיימות היא תוסר מהטופס בלבד והערכים שנשמרו יישארו; אחרת היא תימחק.`,
+      body: `להסיר את "${node.option.name}"? אם היא נבחרה בקריאות קיימות היא תוסר מהטופס בלבד והערכים שנשמרו יישארו; אחרת היא תימחק.`,
       confirmLabel: 'הסרה',
       tone: 'danger',
     });

@@ -3,8 +3,7 @@
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { useSetSearchParams } from '@/lib/useSetSearchParams';
+import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardNotice } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chips';
@@ -14,10 +13,12 @@ import { PageHead } from '@/components/ui/PageHead';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { useSaveMutation } from '@/lib/useSaveMutation';
+import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { useConfirm } from '@/providers/UiProvider';
 
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentsCard } from './DepartmentsCard';
+import { UnitBadge } from './UnitBadge';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { BASE_UNIT_ID, isUnnamed, UNIT_BASE_LOCKED, UNIT_HAS_DEPARTMENTS_LOCKED, UNIT_HAS_USERS_LOCKED } from './rules';
 import { UnitDialog } from './UnitDialog';
@@ -35,14 +36,13 @@ export function OrgScreen() {
   const [actionError, setActionError] = useState('');
 
   const units = org.data ?? [];
-  // ?newUnit=<vatican_id> (from the Vatican sync screen) opens the create dialog prefilled with that Vatican unit.
   const newUnit = useSearchParams().get('newUnit');
   const setSearchParams = useSetSearchParams();
-  useEffect(() => {
-    if (!newUnit) return;
-    setUnitDialog({ unit: null, vaticanId: newUnit });
-    setSearchParams({ newUnit: null });
-  }, [newUnit, setSearchParams]);
+  const openDialog = unitDialog ?? (newUnit ? { unit: null, vaticanId: newUnit } : null);
+  const closeDialog = () => {
+    setUnitDialog(null);
+    if (newUnit) setSearchParams({ newUnit: null });
+  };
   const selected = units.find((unit) => unit.id === pickedId) ?? units[0] ?? null;
 
   const pick = (id) => setPickedId(id);
@@ -77,7 +77,7 @@ export function OrgScreen() {
   }
 
   const unitColumns = [
-    { id: 'vatican', header: 'שם ב-Vatican', sortValue: (unit) => unit.vatican_name ?? '', cell: (unit) => unit.vatican_name || <span className="muted">לא מקושרת</span> },
+    { id: 'code', header: 'אות', sortValue: (unit) => unit.code, cell: (unit) => <UnitBadge code={unit.code} selected={SHOW_DEPARTMENTS && unit.id === selected?.id} /> },
     {
       id: 'application',
       header: 'באפליקציה',
@@ -104,7 +104,7 @@ export function OrgScreen() {
     { id: 'users', header: 'משתמשים', className: 'mid', sortValue: (unit) => unit.users, cell: (unit) => unit.users },
     {
       id: 'actions',
-      header: 'פעולות',
+      header: <span className="sr">פעולות</span>,
       className: 'org-act',
       cell: (unit) => {
         const lock = archiveLock(unit);
@@ -155,7 +155,7 @@ export function OrgScreen() {
         title="יחידות"
         hint={SHOW_DEPARTMENTS ? 'לחיצה על יחידה מציגה את המחלקות שלה' : undefined}
         tools={
-          <Button size="sm" variant="primary" icon="plus" data-tour="org-new-unit" aria-label="יחידה חדשה" data-tip="יחידה חדשה" onClick={() => setUnitDialog({ unit: null })} />
+          <Button size="sm" variant="primary" icon="plus" aria-label="יחידה חדשה" data-tip="יחידה חדשה" onClick={() => setUnitDialog({ unit: null })} />
         }
       >
         <CardNotice>{actionError}</CardNotice>
@@ -182,7 +182,7 @@ export function OrgScreen() {
 
       {SHOW_DEPARTMENTS && selected ? <DepartmentsCard unit={selected} /> : null}
 
-      {unitDialog ? <UnitDialog unit={unitDialog.unit} units={units} vaticanId={unitDialog.vaticanId} onClose={() => setUnitDialog(null)} onSaved={pick} /> : null}
+      {openDialog ? <UnitDialog unit={openDialog.unit} units={units} vaticanId={openDialog.vaticanId} onClose={closeDialog} onSaved={pick} /> : null}
       {typesFor ? <BookingTypesDialog unit={typesFor} onClose={() => setTypesFor(null)} /> : null}
     </div>
   );

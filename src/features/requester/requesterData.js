@@ -1,12 +1,13 @@
-import { newKey } from '@/lib/id';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { routeFor, routePosition, withExternalParty, withThirdParty } from '@/features/bookings/route';
+import { routeFor, routePosition, withCancellationRequest, withExternalParty, withThirdParty } from '@/features/bookings/route';
+import { loadAllPages } from '@/features/people/people';
 import { parsePermissionName } from '@/features/people/permissions';
+import { CONTROL_OFFICER_TYPE_IDS, EXTERNAL_PARTY_STATUS, isHoldStatus } from '@/lib/booking-workflow';
 import { fieldKind, fieldRules } from '@/lib/form-fields';
+import { HIDDEN_TYPE_IDS, isHiddenType } from '@/lib/hiddenTypes';
 import { domainIconSrc, requesterIconSrc } from '@/lib/labels';
-import { CLEARANCE_GRANT_TYPE_ID, routeStageOf } from '@/lib/routeTypes';
+import { routeStageOf } from '@/lib/routeTypes';
 import { isTopicType, topicStatusLabel } from '@/lib/topicTypes';
-import { normalize } from '@/lib/typeMatch';
 import { optionText, uploadAttachment, uploadAttachments } from '@/lib/booking-values';
 
 export const ATTACH_ACCEPT = 'image/jpeg,image/png,image/gif,image/webp,application/pdf';
@@ -101,28 +102,12 @@ export function choicePath(options, id) {
   return [];
 }
 
-export const VATICAN_UNITS = 'vatican_units';
-export const VATICAN_DEPARTMENTS = 'vatican_unit_departments';
-
 export function autofillValue(field, looked) {
   if (looked === null || looked === undefined || looked === '') return null;
   const text = String(looked);
-  if (field.optionsSource === VATICAN_UNITS || (field.kind !== 'select' && !field.options.length)) return text;
-  const match = field.options.find((option) => normalize(option.name) === normalize(text));
+  if (!field.options.length) return text;
+  const match = field.options.find((option) => option.name === text);
   return match ? String(match.id) : null;
-}
-
-export function fillFromPerson(allFields, values, person) {
-  const filled = {};
-  const fill = (fields) => {
-    for (const field of fields) {
-      const value = field.autofillKey ? autofillValue(field, person[field.autofillKey]) : null;
-      if (value !== null) filled[field.id] = value;
-    }
-  };
-  fill(allFields.filter((field) => !field.dependsOn));
-  fill(shownFields(allFields, { ...values, ...filled }).filter((field) => field.dependsOn && parentOf(field, allFields)?.id in filled));
-  return { values: filled, locked: allFields.filter((field) => field.id in filled && field.autofillLocked).map((field) => field.id) };
 }
 
 function toDependsOn(raw) {
@@ -136,20 +121,18 @@ export function leafChoices(options, trail = []) {
     : [{ id: option.id, label: [...trail, option.name].join(' › ') }]));
 }
 
-const EXTRA_LOCKED_AUTOFILL = { [CLEARANCE_GRANT_TYPE_ID]: ['phone'] };
-
-function toField(raw, typeId) {
+function toField(raw, webOnly) {
   const { kind, inputType, ltr } = fieldKind(raw.field_type?.name);
   const rules = fieldRules(raw.validations);
   const declaration = raw.field_type?.name === 'checkbox' && !(raw.options ?? []).length;
   const orgChoice = raw.options_source != null;
-  const plainMulti = kind === 'multi' && !isTopicType(typeId);
+  const plainMulti = kind === 'multi' && !webOnly;
   return {
     id: raw.id,
     optionsSource: orgChoice ? String(raw.options_source) : null,
     fieldName: raw.field_name ?? '',
     label: raw.field_display_name ?? raw.field_name ?? '',
-    kind: declaration ? 'declaration' : orgChoice ? (raw.options_source === VATICAN_UNITS ? 'text' : 'select') : plainMulti ? 'text' : kind,
+    kind: declaration ? 'declaration' : orgChoice ? 'select' : plainMulti ? 'text' : kind,
     inputType,
     ltr,
     required: Boolean(raw.is_required),
@@ -159,16 +142,14 @@ function toField(raw, typeId) {
     colSpan: Math.min(Math.max(Number(raw.col_span) || 1, 1), 4),
     lookupSource: raw.lookup_source ?? null,
     autofillKey: raw.autofill_key ?? null,
-    autofillLocked: raw.autofill_locked !== false || Boolean(EXTRA_LOCKED_AUTOFILL[typeId]?.includes(raw.autofill_key)),
+    autofillLocked: raw.autofill_locked !== false,
     hint: typeof raw.hint === 'string' && raw.hint.trim() ? raw.hint.trim() : null,
     helpUrl: typeof raw.help_url === 'string' && raw.help_url.trim() ? raw.help_url.trim() : null,
     dependsOn: toDependsOn(raw.depends_on),
     options: (raw.options ?? []).map(toChoice),
-    children: [...(raw.children ?? [])].sort((a, b) => a.position - b.position).map((child) => toField(child, typeId)),
+    children: [...(raw.children ?? [])].sort((a, b) => a.position - b.position).map((child) => toField(child, webOnly)),
   };
 }
-
-export const formShape = (fields) => fields.map((field) => (field.autofillLocked ? `${field.id}` : `${field.id}?`)).join();
 
 const COMPUTER_NAME = { allow: /[A-Za-z0-9.-]/, ltr: true };
 const INPUT_RULES = {
@@ -217,36 +198,32 @@ export function todayIso(now = new Date()) {
 }
 
 const heldValue = (field, values) => (field.kind === 'select' ? choicePath(field.options, values[field.id]).at(-1)?.name : values[field.id]);
-const parentOf = (field, fields) => fields.find((other) => other.fieldName === field.dependsOn.field);
 
 export function shownFields(fields, values) {
   if (!fields.some((field) => field.dependsOn)) return fields;
   return fields
     .filter((field) => {
       if (!field.dependsOn) return true;
-      const on = parentOf(field, fields);
+      const on = fields.find((other) => other.fieldName === field.dependsOn.field);
       if (!on) return false;
-      if (field.optionsSource === VATICAN_DEPARTMENTS) return true;
       const held = String(heldValue(on, values) ?? '');
       return field.dependsOn.values.length ? field.dependsOn.values.includes(held) : held !== '';
     })
     .map((field) => {
-      if (!field.dependsOn || !['unit_departments', VATICAN_DEPARTMENTS].includes(field.optionsSource)) return field;
-      const on = parentOf(field, fields);
-      const unit = String(heldValue(on, values) ?? '').trim();
-      const options = field.options.filter((option) => option.unitName === unit);
-      return field.optionsSource === VATICAN_DEPARTMENTS
-        ? { ...field, options, kind: options.length ? 'select' : 'text', waitsFor: unit ? null : on.label }
-        : { ...field, options };
+      if (field.optionsSource !== 'unit_departments' || !field.dependsOn) return field;
+      const on = fields.find((other) => other.fieldName === field.dependsOn.field);
+      const unit = on ? String(heldValue(on, values) ?? '') : '';
+      return { ...field, options: field.options.filter((option) => option.unitName === unit) };
     });
 }
 
 export async function fetchForm(typeId, signal) {
   const response = await requesterApi.form(typeId, signal);
+  const webOnly = isTopicType(typeId);
   const fields = [...(response?.data ?? [])]
     .filter((raw) => !['file', 'image', 'hidden'].includes(raw.field_type?.name) && raw.section !== 'handler')
     .sort((a, b) => a.position - b.position)
-    .map((raw) => toField(raw, typeId));
+    .map((raw) => toField(raw, webOnly));
   return {
     fields,
     allowsFiles: response?.allows_attachments !== false,
@@ -256,18 +233,9 @@ export async function fetchForm(typeId, signal) {
   };
 }
 
-let unanswered = null;
-
-function requestKey(typeId, body) {
-  const signature = JSON.stringify([typeId, [...body.entries()].map(([name, value]) => [name, typeof value === 'string' ? value : [value.name, value.size]])]);
-  if (unanswered?.signature !== signature) unanswered = { signature, key: newKey() };
-  return unanswered.key;
-}
-
-export async function submitRequest(typeId, values, files, typed = {}, order = Object.keys(values)) {
+export async function submitRequest(typeId, values, files, typed = {}) {
   const body = new FormData();
-  for (const fieldId of order) {
-    const value = values[fieldId];
+  for (const [fieldId, value] of Object.entries(values)) {
     if (Array.isArray(value)) {
       for (const item of value) body.append(`values[${fieldId}][]`, item);
     } else if (value !== undefined && value !== null && value !== '') {
@@ -278,22 +246,28 @@ export async function submitRequest(typeId, values, files, typed = {}, order = O
     if (Object.hasOwn(values, fieldId) && values[fieldId] !== '' && values[fieldId] != null && value !== undefined && value !== null && String(value).trim() !== '') body.append(`option_values[${fieldId}]`, value);
   }
   for (const file of files) body.append('files[]', file);
-  const booking = await requesterApi.create(typeId, body, requestKey(typeId, body));
-  unanswered = null;
-  return booking;
-}
-
-export async function fetchCounters(signal) {
-  return requesterApi.counters(signal);
+  return requesterApi.create(typeId, body);
 }
 
 const PAGE_SIZE = 20;
+const MAX_PAGES = 10;
+
+export async function fetchCounters(signal) {
+  const counters = await requesterApi.counters(signal);
+  if (!HIDDEN_TYPE_IDS.length || !(counters.open || counters.done)) return counters;
+  const hidden = await loadAllPages((page) => requesterApi.myBookings(page, null, signal, '', HIDDEN_TYPE_IDS).then((answer) => answer.data), { maxPages: 100 });
+  const count = (test) => hidden.filter((booking) => test(booking.status?.id)).length;
+  const open = count((statusId) => !TERMINAL_STATUS_IDS.includes(statusId));
+  const action = count((statusId) => statusId === WAITING_FOR_USER);
+  const done = count((statusId) => COMPLETED_STATUS_IDS.includes(statusId));
+  return { open: counters.open - open, action: counters.action - action, handling: counters.handling - (open - action), done: counters.done - done };
+}
 
 export async function fetchMyRequests(signal, { openOnly = false } = {}) {
   const bookings = [];
-  for (let page = 1; ; page += 1) {
+  for (let page = 1; openOnly || bookings.length < MAX_PAGES * PAGE_SIZE; page += 1) {
     const rows = (await requesterApi.myBookings(page, openOnly ? OPEN_STATUS_IDS : null, signal)).data ?? [];
-    bookings.push(...rows);
+    bookings.push(...rows.filter((booking) => !isHiddenType(booking.booking_type?.id)));
     if (rows.length < PAGE_SIZE) break;
   }
   return bookings.map((booking) => ({
@@ -305,6 +279,7 @@ export async function fetchMyRequests(signal, { openOnly = false } = {}) {
     updatedAt: booking.updated_at,
     statusId: booking.status?.id,
     statusName: topicStatusLabel(booking.status?.id, booking.booking_type?.id) ?? booking.status?.display_name ?? '',
+    parkedStatusId: booking.parked_status_id ?? null,
   }));
 }
 
@@ -338,6 +313,7 @@ export async function fetchRequestDetails(row, signal) {
     statusId: booking.status?.id ?? row.statusId,
     statusName: topicStatusLabel(booking.status?.id ?? row.statusId, row.bookingTypeId) ?? booking.status?.display_name ?? row.statusName,
     statusMessage: booking.status?.additional_message ?? null,
+    parkedStatusId: booking.parked_status_id ?? null,
     stage: booking.status?.stage ?? null,
     createdAt: booking.created_at ?? row.createdAt,
     updatedAt: booking.updated_at ?? null,
@@ -349,9 +325,6 @@ export async function fetchRequestDetails(row, signal) {
       ? { name: booking.user.full_name ?? '', personalNumber: booking.user.personal_number ?? '', personalId: booking.user.personal_id ?? '', phone: booking.user.phone ?? '' }
       : null,
     values,
-    repeatFields: (booking.booking_values ?? [])
-      .filter((item) => item.section !== 'handler')
-      .map(({ form_field_id, field_name, value }) => ({ form_field_id, field_name, value })),
     files: legacyFiles.length ? legacyFiles : attachments,
     comments: (booking.comments ?? []).map((comment) => ({
       id: comment.id,
@@ -399,14 +372,14 @@ export function waitedLabel(days) {
 }
 
 const BARBER_TYPE_ID = 5;
-const CONTROL_OFFICER_TYPE_IDS = [8, 10];
 export const isRejectedRequest = (statusId) => [4, 12, 16, 18].includes(Number(statusId));
 
 const TERMINAL_STATUS_IDS = [4, 5, 6, 7, 12, 13, 105];
 
-export function stageOf(statusId, bookingTypeId) {
+export function stageOf(statusId, bookingTypeId, parkedStatusId = null) {
   const routeStage = routeStageOf(statusId, bookingTypeId);
   if (routeStage) return routeStage;
+  if (statusId === EXTERNAL_PARTY_STATUS && isHoldStatus(statusId, bookingTypeId)) return stageOf(parkedStatusId ?? 1, bookingTypeId);
   if (bookingTypeId === BARBER_TYPE_ID) return TERMINAL_STATUS_IDS.includes(statusId) || statusId === 11 ? 'closed' : 'barber';
   if (TERMINAL_STATUS_IDS.includes(statusId)) return 'closed';
   switch (statusId) {
@@ -414,7 +387,7 @@ export function stageOf(statusId, bookingTypeId) {
       return CONTROL_OFFICER_TYPE_IDS.includes(bookingTypeId) ? 'control_officer' : 'vice_approver';
     case 14: case 17: case 18:
       return 'vice_approver';
-    case 2: case 15: case 16:
+    case 2: case 15: case 16: case 20:
       return 'approver';
     case 8:
       return 'supplier_files';
@@ -436,8 +409,9 @@ const ROUTE_CATALOG = {
   },
 };
 
-export function requestRoute(statusId, bookingTypeId) {
-  const booking = { booking_type_id: bookingTypeId, status_id: statusId, stage: stageOf(statusId, bookingTypeId) };
+export function requestRoute(statusId, bookingTypeId, parkedStatusId = null) {
+  const booking = { booking_type_id: bookingTypeId, status_id: statusId, stage: stageOf(statusId, bookingTypeId, parkedStatusId) };
   const stations = routeFor(booking, ROUTE_CATALOG);
-  return { stage: booking.stage, ...withExternalParty(statusId, withThirdParty(statusId, { stations, ...routePosition(booking, stations) })) };
+  const route = withExternalParty(statusId, withThirdParty(statusId, { stations, ...routePosition(booking, stations) }), undefined, booking);
+  return { stage: booking.stage, ...withCancellationRequest(statusId, route, parkedStatusId) };
 }

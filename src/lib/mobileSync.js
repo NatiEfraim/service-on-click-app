@@ -13,14 +13,15 @@ export function cleanPhone(value) {
 
 export const isMobilePhone = (value) => MOBILE_PHONE.test(cleanPhone(value));
 
-const anyMobile = (grants) => (grants ?? []).some((grant) => grant.bookingTypeIds === null || grant.bookingTypeIds.some(isMobileSyncedType));
+function reachesMobileApp(person) {
+  if (person?.isSuperAdmin) return true;
+  return (person?.grants ?? []).some((grant) => grant.bookingTypeIds === null || grant.bookingTypeIds.some(isMobileSyncedType));
+}
 
 export function mobileReachGap(person) {
-  const byOwnUnit = Boolean(person?.isSuperAdmin) || anyMobile(person?.grants);
-  if (!byOwnUnit && !(person?.unitRoles ?? []).some((entry) => anyMobile(entry.grants))) return null;
+  if (!reachesMobileApp(person)) return null;
   if (person.phone !== undefined && !isMobilePhone(person.phone)) return 'phone';
-  // a role given for one unit names its unit itself
-  if (byOwnUnit && !person.affiliation?.unitName) return 'unit';
+  if (!person.affiliation?.unitName) return 'unit';
   return null;
 }
 

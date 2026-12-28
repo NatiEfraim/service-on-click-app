@@ -13,7 +13,7 @@ import { isHoldStatus } from '@/lib/booking-workflow';
 import { actionTone, commentError } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
-import { retryTargets, runBulkMove } from './bulk';
+import { actionIn, commentMaxOf, leavingSerials, retryTargets, runBulkMove } from './bulk';
 import { BulkTargetList } from './BulkTargetList';
 import { CommentField } from './CommentField';
 import { UNDO_MS } from '@/lib/undoable';
@@ -66,9 +66,11 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
 
   const ownComments = Object.fromEntries(Object.entries(own).filter(([, text]) => text.trim()));
   const hasOwn = (booking) => Object.hasOwn(ownComments, booking.serial_number);
-  const needsComment = (booking) => Boolean((booking.actions ?? []).find((one) => one.status_id === action.status_id)?.comment_required);
+  const needsComment = (booking) => Boolean(actionIn(booking, action)?.comment_required);
   const sharedTargets = bookings.filter((booking) => !hasOwn(booking));
   const sharedRequired = sharedTargets.some(needsComment);
+  const sharedMax = commentMaxOf(sharedTargets, action);
+  const oneTarget = new Set(shown.map((booking) => actionIn(booking, action)?.status_id)).size <= 1;
   const ownCount = bookings.filter(hasOwn).length;
 
   const setState = (serial, next) => setStates((current) => ({ ...current, [serial]: next }));
@@ -92,7 +94,7 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
     });
     movedTotal.current += moved.length;
     onFinished(moved);
-    const settle = decideMany && !isHoldStatus(action.status_id) ? decideMany(moved, tone === 'bad' ? 'bad' : 'ok') : invalidateWork(client);
+    const settle = decideMany ? decideMany(leavingSerials(moved, targets, action.status_id), tone === 'bad' ? 'bad' : 'ok') : invalidateWork(client);
     if (!failed.length) {
       const total = movedTotal.current;
       toast(total === 1 ? `${action.label}: הקריאה עודכנה.` : `${action.label}: ${total} קריאות עודכנו.`, 'ok');
@@ -106,11 +108,11 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
   }
 
   function start() {
-    const shared = sharedTargets.length ? commentError(comment, sharedRequired) : comment.trim() ? commentError(comment, false) : null;
+    const shared = sharedTargets.length ? commentError(comment, sharedRequired, sharedMax) : comment.trim() ? commentError(comment, false) : null;
     const ownFound = {};
     for (const booking of bookings) {
       if (!hasOwn(booking)) continue;
-      const problem = commentError(ownComments[booking.serial_number], needsComment(booking));
+      const problem = commentError(ownComments[booking.serial_number], needsComment(booking), commentMaxOf([booking], action));
       if (problem) ownFound[booking.serial_number] = problem;
     }
     setCommentProblem(shared ?? '');
@@ -143,6 +145,7 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
           <CommentField
             label={`${ownCount ? `הערה לשאר ${sharedTargets.length === 1 ? 'הקריאה' : `${sharedTargets.length} הקריאות`}` : 'הערה לכל הקריאות'}${sharedRequired ? ' (חובה)' : ' (רשות)'}`}
             rows={2}
+            maxLength={sharedMax}
             value={comment}
             onChange={setComment}
             error={commentProblem}
@@ -165,6 +168,7 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
             <CommentField
               label={`${needsComment(picked) ? 'חובה, ' : ''}ריקה: ההערה ${ownCount && !hasOwn(picked) ? 'לשאר הקריאות' : 'לכל הקריאות'}`}
               rows={2}
+              maxLength={commentMaxOf([picked], action)}
               value={own[picked.serial_number] ?? ''}
               onChange={(text) => setOwn((current) => ({ ...current, [picked.serial_number]: text }))}
               error={ownProblems[picked.serial_number] ?? ''}
@@ -250,7 +254,7 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
               ))}
             </div>
             <Icon name="right" className="bulk-arrow" />
-            <div className="bulk-to">{statusLabel(action.status_id)}</div>
+            <div className="bulk-to">{oneTarget ? statusLabel(action.status_id) : 'הסטטוס שלפני הבקשה לביטול'}</div>
           </div>
           {main}
         </div>

@@ -45,13 +45,6 @@ describe('mobileSync', () => {
     expect(mobileReachGap(person({ grants: [...userOn(8), { role: 'vice_approver', bookingTypeIds: [20] }], phone: null }))).toBe('phone');
   });
 
-  it('counts roles in other units, which need a phone but not an own unit', () => {
-    const unitRoles = (id) => [{ unitId: 9, grants: [{ role: 'approver', bookingTypeIds: [id] }] }];
-    expect(mobileReachGap(person({ unitRoles: unitRoles(8), phone: null }))).toBe('phone');
-    expect(mobileReachGap(person({ unitRoles: unitRoles(20), phone: null }))).toBe(null);
-    expect(mobileReachGap(person({ unitRoles: unitRoles(8), affiliation: null }))).toBe(null);
-  });
-
   it('keeps quiet about a phone it was never told, and still reports the unit it was told', () => {
     const fromCommandersList = { phone: undefined, grants: [{ role: 'commander', bookingTypeIds: null }], isSuperAdmin: false };
     expect(mobileReachGap({ ...fromCommandersList, affiliation: { unitName: 'חט"ל' } })).toBe(null);

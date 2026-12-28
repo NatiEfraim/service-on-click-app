@@ -70,7 +70,7 @@ export function DepartmentsCard({ unit }) {
     },
     {
       id: 'actions',
-      header: 'פעולות',
+      header: <span className="sr">פעולות</span>,
       className: 'org-act',
       cell: (department) => {
         const hasUsers = department.is_active && department.users > 0;

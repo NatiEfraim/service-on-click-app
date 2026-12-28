@@ -8,7 +8,6 @@ import { Footer } from '@/components/layout/Footer';
 import { ConnectionBoundary } from '@/components/layout/ConnectionBoundary';
 import { QueryProvider } from '@/providers/QueryProvider';
 import { UiProvider } from '@/providers/UiProvider';
-import { EARLY_SCRIPT } from '@/lib/accessibilityMode';
 
 export const metadata = {
   title: { default: 'שירות בקליק · ניהול ובקרה', template: '%s · שירות בקליק' },
@@ -29,10 +28,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="he" dir="rtl" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: EARLY_SCRIPT }} />
-      </head>
+    <html lang="he" dir="rtl">
       <body>
         <QueryProvider>
           <UiProvider>

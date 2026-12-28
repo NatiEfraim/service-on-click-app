@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { AnimatedText } from '@/components/ui/AnimatedText';
@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState, Notice } from '@/components/ui/Feedback';
 import { settingsApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
-import { useToast } from '@/providers/UiProvider';
 
 import { draftFromValue, draftProblems, draftToValue, isDatesReference, isDraftDirty, refInputKind, refKeyLabel } from './refs';
 import { Switch } from '@/components/ui/Switch';
@@ -70,12 +69,9 @@ function RefRow({ reference, draft, problems = {}, dirty, readOnly, onChange }) 
   );
 }
 
-export function OperationsTab({ unitId, bookingTypeId, settings, onDirtyChange }) {
+export function OperationsTab({ unitId, bookingTypeId, settings, ownUnit, onDirtyChange }) {
   const references = settings.system_references.filter((reference) => !isDatesReference(reference));
-  const canEdit = Boolean(settings.can_edit_references);
-  // each row by its own flag: one that acts on every unit is closed to a role held only here, and would fail the whole save
-  const locked = (reference) => !(reference.can_edit ?? canEdit);
-  const someLocked = canEdit && references.some(locked);
+  const canEdit = Boolean(settings.can_edit_references ?? (settings.can_edit_global && ownUnit));
   const reload = useReloadSettings(unitId, bookingTypeId);
   const [drafts, setDrafts] = useState({});
   const [problems, setProblems] = useState({});
@@ -90,29 +86,21 @@ export function OperationsTab({ unitId, bookingTypeId, settings, onDirtyChange }
   }
 
   const draftOf = (reference) => drafts[reference.id] ?? draftFromValue(reference.value);
-  const changed = references.filter((reference) => !locked(reference) && drafts[reference.id] && isDraftDirty(reference.value, drafts[reference.id]));
+  const changed = references.filter((reference) => drafts[reference.id] && isDraftDirty(reference.value, drafts[reference.id]));
 
-  const toast = useToast();
-  const shownRef = useRef(false);
+  const hasChanges = changed.length > 0;
   useEffect(() => {
-    shownRef.current = true;
-    return () => { shownRef.current = false; };
-  }, []);
+    onDirtyChange?.(hasChanges);
+  }, [hasChanges, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const mutation = useSaveMutation({
-    mutationFn: (details) => settingsApi.saveSystemReferences(unitId, bookingTypeId, details),
+    mutationFn: (details) => settingsApi.saveSystemReferences(bookingTypeId, details),
     success: (_result, details) => (Object.keys(details).length === 1 ? 'ההגדרה נשמרה ונרשמה בהיסטוריית השינויים.' : `${Object.keys(details).length} הגדרות נשמרו ונרשמו בהיסטוריית השינויים.`),
     reload,
     onSaved: () => setDrafts({}),
-    // the save goes on after leaving the tab or the unit: its failure is then told over whatever is on screen
-    onFailed: (shown) => (shownRef.current ? setError(shown.message) : toast(`הגדרות התפעול לא נשמרו. ${shown.message}`, 'bad')),
+    onFailed: (shown) => setError(shown.message),
   });
-
-  const unsaved = changed.length > 0 && !mutation.isPending; // what is being saved is not lost by leaving
-  useEffect(() => {
-    onDirtyChange?.(unsaved);
-  }, [unsaved, onDirtyChange]);
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   function change(reference, key, value) {
     setDrafts((current) => ({ ...current, [reference.id]: { ...(current[reference.id] ?? draftFromValue(reference.value)), [key]: value } }));
@@ -132,13 +120,13 @@ export function OperationsTab({ unitId, bookingTypeId, settings, onDirtyChange }
     mutation.mutate(Object.fromEntries(changed.map((reference) => [reference.id, draftToValue(reference.value, drafts[reference.id])])));
   }
 
-  const why = someLocked
-    ? 'ההגדרות הנעולות חלות על כל היחידות. משנים אותן מנהל היחידה או מנהל מערכת.'
+  const why = !ownUnit
+    ? 'ניתן לערוך הגדרות תפעול ליחידה שלך בלבד. כאן מוצגים הערכים של היחידה שנבחרה.'
     : 'עריכת הגדרות התפעול שמורה למפקד המחנה, למאשר ולמאשר המשנה של התחום. כאן מוצגים הערכים לצפייה בלבד.';
   const count = changed.length;
   return (
     <div className="st-readable-settings">
-      {references.length && (!canEdit || someLocked) ? (
+      {!canEdit ? (
         <div className="st-readonly-bar">
           <Notice>{why}</Notice>
         </div>
@@ -151,14 +139,14 @@ export function OperationsTab({ unitId, bookingTypeId, settings, onDirtyChange }
             draft={draftOf(reference)}
             problems={problems[reference.id]}
             dirty={changed.includes(reference)}
-            readOnly={locked(reference) || mutation.isPending}
+            readOnly={!canEdit || mutation.isPending}
             onChange={(key, value) => change(reference, key, value)}
           />
         ))
       ) : (
-        <EmptyState title="עדיין אין הגדרות תפעול ביחידה הזו">הערכים יופיעו כאן אחרי שיוגדרו ליחידה בתחום הזה.</EmptyState>
+        <EmptyState title="אין הגדרות תפעול לתחום זה" />
       )}
-      {references.some((reference) => !locked(reference)) ? (
+      {canEdit && references.length ? (
         <div className={`st-savebar${count ? ' has-changes' : ''}`}>
           <span className={`st-savebar-note${error ? ' is-error' : ''}`} aria-live="polite">
             <AnimatedText>{error || (count === 0 ? 'אין שינויים לשמירה' : count === 1 ? 'הגדרה אחת שונתה' : `${count} הגדרות שונו`)}</AnimatedText>

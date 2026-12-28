@@ -51,6 +51,13 @@ describe('bookings', () => {
     expect(sentence(r)).toBe('רועי סחייק שינה/תה ל"בוטל ע"י משתמש" את סטטוס קריאה 7');
   });
 
+  it('the answer to a request to cancel, and not the move it made', () => {
+    const answer = (to) => sentence(row({ action: 'booking.status_change', booking_serial: 5101, booking_type_id: 11, before: { status_id: 20, version: 4 }, after: { status_id: to, version: 5 } }));
+    expect(answer(6)).toBe('רועי סחייק אישר/ה את בקשת הביטול של קריאה 5101 (מזון בתוך היחידה)');
+    expect(answer(15)).toBe('רועי סחייק דחה/תה את בקשת הביטול של קריאה 5101 (מזון בתוך היחידה)');
+    expect(answer(3)).toBe(answer(15));
+  });
+
   it('a refused decision', () => {
     const r = row({ action: 'booking.status_change', result: 'denied', booking_serial: 9, reason: 'transition 15->3 not allowed' });
     expect(sentence(r)).toBe('רועי סחייק ניסה/תה לשנות את סטטוס קריאה 9 ונחסם/ה');
@@ -86,6 +93,14 @@ describe('bookings', () => {
     const r = row({ action: 'booking.canceled_by_restriction', source: 'automation', booking_serial: 88, booking_type_id: 8, reason: 'התאריך נחסם להזמנות: 2026-12-01' });
     expect(sentence(r)).toBe('קריאה 88 (הובלות) בוטלה אוטומטית בעקבות חסימת תאריך');
     expect(auditReason(r)).toBe('התאריך נחסם להזמנות: 2026-12-01');
+  });
+
+  it('a requester who left, or moved to another unit, cancels their open bookings', () => {
+    const base = { actor_type: 'system', actor_name: null, source: 'automation', booking_serial: 88, booking_type_id: 8, before: { status_id: 3 }, after: { status_id: 6 } };
+    expect(sentence(row({ ...base, action: 'booking.canceled_requester_inactive' }))).toBe('קריאה 88 (הובלות) בוטלה אוטומטית: המבקש אינו פעיל במערכת');
+    const moved = row({ ...base, action: 'booking.canceled_requester_moved', reason: 'המבקש עבר ליחידה N' });
+    expect(sentence(moved)).toBe('קריאה 88 (הובלות) בוטלה אוטומטית: המבקש עבר ליחידה אחרת');
+    expect(auditReason(moved)).toBe('המבקש עבר ליחידה N');
   });
 });
 
@@ -230,6 +245,7 @@ describe('sync with the app', () => {
     const base = { ...system, action: 'sync.conflict.auto_resolve', booking_serial: 12, before: { internal_status_id: 15 } };
     expect(sentence(row({ ...base, after: { resolution: 'confirmed_by_mobile', status_id: 15 } }))).toBe('ההתנגשות בקריאה 12 נסגרה אוטומטית: האפליקציה אישרה את ההחלטה שהתקבלה כאן');
     expect(sentence(row({ ...base, after: { resolution: 'superseded_by_mobile', status_id: 6 } }))).toBe('ההתנגשות בקריאה 12 נסגרה אוטומטית: המצב באפליקציה גבר על ההחלטה שהתקבלה כאן');
+    expect(sentence(row({ ...base, after: { resolution: 'keep_internal', status_id: 6 } }))).toBe('ההתנגשות בקריאה 12 נסגרה אוטומטית: נשמר המצב שנקבע כאן, והוא נשלח שוב לאפליקציה');
   });
 
   it('files: sent again by hand, held back, sent, failed', () => {

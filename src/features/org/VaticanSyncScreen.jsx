@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -9,18 +9,32 @@ import { ErrorNotice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { PageHead } from '@/components/ui/PageHead';
 import { Icon } from '@/components/ui/Icon';
+import { awaitsExport } from '@/components/ui/PendingExportTag';
 import { SmoothSize } from '@/components/ui/SmoothSize';
 import { toApiError } from '@/lib/api/client';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { orgApi } from '@/lib/api/endpoints';
-import { keys } from '@/lib/api/keys';
+import { invalidateWork, keys } from '@/lib/api/keys';
 import { useConfirm, useToast } from '@/providers/UiProvider';
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { SyncPreview } from './SyncPreview';
-import { UnitDialog } from './UnitDialog';
-import { UnitNotCreatedHint } from './UnitNotCreatedHint';
 import { useAfterOrgChange } from './useAfterOrgChange';
-import { canPullUsers, defaultSyncChoice, missingStep, UNIT_AWAITS_EXPORT, unitAwaitsExport, syncCountDetail, syncErrorMessage, syncRunMessage, syncSummary, syncUnitChoices } from './vaticanSync';
+import {
+  canPullUsers,
+  createUnitHref,
+  defaultSyncChoice,
+  lacksTypes,
+  NO_OPEN_UNITS,
+  syncCountDetail,
+  syncErrorMessage,
+  syncRunMessage,
+  syncSummary,
+  syncUnitChoices,
+  UNIT_AWAITS_EXPORT,
+  UNIT_AWAITS_TYPES,
+  UNIT_NOT_CREATED,
+  unitAwaitsExport,
+} from './vaticanSync';
 import { useVaticanUnits, VaticanUnitSelect } from './VaticanUnitSelect';
 import './org.css';
 import { useVaticanRuns, runIsBusy, runProgress, runLabel } from './useVaticanRuns';
@@ -28,29 +42,41 @@ import { useVaticanRuns, runIsBusy, runProgress, runLabel } from './useVaticanRu
 const SYNCS = [
   { kind: 'units', icon: 'building', title: 'משיכת יחידות', hint: 'רשימת היחידות מ-Vatican (רץ אוטומטית כל לילה ב-00:00).', label: 'משיכת יחידות' },
   { kind: 'ranks', icon: 'shield', title: 'משיכת דרגות', hint: 'רשימת הדרגות מ-Vatican (כל לילה ב-00:05).', label: 'משיכת דרגות' },
-  { kind: 'users', icon: 'users', title: 'משיכת משתמשים', hint: 'אנשי היחידה שנבחרה: עדכון, יצירה ומחיקה של מי שעזב (כל לילה ב-00:15 לחט"ל).', label: 'משיכת משתמשים' },
+  { kind: 'users', icon: 'users', title: 'משיכת משתמשים', hint: 'אנשי היחידה שנבחרה: עדכון ויצירה, ומי שעזב עובר ליחידה החדשה שלו או מסומן כלא פעיל (כל לילה ב-00:15 לחט"ל).', label: 'משיכת משתמשים' },
 ];
 
-const STEPS = {
-  add: { icon: 'plus', label: 'הוספה למערכת', hint: 'היחידה עוד לא במערכת. מוסיפים אותה, בוחרים לה סוגי קריאות, ואז מושכים את האנשים שלה.' },
-  types: { icon: 'list', label: 'סוגי קריאות', hint: 'ליחידה אין עדיין סוגי קריאות. בוחרים אותם לפני המשיכה, כי לפיהם האנשים מקבלים הרשאות.' },
-};
+const TYPES_HINT = 'ליחידה אין עדיין סוגי קריאות. בוחרים אותם לפני המשיכה, כי לפיהם האנשים מקבלים הרשאות.';
+const EXPORT_CHECK_MS = 60_000;
 const NO_UNITS_HINT = 'רשימת היחידות מ-Vatican עדיין ריקה. קודם מושכים יחידות.';
 const choiceLabel = (choice) => (choice.unit ? `${choice.name} · במערכת` : choice.name);
 
+function ClosedUnitHint({ choice, onCreate }) {
+  if (unitAwaitsExport(choice)) return <span>{UNIT_AWAITS_EXPORT}{lacksTypes(choice) ? ` ${UNIT_AWAITS_TYPES}` : ''}</span>;
+  return (
+    <>
+      <span>{UNIT_NOT_CREATED}</span>
+      <Button size="sm" variant="primary" icon="plus" onClick={onCreate}>ליצירת היחידה</Button>
+    </>
+  );
+}
+
 export function VaticanSyncScreen() {
+  const client = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
+  const router = useRouter();
   const afterOrgChange = useAfterOrgChange();
-  // while a created unit waits for the export (about 15 minutes), the list is checked again so it opens by itself
-  const org = useQuery({ queryKey: keys.org, queryFn: ({ signal }) => orgApi.list(signal), refetchInterval: (query) => ((query.state.data ?? []).some((unit) => unit.is_exported === false) ? 60_000 : false) });
+  const org = useQuery({
+    queryKey: keys.org,
+    queryFn: ({ signal }) => orgApi.list(signal),
+    refetchInterval: ({ state }) => (state.data?.some((unit) => awaitsExport(unit.is_exported)) ? EXPORT_CHECK_MS : false),
+  });
   const vatican = useVaticanUnits();
   const choices = useMemo(() => (org.data && vatican.data ? syncUnitChoices(vatican.data, org.data) : []), [org.data, vatican.data]);
   const [picked, setPicked] = useState(null);
-  const router = useRouter();
-  const chosen = choices.find((choice) => choice.vatican_id === picked && canPullUsers(choice)) ?? defaultSyncChoice(choices);
-  const step = missingStep(chosen);
-  const [dialog, setDialog] = useState(null);
+  const chosen = choices.find((choice) => choice.unit && choice.vatican_id === picked) ?? defaultSyncChoice(choices);
+  const noTypes = lacksTypes(chosen);
+  const [choosingTypes, setChoosingTypes] = useState(false);
   const [results, setResults] = useState({});
   const [failures, setFailures] = useState({});
   const [progress, setProgress] = useState({});
@@ -91,6 +117,7 @@ export function VaticanSyncScreen() {
       setProgress((current) => ({ ...current, [kind]: 0 }));
     }, 5000);
     void afterOrgChange();
+    if (result.counts?.canceled_bookings > 0) void invalidateWork(client);
   });
 
   const sync = useMutation({
@@ -130,7 +157,7 @@ export function VaticanSyncScreen() {
       body: <SyncPreview counts={counts} />,
       confirmLabel: 'משיכה',
       cancelLabel: 'ביטול',
-      tone: counts.deleted > 0 ? 'danger' : undefined,
+      tone: counts.deleted > 0 || counts.unchecked > 0 || counts.canceled_bookings > 0 ? 'danger' : undefined,
     });
     if (ok) sync.mutate({ kind: 'users', unitId: unit.id });
   };
@@ -144,7 +171,12 @@ export function VaticanSyncScreen() {
     setFailures((current) => ({ ...current, users: null }));
     setProgress((current) => ({ ...current, users: 0 }));
   };
-  const peopleHint = vatican.data?.length === 0 ? NO_UNITS_HINT : STEPS[step]?.hint;
+  const peopleHint = () => {
+    if (vatican.data?.length === 0) return NO_UNITS_HINT;
+    if (choices.length > 0 && !chosen) return NO_OPEN_UNITS;
+    if (noTypes) return TYPES_HINT;
+    return unitAwaitsExport(chosen) ? UNIT_AWAITS_EXPORT : null;
+  };
   const clearHistory = async () => {
     if (!history.length || clearingHistory) return;
     const list = screen.current?.querySelector('.vsync-history-list');
@@ -194,7 +226,7 @@ export function VaticanSyncScreen() {
               <div key={kind} data-tour={`vsync-${kind}`} className={`vs-control-row${state}`}>
                 <span className="vs-control-index">0{index + 1}</span>
                 <span className="vs-control-icon"><Icon name={icon} /></span>
-                <span className="vs-control-copy"><b>{title}</b><small>{failures[kind] || phaseLabels[kind] || (people && peopleHint) || hint}</small></span>
+                <span className="vs-control-copy"><b>{title}</b><small>{failures[kind] || phaseLabels[kind] || (people && peopleHint()) || hint}</small></span>
                 {people ? (
                   <Field as="div" label="יחידה ב-Vatican">
                     <VaticanUnitSelect
@@ -203,16 +235,16 @@ export function VaticanSyncScreen() {
                       disabled={Boolean(running)}
                       options={choices}
                       optionLabel={choiceLabel}
-                      onChange={pickUnit}
                       optionDisabled={(choice) => !canPullUsers(choice)}
-                      optionHint={(choice) => unitAwaitsExport(choice) ? <span>{UNIT_AWAITS_EXPORT}</span> : <UnitNotCreatedHint vaticanId={choice.vatican_id} onCreate={(href) => router.push(href)} />}
+                      optionHint={(choice) => <ClosedUnitHint choice={choice} onCreate={() => router.push(createUnitHref(choice.vatican_id))} />}
+                      onChange={pickUnit}
                     />
                   </Field>
                 ) : null}
-                {people && step ? (
-                  <Button size="sm" className="vs-control-action" icon={STEPS[step].icon} disabled={Boolean(running)} onClick={() => setDialog(step)}>{STEPS[step].label}</Button>
+                {people && noTypes ? (
+                  <Button size="sm" className="vs-control-action" icon="list" disabled={Boolean(running)} onClick={() => setChoosingTypes(true)}>סוגי קריאות</Button>
                 ) : (
-                  <Button size="sm" data-tour={`vsync-run-${kind}`} className={`vs-control-action${state}`} icon="sync" loading={running === kind || (people && checking)} disabled={Boolean(running) || checking || (people && !chosen)} onClick={() => (people ? void pullPeople() : sync.mutate({ kind }))}>{running === kind ? 'מושך…' : results[kind] ? 'סונכרן' : failures[kind] ? 'נסה שוב' : 'סנכרן'}</Button>
+                  <Button size="sm" data-tour={`vsync-run-${kind}`} className={`vs-control-action${state}`} icon="sync" loading={running === kind || (people && checking)} disabled={Boolean(running) || checking || (people && !canPullUsers(chosen))} onClick={() => (people ? void pullPeople() : sync.mutate({ kind }))}>{running === kind ? 'מושך…' : results[kind] ? 'סונכרן' : failures[kind] ? 'נסה שוב' : 'סנכרן'}</Button>
                 )}
               </div>
             );
@@ -220,10 +252,7 @@ export function VaticanSyncScreen() {
         </div>
       </section>
       <SmoothSize className="vsync-history-size"><Card ref={historyCard} className="vsync-history fit-card" title="סנכרונים אחרונים" hint="היסטוריה מקומית של הסנכרונים שבוצעו בעמוד הזה"><CardBody className="fit-fill"><div className="vsync-history-toolbar"><span>{history.length ? `${history.length} סנכרונים אחרונים` : 'אין סנכרונים להצגה'}</span><Button size="sm" variant="ghost" icon="trash" disabled={!history.length || clearingHistory} onClick={clearHistory}>ניקוי היסטוריה</Button></div><div className={`vsync-history-list${clearingHistory ? ' is-clearing' : ''}${history.length ? '' : ' is-empty'}`}>{history.map((entry, index) => <div key={`${entry.kind}-${entry.at.getTime()}-${index}`} className={`vsync-history-item-shell${index === 0 ? ' is-new' : ''}`}><article className="vsync-history-item"><div className="vsync-history-head"><b>{SYNCS.find((syncItem) => syncItem.kind === entry.kind)?.title ?? entry.kind}</b><time dateTime={entry.at.toISOString()}>{entry.at.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</time></div><div className="vsync-history-details">{Object.entries(entry.counts).filter(([, count]) => Number(count) > 0).map(([key, count]) => <p key={key}>{syncCountDetail(entry.kind, key, count)}</p>)}</div></article></div>)}{!history.length ? <div className="vsync-history-empty" role="status">היסטוריית הסנכרונים ריקה כרגע.</div> : null}</div></CardBody></Card></SmoothSize>
-      {dialog === 'add' && chosen ? (
-        <UnitDialog unit={null} units={org.data ?? []} vaticanId={chosen.vatican_id} onClose={() => setDialog(null)} onSaved={(id, saved) => pickUnit(String(saved.vatican_id))} />
-      ) : null}
-      {dialog === 'types' && chosen?.unit ? <BookingTypesDialog unit={chosen.unit} onClose={() => setDialog(null)} /> : null}
+      {choosingTypes && chosen ? <BookingTypesDialog unit={chosen.unit} onClose={() => setChoosingTypes(false)} /> : null}
     </div>
   );
 }

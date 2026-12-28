@@ -18,7 +18,6 @@ import { usePresence } from '@/components/ui/usePresence';
 import { EASE_IN_OUT, prefersReducedMotion } from '@/lib/motion';
 import { useDebounced } from '@/lib/useDebounced';
 import { useFitToWindow } from '@/lib/useFitToWindow';
-import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
 import { RequestDrawer } from './RequestDrawer';
 import { RequestRow } from './RequestRow';
 import { RowBridge } from './RowBridge';
@@ -32,13 +31,12 @@ import { domainIconSrc } from '@/lib/labels';
 import { CategoryArtwork, playCategoryArtwork } from '@/components/booking/CategoryArtwork';
 import { Reveal } from '@/components/ui/Reveal';
 import { useToggleSet } from '@/lib/useToggleSet';
-import { useToast } from '@/providers/UiProvider';
 import { BUCKETS, dayOf, inBucket, isOpen, matches, SORTS, statusNameOf } from './myRequestsList';
+import { SentNotice } from './SentNotice';
 
 const MARK_ALL_EXIT_MS = 220;
 
 const PANEL_ROWS = 5;
-const RENDER_STEP = 30;
 
 function HomeGlide({ paused = false, children }) {
   return <SmoothSize easing={EASE_IN_OUT} duration={320} paused={paused}>{children}</SmoothSize>;
@@ -60,16 +58,10 @@ function HomeScrollBody({ children }) {
 
 export function MyRequestsPanel({ full = false, extraCategories = null, category, onCategory, bucket: rawBucket = null, onBucket = () => {}, sent = null, onSentSeen = () => {}, onAll, openId = null, onOpened = () => {} }) {
   const bucket = BUCKETS.some((option) => option.id === rawBucket) ? rawBucket : null;
-  const toast = useToast();
-  const shownSent = useRef(null);
+  const [closingSent, setClosingSent] = useState(null);
+  const noticeSerial = sent ?? closingSent;
   const categories = useCatalog();
   const requests = useMyRequests({ openOnly: !full });
-  useEffect(() => {
-    if (!full || sent == null || String(sent) === shownSent.current) return;
-    shownSent.current = String(sent);
-    toast(`הקריאה נשלחה בהצלחה. מספר הקריאה: ${sent}`, 'ok');
-    onSentSeen(sent);
-  }, [full, onSentSeen, sent, toast]);
   const Body = full ? Fragment : HomeScrollBody;
   const ListBox = full ? Fragment : HomeGlide;
   const Swap = full ? Fragment : SwapBox;
@@ -144,11 +136,10 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   useEffect(() => {
     if (!openId || !requests.isSuccess) return;
     const row = ownedRows.find((candidate) => candidate.id === openId);
-    if (!row && requests.isFetching) return; // just sent: the list on hand is from before it, its refresh is on the way
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (row) open(row);
     onOpened();
-  }, [openId, requests.isSuccess, requests.isFetching]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openId, requests.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
   const [arrived, setArrived] = useState(null);
   const [slotOpened, setSlotOpened] = useState(null);
   const arriving = (row) => full && sent != null && String(row.serial) === String(sent) && arrived !== String(sent);
@@ -174,7 +165,7 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   const [markAllCount, setMarkAllCount] = useState(changedRows.length);
   if (changedRows.length && changedRows.length !== markAllCount) setMarkAllCount(changedRows.length);
   const STAGE_ORDER = ['control_officer', 'vice_approver', 'approver', 'supplier_files', 'supplier_approval', 'supplier_number', 'barber', 'realization', ...ROUTE_STAGE_ORDER, 'closed'];
-  const stageOptions = STAGE_ORDER.filter((id) => allRows.some((row) => stageOf(row.statusId, row.bookingTypeId) === id));
+  const stageOptions = STAGE_ORDER.filter((id) => allRows.some((row) => stageOf(row.statusId, row.bookingTypeId, row.parkedStatusId) === id));
   const statusNames = [...new Set(allRows.map(statusNameOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'he'));
   const inRange = (row) => {
     if (!range.from && !range.to) return true;
@@ -187,7 +178,7 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
           (view === 'all' || isOpen(row)) &&
           matches(row, query) &&
           (!bucket || inBucket(row, bucket)) &&
-          (stage === '' || stageOf(row.statusId, row.bookingTypeId) === stage) &&
+          (stage === '' || stageOf(row.statusId, row.bookingTypeId, row.parkedStatusId) === stage) &&
           (!status || statusNameOf(row) === status) &&
           inRange(row),
       )
@@ -203,22 +194,8 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
   const [sort, setSort] = useState('new');
   const sortBy = SORTS.find((option) => option.value === sort) ?? SORTS[0];
   const sorted = full ? [...filtered].sort(sortBy.compare) : allRows.slice(0, PANEL_ROWS);
-  const sentIndex = full && sent != null ? sorted.findIndex((row) => String(row.serial) === String(sent)) : -1;
+  const sentIndex = full && noticeSerial != null ? sorted.findIndex((row) => String(row.serial) === String(noticeSerial)) : -1;
   const rows = sentIndex > 0 ? [sorted[sentIndex], ...sorted.slice(0, sentIndex), ...sorted.slice(sentIndex + 1)] : sorted;
-
-  // the full list is drawn in steps as it is scrolled; a row opened further down is always drawn
-  const [limit, setLimit] = useState(RENDER_STEP);
-  const openedIndex = opened ? rows.findIndex((row) => row.id === opened.id) : -1;
-  const drawn = full ? rows.slice(0, Math.max(limit, openedIndex + 1)) : rows;
-  const listBox = useRef(null);
-  const sentinel = useRef(null);
-  useInfiniteScroll({
-    sentinel,
-    scroller: listBox,
-    query: { hasNextPage: drawn.length < rows.length, isFetchingNextPage: false, fetchNextPage: () => setLimit(drawn.length + RENDER_STEP) },
-    enabled: full,
-    remountKey: drawn.length,
-  });
 
   return (
     <section ref={card} className={`card rq-mine fit-card${full ? ' full' : ''}`} aria-label="הקריאות שלי">
@@ -279,6 +256,18 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
         })}
       </div>
       )}
+      {full && noticeSerial ? (
+        <SentNotice
+          key={noticeSerial}
+          sent={noticeSerial}
+          closing={noticeSerial === closingSent}
+          onDismiss={() => {
+            setClosingSent(noticeSerial);
+            onSentSeen(noticeSerial);
+          }}
+          onClosed={() => setClosingSent(null)}
+        />
+      ) : null}
       {full ? (
         <>
         <div className="toolbar rq-toolbar">
@@ -329,8 +318,8 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
         <ErrorNotice error={requests.error} title="לא ניתן להציג את הקריאות." onRetry={() => void requests.refetch()} />
       ) : rows.length ? (
         <>
-        <ul ref={listBox} className="rq-list">
-          {drawn.map((row) => (
+        <ul className="rq-list">
+          {rows.map((row) => (
             <li
               key={row.id}
               className={arriving(row) && slotOpened !== String(sent) ? 'arriving' : undefined}
@@ -349,7 +338,6 @@ export function MyRequestsPanel({ full = false, extraCategories = null, category
               />
             </li>
           ))}
-          {drawn.length < rows.length ? <li ref={sentinel} className="rq-more-sentinel" aria-hidden="true" /> : null}
         </ul>
         {!full && allRows.length > rows.length && onAll ? (
           <button type="button" className="btn sm rq-more" onClick={onAll}>

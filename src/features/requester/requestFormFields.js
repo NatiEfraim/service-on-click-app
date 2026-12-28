@@ -2,7 +2,6 @@ import { validateValue } from '@/lib/form-fields';
 import { choicePath } from './requesterData';
 
 export function fieldError(field, raw, typed) {
-  if (field.waitsFor) return '';
   if (field.kind === 'multi') {
     const picked = Array.isArray(raw) ? raw : [];
     return picked.length || !field.required ? '' : field.rules.required ?? 'שדה חובה';

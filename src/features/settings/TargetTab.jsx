@@ -12,22 +12,18 @@ import { fmtLongHours } from '@/lib/format';
 import { DEFAULT_TARGET_HOURS } from '@/lib/targets';
 import { useSession } from '@/providers/SessionProvider';
 
-/** One target per type for every unit. The API tells it to whoever commands or approves the type in their own unit. */
-export function TargetTab({ bookingTypeId, ownUnit = true }) {
+export function TargetTab({ bookingTypeId }) {
   const { me, can } = useSession();
   const [editing, setEditing] = useState(false);
 
-  // elsewhere the role on view may be of another unit: without an own-unit one the answer would lack this type
-  const known = ownUnit || me.is_super_admin || ['admin_', 'approver_'].some((prefix) => me.permissions.includes(`${prefix}${bookingTypeId}`));
-  const canSee = can('targets.manage') && known;
-  const readOnly = !canSee && me.permissions.includes(`approver_${bookingTypeId}`);
+  const canSee = can('targets.manage');
   const canEdit = canSee && (me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`));
-  const query = useQuery({ queryKey: keys.targets, queryFn: ({ signal }) => (canSee ? insightsApi.targets(signal) : insightsApi.targetsView(signal)), enabled: canSee || readOnly, staleTime: 60_000 });
+  const query = useQuery({ queryKey: keys.targets, queryFn: ({ signal }) => insightsApi.targets(signal), enabled: canSee, staleTime: 60_000 });
 
-  if (!canSee && !readOnly) {
+  if (!canSee) {
     return (
       <div className="st-panel-body st-readable-settings">
-        <p style={{ margin: 0 }}>{known ? 'יעד הטיפול של התחום מוגדר על ידי מפקד המחנה או מנהל המערכת.' : 'יעד הטיפול זהה בכל היחידות, ואפשר לצפות בו כאן רק עם תפקיד בתחום הזה ביחידה שלך.'}</p>
+        <p style={{ margin: 0 }}>יעד הטיפול של התחום מוגדר על ידי מפקד המחנה או מנהל המערכת.</p>
         {can('dashboard.view') ? (
           <p style={{ margin: 0 }}>
             <Link href={`/dashboard?types=${bookingTypeId}`}>לדשבורד התחום, שבו מוצג היעד והחריגות ממנו</Link>
@@ -53,7 +49,7 @@ export function TargetTab({ bookingTypeId, ownUnit = true }) {
           </span>
         </div>
         {canEdit ? (
-          <Button variant="primary" icon="edit" data-tour="target-edit" onClick={() => setEditing(true)}>
+          <Button variant="primary" icon="edit" onClick={() => setEditing(true)}>
             {target ? 'עריכת היעד' : 'הגדרת יעד'}
           </Button>
         ) : (

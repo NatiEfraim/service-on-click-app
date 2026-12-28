@@ -19,20 +19,17 @@ export function useSettingsQuery(unitId, bookingTypeId, enabled = true, departme
   return useQuery({ ...settingsQueryOptions(unitId, bookingTypeId, departmentId), enabled });
 }
 
-/** everyUnit: for what all units share (blocked dates, required attachments), so another unit's copy is not left old. */
-export async function reloadSettings(client, unitId, bookingTypeId, { everyUnit = false } = {}) {
+export async function reloadSettings(client, unitId, bookingTypeId) {
   await Promise.all([
-    client.invalidateQueries(everyUnit
-      ? { queryKey: keys.settingsAll, predicate: (query) => query.queryKey[2] === bookingTypeId }
-      : { queryKey: keys.settings(unitId, bookingTypeId) }),
+    client.invalidateQueries({ queryKey: keys.settings(unitId, bookingTypeId) }),
     client.invalidateQueries({ queryKey: keys.auditAll }),
     client.invalidateQueries({ queryKey: keys.sync }),
   ]);
 }
 
-export function useReloadSettings(unitId, bookingTypeId, everyUnit = false) {
+export function useReloadSettings(unitId, bookingTypeId) {
   const client = useQueryClient();
-  return useCallback(() => reloadSettings(client, unitId, bookingTypeId, { everyUnit }), [client, unitId, bookingTypeId, everyUnit]);
+  return useCallback(() => reloadSettings(client, unitId, bookingTypeId), [client, unitId, bookingTypeId]);
 }
 
 export { handleWriteError } from '@/lib/useSaveMutation';

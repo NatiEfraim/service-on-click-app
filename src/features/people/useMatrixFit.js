@@ -2,8 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 
 const ROOM_SLACK_PX = 6;
 
-/** `shown` names what is on screen around the box (empty: no box yet); the fit is worked out again when it changes. */
-export function useMatrixFit(shown) {
+export function useMatrixFit(ready) {
   const matrixWrap = useRef(null);
   useLayoutEffect(() => {
     const wrap = matrixWrap.current;
@@ -26,7 +25,7 @@ export function useMatrixFit(shown) {
     fit();
     window.addEventListener('resize', fit);
     const observer = new ResizeObserver(fit);
-    for (const part of modal.querySelectorAll(':scope > header, :scope > footer, .ppl-head, .ppl-unitbar, .ppl-summary, .ppl-reason-reveal')) observer.observe(part);
+    for (const part of modal.querySelectorAll(':scope > header, :scope > footer, .ppl-head, .ppl-summary, .ppl-reason-reveal')) observer.observe(part);
     const flips = new MutationObserver(fit);
     const reveal = modal.querySelector('.ppl-reason-reveal');
     if (reveal) flips.observe(reveal, { attributes: true, attributeFilter: ['class'] });
@@ -36,6 +35,6 @@ export function useMatrixFit(shown) {
       observer.disconnect();
       flips.disconnect();
     };
-  }, [shown]);
+  }, [ready]);
   return matrixWrap;
 }

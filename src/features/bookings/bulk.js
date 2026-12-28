@@ -1,6 +1,7 @@
 import { ApiError } from '@/lib/api/client';
 import { actionBlock, hasOpenConflict, orderedActions } from '@/lib/booking-actions';
-import { actionTone } from '@/lib/labels';
+import { isCancellationRequest, isHoldStatus } from '@/lib/booking-workflow';
+import { actionTone, COMMENT_MAX } from '@/lib/labels';
 
 export const BULK_MAX = 25;
 export const BULK_CONCURRENCY = 3;
@@ -13,21 +14,29 @@ function isBulkAction(booking, action) {
   return !actionBlock(booking, action).disabled && !(action.required_fields ?? []).length;
 }
 
+const moveKey = (booking, action) => (isCancellationRequest(booking.status_id) ? `cancellation-${action.direction}` : String(action.status_id));
+
+export const actionIn = (booking, move) => (booking.actions ?? []).find((action) => moveKey(booking, action) === (move.key ?? String(move.status_id)));
+
+export const commentMaxOf = (bookings, move) => Math.min(COMMENT_MAX, ...bookings.map((booking) => actionIn(booking, move)?.comment_max_length ?? COMMENT_MAX));
+
 const TONE_ORDER = ['primary', 'hold', 'secondary', 'danger'];
 
 export function bulkActions(bookings, statusLabel = (id) => String(id)) {
-  const byStatus = new Map();
+  const byKey = new Map();
   for (const booking of bookings) {
     for (const action of orderedActions(booking)) {
       if (!isBulkAction(booking, action)) continue;
-      const found = byStatus.get(action.status_id);
+      const key = moveKey(booking, action);
+      const found = byKey.get(key);
       if (found) {
         found.targets.push(booking);
         found.comment_required ||= Boolean(action.comment_required);
         found.clearsFields ||= (action.clears_fields ?? []).length > 0;
       } else {
-        byStatus.set(action.status_id, {
+        byKey.set(key, {
           ...action,
+          key,
           comment_required: Boolean(action.comment_required),
           clearsFields: (action.clears_fields ?? []).length > 0,
           targets: [booking],
@@ -35,7 +44,7 @@ export function bulkActions(bookings, statusLabel = (id) => String(id)) {
       }
     }
   }
-  const moves = [...byStatus.values()];
+  const moves = [...byKey.values()];
   const labelCount = new Map();
   for (const move of moves) labelCount.set(move.label, (labelCount.get(move.label) ?? 0) + 1);
   return moves
@@ -43,6 +52,11 @@ export function bulkActions(bookings, statusLabel = (id) => String(id)) {
     .map((move, index) => ({ move, index, rank: TONE_ORDER.indexOf(actionTone(move)) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .map(({ move }) => move);
+}
+
+export function leavingSerials(moved, bookings, statusId) {
+  const typeOf = new Map(bookings.map((booking) => [booking.serial_number, booking.booking_type_id]));
+  return moved.filter((serial) => !isHoldStatus(statusId, typeOf.get(serial)));
 }
 
 const pause = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
@@ -101,10 +115,10 @@ export async function runBulkMove({ targets, action, comment, comments = {}, att
   const results = await runEach(
     targets,
     async (booking) => {
-      const offered = (booking.actions ?? []).some((one) => one.status_id === action.status_id);
+      const offered = actionIn(booking, action);
       if (!offered) throw new ApiError(422, NOT_OFFERED);
       const text = (commentFor(booking, comment, comments) ?? '').trim();
-      const body = { status_id: action.status_id, version: booking.version, comment: text || null };
+      const body = { status_id: offered.status_id, version: booking.version, comment: text || null };
       const fingerprint = JSON.stringify(body);
       const id = booking.uuid ?? booking.serial_number;
       const attempt = attempts.get(id);

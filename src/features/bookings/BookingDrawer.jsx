@@ -8,7 +8,6 @@ import { Drawer } from '@/components/ui/Drawer';
 import { ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { bookingsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-import { isTutorialMode } from '@/lib/tutorialMode';
 import { Body } from './BookingBody';
 import { isBookingKey } from './useBookingDrawer';
 import { DrawerDecisionContext, placeInList, useDrawerList } from './drawerList';
@@ -71,7 +70,7 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
   const afterDecision = useCallback(
     ({ hold } = {}) => {
       const next = placeRef.current?.next;
-      if (!hold && next && !isTutorialMode()) onGo(next); // a tutorial goes on with the request it is about
+      if (!hold && next) onGo(next);
     },
     [onGo],
   );

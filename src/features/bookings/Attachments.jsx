@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
-import { isTutorialMode } from '@/lib/tutorialMode';
 import { useOverlay } from '@/components/ui/overlay';
 import { useIsClient } from '@/components/ui/useIsClient';
 import { downloadBlob } from '@/lib/export/download';
@@ -31,7 +30,6 @@ function ThumbImage({ attachment }) {
 }
 
 async function downloadAttachment(attachment) {
-  if (isTutorialMode()) return;
   if (!needsCookieless(attachment.url)) {
     window.open(attachment.url, '_blank', 'noopener');
     return;

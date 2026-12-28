@@ -235,12 +235,39 @@ describe('withExternalParty: the מש"ק תחום sends from the control officer
 
 describe('מזון מחוץ ליחידה (10) after the control officer switch', () => {
   const foodCatalog = { booking_type_statuses: { 10: [1, 14, 17, 18, 15, 16, 19, 3, 4] } };
-  const at = (status, parked) => bookingRoute({ booking_type_id: 10, status_id: status, stage: status === 19 ? 'external_party' : 'control_officer', parked_status_id: parked }, foodCatalog);
-  it('has the רמ"ד station and splits after the station the request was parked from', () => {
+  const stageOf = { 1: 'control_officer', 17: 'vice_approver', 15: 'approver' };
+  const at = (status, parked) => bookingRoute({ booking_type_id: 10, status_id: status, stage: stageOf[status === 19 ? parked : status], parked_status_id: parked }, foodCatalog);
+  it('has the רמ"ד station and waits for the external party at the station the request was parked from', () => {
     expect(at(1).stations.map((station) => station.id)).toEqual(['received', 'control_officer', 'vice_approver', 'approver', 'realization', 'closed']);
-    expect(at(19, 1)).toMatchObject({ here: 1, mode: 'branch' });
-    expect(at(19, 17)).toMatchObject({ here: 2, mode: 'branch' });
-    expect(at(19, 15)).toMatchObject({ here: 3, mode: 'branch' });
+    const branch = { label: 'גורם חיצוני' };
+    expect(at(19, 1)).toMatchObject({ here: 1, mode: 'hold', branch });
+    expect(at(19, 17)).toMatchObject({ here: 2, mode: 'hold', branch });
+    expect(at(19, 15)).toMatchObject({ here: 3, mode: 'hold', branch });
+  });
+  it('stands at the stage the server gives, also when the מש"ק תחום sent it out in the control officer turn', () => {
+    const booking = { booking_type_id: 8, status_id: 19, stage: 'control_officer', parked_status_id: 1, vice_approver: { full_name: 'שרית' } };
+    const { stations, here, mode } = bookingRoute(booking, { booking_type_statuses: { 8: [1, 14, 17, 18, 15, 16, 8, 9, 10, 19, 3, 4] } }, [{ status_id: 1 }, { status_id: 19, actor_name: 'שרית' }]);
+    expect([stations[here].id, mode]).toEqual(['control_officer', 'hold']);
+  });
+  it('leaves the other types at the external party itself', () => {
+    const other = bookingRoute({ booking_type_id: 11, status_id: 19, stage: 'external_party', parked_status_id: 1 }, { booking_type_statuses: { 11: [1, 15, 16, 19, 3, 4] } });
+    expect([other.stations[other.here].id, other.mode]).toEqual(['vice_approver', 'branch']);
+  });
+});
+
+describe('a request to cancel (20)', () => {
+  const foodCatalog = { booking_type_statuses: { 10: [1, 14, 17, 18, 15, 16, 19, 20, 3, 4, 6], 11: [1, 15, 16, 19, 20, 3, 4, 6] } };
+  const at = (type, parked) => {
+    const { stations, here, mode, branch } = bookingRoute({ booking_type_id: type, status_id: 20, stage: 'approver', parked_status_id: parked }, foodCatalog);
+    return [stations[here].id, mode, branch.label];
+  };
+  it('stands at the station the booking left, where a refusal returns it, with the approval of the cancellation beside it', () => {
+    const beside = ['branch', 'אישור ביטול'];
+    expect([1, 17, 15, 16, 3].map((parked) => at(10, parked))).toEqual([['control_officer', ...beside], ['vice_approver', ...beside], ['approver', ...beside], ['approver', ...beside], ['realization', ...beside]]);
+    expect(at(11, 1)).toEqual(['vice_approver', ...beside]);
+  });
+  it('stands at the first station while where it was is not known, as the API returns it there', () => {
+    expect([at(10, null)[0], at(11, undefined)[0]]).toEqual(['control_officer', 'vice_approver']);
   });
 });
 

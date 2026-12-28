@@ -7,13 +7,11 @@ import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { fmtHours } from '@/lib/format';
-import { useUnitSelection } from '@/lib/useUnitSelection';
 import { ALL_WINDOW_DAYS, BOTTLENECK_ROWS } from './constants';
 
 export function BottlenecksPanel({ types, days }) {
-  const { scoped } = useUnitSelection();
   const params = { types, days };
-  const query = useQuery(scoped({ queryKey: keys.bottlenecks(params), queryFn: ({ signal, units }) => insightsApi.bottlenecks({ ...params, units }, signal), staleTime: 60_000 }));
+  const query = useQuery({ queryKey: keys.bottlenecks(params), queryFn: ({ signal }) => insightsApi.bottlenecks(params, signal), staleTime: 60_000 });
 
   if (query.isPending) {
     return (
@@ -39,7 +37,7 @@ export function BottlenecksPanel({ types, days }) {
   const widest = Math.max(1, ...pools.map((pool) => pool.per_holder));
 
   return (
-    <div className={`grid g-2 mt units-swap${query.isPlaceholderData ? ' is-stale' : ''}`}>
+    <div className="grid g-2 mt">
       <Card title="עומס על בעלי תפקידים" hint="קריאות פתוחות לכל בעל תפקיד בשלב">
         {pools.length ? (
           <DataTable

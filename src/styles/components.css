@@ -189,13 +189,13 @@ details.card > summary::-webkit-details-marker { display: none; }
 
 /* ---------- tables */
 .tbl-wrap { overflow-x: auto; }
-table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
-.t th { text-align: center; font-weight: 600; color: var(--ink-2); font-size: 13px; padding: 10px 14px; background: var(--th-bg); border-bottom: 1px solid var(--line); white-space: nowrap; }
-.t td { text-align: center; padding: 11px 14px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+.t th { text-align: start; font-weight: 600; color: var(--ink-2); font-size: 13px; padding: 10px 14px; background: var(--th-bg); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.t td { padding: 11px 14px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
 .t tbody tr:last-child td { border-bottom: 0; }
 .t tbody tr.clk { cursor: pointer; }
 .t tbody tr.clk:hover td { background: var(--hover); }
-.t .num { text-align: center; }
+.t .num { text-align: end; }
 .t .mid { text-align: center; }
 .mbar { position: relative; height: 8px; border-radius: 4px; background: var(--line-2); min-width: 140px; }
 .mbar .fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 4px; background: var(--s3); }
@@ -217,9 +217,6 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
 .drawer > header { display: flex; align-items: center; gap: 12px; padding: 16px 22px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .drawer > header h2 { margin: 0; font-size: 20px; font-weight: 700; }
 .drawer .scroll { overflow-y: auto; padding: 18px 22px 44px; display: grid; gap: 16px; align-content: start; }
-/* Drawer footer: the main action stays pinned under the scrolling body */
-.drawer > .scroll { flex: 1 1 auto; min-height: 0; }
-.drawer-foot { flex: none; display: flex; align-items: center; gap: 12px; padding: 14px 22px; background: var(--surface); border-top: 1px solid var(--line); }
 .modal {
   /* centred by inset + auto margins, not a transform: a select's list is anchored to the select, and some Chrome versions
      anchor it to where the box would be without the transform (the list opened half a dialog away) */
@@ -308,11 +305,11 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 
 /* content shown while newer results load (placeholder data): dimmed, the same everywhere */
 .is-stale { opacity: .55; transition: opacity var(--dur-fast) var(--ease-out); }
-:where(.fit-fill, .fit-card, .units-swap) { transition: opacity var(--dur-fast) var(--ease-out); }
+:where(.fit-fill, .fit-card) { transition: opacity var(--dur-fast) var(--ease-out); }
 
 /* chart hover card (ChartTooltip): the app's card, small, following the cursor */
 .chart-tip { position: fixed; z-index: 80; pointer-events: none; display: grid; gap: 2px; min-width: 150px; max-width: 280px; padding: 10px 13px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow-lg); animation: chart-tip-in var(--dur-fast) var(--ease-out); }
-.chart-tip[data-closing] { animation: chart-tip-out var(--dur-fast) var(--ease-out) forwards; }
+.chart-tip[data-closing] { animation: chart-tip-out var(--dur-fast) var(--ease-in) forwards; }
 .chart-tip-head { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); }
 .chart-tip-head i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .chart-tip-value { font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -344,11 +341,11 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 .side-nav .n { flex: none; color: var(--mute); font-weight: 400; font-size: 13px; }
 
 /* DataTable (components/ui): a sortable header is a quiet button; its arrow shows on hover and stays when sorted */
-.t th .th-sort { all: unset; box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: center; gap: 4px; cursor: pointer; border-radius: var(--r-sm); color: inherit; transition: color 150ms var(--ease-out); }
+.t th .th-sort { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; border-radius: var(--r-sm); color: inherit; transition: color 150ms var(--ease-out); }
 .t th.num .th-sort { flex-direction: row-reverse; }
-/* an invisible twin of the sort arrow on the other side, so the label itself (not label + arrow) sits on the column's
-   center, exactly over the centered cells under it */
-.t th .th-sort::before { content: ""; width: 14px; flex: none; }
+/* the arrow hangs beside a centred header, so the text itself sits on the middle of the column */
+.t th.mid .th-sort { position: relative; }
+.t th.mid .th-sort svg { position: absolute; inset-inline-start: calc(100% + 4px); }
 .t th .th-sort svg { width: 14px; height: 14px; opacity: 0; transition: opacity 150ms var(--ease-out); }
 .t th .th-sort:hover { color: var(--ink); }
 .t th .th-sort:hover svg { opacity: .45; }
@@ -362,7 +359,7 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 
 /* stepping between bookings in the drawer: the old one fades out (and can no longer be clicked), the new one fades in */
 .drawer-swap { display: grid; gap: 16px; align-content: start; animation: drawer-swap-in 140ms var(--ease-out); }
-.drawer-swap.out { opacity: 0; pointer-events: none; transition: opacity 90ms var(--ease-out); animation: none; }
+.drawer-swap.out { opacity: 0; pointer-events: none; transition: opacity 90ms ease-in; animation: none; }
 @keyframes drawer-swap-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .drawer-swap { animation-duration: 100ms; } .drawer-swap.out { transition-duration: 60ms; } }
 
@@ -438,7 +435,7 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 
 /* ---------- the ICT request types' pictures (components/booking/TypeIcon): still at rest; hovering the button that
    holds them plays a short sequence, leaving reverses it (transitions, so a quick in-and-out never jumps) ---------- */
-:root { --ti-spring: var(--ease-spring); }
+:root { --ti-spring: cubic-bezier(.34, 1.56, .64, 1); }
 .ti { display: block; flex: none; overflow: visible; }
 .dom .ti { width: 74%; height: 74%; }
 .ti-sw-arrow { transition: transform 360ms var(--ti-spring); }
@@ -447,8 +444,8 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 .ti-pr-led { transition: fill 200ms ease 120ms; }
 .ti-em-mail { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 320ms var(--ti-spring); }
 /* the envelope opens: the closed flap folds up out of sight, then the open flap unfolds above and the letter rises */
-.ti-em-flap { transform-box: view-box; transform-origin: 13.5px 9.5px; transition: transform 160ms var(--ease-out) 160ms; }
-.ti-em-flap-open { transform-box: view-box; transform-origin: 13.5px 9.5px; transform: scaleY(0); transition: transform 160ms var(--ease-out); }
+.ti-em-flap { transform-box: view-box; transform-origin: 13.5px 9.5px; transition: transform 160ms ease-in 160ms; }
+.ti-em-flap-open { transform-box: view-box; transform-origin: 13.5px 9.5px; transform: scaleY(0); transition: transform 160ms ease-in; }
 .ti-em-letter { transition: transform 300ms var(--ease-out); }
 .ti-em-badge { transform-box: fill-box; transform-origin: 50% 50%; transition: transform 380ms var(--ti-spring); }
 .ti-rn-line { stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 420ms var(--ease-out) 60ms; }
@@ -462,7 +459,7 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-pr-paper { transform: none; }
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-pr-led { fill: #2FA85A; }
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-mail { transform: rotate(-4deg); }
-  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-flap { transform: scaleY(0); transition: transform 160ms var(--ease-out); }
+  :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-flap { transform: scaleY(0); transition: transform 160ms ease-in; }
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-flap-open { transform: none; transition: transform 200ms var(--ease-out) 150ms; }
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-letter { transform: translateY(-6px); transition: transform 320ms var(--ti-spring) 280ms; }
   :is(a[href], button:enabled, .ticket:not(.ticket-copy)):is(:hover, :focus-visible:not([data-quiet-focus])) .ti-em-badge { transform: scale(1.18); }
@@ -489,7 +486,7 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
   position: absolute; top: -6px; inset-inline-start: -6px; z-index: 1; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
   display: grid; place-items: center; border-radius: 999px; background: #D93636; color: #fff; font-size: 11px; font-weight: 700; line-height: 1;
   box-shadow: 0 0 0 2px var(--surface); pointer-events: none; font-variant-numeric: tabular-nums;
-  transition: opacity var(--dur-base) var(--ease-out), transform 260ms var(--ease-spring);
+  transition: opacity var(--dur-base) var(--ease-out), transform 260ms cubic-bezier(.34, 1.56, .64, 1);
 }
 @starting-style { .count-badge { opacity: 0; transform: scale(.6); } }
 @media (prefers-reduced-motion: reduce) { .count-badge { transition: opacity var(--dur-base) ease; } @starting-style { .count-badge { transform: none; } } }
@@ -739,13 +736,7 @@ kbd {
 
 /* keyed content swap (ui/useSwapOut): the old content fades out in SWAP_OUT_MS (140ms), the new one mounts and fades in */
 .swap-fade { animation: swap-fade-in 200ms var(--ease-out); transition: opacity 140ms var(--ease-out); }
-.swap-fade.out { opacity: 0; pointer-events: none; transition: opacity 140ms var(--ease-out); animation: none; }
+.swap-fade.out { opacity: 0; pointer-events: none; transition: opacity 140ms ease-in; animation: none; }
 @keyframes swap-fade-in { from { opacity: 0; translate: 0 4px; } }
 @media (prefers-reduced-motion: reduce) { .swap-fade { animation-name: fade-only-in; animation-duration: 120ms; } .swap-fade.out { transition: none; } }
 @keyframes fade-only-in { from { opacity: 0; } }
-
-/* Spinner (ui/Spinner.jsx): the .spin circle, and its off-screen label; reduced motion: a slow pulse, no turning */
-.spinner { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-@keyframes spin-pulse { 50% { opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .spinner .spin { animation: spin-pulse 1.6s ease-in-out infinite; } }

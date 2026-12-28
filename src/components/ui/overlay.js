@@ -4,7 +4,7 @@ import { useEffect, useId, useRef } from 'react';
 
 const stack = [];
 
-export const FOCUSABLE = [
+const FOCUSABLE = [
   'a[href]',
   'button:not([disabled])',
   'input:not([disabled]):not([type="hidden"])',

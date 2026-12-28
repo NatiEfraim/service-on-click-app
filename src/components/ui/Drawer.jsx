@@ -11,7 +11,7 @@ import { useIsClient } from './useIsClient';
 const FADE_OUT = [{ opacity: 1 }, { opacity: 0 }];
 const SLIDE_OUT = [{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }];
 
-function DrawerInner({ title, label, onClose, tools, scrollKey, footer = null, children }) {
+function DrawerInner({ title, label, onClose, tools, scrollKey, children }) {
   const ref = useRef(null);
   const scrimRef = useRef(null);
   const closeRef = useRef(null);
@@ -36,7 +36,6 @@ function DrawerInner({ title, label, onClose, tools, scrollKey, footer = null, c
           </Button>
         </header>
         <div ref={scrollRef} className="scroll">{children}</div>
-        {footer ? <footer className="drawer-foot">{footer}</footer> : null}
       </aside>
     </>
   );

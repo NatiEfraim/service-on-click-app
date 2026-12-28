@@ -12,8 +12,7 @@ const LEAVE_QUESTION = {
   tone: 'danger',
 };
 
-// question: replaces the dialog's words where "unsaved changes are lost" would not be true (keep it a constant)
-export function useLeaveGuard(dirty, question = LEAVE_QUESTION) {
+export function useLeaveGuard(dirty) {
   const confirm = useConfirm();
   const router = useRouter();
   const dirtyRef = useRef(dirty);
@@ -27,13 +26,13 @@ export function useLeaveGuard(dirty, question = LEAVE_QUESTION) {
     if (asking.current) return false;
     asking.current = true;
     try {
-      return await confirm(question);
+      return await confirm(LEAVE_QUESTION);
     } catch {
       return false;
     } finally {
       asking.current = false;
     }
-  }, [confirm, question]);
+  }, [confirm]);
 
   useEffect(() => {
     if (!dirty) return undefined;

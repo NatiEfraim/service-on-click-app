@@ -32,12 +32,6 @@ export function topicHandlerQuery(types = '', statuses = '') {
   };
 }
 
-/** Beside other stages: the officer's stage in the API's own ones, each of the officer's types only ("stage:type"). */
-export function topicHandlerStages(stages) {
-  const own = TOPIC_HANDLER_TYPES.flatMap((id) => [`vice_approver:${id}`, `approver:${id}`]);
-  return String(stages ?? '').split(',').flatMap((stage) => (stage === 'topic_handler' ? own : [stage])).join(',');
-}
-
 const HANDLER_NAME = { infosec_officer: 'קצין ביטחון מידע' };
 
 export function topicHandlerName(bookingTypeId) {

@@ -1,3 +1,4 @@
+import { isCancellationRequest } from './booking-workflow';
 import { fmtDate, fmtLongHours } from './format';
 import { ROLE_NAME } from './labels';
 
@@ -221,6 +222,7 @@ export function auditSentence(row, names, context = {}) {
     case 'booking.status_change': {
       if (denied) return `${who} ניסה/תה לשנות את סטטוס קריאה ${serial}${inType} ונחסם/ה`;
       const to = num(after, 'status_id');
+      if (isCancellationRequest(num(before, 'status_id'))) return `${who} ${to === 6 ? 'אישר/ה' : 'דחה/תה'} את בקשת הביטול של קריאה ${serial}${inType}`;
       const verb = to !== null && VERB[to] ? `${VERB[to]} את` : `שינה/תה ל"${statusLabel(names, to)}" את סטטוס`;
       return `${who} ${verb} קריאה ${serial}${inType}`;
     }
@@ -243,6 +245,10 @@ export function auditSentence(row, names, context = {}) {
       return `${who} איתר/ה פרטי אדם לפי תעודת זהות${inType}`;
     case 'booking.canceled_by_restriction':
       return `קריאה ${serial}${inType} בוטלה אוטומטית בעקבות חסימת תאריך`;
+    case 'booking.canceled_requester_inactive':
+      return `קריאה ${serial}${inType} בוטלה אוטומטית: המבקש אינו פעיל במערכת`;
+    case 'booking.canceled_requester_moved':
+      return `קריאה ${serial}${inType} בוטלה אוטומטית: המבקש עבר ליחידה אחרת`;
 
     case 'config.sla_target.set': {
       const hours = num(after, 'target_hours');
@@ -329,10 +335,10 @@ export function auditSentence(row, names, context = {}) {
     }
     case 'sync.conflict.resolve':
       return `${who} יישב/ה התנגשות בקריאה ${serial}${inType}: ${text(after, 'resolution') === 'keep_internal' ? 'נשמרה ההחלטה שהתקבלה כאן' : 'התקבל המצב באפליקציה'}`;
-    case 'sync.conflict.auto_resolve':
-      return text(after, 'resolution') === 'confirmed_by_mobile'
-        ? `ההתנגשות בקריאה ${serial}${inType} נסגרה אוטומטית: האפליקציה אישרה את ההחלטה שהתקבלה כאן`
-        : `ההתנגשות בקריאה ${serial}${inType} נסגרה אוטומטית: המצב באפליקציה גבר על ההחלטה שהתקבלה כאן`;
+    case 'sync.conflict.auto_resolve': {
+      const ended = { confirmed_by_mobile: 'האפליקציה אישרה את ההחלטה שהתקבלה כאן', keep_internal: 'נשמר המצב שנקבע כאן, והוא נשלח שוב לאפליקציה' };
+      return `ההתנגשות בקריאה ${serial}${inType} נסגרה אוטומטית: ${ended[text(after, 'resolution')] ?? 'המצב באפליקציה גבר על ההחלטה שהתקבלה כאן'}`;
+    }
     case 'sync.outbound.manual_retry':
       return `${who} הפעיל/ה שליחה חוזרת של קובץ ${target} לאפליקציה`;
     case 'sync.outbound.blocked':

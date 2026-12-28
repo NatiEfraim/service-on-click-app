@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { http } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { PAGE_SIZE } from './people';
 import { findPerson } from './queries';
@@ -37,14 +36,5 @@ describe('findPerson (the permissions dialog finds the person it opened for)', (
   it('answers null when the person is not in the list', async () => {
     vi.spyOn(peopleApi, 'users').mockResolvedValueOnce(page(3));
     expect(await findPerson({ uuid: 'gone', personalNumber: null, personalId: null })).toBeNull();
-  });
-});
-
-describe('usersPage (the "all users" and "inactive" tabs)', () => {
-  it('sends the filters together with the page and the inactive flag', async () => {
-    const get = vi.spyOn(http, 'get').mockResolvedValue({ data: { data: [], meta: { total: 0 } } });
-    await peopleApi.usersPage('', 2, undefined, { inactive: true, filters: { roles: 'admin', unit_id: 3 } });
-    expect(get.mock.calls[0][1].params).toMatchObject({ page: 2, inactive: 1, roles: 'admin', unit_id: 3 });
-    get.mockRestore();
   });
 });

@@ -59,15 +59,13 @@ export function NewUserDialog({ onClose, onCreated }) {
   const lookupError = settled && lookup.isError && !notFound
     ? lookup.error.status === 503 ? 'לא ניתן לגשת ל־Vatican כרגע, נסו שוב בעוד כמה דקות.' : lookup.error.message
     : '';
-  const vaticanRank = (typeof person?.rank === 'string' ? person.rank : person?.rank?.name)?.trim() || null;
+  const vaticanRank = person?.rank?.name?.trim() || null;
 
   const vaticanUnit = vaticanUnitOf(person);
   const vaticanUnits = useVaticanUnits(Boolean(me.is_super_admin) && ready && !vaticanUnit.locked);
   const units = useMemo(() => unitChoices(catalog.units, vaticanUnits.data), [catalog.units, vaticanUnits.data]);
   const unitId = vaticanUnit.locked ? vaticanUnit.unitId : me.is_super_admin ? chosenUnit : me.user.unit_id;
   const departments = catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
-  const vaticanDepartment = departments.find((department) => department.name === person?.department?.trim()) ?? null;
-  const pickedDepartment = vaticanDepartment ? String(vaticanDepartment.id) : departmentId;
 
   const mutation = useMutation({
     mutationFn: async ({ body, rank }) => {
@@ -109,14 +107,14 @@ export function NewUserDialog({ onClose, onCreated }) {
     const found = validateNewUser(input);
     if (!details.firstName.trim()) found.firstName = 'יש להזין שם פרטי';
     if (!details.surname.trim()) found.surname = 'יש להזין שם משפחה';
-    if (SHOW_DEPARTMENTS && !pickedDepartment && departments.length > 0) found.departmentId = 'יש לבחור מחלקה';
+    if (SHOW_DEPARTMENTS && !departmentId && departments.length > 0) found.departmentId = 'יש לבחור מחלקה';
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length) return;
     mutation.mutate({
       body: toNewUserBody(input, {
         unitId: me.is_super_admin ? unitId : undefined,
-        departmentId: pickedDepartment ? Number(pickedDepartment) : null,
+        departmentId: departmentId ? Number(departmentId) : null,
       }),
       rank: !vaticanRank && rankId !== '' ? Number(rankId) : null,
     });
@@ -142,7 +140,8 @@ export function NewUserDialog({ onClose, onCreated }) {
               disabled={mutation.isPending} aria-describedby={formId + '-lookup-status'}
               onChange={(event) => {
                 setPersonalNumber(digitsOnly(event.target.value, PERSONAL_NUMBER_MAX));
-                setFirstName(''); setSurname(''); setPhone(''); setChosenUnit(me.user.unit_id ?? catalog.units[0]?.id ?? 0); setDepartmentId(''); setRankId('');
+                setFirstName(''); setSurname(''); setPhone(''); setDepartmentId(''); setRankId('');
+                setChosenUnit(me.user.unit_id ?? catalog.units[0]?.id ?? 0);
                 setErrors({}); setFormError('');
               }} {...a11y('personalNumber')} />
           </Field>
@@ -219,8 +218,7 @@ export function NewUserDialog({ onClose, onCreated }) {
             <Field label="מחלקה">
               <Select
                 className="input"
-                value={pickedDepartment}
-                disabled={vaticanDepartment !== null}
+                value={departmentId}
                 onChange={(event) => {
                   setDepartmentId(event.target.value);
                   setErrors((current) => ({ ...current, departmentId: undefined }));

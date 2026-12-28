@@ -35,6 +35,16 @@ export const DEFAULT_WINDOW_DAYS = 30;
 
 export const APPROVAL_STAGES = ['control_officer', 'vice_approver', 'approver', 'barber', 'interview_assignment', 'interviewed', 'infosec_approval', 'service_desk_queue'];
 
+const BARBER_TYPE = 5;
+
+export function handlerStagesOf(permissions, bookingTypeIds) {
+  const holds = (role, types = bookingTypeIds) => types.some((id) => permissions.includes(`${role}_${id}`));
+  const officer = ['transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer'].some((role) => holds(role));
+  const chain = holds('vice_approver', bookingTypeIds.filter((id) => id !== BARBER_TYPE)) ? ['vice_approver'] : officer ? ['control_officer'] : [];
+  const stages = holds('barber') ? [...chain, 'barber'] : chain;
+  return stages.length ? stages : ['vice_approver'];
+}
+
 export const PIPELINE_STAGES = ['control_officer', 'vice_approver', 'approver', 'barber', 'supplier_approval', 'supplier_number', 'realization', ...ROUTE_STAGE_ORDER];
 
 const STAGE_STATUSES = {

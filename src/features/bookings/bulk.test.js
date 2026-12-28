@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
-import { bulkActions, canBulkSelect, runEach } from './bulk';
+import { bulkActions, canBulkSelect, commentMaxOf, leavingSerials, runBulkMove, runEach } from './bulk';
 
 const action = (status_id, extra = {}) => ({ status_id, label: String(status_id), comment_required: false, ...extra });
 const booking = (serial, actions, extra = {}) => ({ serial_number: serial, booking_type_id: 1, actions, ...extra });
@@ -63,6 +63,41 @@ describe('bulkActions', () => {
 
   it('offers nothing for an empty selection', () => {
     expect(bulkActions([])).toEqual([]);
+  });
+});
+
+describe('requests to cancel (20) in a bulk move', () => {
+  const asked = (serial, before) => booking(serial, [
+    action(6, { label: 'אישור הביטול', direction: 'close', comment_max_length: 86 }),
+    action(before, { label: 'דחיית הביטול', direction: 'reject', comment_required: true, comment_max_length: 86 }),
+  ], { booking_type_id: 11, status_id: 20, uuid: `u${serial}`, version: 1 });
+  const waiting = (serial) => booking(serial, [action(3, { label: 'אישור סופי', direction: 'forward' }), action(4, { label: 'דחייה סופית', direction: 'close', comment_required: true })], { booking_type_id: 11, status_id: 15, uuid: `u${serial}`, version: 1 });
+  const summary = (moves) => Object.fromEntries(moves.map((move) => [move.label, move.targets.map((one) => one.serial_number)]));
+
+  it('refuses them in one move, apart from the final approval that has the same target', () => {
+    const moves = bulkActions([asked(1, 3), waiting(2), asked(3, 15), asked(4, 1)]);
+    expect(summary(moves)).toEqual({ 'אישור הביטול': [1, 3, 4], 'דחיית הביטול': [1, 3, 4], 'אישור סופי': [2], 'דחייה סופית': [2] });
+    expect(moves.find((move) => move.label === 'אישור סופי').comment_required).toBe(false);
+    expect(new Set(moves.map((move) => move.key)).size).toBe(moves.length);
+  });
+
+  it('returns each booking to its own status, and approves the others only', async () => {
+    const bookings = [asked(1, 3), waiting(2), asked(3, 15), asked(4, 1)];
+    const run = async (label, targets = bookings) => {
+      const sent = {};
+      const { failures } = await runBulkMove({ targets, action: bulkActions(bookings).find((move) => move.label === label), comment: 'סיבה', attempts: new Map(), send: async (id, body) => { sent[id] = body.status_id; }, newKey: () => 'k', sleep: async () => {} });
+      return [sent, failures.map((failure) => failure.booking.serial_number)];
+    };
+    expect(await run('דחיית הביטול')).toEqual([{ u1: 3, u3: 15, u4: 1 }, [2]]);
+    expect(await run('אישור סופי')).toEqual([{ u2: 3 }, [1, 3, 4]]);
+    expect(await run('אישור הביטול')).toEqual([{ u1: 6, u3: 6, u4: 6 }, [2]]);
+  });
+
+  it('limits the comment to the shortest of its bookings', () => {
+    const [final] = bulkActions([waiting(2)]);
+    expect(commentMaxOf([waiting(2)], final)).toBe(100);
+    expect(commentMaxOf([asked(1, 3), asked(3, 15)], bulkActions([asked(1, 3)]).at(-1))).toBe(86);
+    expect(commentMaxOf([], final)).toBe(100);
   });
 });
 
@@ -131,6 +166,15 @@ describe('runEach', () => {
     const onSettled = vi.fn();
     await runEach([1, 2], async (n) => n, { onSettled });
     expect(onSettled).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('leavingSerials (the rows that leave the list after a bulk move)', () => {
+  const rows = [{ serial_number: 1, booking_type_id: 10 }, { serial_number: 2, booking_type_id: 11 }, { serial_number: 3, booking_type_id: 8 }];
+  it('keeps the requests that only wait at their stage: every hold, and the external party (19) for transportation and out-unit food', () => {
+    expect(leavingSerials([1, 2, 3], rows, 19)).toEqual([2]);
+    expect(leavingSerials([3], rows, 9)).toEqual([]);
+    expect(leavingSerials([1, 3], rows, 17)).toEqual([1, 3]);
   });
 });
 

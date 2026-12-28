@@ -1,13 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { fieldError, flatten } from './requestFormFields';
-import { autofillValue, counterOf, fetchForm, fetchMyRequests, fetchRequestDetails, fillFromPerson, formShape, leafChoices, requestCategories, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
+import { autofillValue, counterOf, fetchCounters, fetchForm, fetchMyRequests, fetchRequestDetails, leafChoices, requestCategories, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
 
 const CONSTRUCTION = 13;
 const TRANSPORT = 8;
 const BARBER = 5;
 const CLEARANCE_GRANT = 14;
-const USER_OPEN = 24;
 const SOFTWARE_INSTALL = 20;
 
 describe('fetchMyRequests', () => {
@@ -23,6 +21,36 @@ describe('fetchMyRequests', () => {
       expect(myBookings).toHaveBeenCalledWith(11, OPEN_STATUS_IDS, signal);
       expect(requests.at(-1)).toMatchObject({ id: 'older', statusId: 8 });
     } finally {
+      myBookings.mockRestore();
+    }
+  });
+});
+
+describe('the hidden barber type in my requests', () => {
+  const request = (uuid, type, status) => ({ uuid, booking_type: { id: type }, status: { id: status } });
+
+  it('lists the other requests, and reads on after a page that was full before the barber left it', async () => {
+    const full = Array.from({ length: 20 }, (_, index) => request(String(index), index < 19 ? BARBER : TRANSPORT, 1));
+    const myBookings = vi.spyOn(requesterApi, 'myBookings').mockImplementation(async (page) => ({ data: page === 1 ? full : [request('last', TRANSPORT, 5)] }));
+    try {
+      expect((await fetchMyRequests()).map((row) => row.id)).toEqual(['19', 'last']);
+    } finally {
+      myBookings.mockRestore();
+    }
+  });
+
+  it('takes the barber requests off the counters, and asks nothing more of a person who has no request', async () => {
+    const counters = vi.spyOn(requesterApi, 'counters').mockResolvedValue({ open: 7, action: 2, handling: 5, done: 4 });
+    const barber = [1, 11, 12, 13, 6].map((status, index) => request(String(index), BARBER, status));
+    const myBookings = vi.spyOn(requesterApi, 'myBookings').mockResolvedValue({ data: barber });
+    try {
+      expect(await fetchCounters()).toEqual({ open: 5, action: 2, handling: 3, done: 4 });
+      expect(myBookings).toHaveBeenCalledExactlyOnceWith(1, null, undefined, '', [BARBER]);
+      counters.mockResolvedValue({ open: 0, action: 0, handling: 0, done: 0 });
+      expect(await fetchCounters()).toEqual({ open: 0, action: 0, handling: 0, done: 0 });
+      expect(myBookings).toHaveBeenCalledOnce();
+    } finally {
+      counters.mockRestore();
       myBookings.mockRestore();
     }
   });
@@ -93,16 +121,6 @@ describe('a multi-select', () => {
       expect(body.get('option_values[1]')).toBe('current');
       expect(body.has('option_values[2]')).toBe(false);
       expect(body.has('option_values[3]')).toBe(false);
-    } finally {
-      create.mockRestore();
-    }
-  });
-
-  it('sends the fields in the order the form shows them, not by the size of their ids', async () => {
-    const create = vi.spyOn(requesterApi, 'create').mockResolvedValue({ uuid: 'u' });
-    try {
-      await submitRequest(CLEARANCE_GRANT, { 1005: '0501234567', 1006: 'מטה', 1027: 'מרכז 7149' }, [], {}, [1005, 1027, 1006]);
-      expect([...create.mock.calls[0][1].keys()]).toEqual(['values[1005]', 'values[1027]', 'values[1006]']);
     } finally {
       create.mockRestore();
     }
@@ -276,6 +294,62 @@ describe('requestRoute (drawn as the management screens draw it)', () => {
   });
 });
 
+describe('a request that waits for an external party (19)', () => {
+  it('stays at the stage it was sent from for transportation and out-unit food, at the first one when that is not known', () => {
+    for (const type of [TRANSPORT, 10]) {
+      expect([1, 17, 15, null].map((parked) => stageOf(19, type, parked))).toEqual(['control_officer', 'vice_approver', 'approver', 'control_officer']);
+    }
+    const waiting = requestRoute(19, TRANSPORT, 17);
+    expect(waiting).toMatchObject({ stage: 'vice_approver', mode: 'hold', branch: { label: 'גורם חיצוני' } });
+    expect(waiting.stations[waiting.here].id).toBe('vice_approver');
+  });
+
+  it('leaves the other types as they were', () => {
+    const other = requestRoute(19, CONSTRUCTION, 1);
+    expect(other).toMatchObject({ stage: 'closed', mode: 'branch' });
+    expect(other.stations[other.here].id).toBe('approver');
+  });
+
+  it('reads where each request was sent from', async () => {
+    const myBookings = vi.spyOn(requesterApi, 'myBookings').mockResolvedValue({ data: [{ uuid: 'a', booking_type: { id: 10 }, status: { id: 19 }, parked_status_id: 17 }, { uuid: 'b', booking_type: { id: 10 }, status: { id: 1 } }] });
+    try {
+      expect((await fetchMyRequests()).map((row) => row.parkedStatusId)).toEqual([17, null]);
+    } finally {
+      myBookings.mockRestore();
+    }
+  });
+});
+
+describe('a request to cancel that waits for an answer (20)', () => {
+  const FOOD = 11;
+  it('is an open request, handled by somebody else, at the approver', () => {
+    expect(OPEN_STATUS_IDS).toContain(20);
+    expect(counterOf({ statusId: 20 })).toBe('handling');
+    expect(stageOf(20, FOOD)).toBe('approver');
+  });
+
+  it('is drawn beside the station it was at', () => {
+    const route = requestRoute(20, FOOD, 3);
+    expect([route.stage, route.stations[route.here].id, route.mode, route.branch.label]).toEqual(['approver', 'realization', 'branch', 'אישור ביטול']);
+    expect(requestRoute(20, 10, 1).here).toBe(1);
+    expect(requestRoute(20, FOOD).stations[requestRoute(20, FOOD).here].id).toBe('vice_approver');
+  });
+
+  it('reads that station from the list and from the request itself', async () => {
+    const booking = { uuid: 'a', booking_type: { id: FOOD }, status: { id: 20, display_name: 'ממתין לאישור ביטול' }, parked_status_id: 15 };
+    const myBookings = vi.spyOn(requesterApi, 'myBookings').mockResolvedValue({ data: [booking, { ...booking, uuid: 'b', status: { id: 1 }, parked_status_id: null }] });
+    const one = vi.spyOn(requesterApi, 'booking').mockResolvedValue(booking);
+    try {
+      const rows = await fetchMyRequests();
+      expect(rows.map((row) => row.parkedStatusId)).toEqual([15, null]);
+      expect((await fetchRequestDetails(rows[0])).parkedStatusId).toBe(15);
+    } finally {
+      myBookings.mockRestore();
+      one.mockRestore();
+    }
+  });
+});
+
 describe('the clearance grant (14): a route of its own', () => {
   it('stages its statuses by its steps, closed at the end or the refusal', () => {
     expect(stageOf(101, 14)).toBe('interview_assignment');
@@ -357,114 +431,6 @@ describe('the org-driven unit → department cascade (options_source, depends_on
     expect(shown.map((f) => f.id)).toEqual([1, 2]);
     expect(shown[1].options.map((option) => option.name)).toEqual(['נס"א', 'גבולות וחשיפה']);
     expect(shownFields(fields, { 1: 'מקטנא"ר' })[1].options.map((option) => option.name)).toEqual(['תוא"ם']);
-  });
-});
-
-describe('the clearance grant: the unit from Vatican, and the department that follows it', () => {
-  const option = (name, unitName) => ({ id: name, name, unit_name: unitName });
-  const raw = [
-    { id: 1, field_name: 'personal_number', lookup_source: 'person', position: 10 },
-    { id: 2, field_name: 'phone', autofill_key: 'phone', autofill_locked: false, position: 50 },
-    { id: 9, field_name: 'unit', field_display_name: 'יחידה', autofill_key: 'unit', options_source: 'vatican_units', position: 55, options: ['חט"ל 99', 'מרכז 7149'].map((name) => option(name)) },
-    { id: 3, field_name: 'department', autofill_key: 'department', options_source: 'vatican_unit_departments', depends_on: { field: 'unit' }, position: 60, options: [option('נס"א', 'חט"ל 99'), option('משקים ומטה', 'חט"ל 99'), option('תוא"ם', 'מקטנא"ר 58')] },
-    { id: 4, field_name: 'rank', autofill_key: 'rank', position: 80 },
-  ].map((field) => ({ field_type: { name: 'text' }, is_required: true, validations: { required: 'חובה' }, ...field }));
-
-  async function loadFields(data = raw, typeId = CLEARANCE_GRANT) {
-    const form = vi.spyOn(requesterApi, 'form').mockResolvedValue({ data });
-    try {
-      return flatten((await fetchForm(typeId)).fields);
-    } finally {
-      form.mockRestore();
-    }
-  }
-  const departmentIn = (fields, values) => shownFields(fields, values).find((field) => field.fieldName === 'department');
-
-  it('keeps the unit a name with a list to choose from, so one that is not in the list stands too', async () => {
-    const unit = (await loadFields())[2];
-    expect(unit).toMatchObject({ fieldName: 'unit', kind: 'text', optionsSource: 'vatican_units' });
-    expect(unit.options.map((item) => item.name)).toEqual(['חט"ל 99', 'מרכז 7149']);
-    expect(fieldError(unit, 'יחידה חדשה 77')).toBe('');
-    expect(fieldError(unit, '')).toBe('חובה');
-  });
-
-  it('leaves a department without a list a plain text field', async () => {
-    const [department] = await loadFields([{ ...raw[3], options_source: null, depends_on: null, options: null }]);
-    expect(department).toMatchObject({ kind: 'text', optionsSource: null });
-    expect(autofillValue(department, 'quaerat')).toBe('quaerat');
-  });
-
-  it('holds the department until a unit is chosen: in its place, and asking for nothing yet', async () => {
-    const department = departmentIn(await loadFields(), {});
-    expect(department).toMatchObject({ kind: 'text', waitsFor: 'יחידה', options: [] });
-    expect(fieldError(department, '')).toBe('');
-  });
-
-  it('offers the unit\'s own departments, and a text field for a unit that has none', async () => {
-    const fields = await loadFields();
-    const own = departmentIn(fields, { 9: 'חט"ל 99' });
-    expect(own).toMatchObject({ kind: 'select', waitsFor: null });
-    expect(own.options.map((item) => item.name)).toEqual(['נס"א', 'משקים ומטה']);
-    expect(fieldError(own, '')).toBe('חובה');
-    expect(fieldError(own, 'תוא"ם')).toBe('יש לבחור אפשרות מהרשימה');
-
-    const none = departmentIn(fields, { 9: 'מרכז 7149' });
-    expect(none).toMatchObject({ kind: 'text', waitsFor: null, options: [] });
-    expect(fieldError(none, '')).toBe('חובה');
-    expect(fieldError(none, 'לוגיסטיקה')).toBe('');
-  });
-
-  it('fills and locks what Vatican gives: the unit, and its department as it is when the unit has none of its own', async () => {
-    const { values, locked } = fillFromPerson(await loadFields(), {}, { phone: '0501234567', unit: 'מרכז 7149', department: 'quaerat', rank: 'סגן' });
-    expect(values).toEqual({ 2: '0501234567', 9: 'מרכז 7149', 3: 'quaerat', 4: 'סגן' });
-    expect([...locked].sort()).toEqual([2, 3, 4, 9]);
-  });
-
-  it('locks the phone like the name once the lookup gives it, and leaves it to type when it gives none', async () => {
-    const fields = await loadFields();
-    expect(fillFromPerson(fields, {}, { phone: '0501234567' })).toEqual({ values: { 2: '0501234567' }, locked: [2] });
-    expect(fillFromPerson(fields, {}, { phone: null, rank: 'סגן' })).toEqual({ values: { 4: 'סגן' }, locked: [4] });
-  });
-
-  it('locks only the phone beyond what the API asks: a branch that came from Vatican stays open', async () => {
-    const branch = { ...raw[1], id: 7, field_name: 'branch', autofill_key: 'branch', position: 70 };
-    const { values, locked } = fillFromPerson(await loadFields([...raw, branch]), {}, { phone: '0501234567', branch: 'ענף 3' });
-    expect(values).toEqual({ 2: '0501234567', 7: 'ענף 3' });
-    expect(locked).toEqual([2]);
-  });
-
-  it('keeps the phone open on the other form that looks a person up', async () => {
-    const { values, locked } = fillFromPerson(await loadFields(raw, USER_OPEN), {}, { phone: '0501234567', rank: 'סגן' });
-    expect(values).toEqual({ 2: '0501234567', 4: 'סגן' });
-    expect(locked).toEqual([4]);
-  });
-
-  it('tells a draft of the form apart when a field was added to it or was locked since', async () => {
-    const now = await loadFields();
-    expect(formShape(now)).toBe(formShape(await loadFields()));
-    expect(formShape(now)).not.toBe(formShape(now.slice(1)));
-    expect(formShape(now)).not.toBe(formShape(now.map((field) => (field.fieldName === 'phone' ? { ...field, autofillLocked: false } : field))));
-    expect(formShape([])).toBe('');
-  });
-
-  it('takes a unit that is not in the list yet', async () => {
-    expect(fillFromPerson(await loadFields(), {}, { unit: 'יחידה חדשה 77', department: 'מטה' }).values).toEqual({ 9: 'יחידה חדשה 77', 3: 'מטה' });
-  });
-
-  it('picks the unit\'s own department however its quotes are spelled', async () => {
-    const { values, locked } = fillFromPerson(await loadFields(), {}, { unit: 'חט"ל 99', department: 'נס״א' });
-    expect(values).toEqual({ 9: 'חט"ל 99', 3: 'נס"א' });
-    expect(locked).toContain(3);
-  });
-
-  it('leaves the choice open for a department the unit does not have', async () => {
-    const { values, locked } = fillFromPerson(await loadFields(), {}, { unit: 'חט"ל 99', department: 'quaerat' });
-    expect(values).toEqual({ 9: 'חט"ל 99' });
-    expect(locked).toEqual([9]);
-  });
-
-  it('does not take a department that came without its unit', async () => {
-    expect(fillFromPerson(await loadFields(), {}, { unit: null, department: 'quaerat' })).toEqual({ values: {}, locked: [] });
   });
 });
 
@@ -643,9 +609,5 @@ describe('what the person lookup fills (autofillValue)', () => {
 
   it('leaves a choice open when no option carries that name', () => {
     expect(autofillValue(choice, 'אע"צ')).toBeNull();
-  });
-
-  it('never locks a select that has nothing to choose from on a value it cannot show', () => {
-    expect(autofillValue({ kind: 'select', options: [] }, 'quaerat')).toBeNull();
   });
 });

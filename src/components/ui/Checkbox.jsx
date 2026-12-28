@@ -2,14 +2,14 @@
 
 import { useEffect, useRef } from 'react';
 
-export function Checkbox({ checked, indeterminate = false, onChange, disabled = false, className = '', tip, style, onMouseEnter, children, ...rest }) {
+export function Checkbox({ checked, indeterminate = false, onChange, disabled = false, className = '', tip, style, children, ...rest }) {
   const ref = useRef(null);
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = indeterminate;
   }, [indeterminate]);
 
   return (
-    <label className={`cbx${className ? ` ${className}` : ''}`} data-tip={tip} style={style} onMouseEnter={onMouseEnter}>
+    <label className={`cbx${className ? ` ${className}` : ''}`} data-tip={tip} style={style}>
       <input ref={ref} type="checkbox" checked={checked} disabled={disabled} onChange={onChange} {...rest} />
       <span className="cbx-box" aria-hidden>
         <svg viewBox="0 0 16 16">

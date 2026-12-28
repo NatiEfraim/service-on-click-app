@@ -24,14 +24,9 @@ const isChanged = (row, changed) => Object.keys(row.cells).some((role) => change
 
 const REQUESTER_TIP = 'המשתמש יוכל לפתוח קריאות בתחום זה. אינו תפקיד - אפשר להחזיק אותו גם יחד עם תפקיד.';
 
-function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, onSetRequester, typeName, blockedRoles, blockedReason }) {
+function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, onSetRequester, typeName }) {
   const lock = lockOf(row);
-  // a blocked role can still be revoked; it only cannot be newly granted
-  // an `invalid` cell is a held grant that cannot be saved again: it can only be turned off
-  const cellLock = (role) =>
-    row.cells[role].lock ?? (row.cells[role].invalid && now !== role ? row.cells[role].invalid : null) ?? (blockedRoles?.has(role) && !row.cells[role].value ? blockedReason : null);
   const now = currentRole(row, edits);
-  const labelOf = (role) => row.cells[role]?.label ?? roleLabel(role, row.bookingTypeId);
   const requester = isTopicType(row.bookingTypeId) ? null : row.cells[REQUESTER];
   return (
     <article
@@ -42,7 +37,7 @@ function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, on
       <header>
         <DomainBadge bookingTypeId={row.bookingTypeId} />
         <b>{typeName(row.bookingTypeId)}</b>
-        <span key={now ?? 'none'} className={`pp-badge${now ? '' : ' none'}`}>{now ? labelOf(now) : 'ללא תפקיד'}</span>
+        <span key={now ?? 'none'} className={`pp-badge${now ? '' : ' none'}`}>{now ? roleLabel(now, row.bookingTypeId) : 'ללא תפקיד'}</span>
       </header>
       <div className="pp-card-roles">
         {rolesOf(row, roles).map((role) => (
@@ -50,11 +45,11 @@ function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, on
             key={role}
             type="button"
             aria-pressed={now === role}
-            disabled={Boolean(cellLock(role)) || busy}
-            data-tip={(!lock && (cellLock(role) || row.cells[role].invalid)) || undefined}
+            disabled={Boolean(row.cells[role].lock) || busy}
+            data-tip={!lock && row.cells[role].lock ? row.cells[role].lock : undefined}
             onClick={() => onSetRole(row, now === role ? null : role)}
           >
-            {labelOf(role)}
+            {roleLabel(role, row.bookingTypeId)}
           </button>
         ))}
       </div>
@@ -74,8 +69,7 @@ function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, on
   );
 }
 
-/** `blockedRoles` may not be newly granted here (`blockedReason` says why); cells already held stay revocable. */
-export function PermissionsCards({ matrix, edits, busy, changed, onSetRole, onSetRequester, typeName, blockedRoles, blockedReason }) {
+export function PermissionsCards({ matrix, edits, busy, changed, onSetRole, onSetRequester, typeName }) {
   const sections = groupBySection(matrix.rows, (row) => row.bookingTypeId).map((section) => ({ ...section, rows: section.items }));
   const [open, toggle] = useToggleSet(() => (sections.length === 1 ? [sections[0].id] : []));
 
@@ -97,7 +91,7 @@ export function PermissionsCards({ matrix, edits, busy, changed, onSetRole, onSe
           >
             <div className="pp-cards-grid">
               {section.rows.map((row, index) => (
-                <DomainCard key={row.bookingTypeId} index={index} row={row} roles={matrix.roles} edits={edits} busy={busy} changed={changed} onSetRole={onSetRole} onSetRequester={onSetRequester} typeName={typeName} blockedRoles={blockedRoles} blockedReason={blockedReason} />
+                <DomainCard key={row.bookingTypeId} index={index} row={row} roles={matrix.roles} edits={edits} busy={busy} changed={changed} onSetRole={onSetRole} onSetRequester={onSetRequester} typeName={typeName} />
               ))}
             </div>
           </CategoryGroup>

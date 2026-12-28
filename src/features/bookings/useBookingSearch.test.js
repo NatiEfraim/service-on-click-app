@@ -2,27 +2,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('@tanstack/react-query', () => ({ useQuery: vi.fn((options) => options) }));
 vi.mock('@/lib/api/endpoints', () => ({ bookingsApi: { list: vi.fn() } }));
-vi.mock('@/lib/useUnitSelection', async () => {
-  const { scopedQuery } = await import('@/lib/unitSelection');
-  return { useUnitSelection: () => ({ selected: chosen.units, scoped: (options) => scopedQuery(options, chosen.units) }) };
-});
-const chosen = vi.hoisted(() => ({ units: null }));
 import { bookingsApi } from '@/lib/api/endpoints';
 import { useBookingSearch } from './useBookingSearch';
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  chosen.units = null;
-});
-
-it('looks in the chosen units, with answers of its own', () => {
-  const all = useBookingSearch('123');
-  chosen.units = [1, 3];
-  const some = useBookingSearch('123');
-  expect(some.queryKey).not.toEqual(all.queryKey);
-  some.queryFn({ signal: null });
-  expect(bookingsApi.list).toHaveBeenCalledWith({ q: '123', per_page: 6, units: '1,3' }, null);
-});
+beforeEach(() => vi.clearAllMocks());
 
 it('separates search results by requested page size', () => {
   const small = useBookingSearch('123', { perPage: 6 });

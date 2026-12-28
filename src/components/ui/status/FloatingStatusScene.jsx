@@ -5,6 +5,8 @@ import Image from 'next/image';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { APP_NAME } from '@/lib/config';
+import { HIDDEN_TYPE_IDS } from '@/lib/hiddenTypes';
+import { domainIconSrc } from '@/lib/labels';
 import { createIconPhysics } from './iconPhysics';
 import s from './forbidden.module.css';
 
@@ -15,7 +17,8 @@ const ICONS = [
   '/icons/requester/security-incident.svg', '/icons/requester/folder-permission.svg',
   '/icons/requester/removable-media.svg', '/icons/requester/clearance-grant.svg',
 ];
-const FLOATING_ICONS = Array.from({ length: 64 }, (_, i) => ICONS[(i * 7) % ICONS.length]);
+const HIDDEN_ICONS = HIDDEN_TYPE_IDS.map((id) => domainIconSrc(id));
+const FLOATING_ICONS = Array.from({ length: 64 }, (_, i) => ICONS[(i * 7) % ICONS.length]).filter((src) => !HIDDEN_ICONS.includes(src));
 
 export function FloatingStatusScene({ statusCode = 403, lead, roleLabel, unitLabel, address, actions, standalone = false }) {
   const stage = useRef(null), copy = useRef(null), physics = useRef(null);

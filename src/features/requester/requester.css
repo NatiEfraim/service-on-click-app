@@ -193,7 +193,7 @@
   background: #E3F7EA; color: #1E7A43; border: 1px solid #BFE9CF; font-size: 12px; font-weight: 700; white-space: nowrap;
   animation: rq-pop 420ms cubic-bezier(.34, 1.56, .64, 1) both, rq-bob 3.2s ease-in-out 1s infinite;
 }
-@keyframes rq-pop { from { transform: scale(.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes rq-pop { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes rq-bob { 0%, 80%, 100% { transform: translateY(0); } 88% { transform: translateY(-2px); } 94% { transform: translateY(1px); } }
 .rq-new .fx { position: absolute; inset: 0; pointer-events: none; }
 .rq-new .fx i { position: absolute; bottom: 60%; font-style: normal; opacity: 0; animation: rq-rise 2.8s ease-out infinite; }
@@ -283,7 +283,7 @@ button.rq-counter:focus-visible { outline: 2px solid var(--accent); outline-offs
 
 /* "כבר 3 ימים" under the current step of a request's progress */
 .rq-waited { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-wash); }
-.station.hold .rq-waited { color: var(--hold); background: var(--hold-w); }
+.station.hold .rq-waited, .rail-branch .rq-waited { color: var(--hold); background: var(--hold-w); }
 
 /* a request that has just become completed: a one-time celebration at its status. A green checkmark pops in, a small
    burst of soft confetti flies out of it and falls away, then it all fades (1.7s = CELEBRATION_MS) */
@@ -556,53 +556,3 @@ button.rq-counter:focus-visible { outline: 2px solid var(--accent); outline-offs
    route station instead - and the row and the strip read as one surface */
 .rq-row.selected .rq-celebrate-row { animation: none; opacity: 0; transition: opacity 200ms var(--ease-out); }
 .rq-row.selected .rq-celebrate-row i { animation: none; }
-
-/* ---------- type search on the start screen (TypeFinder) */
-.rq-finder { grid-column: 1 / -1; display: grid; gap: 14px; min-width: 0; }
-.rq-finder-field.search { width: 100%; max-width: none; }
-.rq-topics-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; min-width: 0; }
-.rq-topics-cards > .rq-topic { min-width: 0; }
-.rq-finder-results { padding: 8px; }
-.rq-hit { animation: rq-hit-in 220ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 18ms); }
-@keyframes rq-hit-in { from { opacity: 0; transform: translateY(4px); } }
-.rq-hit.active { background: var(--accent-wash); }
-.rq-hit.active .go { color: var(--ink); transform: translateX(-3px); }
-.rq-hit-mark { background: color-mix(in srgb, var(--accent-teal) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
-@media (prefers-reduced-motion: reduce) { .rq-hit { animation-name: fade; animation-delay: 0ms; } }
-
-/* summary before send: a ticket: plum band with a dashed "not sent" stamp, a 3-column label/value grid per section, punched dividers */
-.rq-summary dl { margin: 0; display: grid; }
-.rq-summary.rq-tk { gap: 0; padding: 0; }
-.rq-tk-band { display: flex; align-items: center; gap: 14px; padding: 18px 22px; background: var(--accent); color: #fff; animation: rq-tk-band-in 320ms var(--ease-out) both; }
-.rq-tk-type { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); flex: none; }
-.rq-tk-type :is(img, .category-artwork) { width: 30px; height: 30px; }
-.rq-tk-ttl { flex: 1; min-width: 0; }
-.rq-tk-band h2 { margin: 0; font-size: 19px; color: #fff; outline: none; }
-.rq-tk-band p { margin: 2px 0 0; font-size: 13px; opacity: .8; }
-.rq-tk-stamp { border: 1.5px dashed rgba(255, 255, 255, .6); border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 700; line-height: 1.3; white-space: nowrap; animation: rq-tk-stamp-in 260ms var(--ease-out) 240ms both; }
-.rq-tk-sec { padding: 14px 22px; }
-.rq-tk-sec + .rq-tk-sec { border-top: 1px solid var(--line-2); }
-.rq-tk-sec header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.rq-tk-sec h3 { margin: 0; font-size: 12px; letter-spacing: .06em; color: var(--accent-mid); font-weight: 700; }
-.rq-tk-sec .rq-link:disabled { opacity: .5; cursor: default; }
-.rq-tk-grid { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 18px; }
-.rq-tk-cell { min-width: 0; animation: rq-tk-row-in 260ms var(--ease-out) both; animation-delay: calc(180ms + var(--i, 0) * 35ms); }
-.rq-tk-cell.wide { grid-column: 1 / -1; }
-.rq-tk-cell dt { font-size: 12px; color: var(--mute); }
-.rq-tk-cell dd { margin: 0; font-weight: 700; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.rq-tk-pill { display: inline-flex; align-items: center; gap: 6px; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--bad-w); color: var(--bad); border: 1px solid #F2D3CF; }
-.rq-tk-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--bad); }
-.rq-tk .rq-files { margin: 0; }
-.rq-tk-tear { height: 0; margin: 0; border-top: 1px solid var(--line); }
-.rq-tk-actions { border-top: 0; padding-top: 4px; }
-.rq-tk-actions .btn { transition: transform 160ms var(--ease-out), filter 160ms var(--ease-out); }
-.rq-tk-actions .btn:active:not(:disabled) { transform: scale(.97); }
-@media (hover: hover) and (pointer: fine) { .rq-tk-actions .btn:hover:not(:disabled) { filter: brightness(.96); } }
-
-@keyframes rq-tk-band-in { from { opacity: 0; transform: translateY(-6px); } }
-@keyframes rq-tk-stamp-in { from { opacity: 0; transform: scale(.95); } }
-@keyframes rq-tk-row-in { from { opacity: 0; transform: translateY(4px); } }
-@keyframes rq-tk-fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .rq-tk-band, .rq-tk-stamp, .rq-tk-cell { animation-name: rq-tk-fade; animation-delay: 0ms; } }
-html[data-a11y="on"] :is(.rq-tk-band, .rq-tk-stamp, .rq-tk-cell) { animation-name: rq-tk-fade; animation-delay: 0ms; }
-.rq-list li.rq-more-sentinel { height: 1px; border: 0; }

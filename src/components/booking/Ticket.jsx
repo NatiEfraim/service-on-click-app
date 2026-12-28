@@ -11,12 +11,12 @@ import { RowConflictDialog } from '@/features/bookings/RowConflictDialog';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 
 import { actionVariant, domainColor, STAGE_SHORT } from '@/lib/labels';
-import { fmtDate, fmtDateTime } from '@/lib/format';
+import { fmtDateTime } from '@/lib/format';
 import { DRAWER_EXIT_MS, prefersReducedMotion, ROW_STAMP_MS } from '@/lib/motion';
 import { usePresence } from '@/components/ui/usePresence';
 import { useSession } from '@/providers/SessionProvider';
 import { actionBlock, hasOpenConflict, orderedActions } from '@/lib/booking-actions';
-import { isHoldStatus } from '@/lib/booking-workflow';
+import { isCancellationRequest, isHoldStatus } from '@/lib/booking-workflow';
 import { hasOwnRoute } from '@/lib/routeTypes';
 import { DepartmentChip } from './DepartmentChip';
 import { DomainBadge } from './DomainBadge';
@@ -97,7 +97,6 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
             <button
               type="button"
               className="ticket-open"
-              data-tour={`ticket-open-${booking.serial_number}`}
               aria-label={`פתיחת קריאה ${booking.serial_number}, ${owner}, ${booking.booking_type_label}, ${booking.status_label}`}
               onClick={open}
             >
@@ -111,7 +110,7 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
             </span>
           ) : null}
           {booking.has_conflict || booking.sync_state === 'conflict' ? <NeedsDecision /> : null}
-          {isHoldStatus(booking.status_id) ? <StatusChip statusId={booking.status_id} label={booking.status_label} bookingTypeId={booking.booking_type_id} /> : null}
+          {isHoldStatus(booking.status_id, booking.booking_type_id) || isCancellationRequest(booking.status_id) ? <StatusChip statusId={booking.status_id} label={booking.status_label} bookingTypeId={booking.booking_type_id} /> : null}
           {booking.sync_state === 'pending' ? <PendingExportTag feminine /> : null}
         </div>
         <div className="t2">
@@ -125,14 +124,6 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
             <>
               <span>·</span>
               <span>{booking.handler_name ? `מטפל: ${booking.handler_name}` : 'ללא מטפל'}</span>
-            </>
-          ) : null}
-          {booking.highlight && booking.stage !== 'closed' ? (
-            <>
-              <span>·</span>
-              <span>
-                {booking.highlight.label}: <bdi>{fmtDate(booking.highlight.value)}</bdi>
-              </span>
             </>
           ) : null}
           {booking.stage_due_at && booking.stage !== 'closed' ? (
@@ -190,7 +181,6 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
         {select ? (
           <Checkbox
             className="ticket-pick"
-            data-tour={`pick-${booking.serial_number}`}
             tip={select.tip}
             checked={select.checked}
             disabled={select.disabled}

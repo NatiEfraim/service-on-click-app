@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildNav, canAct, canActOn, canOpenDomains, commandedTypeIds, viceApprovedCampTypeIds, hasOwnQueue, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref, reportTypeIds } from './nav';
+import { buildNav, canAct, canOpenDomains, commandedTypeIds, handlesType, viceApprovedCampTypeIds, hasOwnQueue, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref } from './nav';
 
 const NO_CAPABILITIES = {
   'audit.view': false,
@@ -30,15 +30,7 @@ function makeMe(over = {}) {
   };
 }
 
-const labels = (me) => buildNav(me).filter((entry) => entry.kind !== 'action').map((entry) => entry.id);
-
-describe('tutorials entry', () => {
-  it('is the last entry for every signed-in user, even a borrowed handler view', () => {
-    for (const me of [makeMe(), makeMe({ is_super_admin: true }), makeMe({ is_handler_only: true })]) {
-      expect(buildNav(me).at(-1)).toEqual({ kind: 'action', id: 'tutorials', label: 'מדריכים' });
-    }
-  });
-});
+const labels = (me) => buildNav(me).map((entry) => entry.id);
 
 describe('buildNav', () => {
   it('does not grant real account privileges to a borrowed handler view', () => {
@@ -63,12 +55,6 @@ describe('buildNav', () => {
   it('gives an admin the list and users management, but not the service domains, history or sync', () => {
     const me = makeMe({ is_admin: true, caps: ['users.manage', 'dashboard.view', 'reports.view', 'targets.manage'] });
     expect(labels(me)).toEqual(['start', 'home', 'requests', 'reports', 'users']);
-  });
-
-  it('keeps the Vatican sync screen for the super admin, even from an admin with global config', () => {
-    const me = makeMe({ is_admin: true, caps: ['users.manage', 'config.global'] });
-    const ids = buildNav(me).flatMap((entry) => (entry.kind === 'group' ? entry.items.map((item) => item.id) : [entry.id]));
-    expect(ids).not.toContain('vatican-sync');
   });
 
   it('gives the service domains to the super admin only', () => {
@@ -98,7 +84,7 @@ describe('buildNav', () => {
 
   it('reduces a handler to the queue alone', () => {
     const me = makeMe({ is_handler_only: true, permissions: ['vice_approver_20'] });
-    expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' }), expect.objectContaining({ id: 'tutorials', kind: 'action' })]);
+    expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' })]);
   });
 });
 
@@ -106,10 +92,27 @@ describe('canAct', () => {
   it('is true for admins, approvers, vice approvers and control officers, false for plain users', () => {
     expect(canAct(makeMe({ permissions: ['vice_approver_8'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['transportation_control_officer_8'] }))).toBe(true);
-    expect(canAct(makeMe({ permissions: ['in_unit_food_control_officer_11', 'ict_handler_20'] }))).toBe(false); // the server gives these no action
+    expect(canAct(makeMe({ permissions: ['in_unit_food_control_officer_11'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['approver_1'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['admin_1', 'user_1'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['user_1'] }))).toBe(false);
+  });
+
+  it('is true for the barber, and not for the vice approver of the barber bookings, for whom no appointment waits', () => {
+    expect([['barber_5'], ['vice_approver_5'], ['vice_approver_5', 'vice_approver_1']].map((permissions) => canAct(makeMe({ permissions })))).toEqual([true, false, true]);
+    const handles = (permissions, type) => handlesType(makeMe({ permissions }), type);
+    expect([handles(['barber_5'], 5), handles(['vice_approver_5'], 5), handles(['vice_approver_5', 'approver_5'], 5), handles(['barber_5'], 1)]).toEqual([true, false, true, false]);
+    expect(handlesType(makeMe({ is_super_admin: true }), 5)).toBe(true);
+  });
+
+  it('gives the barber the queue and the settings of the barber bookings, and their vice approver the settings alone', () => {
+    const barber = makeMe({ is_handler_only: true, permissions: ['barber_5'], caps: ['dashboard.view'] });
+    expect([labels(barber), viceApprovedCampTypeIds(barber), hasOwnQueue(barber)]).toEqual([['start', 'home', 'requests', 'domains'], [5], true]);
+    expect(requestsHref(barber)).toContain('view=mine');
+    const vice = makeMe({ permissions: ['vice_approver_5'], caps: ['dashboard.view'] });
+    expect([labels(vice), viceApprovedCampTypeIds(vice), hasOwnQueue(vice)]).toEqual([['start', 'home', 'requests', 'domains'], [5], false]);
+    expect(requestsHref(vice)).toBe('/requests?view=open');
+    expect(buildNav(vice).find((entry) => entry.id === 'requests').counter).toBeUndefined();
   });
 });
 
@@ -249,53 +252,6 @@ describe('the service domains screen for a camp commander', () => {
   });
 });
 
-describe('roles held only in another unit', () => {
-  const elsewhere = (permissions, over = {}) =>
-    makeMe({ permissions: ['user_1'], all_permissions: ['user_1', ...permissions], unit_roles: [{ unit_id: 2, department_id: null, permissions }], ...over });
-  const booking = (unit_id, booking_type_id, department_id = null) => ({ unit_id, booking_type_id, department_id });
-  const requests = (me) => buildNav(me).find((entry) => entry.id === 'requests');
-
-  it.each([
-    ['approver', 'approver_3', {}, 'view=mine'],
-    ['commander', 'admin_3', {}, 'view=open'],
-    ['ICT commander', 'admin_ict_20', {}, 'view=open'],
-    ['infosec commander', 'admin_infosec_14', {}, 'view=open'],
-    ['handler', 'vice_approver_3', { is_handler_only: true }, 'view=mine'],
-  ])('%s: has a queue and its counter, and lands like one of the own unit', (_name, permission, over, view) => {
-    const me = elsewhere([permission], over);
-    expect(canAct(me)).toBe(true);
-    expect(hasOwnQueue(me)).toBe(true);
-    expect(requests(me).counter).toBe('queue');
-    expect(requestsHref(me)).toContain(view);
-  });
-
-  it.each([['approver_3', 3], ['admin_3', 3], ['admin_ict_20', 20]])('%s acts on bookings of that unit and type alone', (permission, type) => {
-    const me = elsewhere([permission]);
-    expect(canActOn(me, booking(2, type))).toBe(true);
-    expect(canActOn(me, booking(1, type))).toBe(false);
-    expect(canActOn(me, booking(2, 1))).toBe(false);
-  });
-
-  it('keeps an own-unit role in the own unit, and a department limit in its department', () => {
-    const own = makeMe({ permissions: ['approver_3'], all_permissions: ['approver_3'] });
-    expect([canActOn(own, booking(1, 3)), canActOn(own, booking(2, 3))]).toEqual([true, false]);
-    const limited = makeMe({ unit_roles: [{ unit_id: 2, department_id: 7, permissions: ['approver_3'] }] });
-    expect([canActOn(limited, booking(2, 3, 7)), canActOn(limited, booking(2, 3, 8))]).toEqual([true, false]);
-    // without a department the API goes by the opener's, which the payload does not tell
-    expect([canActOn(limited, booking(2, 3)), canActOn(limited, booking(2, 4)), canActOn(limited, booking(1, 3))]).toEqual([null, false, false]);
-    const both = makeMe({ unit_roles: [{ unit_id: 2, department_id: 7, permissions: ['approver_3'] }, { unit_id: 2, department_id: null, permissions: ['approver_3'] }] });
-    expect(canActOn(both, booking(2, 3))).toBe(true);
-    expect(canActOn(makeMe({ is_super_admin: true }), booking(9, 3))).toBe(true);
-  });
-
-  it('is limited to the viewed role during view-as', () => {
-    const me = elsewhere(['admin_3'], { permissions: ['user_1'], view_as: { role: 'user', types: [1] } });
-    expect(canAct(me)).toBe(false);
-    expect(canActOn(me, booking(2, 3))).toBe(false);
-    expect(requestsHref({ ...me, permissions: ['approver_3'] })).toContain('view=mine');
-  });
-});
-
 describe('isRequesterPath', () => {
   it('lets a requester-only user open the requester home', () => {
     expect(isRequesterPath('/')).toBe(true);
@@ -304,25 +260,5 @@ describe('isRequesterPath', () => {
     for (const path of ['/sync', '/audit', '/reports', '/overview', '/dashboard', '/requests', '/queue', '/manage/hatch', '/manage/users', '/manage/org', '/manage/ranks', '/manage/domains', '/manage/settings/1/2', '/manage/choices/1/2']) {
       expect(isRequesterPath(path)).toBe(false);
     }
-  });
-});
-
-describe('reportTypeIds', () => {
-  it('holds the domains a person commands or approves, not those they only handle', () => {
-    expect(reportTypeIds({ permissions: ['approver_3', 'vice_approver_4', 'admin_1', 'admin_ict_20', 'infosec_officer_15'], commanded_booking_types: [1] })).toEqual([1, 3, 20]);
-    expect(reportTypeIds({})).toEqual([]);
-  });
-  it('holds roles in other units too, which only all_permissions lists', () => {
-    expect(reportTypeIds({ permissions: [], all_permissions: ['approver_2', 'vice_approver_1'], commanded_booking_types: [] })).toEqual([2]);
-  });
-  it.each([['admin_3', 3], ['admin_ict_20', 20], ['admin_infosec_14', 14]])('a command in another unit counts: %s', (permission, type) => {
-    expect(reportTypeIds({ permissions: [], all_permissions: [permission], commanded_booking_types: [] })).toEqual([type]);
-  });
-  it('reads permissions only when all_permissions is not sent', () => {
-    expect(reportTypeIds({ permissions: ['approver_3'], commanded_booking_types: [] })).toEqual([3]);
-    expect(reportTypeIds({ permissions: ['approver_3'], all_permissions: [], commanded_booking_types: [] })).toEqual([]);
-  });
-  it('a role that only handles does not count in another unit either', () => {
-    expect(reportTypeIds({ permissions: [], all_permissions: ['vice_approver_1', 'infosec_officer_15'], commanded_booking_types: [] })).toEqual([]);
   });
 });

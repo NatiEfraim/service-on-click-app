@@ -1,8 +1,5 @@
 'use client';
 
-import { canRepeatRequest, rememberRepeat } from './repeatRequest';
-import { useSetSearchParams } from '@/lib/useSetSearchParams';
-import { Button } from '@/components/ui/Button';
 import { useQuery } from '@tanstack/react-query';
 import { RequesterRows } from '@/components/booking/RequesterRows';
 import { SerialTitle } from '@/components/booking/SerialTitle';
@@ -18,6 +15,7 @@ import { CLOSED_STATUS_IDS } from '@/lib/api/endpoints';
 import { usePresence } from '@/components/ui/usePresence';
 import { holdDescription, isHoldStatus } from '@/lib/booking-workflow';
 import { fmtDate, fmtDateTime } from '@/lib/format';
+import { ROLE_NAME } from '@/lib/labels';
 import { SECTION_LABELS } from '@/lib/routeTypes';
 import { daysSince, fetchRequestDetails, isRejectedRequest, parseDay, requestRoute, waitedLabel } from './requesterData';
 import { Celebration } from './Celebration';
@@ -66,9 +64,9 @@ function RequestStepper({ row, rows, onGo }) {
 
 const CELEBRATION_EXIT_MS = 450;
 
-function ProgressRail({ statusId, bookingTypeId, progress, label, since, celebrate = false, onCelebrated }) {
+function ProgressRail({ statusId, bookingTypeId, parkedStatusId, progress, label, since, celebrate = false, onCelebrated }) {
   const stopped = CLOSED_STATUS_IDS.includes(Number(statusId)) && !isFinishedStatus(statusId) ? label : null;
-  const { stations, here, mode, branch } = progress ? progressRoute(progress, stopped) : requestRoute(statusId, bookingTypeId);
+  const { stations, here, mode, branch } = progress ? progressRoute(progress, stopped) : requestRoute(statusId, bookingTypeId, parkedStatusId);
   const waited = mode === 'here' || mode === 'hold' ? waitedLabel(daysSince(since)) : '';
   const presence = usePresence(Boolean(celebrate), CELEBRATION_EXIT_MS);
   const [lastCelebration, setLastCelebration] = useState(celebrate);
@@ -102,15 +100,8 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
     retry: false,
   });
   const details = query.data;
-  const setParams = useSetSearchParams();
   const catalog = useCatalog();
-  const typeImg = (catalog.data?.topics ?? []).flatMap((topic) => topic.groups.flatMap((group) => group.types)).find((type) => Number(type.id) === Number(row.bookingTypeId))?.img ?? null;
-  const typeAvailable = (catalog.data?.topics ?? []).some((topic) => topic.groups.some((group) => group.types.some((type) => Number(type.id) === Number(row.bookingTypeId))));
-  const repeat = () => {
-    if (!rememberRepeat(row.bookingTypeId, details?.repeatFields ?? [])) return;
-    onClose();
-    setParams({ rq: null, type: String(row.bookingTypeId), open: null, sent: null }, 'push');
-  };
+  const typeImg = (catalog.data?.topics ?? []).flatMap((topic) => topic.groups.flatMap((group) => group.types)).find((type) => type.id === row.bookingTypeId)?.img ?? null;
   const requesterValues = details?.values.filter((item) => item.section !== 'handler') ?? [];
   const handlerValues = details?.values.filter((item) => item.section === 'handler') ?? [];
 
@@ -119,12 +110,6 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
       label={`קריאה ${row.serial}`}
       onClose={onClose}
       scrollKey={row.id}
-      footer={canRepeatRequest(row.bookingTypeId) && details ? (
-        <>
-          <Button variant="primary" icon="sync" disabled={!typeAvailable} data-tip={typeAvailable ? 'פתיחת קריאה חדשה עם פרטי הקריאה הזו' : 'סוג הקריאה אינו זמין לך כעת'} onClick={repeat}>הזמן שוב</Button>
-          <span className="small muted">ייפתח טופס חדש עם הפרטים מהקריאה הזו, לבדיקה לפני שליחה</span>
-        </>
-      ) : null}
       tools={onGo ? <RequestStepper row={row} rows={rows} onGo={onGo} /> : undefined}
       title={
         <>
@@ -155,12 +140,12 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
               <span className="hint">{details.statusName}</span>
             </header>
             <div className="body">
-              <ProgressRail statusId={details.statusId} bookingTypeId={row.bookingTypeId} progress={details.progress} label={details.statusName} since={details.updatedAt || details.createdAt} celebrate={celebrate} onCelebrated={onCelebrated} />
+              <ProgressRail statusId={details.statusId} bookingTypeId={row.bookingTypeId} parkedStatusId={details.parkedStatusId} progress={details.progress} label={details.statusName} since={details.updatedAt || details.createdAt} celebrate={celebrate} onCelebrated={onCelebrated} />
             </div>
           </section>
 
-          {details.statusMessage || isHoldStatus(details.statusId) ? (
-            <Notice tone={isHoldStatus(details.statusId) ? 'warn' : ''}>
+          {details.statusMessage || isHoldStatus(details.statusId, row.bookingTypeId) ? (
+            <Notice tone={isHoldStatus(details.statusId, row.bookingTypeId) ? 'warn' : ''}>
               {details.statusMessage || holdDescription(details.statusId)}
             </Notice>
           ) : null}
@@ -181,7 +166,7 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
                   ) : null}
                   {details.viceApprover ? (
                     <>
-                      <dt>ממלא מקום מאשר</dt>
+                      <dt>{row.bookingTypeId === 5 ? ROLE_NAME.barber : 'ממלא מקום מאשר'}</dt>
                       <dd>{details.viceApprover}</dd>
                     </>
                   ) : null}

@@ -13,9 +13,6 @@ import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { domainColor, STAGE_COLOR } from '@/lib/labels';
 import { CHART_STAGE_ORDER, chartStageCounts, chartStageLabel } from './constants';
-import { UnitScopeNote } from '@/components/layout/UnitScopeNote';
-import { typesIn } from '@/lib/unitPermissions';
-import { useUnitSelection } from '@/lib/useUnitSelection';
 import { useSession } from '@/providers/SessionProvider';
 import { Donut } from './Donut';
 import { Columns, StageColumns } from './StageBars';
@@ -65,13 +62,12 @@ export function HomeScreen() {
   const router = useRouter();
   const { me, typeName, catalog } = useSession();
   const fullHome = me.is_super_admin || me.is_admin;
-  const { scoped, selected } = useUnitSelection();
-  const query = useQuery(scoped(
+  const query = useQuery(
     fullHome
-      ? { queryKey: keys.home, queryFn: ({ signal, units }) => insightsApi.home(signal, units) }
-      : { queryKey: keys.overview, queryFn: ({ signal, units }) => insightsApi.overview(signal, units), select: (data) => homeFromOverview(data, me.dashboard_booking_types, typeName) },
-  ));
-  const statistics = useQuery(scoped({ queryKey: keys.statistics, queryFn: ({ signal, units }) => insightsApi.statistics(signal, units) }));
+      ? { queryKey: keys.home, queryFn: ({ signal }) => insightsApi.home(signal) }
+      : { queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), select: (data) => homeFromOverview(data, me.dashboard_booking_types, typeName) },
+  );
+  const statistics = useQuery({ queryKey: keys.statistics, queryFn: ({ signal }) => insightsApi.statistics(signal) });
   const [pickedType, setPickedType] = useState(ALL_DOMAINS);
   const [chartType, setChartType] = useState(ALL_DOMAINS);
   const [chartView, setChartView] = useState('status');
@@ -96,23 +92,11 @@ export function HomeScreen() {
   if (query.isPending) return <Loading rows={8} />;
   if (query.isError) return <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />;
 
-  // a domain without a role in the chosen units would read 0 as if it were empty: it is left out
-  const held = typesIn(me, selected);
-  const domains = held ? query.data.domains.filter((domain) => held.includes(domain.booking_type_id)) : query.data.domains;
-  const { by_type_stage: byTypeStage } = query.data;
-  const picked = domains.some((domain) => domain.booking_type_id === pickedType) ? pickedType : ALL_DOMAINS;
+  const { domains, by_type_stage: byTypeStage } = query.data;
 
-  if (picked !== chartType && !fading) setFading(true);
+  if (pickedType !== chartType && !fading) setFading(true);
   // eslint-disable-next-line react-hooks/refs
-  pendingType.current = picked;
-
-  if (selected && !domains.length) {
-    return (
-      <EmptyState title="אין לך תחומים ביחידות שנבחרו">
-        <UnitScopeNote />
-      </EmptyState>
-    );
-  }
+  pendingType.current = pickedType;
 
   const all = chartType === ALL_DOMAINS;
   const byStatus = chartView === 'status';
@@ -157,7 +141,7 @@ export function HomeScreen() {
         hideTitle
         title="מסך ראשי"
       />
-      <div className={`home units-swap${query.isPlaceholderData || statistics.isPlaceholderData ? ' is-stale' : ''}`} ref={fitRef}>
+      <div className="home" ref={fitRef}>
       <div className="home-top">
         <section className="tiles stagger" aria-label="תחומי שירות" data-expand-last-row={expandLastRow || undefined} style={{ '--per-row': perRow, '--rows': rows }}>
           {tiles.map((tile, index) =>
@@ -235,14 +219,14 @@ export function HomeScreen() {
             </div>
           </div>
           <div className="hcols-domains" role="group" aria-label="בחירת תחום">
-            <button type="button" aria-pressed={picked === ALL_DOMAINS} onClick={() => setPickedType(ALL_DOMAINS)}>
+            <button type="button" aria-pressed={pickedType === ALL_DOMAINS} onClick={() => setPickedType(ALL_DOMAINS)}>
               {ALL_DOMAINS_NAME}
             </button>
             {domains.map((domain) => (
               <button
                 key={domain.booking_type_id}
                 type="button"
-                aria-pressed={picked === domain.booking_type_id}
+                aria-pressed={pickedType === domain.booking_type_id}
                 onClick={() => setPickedType(domain.booking_type_id)}
               >
                 <DomainIcon bookingTypeId={domain.booking_type_id} />

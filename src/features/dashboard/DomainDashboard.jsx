@@ -15,6 +15,7 @@ import { SmoothSize } from '@/components/ui/SmoothSize';
 import { Stat } from '@/components/ui/Stat';
 import { usePublishDrawerList } from '@/features/bookings/drawerList';
 import { useStatusAction } from '@/features/bookings/useStatusAction';
+import { BarberDaysTab } from '@/features/settings/BarberDaysTab';
 import { TargetDialog } from '@/features/targets/TargetDialog';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
@@ -23,21 +24,20 @@ import { DEFAULT_TARGET_HOURS } from '@/lib/targets';
 import { isTopicType } from '@/lib/topicTypes';
 import { hasOwnRoute, routeHandlerStages, routeStages } from '@/lib/routeTypes';
 import { STAGE_COLOR, STAGE_ORDER, STAGE_SHORT } from '@/lib/labels';
-import { homeKind } from '@/lib/nav';
-import { dashboardRole } from '@/lib/unitPermissions';
-import { useUnitSelection } from '@/lib/useUnitSelection';
+import { handlesType, homeKind, isCommander } from '@/lib/nav';
 import { useArrivals } from '@/lib/useArrivals';
 import { useHeldHeight } from '@/lib/useHeldHeight';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { useSession } from '@/providers/SessionProvider';
 import { indexStages, Pipeline, TrendChart, worstStage } from './charts';
-import { ALL_WINDOW_DAYS, APPROVAL_STAGES, DEFAULT_WINDOW_DAYS, pipelineStagesFor, STAT_COLOR, WINDOWS } from './constants';
+import { ALL_WINDOW_DAYS, APPROVAL_STAGES, DEFAULT_WINDOW_DAYS, handlerStagesOf, pipelineStagesFor, STAT_COLOR, WINDOWS } from './constants';
 import { BarberStatusSummary } from './BarberStatusSummary';
 import { StageBars } from './StageBars';
 import { FullAnalysis } from './FullAnalysis';
 import { StatusBars } from './StatusBars';
 import { bookingKey } from '@/features/bookings/useBookingDrawer';
 import { LastActivity } from './LastActivity';
+import { statusName } from './statistics';
 
 const THIRD_PARTY_STAGES = [
   { id: 'supplier_files', label: 'קבצים מהלקוח' },
@@ -68,9 +68,8 @@ export function DomainDashboard() {
   const days = WINDOWS.some((w) => w.value === search.get('days')) ? Number(search.get('days')) : DEFAULT_WINDOW_DAYS;
 
   const params = { types, days };
-  const { scoped, selected, several, includes } = useUnitSelection();
-  const query = useQuery(scoped({ queryKey: keys.domainDashboard(params), queryFn: ({ signal, units }) => insightsApi.domainDashboard({ ...params, units }, signal), placeholderData: (previous) => previous }));
-  const overview = useQuery(scoped({ queryKey: keys.overview, queryFn: ({ signal, units }) => insightsApi.overview(signal, units), staleTime: 60_000 }));
+  const query = useQuery({ queryKey: keys.domainDashboard(params), queryFn: ({ signal }) => insightsApi.domainDashboard(params, signal), placeholderData: (previous) => previous });
+  const overview = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), staleTime: 60_000 });
   const arrivals = useArrivals((query.data?.oldest ?? []).map((row) => row.serial_number));
   usePublishDrawerList((query.data?.oldest ?? []).map(bookingKey));
   const holdOldest = useHeldHeight();
@@ -94,15 +93,13 @@ export function DomainDashboard() {
   };
 
   const canGoBack = homeKind(me) === 'tiles';
-  const { manager: isManager, handler: handlerView, permissions } = dashboardRole(me, selected);
-  // the barber figures are of the own unit alone: without it on view, the general ones show
-  const barber = single === 5 && includes(me.user.unit_id);
+  const isManager = Boolean(me.is_super_admin || isCommander(me));
+  const barber = single === 5;
+  const handles = data.booking_type_ids.some((id) => handlesType(me, id));
+  const handlerView = !isManager && Boolean(me.is_handler_only) && handles;
   const routeOnly = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => hasOwnRoute(id, catalog));
   const routeStageIds = routeOnly ? routeStages(data.booking_type_ids[0], catalog) : [];
-  const isControlOfficer = data.booking_type_ids.some((id) => permissions.some((permission) => permission === `transportation_control_officer_${id}` || permission === `out_unit_food_control_officer_${id}` || permission === `in_unit_food_control_officer_${id}`))
-    && !data.booking_type_ids.some((id) => permissions.includes(`vice_approver_${id}`));
-  const handlerStage = isControlOfficer ? 'control_officer' : 'vice_approver';
-  const handlerStageIds = routeOnly ? routeHandlerStages(data.booking_type_ids[0], catalog) : [handlerStage];
+  const handlerStageIds = routeOnly ? routeHandlerStages(data.booking_type_ids[0], catalog) : handlerStagesOf(me.permissions, data.booking_type_ids);
   const myCount = handlerStageIds.reduce((sum, stage) => sum + (data.by_stage[stage] ?? 0), 0);
   const noTarget = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => isTopicType(id));
   const canSetTarget = !noTarget && single !== null && me.capabilities['targets.manage'] && (me.is_super_admin || me.permissions.includes(`admin_${single}`));
@@ -122,7 +119,6 @@ export function DomainDashboard() {
 
   return (
     <>
-      <div className={`units-swap${query.isPlaceholderData ? ' is-stale' : ''}`}>
       <div className="page-head">
         <div>
           {canGoBack ? (
@@ -139,7 +135,7 @@ export function DomainDashboard() {
             {single ? '' : `${data.booking_type_ids.map((id) => typeName(id)).join(', ')}. `}
             {noTarget ? null : `${targetText}.`}
           </p>
-          {data.last_activity ? <LastActivity activity={data.last_activity} statusLabel={(id) => catalog?.statuses?.find((status) => status.id === id)?.display_name ?? `סטטוס ${id}`} /> : null}
+          {data.last_activity ? <LastActivity activity={data.last_activity} statusLabel={(id) => statusName(catalog, id)} /> : null}
         </div>
         <div className="actions">
           <Seg label="חלון זמן" options={WINDOWS} value={String(data.window_days)} onChange={(value) => setParams({ days: value })} />
@@ -151,11 +147,11 @@ export function DomainDashboard() {
         </div>
       </div>
 
-      {barber ? <BarberStatusSummary ownUnitOnly={several && selected?.length !== 1} /> : null}
+      {barber ? <BarberStatusSummary /> : null}
 
       {isManager ? (
       <>
-      {barber ? null : (
+      {single === 5 ? null : (
       <div className="card stats stagger">
         <Stat index={0} icon="list" color={STAT_COLOR.open} label="קריאות פתוחות" value={data.totals.open} foot={`מתוך ${data.totals.total} בתחומים שלך`} onClick={() => router.push(`/requests?view=open${typesParam}`)} />
         <Stat index={1} icon="inbox" color={STAT_COLOR.awaiting} label="ממתינות להחלטת מאשרים" value={awaitingApproval} foot="בשלבי האישור" onClick={() => router.push(`/requests?view=open${typesParam}`)} />
@@ -169,7 +165,7 @@ export function DomainDashboard() {
           foot={data.target ? `מעל ${fmtLongHours(data.target.target_hours)} מפתיחה` : 'נספרות רק לפי יעד שהוגדר'}
           onClick={() => router.push(`/requests?view=overdue${typesParam}`)}
           side={
-            !hasThirdParty
+            me.is_handler_only || !hasThirdParty
               ? null
               : {
                   icon: 'clip',
@@ -225,7 +221,7 @@ export function DomainDashboard() {
       </>
       ) : null}
 
-      {!isManager && !handlerView && routeOnly ? (
+      {!isManager && !me.is_handler_only && routeOnly ? (
         <div className="card stats stagger">
           {routeStageIds.map((stage, index) => (
             <Stat key={stage} index={index} icon={ROUTE_STAGE_ICONS[index] ?? 'users'} color={STAGE_COLOR[stage]} label={STAGE_SHORT[stage]} value={data.by_stage[stage] ?? 0} foot={catalog?.stages?.find((candidate) => candidate.id === stage)?.label ?? ''} onClick={() => goStage(stage)} />
@@ -233,7 +229,7 @@ export function DomainDashboard() {
         </div>
       ) : null}
 
-      {!isManager && !handlerView && !routeOnly ? (
+      {!isManager && !handlerView && !routeOnly && !barber ? (
         <div className="card stats stagger">
           <Stat index={0} icon="shield" color={STAGE_COLOR.approver} label="בטיפולך" value={data.by_stage.approver ?? 0} foot="ממתינות להחלטתך" onClick={() => goStage('approver')} />
           <Stat index={1} icon="users" color={STAGE_COLOR.vice_approver} label='בטיפול מש"ק תחום' value={data.by_stage.vice_approver ?? 0} foot="ממתינות למש&quot;ק התחום" onClick={() => goStage('vice_approver')} />
@@ -242,7 +238,7 @@ export function DomainDashboard() {
         </div>
       ) : null}
 
-      <div className={handlerView ? 'grid g-7-5' : 'grid g-7-5 mt'}>
+      <div className={handlerView && !barber ? 'grid g-7-5' : 'grid g-7-5 mt'}>
         <Card
           title={
             handlerView ? (
@@ -250,12 +246,12 @@ export function DomainDashboard() {
                 הקריאות שממתינות לך
                 <span className="count" aria-label={`${myCount} קריאות בטיפולך`}>{myCount}</span>
               </span>
-            ) : isManager ? 'הקריאות הוותיקות בתחומים שלך' : 'הקריאות שממתינות לך'
+            ) : isManager || !handles ? 'הקריאות הוותיקות בתחומים שלך' : 'הקריאות שממתינות לך'
           }
           hint="הוותיקות קודם"
           tools={
             handlerView ? (
-              <Button size="sm" variant="ghost" onClick={() => goStage(handlerStageIds[0] ?? handlerStage)}>
+              <Button size="sm" variant="ghost" onClick={() => goStage(handlerStageIds[0] ?? 'vice_approver')}>
                 לכל הקריאות
                 <Icon name="left" />
               </Button>
@@ -297,6 +293,12 @@ export function DomainDashboard() {
         </Card>
       </div>
 
+      {barber && handlerView ? (
+        <Card spaced title="ימי המספרה" hint="התורים שנקבעו בכל יום">
+          <BarberDaysTab />
+        </Card>
+      ) : null}
+
       {isManager ? (
       <div className={single ? 'mt' : 'grid g-7-5 mt'}>
         {single ? null : (
@@ -316,7 +318,6 @@ export function DomainDashboard() {
         </Card>
       </div>
       ) : null}
-      </div>
 
       {action.dialog}
       {targetOpen && single !== null ? <TargetDialog bookingTypeId={single} current={data.target} onClose={() => setTargetOpen(false)} /> : null}

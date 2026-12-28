@@ -1,7 +1,4 @@
 'use client';
-import { clearRepeat } from '@/features/requester/repeatRequest';
-import { clearAllDrafts } from '@/features/requester/requestDraft';
-import { resetAccessibilityMode } from '@/lib/accessibilityMode';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
@@ -15,10 +12,9 @@ import { RequesterHome } from '@/features/requester/RequesterHome';
 import { ApiError, retryAfterMs, setUnauthorizedHandler } from '@/lib/api/client';
 import { authApi, startupApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-import { unitDisplayName } from '@/lib/unitName';
 
 import { APP_NAME, DEV_LOGIN, LOGIN_URL } from '@/lib/config';
-import { isProfilePath, isRequesterPath, canAct as userCanAct, can as userCan } from '@/lib/nav';
+import { isRequesterPath, canAct as userCanAct, can as userCan } from '@/lib/nav';
 import { useCountdown } from '@/lib/useCountdown';
 import { endViewAs } from '@/lib/viewAs';
 
@@ -74,9 +70,6 @@ export function SessionProvider({ children }) {
       await authApi.logout();
     } catch {
     }
-    clearRepeat();
-    clearAllDrafts();
-    resetAccessibilityMode();
     client.clear();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign('/login');
@@ -90,7 +83,7 @@ export function SessionProvider({ children }) {
       can: (capability) => userCan(me, capability),
       canAct: userCanAct(me),
       typeName: (id) => catalog.booking_types.find((type) => type.id === id)?.display_name ?? `תחום ${id}`,
-      unitName: (id) => (id == null ? 'ללא שיוך ליחידה' : (unitDisplayName(catalog.units.find((unit) => unit.id === id)) ?? `יחידה ${id}`)),
+      unitName: (id) => (id == null ? 'ללא שיוך ליחידה' : (catalog.units.find((unit) => unit.id === id)?.name ?? `יחידה ${id}`)),
       departmentName: (id) => (id == null ? null : (catalog.departments?.find((department) => department.id === id)?.name ?? null)),
       statusLabel: (id) => catalog.statuses.find((status) => status.id === id)?.display_name ?? `סטטוס ${id}`,
       refreshCatalog,
@@ -148,8 +141,7 @@ export function SessionProvider({ children }) {
       );
     }
     const card = <ForbiddenPage standalone lead="החשבון שלך אינו משויך לתפקיד ניהולי. אם זו טעות, פנו למפקד המחנה או למנהל המערכת." onSignOut={signOut} />;
-    const profile = isProfilePath(pathname);
-    return isRequesterPath(pathname) || profile ? <RequesterHome onSignOut={signOut} fallback={card} profile={profile} /> : <ForbiddenPage standalone onSignOut={signOut} />;
+    return isRequesterPath(pathname) ? <RequesterHome onSignOut={signOut} fallback={card} /> : <ForbiddenPage standalone onSignOut={signOut} />;
   }
 
   return <StartupLoading />;

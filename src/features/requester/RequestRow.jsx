@@ -2,7 +2,7 @@
 
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { StatusChip } from '@/components/ui/Chips';
-import { isHoldStatus } from '@/lib/booking-workflow';
+import { isCancellationRequest, isHoldStatus } from '@/lib/booking-workflow';
 import { fmtDateTime } from '@/lib/format';
 import { domainColor, STAGE_SHORT } from '@/lib/labels';
 import { DEFAULT_WARN_RATIO, targetHoursOr } from '@/lib/targets';
@@ -23,7 +23,7 @@ function UpdateMark({ negative = false }) {
 
 function MiniSteps({ route }) {
   const { stations, here, mode } = route;
-  const current = { here: 'h', hold: 'hold', stopped: 'stop', finished: 'fin' }[mode];
+  const current = { here: 'h', hold: 'hold', branch: 'hold', stopped: 'stop', finished: 'fin' }[mode];
   return (
     <span className="mr" aria-hidden="true">
       {stations.map((station, index) => <i key={station.id} className={index < here ? 'd' : index === here ? current : ''} />)}
@@ -60,7 +60,7 @@ function AgeDays({ updatedAt, createdAt }) {
 }
 
 export function RequestRow({ row, img, changed, selected, celebrating, arriving = false, onArrived, onOpen, onCelebrated }) {
-  const route = requestRoute(row.statusId, row.bookingTypeId);
+  const route = requestRoute(row.statusId, row.bookingTypeId, row.parkedStatusId);
   const closed = route.stage === 'closed';
   return (
     <button
@@ -76,7 +76,7 @@ export function RequestRow({ row, img, changed, selected, celebrating, arriving 
       <span className="rq-ticket-main">
         <span className="t1">
           {row.typeName} <span className="serial">{row.serial}</span>
-          {isHoldStatus(row.statusId) ? <StatusChip statusId={row.statusId} label={row.statusName} /> : null}
+          {isHoldStatus(row.statusId, row.bookingTypeId) || isCancellationRequest(row.statusId) ? <StatusChip statusId={row.statusId} label={row.statusName} /> : null}
         </span>
         <span className="t2">
           <span>נפתחה בתאריך {fmtDateTime(row.createdAt)}</span>

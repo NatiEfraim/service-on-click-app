@@ -7,14 +7,17 @@ import { useSession } from '@/providers/SessionProvider';
 import { parsePermissionName, roleLabel } from '@/features/people/permissions';
 
 export function useShowValue() {
-  const { statusLabel, typeName } = useSession();
+  const { statusLabel, typeName, unitName, departmentName } = useSession();
   const permission = (name) => {
     const parsed = parsePermissionName(String(name));
     return parsed ? `${roleLabel(parsed.role)} - ${typeName(parsed.bookingTypeId)}` : roleLabel(String(name));
   };
   return (key, value) => {
     if (Array.isArray(value) && (key === 'permissions' || key === 'roles')) return value.length ? value.map(permission).join(', ') : 'ללא';
+    if (Array.isArray(value) && value.every((item) => typeof item !== 'object')) return value.join(', ') || 'ללא';
     if (value === undefined || value === null || value === '') return '—';
+    if (key === 'unit_id') return unitName(value);
+    if (key === 'department_id') return departmentName(value) ?? String(value);
     if ((key === 'status_id' || key === 'parked_status_id') && typeof value === 'number') return statusLabel(value);
     if (typeof value === 'boolean') return value ? 'כן' : 'לא';
     return typeof value === 'object' ? JSON.stringify(value) : String(value);

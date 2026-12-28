@@ -4,13 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chips';
-import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { Seg } from '@/components/ui/Controls';
 import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { PageHead } from '@/components/ui/PageHead';
 import { SearchField } from '@/components/ui/SearchField';
-import { useSwapOut } from '@/components/ui/useSwapOut';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { useFitToWindow } from '@/lib/useFitToWindow';
@@ -36,9 +34,6 @@ export function RanksScreen() {
     const wanted = plain(query);
     return all.filter((rank) => FILTERS[filter](rank) && (!wanted || plain(rank.name).includes(wanted)));
   }, [all, filter, query]);
-  const view = useMemo(() => ({ filter, rows }), [filter, rows]);
-  const { shown, shownKey, out } = useSwapOut(view, (value) => value.filter);
-  const fade = `swap-fade${out ? ' out' : ''}`;
 
   const options = [
     { value: 'all', label: 'הכל', count: all.length },
@@ -55,7 +50,6 @@ export function RanksScreen() {
           <span className="rank-title">
             {rank.name || <span className="muted">ללא שם</span>}
             {rank.is_active ? null : <Chip tone="warn" title="הדרגה כבר לא מופיעה ב-Vatican">לא פעילה</Chip>}
-            {awaitsExport(rank.is_exported) ? <PendingExportTag feminine /> : null}
           </span>
           <span className="rank-sub">מזהה Vatican {rank.vatican_id}</span>
         </div>
@@ -107,9 +101,7 @@ export function RanksScreen() {
               className="rank-t"
               scroll
               columns={columns}
-              rows={shown.rows}
-              bodyKey={shownKey}
-              bodyClassName={fade}
+              rows={rows}
               rowKey={(rank) => rank.id}
               rowProps={(rank) => (rank.is_active ? {} : { className: 'rank-off' })}
               empty={<EmptyState title="לא נמצאו דרגות">{'אפשר לנקות את החיפוש או לבחור "הכל".'}</EmptyState>}

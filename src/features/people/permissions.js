@@ -1,8 +1,9 @@
+import { isHiddenPermission, isHiddenType } from '@/lib/hiddenTypes';
 import { ROLE_NAME } from '@/lib/labels';
 import { hasOwnRoute, routeRoleLabel, routeRoles } from '@/lib/routeTypes';
 import { INFOSEC_TYPES, isTopicType, topicHandlerRole } from '@/lib/topicTypes';
 
-const ROLE_ORDER = ['commander', 'admin', 'admin_ict', 'admin_infosec', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer', 'ict_handler', 'infosec_officer', 'interview_coordinator', 'department_security_officer'];
+const ROLE_ORDER = ['commander', 'admin', 'admin_ict', 'admin_infosec', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer', 'barber', 'ict_handler', 'infosec_officer', 'interview_coordinator', 'department_security_officer'];
 
 const NOT_A_GRANT = new Set(['user', 'super_admin']);
 
@@ -19,12 +20,9 @@ const roleRank = (role) => {
   return index === -1 ? ROLE_ORDER.length : index;
 };
 
-export const byRole = (a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b);
+const byRole = (a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b);
 
-/** A held role the server no longer knows by name (null in the unit-roles API). */
-export const UNKNOWN_ROLE = 'unknown';
-
-export const roleLabel = (role, bookingTypeId) => (bookingTypeId != null ? routeRoleLabel(role, bookingTypeId) : null) ?? ROLE_NAME[role] ?? (role === UNKNOWN_ROLE ? 'תפקיד לא מוכר' : role);
+export const roleLabel = (role, bookingTypeId) => (bookingTypeId != null ? routeRoleLabel(role, bookingTypeId) : null) ?? ROLE_NAME[role] ?? role;
 
 const PERMISSION_NAME = /^(.+)_(\d+)$/;
 
@@ -33,7 +31,7 @@ export function parsePermissionName(name) {
   return match ? { role: match[1], bookingTypeId: Number(match[2]) } : null;
 }
 
-export function groupGrants(entries) {
+function groupGrants(entries) {
   const ids = new Map();
   for (const { role, bookingTypeId } of entries) {
     if (NOT_A_GRANT.has(role)) continue;
@@ -56,8 +54,10 @@ export function grantsFromPermissionNames(names) {
   return grants;
 }
 
+export const shownGrants = (permissions) => grantsFromPermissionNames(permissions.map((permission) => permission.name).filter((name) => !isHiddenPermission(name)));
+
 export function grantsFromApprover(row) {
-  return groupGrants(row.permissions.map((permission) => ({ role: permission.role, bookingTypeId: permission.booking_type_id })));
+  return groupGrants(row.permissions.filter((permission) => !isHiddenType(permission.booking_type_id)).map((permission) => ({ role: permission.role, bookingTypeId: permission.booking_type_id })));
 }
 
 const MAX_NAMED_DOMAINS = 2;
@@ -133,7 +133,7 @@ export function roleApplies(role, bookingTypeId) {
   if (role === 'infosec_officer' || role === 'ict_handler') return false;
   if (role === 'out_unit_food_control_officer') return id === 10;
   if (role === 'in_unit_food_control_officer') return id === 11;
-  if (role === 'vice_approver') return id !== 5;
+  if (role === 'barber') return id === 5;
   if (CONTROL_OFFICER_ROLES.has(role)) return id === CONTROL_OFFICER_TYPE[role];
   return true;
 }
@@ -141,7 +141,6 @@ export function roleApplies(role, bookingTypeId) {
 export function buildMatrix({ approver, admin, permissionNames, caller, targetUuid, controlOfficerTypes }) {
   const rows = new Map();
   const put = (bookingTypeId, role, value) => {
-    if (Number(bookingTypeId) === 5 && role === 'vice_approver') return;
     if (CONTROL_OFFICER_ROLES.has(role) && controlOfficerTypes && !controlOfficerTypes.includes(Number(bookingTypeId))) return;
     const row = rows.get(bookingTypeId) ?? { bookingTypeId, cells: {} };
     row.cells[role] = { value, lock: lockReason(caller, targetUuid, bookingTypeId, role) };
@@ -201,26 +200,6 @@ export function needsDepartment(matrix, edits, requiredRoles) {
 
 export const DEPARTMENT_REQUIRED = 'רמ"ד תו"ב חייב להיות משויך למחלקה - יש לבחור מחלקה';
 export const DEPARTMENT_MUST_BE_SHARED = 'רמ"ד תו"ב יכול להיות משויך רק למחלקה המוכרת לאפליקציה';
-
-export const OFFICER_NEEDS_DEPARTMENT = 'כדי לשבץ כרמ"ד תו"ב יש לשייך את המשתמש למחלקה. ניתן לבחור מחלקה בפרטי משתמש.';
-export const OFFICER_NEEDS_SHARED = 'רמ"ד תו"ב יכול להיות משויך רק למחלקה משותפת. ניתן לשנות את המחלקה בפרטי משתמש.';
-
-export const OFFICER_HELD_BLOCKED = 'למשתמש יש הרשאת רמ"ד תו"ב אך אין לו מחלקה משותפת. יש להסיר את הרשאת רמ"ד תו"ב או לבחור מחלקה משותפת בפרטי משתמש לפני השמירה.';
-
-/** True when any officer-role cell is on after the edits. */
-export function officerHeldAfterSave(matrix, edits, officerRoles) {
-  return matrix.rows.some((row) => [...officerRoles].some((role) => shownValue(row, role, edits) === true));
-}
-
-/**
- * Why a new control-officer (רמ"ד תו"ב) grant is blocked for a user in `departmentId`, or null when it is allowed.
- * A department whose sharing is unknown is allowed (the backend enforces it).
- */
-export function officerDepartmentBlock({ departmentId, departments }) {
-  if (departmentId === null || departmentId === undefined) return OFFICER_NEEDS_DEPARTMENT;
-  const department = (departments ?? []).find((entry) => entry.id === departmentId);
-  return department?.is_shared === false ? OFFICER_NEEDS_SHARED : null;
-}
 
 export function pendingChanges(matrix, edits) {
   const changes = [];

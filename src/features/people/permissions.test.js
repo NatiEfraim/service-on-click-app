@@ -17,10 +17,7 @@ import {
   LOCK_SUPER_ADMIN_ONLY,
   LOCK_TOPIC,
   lockReason,
-  officerDepartmentBlock,
-  officerHeldAfterSave,
-  OFFICER_NEEDS_DEPARTMENT,
-  OFFICER_NEEDS_SHARED,
+  needsDepartment,
   parsePermissionName,
   pendingChanges,
   reasonError,
@@ -353,12 +350,27 @@ describe('reasonError', () => {
 });
 
 describe('barber roles', () => {
-  it('offers only the approver flag on the barber, including the super admin fallback', () => {
-    const matrix = buildMatrix({ approver: approverAnswer([]), admin: adminAnswer([{ id: 5, admin: false }, { id: 1, admin: false }]), permissionNames: ['vice_approver_5'], caller: SUPER_CALLER, targetUuid: 'p' });
-    const barber = matrix.rows.find((row) => row.bookingTypeId === 5);
-    expect(barber.cells.vice_approver).toBeUndefined();
-    expect(matrix.rows.find((row) => row.bookingTypeId === 1).cells.vice_approver).toBeDefined();
-    expect(approverAssignments(matrix, { [cellKey('approver', 5)]: true })).toEqual([{ booking_type_id: 5, is_approver: true }]);
+  const role_options = { approver: 3, vice_approver: 4, barber: 8 };
+  const cells = (matrix, id) => Object.keys(matrix.rows.find((row) => row.bookingTypeId === id).cells).sort();
+
+  it('gives the barber bookings the roles of the other camp domains and the barber, who is of no other', () => {
+    const answer = { ...approverAnswer([{ id: 1, approver: false, vice: false }, { id: 5, approver: false, vice: true }]), role_options };
+    answer.permissions[1].is_barber = false;
+    const matrix = buildMatrix({ approver: answer, permissionNames: [], caller: SUPER_CALLER, targetUuid: 'p' });
+    expect(matrix.roles).toEqual(['approver', 'vice_approver', 'barber']);
+    expect([cells(matrix, 1), cells(matrix, 5)]).toEqual([['approver', 'vice_approver'], ['approver', 'barber', 'vice_approver']]);
+    expect(approverAssignments(matrix, { [cellKey('barber', 5)]: true })).toEqual([{ booking_type_id: 5, is_approver: false, is_vice_approver: true, is_barber: true }]);
+  });
+
+  it('offers the same in the super admin fallback', () => {
+    const matrix = buildMatrix({ approver: { ...approverAnswer([]), role_options }, admin: adminAnswer([{ id: 5, admin: false }, { id: 1, admin: false }]), permissionNames: ['barber_5'], caller: SUPER_CALLER, targetUuid: 'p' });
+    expect([cells(matrix, 1), cells(matrix, 5)]).toEqual([['admin', 'approver', 'vice_approver'], ['admin', 'approver', 'barber', 'vice_approver']]);
+    expect(matrix.rows.find((row) => row.bookingTypeId === 5).cells.barber.value).toBe(true);
+  });
+
+  it('names the role in the chips of the people list', () => {
+    expect(grantChip({ role: 'barber', bookingTypeIds: [5] }, () => 'מספרה').label).toBe('ספר: מספרה');
+    expect(grantsFromPermissionNames(['barber_5', 'approver_1']).map(({ role }) => role)).toEqual(['approver', 'barber']);
   });
 });
 
@@ -406,8 +418,8 @@ describe('ביטחון מידע / תקשוב roles (roles & permissions guide)',
     expect(roleApplies('admin_ict', 1)).toBe(false);
     expect(roleApplies('ict_handler', 20)).toBe(false);
     expect(roleApplies('infosec_officer', 1)).toBe(false);
-    expect(roleApplies('vice_approver', 5)).toBe(false);
-    expect(roleApplies('approver', 5)).toBe(true);
+    expect(['approver', 'vice_approver', 'barber'].map((role) => roleApplies(role, 5))).toEqual([true, true, true]);
+    expect([1, 8, 14, 20].some((id) => roleApplies('barber', id))).toBe(false);
   });
 
   it('builds the super admin fallback without boxes where a role does not apply', () => {
@@ -576,6 +588,8 @@ describe('the ICT desk commander (is_admin_ict, assign-admin-role)', () => {
 });
 
 describe('the departments a רמ"ד תו"ב must have (department_required_flags)', () => {
+  const officerRow = (flags) => ({ bookingTypeId: 8, cells: Object.fromEntries(Object.entries(flags).map(([role, value]) => [role, { value, lock: null }])) });
+
   it('reads the roles from the server answer, stripping the is_ prefix', () => {
     expect([...departmentRequiredRoles({ department_required_flags: ['is_transportation_control_officer'] })]).toEqual(['transportation_control_officer']);
   });
@@ -585,37 +599,26 @@ describe('the departments a רמ"ד תו"ב must have (department_required_flags
     expect([...departmentRequiredRoles({})].sort()).toEqual(['out_unit_food_control_officer', 'transportation_control_officer']);
   });
 
-  describe('officerHeldAfterSave', () => {
-    const roles = departmentRequiredRoles(undefined);
-    const key = cellKey('transportation_control_officer', 8);
-    const matrixOf = (cells) => ({ roles: Object.keys(cells), rows: [{ bookingTypeId: 8, cells: Object.fromEntries(Object.entries(cells).map(([role, value]) => [role, { value, lock: null }])) }] });
-    it('is true while a held role is not edited', () => {
-      expect(officerHeldAfterSave(matrixOf({ transportation_control_officer: true }), {}, roles)).toBe(true);
-    });
-    it('is false once the held role is revoked', () => {
-      expect(officerHeldAfterSave(matrixOf({ transportation_control_officer: true }), { [key]: false }, roles)).toBe(false);
-    });
-    it('is true for a pending grant', () => {
-      expect(officerHeldAfterSave(matrixOf({ transportation_control_officer: false }), { [key]: true }, roles)).toBe(true);
-    });
-    it('is false without officer cells', () => {
-      expect(officerHeldAfterSave(matrixOf({ approver: true }), {}, roles)).toBe(false);
-    });
+  it('answers nothing is required when the server sends an empty list', () => {
+    const matrix = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: true })] };
+    expect(needsDepartment(matrix, {}, departmentRequiredRoles({ department_required_flags: [] }))).toBe(false);
   });
 
-  it('blocks a new grant without a department', () => {
-    expect(officerDepartmentBlock({ departmentId: null, departments: [] })).toBe(OFFICER_NEEDS_DEPARTMENT);
-    expect(officerDepartmentBlock({ departmentId: undefined, departments: [{ id: 1, is_shared: true }] })).toBe(OFFICER_NEEDS_DEPARTMENT);
+  const required = departmentRequiredRoles(undefined);
+
+  it('is needed while the person holds the role, whether it is their current value or the pending edit', () => {
+    const held = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: true, approver: false })] };
+    expect(needsDepartment(held, {}, required)).toBe(true);
+    expect(needsDepartment(held, { [cellKey('transportation_control_officer', 8)]: false }, required)).toBe(false);
+
+    const free = { roles: ['transportation_control_officer'], rows: [officerRow({ transportation_control_officer: false, approver: true })] };
+    expect(needsDepartment(free, {}, required)).toBe(false);
+    expect(needsDepartment(free, { [cellKey('transportation_control_officer', 8)]: true }, required)).toBe(true);
   });
 
-  it('blocks a new grant in a department known not to be shared', () => {
-    expect(officerDepartmentBlock({ departmentId: 2, departments: [{ id: 2, is_shared: false }] })).toBe(OFFICER_NEEDS_SHARED);
-  });
-
-  it('allows a shared department, and one whose sharing is unknown (the backend decides)', () => {
-    expect(officerDepartmentBlock({ departmentId: 1, departments: [{ id: 1, is_shared: true }] })).toBeNull();
-    expect(officerDepartmentBlock({ departmentId: 3, departments: [{ id: 3 }] })).toBeNull();
-    expect(officerDepartmentBlock({ departmentId: 9, departments: [] })).toBeNull();
+  it('is not needed for any other role', () => {
+    const matrix = { roles: ['approver', 'vice_approver'], rows: [officerRow({ approver: true, vice_approver: true })] };
+    expect(needsDepartment(matrix, {}, required)).toBe(false);
   });
 
   it('names the רמ"ד תו"ב holders of a people row by their grants', () => {

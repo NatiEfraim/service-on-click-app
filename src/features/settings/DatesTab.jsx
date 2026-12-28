@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chips';
 import { MultiDatePicker } from '@/components/ui/DateRangePicker';
 import { Icon } from '@/components/ui/Icon';
-import { EmptyState, Notice } from '@/components/ui/Feedback';
+import { Notice } from '@/components/ui/Feedback';
 import { settingsApi } from '@/lib/api/endpoints';
 import { EASE_OUT, RESIZE_MS, prefersReducedMotion } from '@/lib/motion';
 import { useSaveMutation } from '@/lib/useSaveMutation';
@@ -15,18 +15,14 @@ import { dayError, fmtDay, normalizeDays, sameDays } from './dates';
 import { isDatesReference } from './refs';
 import { useReloadSettings } from './useSettings';
 
-/** homeUnit: whether the person belongs to this unit, or is a super admin. The dates block every unit, so a role held only here never opens them. */
-export function DatesTab({ settings, unitId, bookingTypeId, homeUnit, onDirtyChange }) {
+export function DatesTab({ settings, unitId, bookingTypeId, ownUnit }) {
   const reference = settings.system_references.find(isDatesReference);
-  const canEdit = reference?.can_edit ?? settings.can_edit_restriction_dates ?? ((settings.can_edit_references ?? true) && homeUnit);
-  // closed to someone who may change the unit's other settings: because the dates are everyone's
-  const shared = settings.can_edit_references ?? !homeUnit;
   return reference ? (
-    <DateList key={reference.id} reference={reference} unitId={unitId} bookingTypeId={bookingTypeId} canEdit={canEdit} shared={shared} onDirtyChange={onDirtyChange} />
-  ) : <EmptyState title="עדיין אין הגדרת תאריכים חסומים ביחידה הזו" />;
+    <DateList key={reference.id} reference={reference} unitId={unitId} bookingTypeId={bookingTypeId} canEdit={settings.can_edit_references ?? ownUnit} />
+  ) : <Notice>אין הגדרת תאריכים חסומים בתחום זה</Notice>;
 }
 
-function DateList({ reference, unitId, bookingTypeId, canEdit, shared, onDirtyChange }) {
+function DateList({ reference, unitId, bookingTypeId, canEdit }) {
   const [draft, setDraft] = useState(null);
   const [picked, setPicked] = useState([]);
   const [leaving, setLeaving] = useState([]);
@@ -66,7 +62,7 @@ function DateList({ reference, unitId, bookingTypeId, canEdit, shared, onDirtyCh
   const visible = normalizeDays([...selected, ...leaving]);
   const pending = picked.filter((day) => !dayError(day, selected));
   const confirm = useConfirm();
-  const reload = useReloadSettings(unitId, bookingTypeId, true);
+  const reload = useReloadSettings(unitId, bookingTypeId);
   const save = useSaveMutation({
     mutationFn: async (dates) => {
       const { data: impact } = await settingsApi.restrictionImpact(reference.id, dates);
@@ -80,19 +76,13 @@ function DateList({ reference, unitId, bookingTypeId, canEdit, shared, onDirtyCh
         });
         if (!ok) return false;
       }
-      await settingsApi.saveSystemReferences(unitId, bookingTypeId, { [reference.id]: { dates } });
+      await settingsApi.saveSystemReferences(bookingTypeId, { [reference.id]: { dates } });
       return true;
     },
     success: (saved) => saved ? 'התאריכים החסומים עודכנו' : null,
     reload,
     onSaved: (saved) => { if (saved) setDraft(null); },
   });
-
-  const unsaved = canEdit && !save.isPending && (picked.length > 0 || !sameDays(days, selected));
-  useEffect(() => {
-    onDirtyChange?.(unsaved);
-  }, [unsaved, onDirtyChange]);
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   function add(event) {
     event.preventDefault();
@@ -103,13 +93,6 @@ function DateList({ reference, unitId, bookingTypeId, canEdit, shared, onDirtyCh
   return (
     <div className="st-panel-body">
       <Notice>ניהול תאריכים חסומים מתבצע באתר. התאריכים שנשמרו מועברים לאפליקציה בסנכרון.</Notice>
-      {canEdit ? null : (
-        <Notice>
-          {shared
-            ? 'לצפייה בלבד. התאריכים חלים על כל היחידות. משנים אותם מנהל היחידה או מנהל מערכת.'
-            : 'לצפייה בלבד. את התאריכים משנים מפקד המחנה, המאשר ומאשר המשנה של התחום.'}
-        </Notice>
-      )}
       {awaitsExport(reference.is_exported) ? <div><PendingExportTag /></div> : null}
       {canEdit && (
         <form className="st-days" onSubmit={add}>

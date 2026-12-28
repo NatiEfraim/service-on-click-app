@@ -1,6 +1,4 @@
-import { keepDepartments } from '@/lib/departments';
-import { unitsWithin } from '@/lib/unitSelection';
-import { topicHandlerQuery, topicHandlerStages } from '@/lib/topicTypes';
+import { topicHandlerQuery } from '@/lib/topicTypes';
 
 export const DEFAULT_FILTERS = {
   view: 'open',
@@ -51,13 +49,6 @@ export function parseFilters(params) {
   return filters;
 }
 
-/** The filters inside the site's chosen units (null: all): a unit or a department of another one, from an old link, is dropped. */
-export function withinUnits(filters, selected, catalog) {
-  if (!selected) return filters;
-  const { units } = unitsWithin(filters.units, selected);
-  return { ...filters, units, departments: filters.departments && keepDepartments(catalog, units || selected.join(','), filters.departments) };
-}
-
 export function toSearchParams(filters, keep) {
   const params = new URLSearchParams(keep?.toString() ?? '');
   for (const key of ['view', 'sort', 'dir', 'page', ...TEXT_KEYS]) params.delete(key);
@@ -76,7 +67,7 @@ export function toApiParams(filters, perPage = 25) {
   return {
     q: filters.q,
     types: filters.types,
-    stage: topicHandlerStages(filters.stage),
+    stage: filters.stage,
     statuses: filters.statuses,
     ...(filters.stage === 'topic_handler' ? topicHandlerQuery(filters.types, filters.statuses) : {}),
     units: filters.units,

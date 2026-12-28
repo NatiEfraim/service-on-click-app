@@ -3,11 +3,9 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-import { unitDisplayName } from '@/lib/unitName';
-import { useUnitSelection } from '@/lib/useUnitSelection';
 import { useWaitingAlerts, useWaitingAlertsSetting, WAITING_POLL_MS } from '@/lib/useWaitingAlerts';
 import { buildNav, isActivePath } from '@/lib/nav';
 import { APP_NAME } from '@/lib/config';
@@ -15,65 +13,31 @@ import { useSession } from '@/providers/SessionProvider';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { PaletteHost } from '@/features/palette/PaletteHost';
-import { TutorialsHost } from '@/features/tutorials/TutorialsHost';
-import { setTutorialsOpen } from '@/features/tutorials/tutorialStore';
-import { tutorialTypeOf } from '@/features/tutorials/tutorials';
-import { catalogDepartmentsOf } from '@/features/people/departmentOptions';
 import { GlobalSearch } from './GlobalSearch';
 import { Logo } from './Logo';
 import { ManageMenu } from './ManageMenu';
-import { UnitSelector } from './UnitSelector';
 import { UserMenu } from './UserMenu';
 import { ViewAsBanner, ViewAsDialog, viewAsOptions } from './ViewAs';
 
 export function TopBar() {
-  const { me, catalog } = useSession();
+  const { me } = useSession();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [choosingView, setChoosingView] = useState(false);
   const nav = buildNav(me);
-  const tutorialData = useCallback(() => {
-    const type = tutorialTypeOf(me, catalog.booking_types);
-    const unitId = me.user?.unit_id ?? null;
-    const newUnit = catalog.units?.find((unit) => unit.id === unitId) ?? catalog.units?.[0] ?? null; // the unit the new-user dialog starts on
-    return {
-      typeId: type?.id,
-      typeLabel: type?.display_name || type?.name,
-      unitId,
-      typeIds: me.managed_booking_types ?? [],
-      unitName: unitDisplayName(catalog.units?.find((unit) => unit.id === unitId)) ?? '',
-      departments: catalogDepartmentsOf(catalog, unitId).map((department) => ({ id: department.id, name: department.name })),
-      newUserUnit: newUnit ? { id: newUnit.id, name: unitDisplayName(newUnit) } : null,
-      newUserDepartment: catalogDepartmentsOf(catalog, newUnit?.id)[0]?.name ?? null,
-      userName: me.user?.full_name,
-      statusLabel: (id) => catalog.statuses?.find((status) => status.id === id)?.display_name ?? null,
-    };
-  }, [catalog, me]);
   const hasQueue = nav.some((entry) => entry.kind === 'link' && entry.counter === 'queue');
 
   const alerts = useWaitingAlertsSetting();
-  const { scoped, units } = useUnitSelection();
-  const overview = useQuery(scoped({
+  const overview = useQuery({
     queryKey: keys.overview,
-    queryFn: ({ signal, units: chosen }) => insightsApi.overview(signal, chosen),
+    queryFn: ({ signal }) => insightsApi.overview(signal),
     enabled: hasQueue,
     staleTime: 60_000,
     refetchInterval: alerts.on ? WAITING_POLL_MS : false,
-    refetchIntervalInBackground: alerts.on && !units,
-  }));
-  // the counter follows the chosen units, the alerts do not. With no choice both read the same query
-  const everywhere = useQuery({
-    queryKey: keys.overview,
-    queryFn: ({ signal }) => insightsApi.overview(signal),
-    enabled: hasQueue && alerts.on && Boolean(units),
-    staleTime: 60_000,
-    refetchInterval: WAITING_POLL_MS,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: alerts.on,
   });
   const waiting = overview.data?.awaiting_me.count ?? 0;
-  // the count of the units before, kept while the new one loads, is no baseline: the rise to the new one is not news
-  const alerting = units ? everywhere : overview;
-  useWaitingAlerts((alerting.isPlaceholderData ? null : alerting.data) ?? null, hasQueue, Boolean(units));
+  useWaitingAlerts(overview.data ?? null, hasQueue);
 
   const navRef = useRef(null);
   const indicatorRef = useRef(null);
@@ -118,23 +82,13 @@ export function TopBar() {
             <span>ניהול ובקרה</span>
           </div>
         </Link>
-        <UnitSelector />
         <nav ref={navRef} className={`tabs-nav${menuOpen ? ' open' : ''}`} aria-label="ניווט ראשי">
           <span ref={indicatorRef} className="nav-indicator" aria-hidden="true" />
           {nav.map((entry) =>
-            entry.kind === 'action' ? (
-              <div key={entry.id} className="dd" data-tour={`nav-${entry.id}`}>
-                <button type="button" onClick={() => {
-                  setMenuOpen(false);
-                  setTutorialsOpen(true);
-                }}>
-                  {entry.label}
-                </button>
-              </div>
-            ) : entry.kind === 'group' ? (
+            entry.kind === 'group' ? (
               <ManageMenu key={entry.id} group={entry} pathname={pathname} onNavigate={() => setMenuOpen(false)} />
             ) : (
-              <Link key={entry.id} data-tour={`nav-${entry.id}`} href={entry.href} aria-current={isActivePath(pathname, entry.href, entry.also) ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
+              <Link key={entry.id} href={entry.href} aria-current={isActivePath(pathname, entry.href, entry.also) ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
                 {entry.label}
                 {entry.counter === 'queue' ? (
                   <span className="nav-count-slot" data-visible={waiting > 0} aria-hidden={waiting <= 0 || undefined}>
@@ -156,7 +110,6 @@ export function TopBar() {
     <ViewAsBanner onEdit={() => setChoosingView(true)} />
     {choosingView ? <ViewAsDialog onClose={() => setChoosingView(false)} /> : null}
     <PaletteHost />
-    <TutorialsHost me={me} dataOptions={tutorialData} />
     </>
   );
 }

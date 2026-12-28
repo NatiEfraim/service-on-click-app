@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { http } from './client';
-import { authApi, peopleApi, settingsApi } from './endpoints';
+import { authApi, bookingsApi, insightsApi, peopleApi, requesterApi, settingsApi, startupApi } from './endpoints';
 
 async function sentBy(call) {
   let sent = null;
@@ -31,6 +31,58 @@ async function askedFor(call) {
   }
   return asked;
 }
+
+async function answering(answers, call) {
+  const asked = [];
+  const adapter = http.defaults.adapter;
+  http.defaults.adapter = async (config) => {
+    asked.push({ url: config.url, params: config.params });
+    return { data: answers(config), status: 200, statusText: 'OK', headers: {}, config };
+  };
+  try {
+    return { asked, result: await call().catch((error) => ({ failed: error.status, message: error.message })) };
+  } finally {
+    http.defaults.adapter = adapter;
+  }
+}
+
+describe('the hidden barber type', () => {
+  const catalog = { booking_types: [{ id: 1 }, { id: 5 }, { id: 8 }], statuses: [], units: [], departments: [], booking_type_statuses: {} };
+  const emptyPage = { data: [], meta: { page: 1, last_page: 1, total: 4 } };
+
+  it('asks every list and dashboard for the shown types once the catalog is known', async () => {
+    await answering(() => ({ data: catalog }), () => startupApi.catalog());
+    const typesOf = async (call) => (await answering(() => emptyPage, call)).asked[0].params.types;
+    expect(await typesOf(() => bookingsApi.list({ open_only: true }))).toBe('1,8');
+    expect(await typesOf(() => bookingsApi.list({ types: '5' }))).toBe('1,8');
+    expect(await typesOf(() => bookingsApi.list({ types: '1,5' }))).toBe('1');
+    expect(await typesOf(() => insightsApi.domainDashboard({ days: 30 }))).toBe('1,8');
+    expect(await typesOf(() => insightsApi.bottlenecks({ types: '8' }))).toBe('8');
+  });
+
+  it('answers an old link to a barber request as a request that is not there', async () => {
+    const barber = await answering(() => ({ data: { uuid: 'b', booking_type_id: 5 } }), () => bookingsApi.get('b'));
+    expect(barber.result.failed).toBe(404);
+    const car = await answering(() => ({ data: { uuid: 'c', booking_type_id: 1 } }), () => bookingsApi.get('c'));
+    expect(car.result).toMatchObject({ uuid: 'c' });
+  });
+
+  it('counts what waits for the person without the barber, asking again only when a barber request is open', async () => {
+    const overview = (byType, count) => (config) => (config.url.endsWith('/overview') ? { data: { awaiting_me: { count }, by_type: byType, by_type_stage: {} } } : emptyPage);
+    const mixed = await answering(overview({ 1: 3, 5: 6 }, 9), () => insightsApi.overview());
+    expect(mixed.result.awaiting_me.count).toBe(4);
+    expect(mixed.asked[1].params).toMatchObject({ mine: 1, open_only: 1, types: '1' });
+    const cars = await answering(overview({ 1: 3 }, 3), () => insightsApi.overview());
+    expect([cars.result.awaiting_me.count, cars.asked.length]).toEqual([3, 1]);
+    const barberOnly = await answering(overview({ 5: 6 }, 6), () => insightsApi.overview());
+    expect([barberOnly.result.awaiting_me.count, barberOnly.asked.length]).toEqual([0, 1]);
+  });
+
+  it('can ask for a person\'s own requests of given types', async () => {
+    const { asked } = await answering(() => ({ data: [] }), () => requesterApi.myBookings(1, null, undefined, '', [5]));
+    expect(asked[0].params).toEqual({ page: 1, status_id: undefined, booking_type_id: [5], serial_number: undefined });
+  });
+});
 
 describe('settingsApi.get', () => {
   it('asks for the unit\'s card as before, and for one department\'s card with department_id', async () => {

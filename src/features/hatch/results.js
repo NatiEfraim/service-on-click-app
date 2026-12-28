@@ -64,20 +64,6 @@ export function orgLines(data) {
   return lines;
 }
 
-const FORMS = { many: 'טפסים', one: 'טופס אחד', sentOne: 'נשלח' };
-const FIELDS = { many: 'שדות', one: 'שדה אחד' };
-const OPTIONS = { many: 'אפשרויות', one: 'אפשרות אחת' };
-const andThen = (text) => (/^\d/.test(text) ? `ו-${text}` : `ו${text}`);
-
-export function formFieldsLines(data) {
-  const lines = exportLines(data, FORMS, 'booking_types');
-  const built = data?.result?.built;
-  if (built?.written && built.form_fields != null) {
-    lines.push({ tone: 'info', text: `כולל ${counted(built.form_fields, FIELDS)} ${andThen(counted(built.option_fields ?? 0, OPTIONS))}.` });
-  }
-  return lines;
-}
-
 export function importLines(data) {
   if (!data) return [{ tone: 'bad', text: SERVER_ERROR }];
   const lines = channelLine(data, 'import');
