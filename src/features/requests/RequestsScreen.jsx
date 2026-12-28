@@ -23,11 +23,11 @@ import { useStatusAction } from '@/features/bookings/useStatusAction';
 import { bookingsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { unitDepartments } from '@/lib/departments';
-import { SHOW_DEPARTMENTS, STAGE_SHORT } from '@/lib/labels';
+import { ROLE_NAME, SHOW_DEPARTMENTS, STAGE_SHORT } from '@/lib/labels';
 import { CONTENT_FADE_MS, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { useSession } from '@/providers/SessionProvider';
-import { useTopicNcos } from './useTopicNcos';
+import { handlerRoleOf, typeIds, useTopicNcos } from './useTopicNcos';
 import { workflowFilterOptions, normalizeWorkflowFilters } from './workflow-filters';
 import { advancedCount, DEFAULT_FILTERS, parseFilters, SORTS, toApiParams, toSearchParams } from './filters';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
@@ -118,6 +118,7 @@ export function RequestsScreen() {
   useInfiniteScroll({ sentinel, scroller, query, ahead: LOAD_AHEAD_PX, remountKey: hasRows });
 
   const ncos = useTopicNcos(can('users.manage'), filters.types, filters.handler);
+  const ncoRole = handlerRoleOf(typeIds(filters.types));
 
   const overview = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), enabled: canAct || hasOwnQueue(me), staleTime: 60_000 });
   const waiting = overview.data?.awaiting_me?.count;
@@ -193,8 +194,8 @@ export function RequestsScreen() {
             </Field>
           ) : null}
           {ncos?.length ? (
-            <Field label='מש"ק תחום'>
-              <Select autoWidth className="input" value={filters.handler} onChange={(event) => update({ handler: event.target.value })} all='כל משקי התחום' options={ncos} optionValue={(person) => person.uuid} optionLabel={(person) => person.full_name} />
+            <Field label={ROLE_NAME[ncoRole]}>
+              <Select autoWidth className="input" value={filters.handler} onChange={(event) => update({ handler: event.target.value })} all={ncoRole === 'barber' ? 'כל הספרים' : 'כל משקי התחום'} options={ncos} optionValue={(person) => person.uuid} optionLabel={(person) => person.full_name} />
             </Field>
           ) : null}
           {me.is_super_admin ? (

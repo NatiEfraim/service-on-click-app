@@ -63,6 +63,13 @@ describe('visibleMe', () => {
     expect(barber.capabilities).toEqual({ 'dashboard.view': false, 'reports.view': false });
   });
 
+  it('leaves the holder of the barber role alone a plain user, with no queue of their own', () => {
+    const only = visibleMe(person({ roles: ['barber', 'user'], permissions: ['barber_5', 'user_1'], is_handler_only: true, managed_booking_types: [5], dashboard_booking_types: [5], capabilities: { 'dashboard.view': true } }));
+    expect([only.roles, only.permissions, only.is_handler_only, only.capabilities['dashboard.view']]).toEqual([['user'], ['user_1'], false, false]);
+    const both = visibleMe(person({ roles: ['barber', 'vice_approver'], permissions: ['barber_5', 'vice_approver_5', 'vice_approver_1'], is_handler_only: true }));
+    expect([both.roles, both.permissions, both.is_handler_only]).toEqual([['vice_approver'], ['vice_approver_1'], true]);
+  });
+
   it('keeps the other domains of an approver who is also the barber', () => {
     const both = visibleMe(person({ roles: ['approver'], permissions: ['approver_3', 'approver_5'], managed_booking_types: [3, 5], dashboard_booking_types: [3, 5], capabilities: { 'dashboard.view': true } }));
     expect(both.roles).toEqual(['approver']);

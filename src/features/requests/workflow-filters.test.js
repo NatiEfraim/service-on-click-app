@@ -26,6 +26,12 @@ describe('workflow-aware filters',()=>{
   expect(of([8,10]).statuses.map(s=>s.id)).toContain(19);
   expect(of([10,11]).stages).toContain('external_party');
  });
+ it('a request to cancel (20) is found at the approver, and among the statuses',()=>{
+  const food={...catalog,booking_types:[{id:11,name:'in_unit_food_booking'}],booking_type_statuses:{11:[1,20,6]},statuses:[{id:1},{id:6},{id:20}]};
+  const result=workflowFilterOptions({managed_booking_types:[11]},food);
+  expect(result.stages).toEqual(['vice_approver','approver','closed']);
+  expect(result.statuses.map(s=>s.id)).toEqual([1,6,20]);
+ });
  it('narrows to the selected domain and never includes an unauthorized domain',()=>{
   const me={managed_booking_types:[1,5]};
   expect(workflowFilterOptions(me,catalog,'1').stages).not.toContain('barber');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holdDescription, holdMoveNote, isHoldStatus } from './booking-workflow';
+import { holdDescription, holdMoveNote, isCancellationRequest, isHoldStatus } from './booking-workflow';
 describe('booking holds', () => {
   it.each([8, 9, 10, '8'])('recognizes hold %s', (status) => expect(isHoldStatus(status)).toBe(true));
   it.each([1, 3, 4, 7, 11, 15, 17, null])('does not treat decision %s as a hold', (status) => expect(isHoldStatus(status)).toBe(false));
@@ -20,5 +20,12 @@ describe('booking holds', () => {
     expect(holdMoveNote(officer, 8)).toBe(holdMoveNote(officer, 19));
     expect(holdMoveNote({ stage: 'supplier_files' }, 9)).toContain('באחריות מפקד התחום');
     expect(holdMoveNote({ stage: 'supplier_files' }, 19)).toContain('בשלב הראשון');
+  });
+});
+describe('a request to cancel', () => {
+  it('is status 20 alone, and it is no hold: it waits for an answer', () => {
+    expect([20, '20'].map(isCancellationRequest)).toEqual([true, true]);
+    expect([6, 15, 19, null, undefined].some(isCancellationRequest)).toBe(false);
+    expect(isHoldStatus(20)).toBe(false);
   });
 });

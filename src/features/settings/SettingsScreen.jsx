@@ -65,7 +65,7 @@ export function SettingsScreen() {
   }
   const isCampCommander = me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`);
   const isDomainCommander = isCampCommander || me.permissions.includes(`approver_${bookingTypeId}`)
-    || (!isTopicType(bookingTypeId) && me.permissions.includes(`vice_approver_${bookingTypeId}`));
+    || (!isTopicType(bookingTypeId) && ['vice_approver', 'barber'].some((role) => me.permissions.includes(`${role}_${bookingTypeId}`)));
   if (!isCampCommander) hidden.add('target');
   if (!isDomainCommander) {
     hidden.add('refs');

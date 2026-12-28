@@ -32,7 +32,7 @@ export function workflowFilterOptions(me, catalog, selectedTypes = '') {
       if (TERMINAL.has(id)) stages.add('closed');
       else if (id === 1) stages.add(officer ? 'control_officer' : 'vice_approver');
       else if ([14, 17, 18].includes(id)) stages.add('vice_approver');
-      else if ([2, 15, 16].includes(id)) stages.add('approver');
+      else if ([2, 15, 16, 20].includes(id)) stages.add('approver');
       else if (id === 3) stages.add('realization');
       else if (id === 8) stages.add('supplier_files');
       else if (id === 9) stages.add('supplier_approval');

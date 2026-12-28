@@ -1,6 +1,10 @@
 export const NOT_IN_SYSTEM = 'לא במערכת';
 export const UNIT_FROM_VATICAN_HINT = 'היחידה מגיעה מ־Vatican ולא ניתן לשנות אותה.';
 export const UNIT_ADD_FIRST_HINT = 'יחידה של Vatican שעדיין לא במערכת יש להוסיף תחילה במסך משיכה מ-Vatican.';
+export const UNIT_CHANGE_CANCELS = 'עם שמירת היחידה החדשה, כל הקריאות הפתוחות של המשתמש יבוטלו.';
+
+export const detailsSaved = (canceled) =>
+  canceled > 0 ? `פרטי המשתמש עודכנו. ${canceled} קריאות פתוחות של המשתמש בוטלו.` : 'פרטי המשתמש עודכנו.';
 
 export function unitChoices(systemUnits, vaticanUnits) {
   const own = (systemUnits ?? []).map((unit) => ({ value: String(unit.id), label: unit.name, inSystem: true }));

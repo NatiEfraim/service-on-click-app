@@ -59,7 +59,7 @@ export function useBulkActions(rows, resetKey, { decideMany } = {}) {
     />
   ) : null;
 
-  const liveTargets = running ? actions.find((action) => action.status_id === running.status_id)?.targets ?? [] : [];
+  const liveTargets = running ? actions.find((action) => action.key === running.key)?.targets ?? [] : [];
   const dialog = running ? (
     <BulkActionDialog
       bookings={liveTargets}
@@ -97,7 +97,7 @@ function BulkBar({ count, allPicked, onToggleAll, actions, onAction, onClear }) 
         <div className={`bulk-actions${presence.closing ? ' closing' : ''}`}>
           {visible.length ? (
             visible.map((one, index) => (
-              <BulkActionButton key={one.status_id} index={index} action={one} picked={visibleCount} onClick={() => onAction(one)} />
+              <BulkActionButton key={one.key} index={index} action={one} picked={visibleCount} onClick={() => onAction(one)} />
             ))
           ) : (
             <span className="small muted">אין פעולה שאפשר לבצע יחד על הקריאות שנבחרו.</span>

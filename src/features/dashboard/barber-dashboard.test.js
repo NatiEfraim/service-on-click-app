@@ -5,10 +5,14 @@ import { isBarberDecision } from '@/lib/booking-actions';
 import { OPEN_STATUS_IDS, CLOSED_STATUS_IDS } from '@/lib/api/endpoints';
 
 describe('new barber route', () => {
-  it('keeps server tile names and order without treating the total as a tile', () => {
-    const rows = [1, 6, 11, 12, 13].map((status_id) => ({ status_id, status_display_name: 'server label', count: 2 }));
-    expect(barberStatusTiles({ dashboard: { ...rows, total_bookings: 10 } })).toEqual(rows);
-    expect(barberStatusTiles(undefined)).toEqual([]);
+  it('shows every status an appointment can be in, the empty ones too, and counts no other domain', () => {
+    const catalog = { booking_type_statuses: { 5: [1, 6, 11, 12, 13] }, statuses: [{ id: 1, display_name: 'ההזמנה נשלחה' }, { id: 11, display_name: 'אישור על ידי הספר' }] };
+    const statistics = { booking_types: [{ booking_type_id: 1, by_status: { 1: 9, 6: 9 } }, { booking_type_id: 5, by_status: { 1: 3, 11: 2 } }] };
+    expect(barberStatusTiles(statistics, catalog).map(({ id, label, count }) => [id, label, count])).toEqual([
+      [1, 'ההזמנה נשלחה', 3], [6, 'סטטוס 6', 0], [11, 'אישור על ידי הספר', 2], [12, 'סטטוס 12', 0], [13, 'סטטוס 13', 0],
+    ]);
+    expect(barberStatusTiles(undefined, catalog)).toEqual([]);
+    expect(barberStatusTiles({ booking_types: [] }, catalog)).toEqual([]);
   });
   it('counts waiting barber bookings in their own approval stage', () => {
     expect(APPROVAL_STAGES).toContain('barber');

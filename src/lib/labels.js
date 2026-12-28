@@ -67,6 +67,7 @@ export const ROLE_NAME = {
   transportation_control_officer: 'רמ"ד תו"ב',
   out_unit_food_control_officer: 'רמ"ד תו"ב',
   in_unit_food_control_officer: 'רמ"ד תו"ב',
+  barber: 'ספר',
   infosec_officer: 'קצין ביטחון מידע',
   ict_handler: 'מנהל תקשוב',
   admin_ict: 'מפקד תקשוב',
@@ -153,10 +154,10 @@ export const FIELD_TYPE_TIME = 4;
 export const COMMENT_MAX = 100;
 const COMMENT_PATTERN = /^[א-ת ]+$/u;
 
-export function commentError(comment, required) {
+export function commentError(comment, required, max = COMMENT_MAX) {
   const text = comment.trim();
   if (!text) return required ? 'יש לצרף הערה לביצוע פעולה זו' : null;
-  if (text.length > COMMENT_MAX) return `ההערה יכולה להכיל עד ${COMMENT_MAX} תווים`;
+  if (text.length > max) return `ההערה יכולה להכיל עד ${max} תווים`;
   if (!COMMENT_PATTERN.test(text)) return 'ההערה יכולה להכיל אותיות בעברית ורווחים בלבד';
   return null;
 }

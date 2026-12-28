@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { STAGE_ORDER } from '@/lib/labels';
-import { CHART_STAGE_ORDER, chartStageCounts, chartStageLabel, pipelineStagesFor, workflowColumns } from './constants';
+import { CHART_STAGE_ORDER, chartStageCounts, chartStageLabel, handlerStagesOf, pipelineStagesFor, workflowColumns } from './constants';
 
 const catalog = {
   booking_type_statuses: {
@@ -35,6 +35,21 @@ describe('workflowColumns', () => {
 
   it('keeps a stage outside the workflow while it still holds bookings', () => {
     expect(workflowColumns(5, catalog, { barber: 2, approver: 1 }, STAGE_ORDER)).toEqual(['approver', 'barber']);
+  });
+});
+
+describe('handlerStagesOf', () => {
+  it.each([
+    [['vice_approver_1'], [1], ['vice_approver']],
+    [['transportation_control_officer_8'], [8], ['control_officer']],
+    [['transportation_control_officer_8', 'vice_approver_8'], [8], ['vice_approver']],
+    [['barber_5'], [5], ['barber']],
+    [['barber_5', 'vice_approver_5'], [5], ['barber']],
+    [['barber_5', 'vice_approver_1'], [1, 5], ['vice_approver', 'barber']],
+    [['barber_5', 'vice_approver_1'], [5], ['barber']],
+    [['barber_5', 'transportation_control_officer_8', 'vice_approver_5'], [5, 8], ['control_officer', 'barber']],
+  ])('%j looking at %j handles at %j', (permissions, types, stages) => {
+    expect(handlerStagesOf(permissions, types)).toEqual(stages);
   });
 });
 

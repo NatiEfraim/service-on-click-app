@@ -43,7 +43,7 @@ export const authApi = {
 };
 
 export const CLOSED_STATUS_IDS = [4, 5, 6, 7, 11, 12, 13, 105];
-export const OPEN_STATUS_IDS = [1, 2, 3, 8, 9, 10, 14, 15, 16, 17, 18, 101, 102, 103, 104, 151, 152];
+export const OPEN_STATUS_IDS = [1, 2, 3, 8, 9, 10, 14, 15, 16, 17, 18, 20, 101, 102, 103, 104, 151, 152];
 
 export const requesterApi = {
   user: (signal) => getData('/user', undefined, signal),
@@ -99,7 +99,6 @@ export const insightsApi = {
   },
   statistics: (signal) => getData(`${APPROVER}/statistics`, undefined, signal).then(visibleStatistics),
   home: (signal) => getData(`${ADMIN}/home`, undefined, signal).then(visibleHome),
-  barberDashboard: (signal) => getData(`${APPROVER}/dashboard/barber-booking`, undefined, signal),
   domainDashboard: (params, signal) => getData(`${APPROVER}/domain-dashboard`, withShownTypes(params), signal),
   bottlenecks: (params, signal) => getData(`${APPROVER}/bottlenecks`, withShownTypes(params), signal),
   targets: (signal) => getData(`${ADMIN}/targets`, undefined, signal),

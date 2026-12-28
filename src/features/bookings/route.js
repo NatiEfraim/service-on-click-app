@@ -1,4 +1,4 @@
-import { EXTERNAL_PARTY_STATUS, isHoldStatus, isThirdPartyStatus } from '@/lib/booking-workflow';
+import { EXTERNAL_PARTY_STATUS, isCancellationRequest, isHoldStatus, isThirdPartyStatus } from '@/lib/booking-workflow';
 import { hasOwnRoute, routeStatusLabel, routeSteps } from '@/lib/routeTypes';
 import { topicHandlerName } from '@/lib/topicTypes';
 
@@ -129,6 +129,12 @@ export function withExternalParty(statusId, route, history, booking = null) {
   return { ...route, here: Math.max(0, at), mode: 'branch', branch: { label: 'גורם חיצוני' } };
 }
 
+export function withCancellationRequest(statusId, route, parkedStatusId = null) {
+  if (!isCancellationRequest(statusId)) return route;
+  const stage = senderStage(parkedStatusId ?? 1, route.stations);
+  return { ...route, here: Math.max(0, route.stations.findIndex((station) => station.id === stage)), mode: 'branch', branch: { label: 'אישור ביטול' } };
+}
+
 export function bookingRoute(booking, catalog, history) {
   if (Array.isArray(booking.progress) && booking.progress.length) {
     const named = booking.progress.map((row) => ({ ...row, label: (row.status_id != null && routeStatusLabel(row.status_id, booking.booking_type_id, catalog)) || row.label }));
@@ -136,5 +142,6 @@ export function bookingRoute(booking, catalog, history) {
     return progressRoute(named, stopped);
   }
   const stations = routeFor(booking, catalog, history);
-  return withExternalParty(booking.status_id, withThirdParty(booking.status_id, { stations, ...routePosition(booking, stations) }), history, booking);
+  const route = withThirdParty(booking.status_id, { stations, ...routePosition(booking, stations) });
+  return withCancellationRequest(booking.status_id, withExternalParty(booking.status_id, route, history, booking), booking.parked_status_id);
 }

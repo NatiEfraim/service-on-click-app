@@ -10,7 +10,7 @@ import { roleLabel, shownGrants } from '@/features/people/permissions';
 import { useOutsideClose } from '@/components/ui/useOutsideClose';
 import { useWindowMeasure } from '@/components/ui/useWindowMeasure';
 
-const ROLE_ICON = { admin: 'shield', admin_ict: 'shield', commander: 'shield', approver: 'check', vice_approver: 'users', transportation_control_officer: 'car', out_unit_food_control_officer: 'check', in_unit_food_control_officer: 'check', infosec_officer: 'shield', ict_handler: 'layers', interview_coordinator: 'calendar', department_security_officer: 'user' };
+const ROLE_ICON = { admin: 'shield', admin_ict: 'shield', commander: 'shield', approver: 'check', vice_approver: 'users', transportation_control_officer: 'car', out_unit_food_control_officer: 'check', in_unit_food_control_officer: 'check', barber: 'scissors', infosec_officer: 'shield', ict_handler: 'layers', interview_coordinator: 'calendar', department_security_officer: 'user' };
 
 export function PermissionsPeek({ person }) {
   const { typeName } = useSession();

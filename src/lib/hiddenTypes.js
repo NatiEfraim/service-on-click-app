@@ -39,6 +39,7 @@ export function visibleMe(me) {
     permissions,
     roles: (me.roles ?? []).filter((role) => !goneRoles.has(role)),
     is_admin: me.is_admin && !goneRoles.has('admin'),
+    is_handler_only: me.is_handler_only && [...keptRoles].some((role) => role !== 'user'),
     capabilities: { ...me.capabilities, ...Object.fromEntries(goneRights.map((right) => [right, false])) },
     view_as_options: (me.view_as_options ?? []).map((option) => ({ ...option, types: visibleTypeIds(option.types) })).filter((option) => option.types.length),
     ...(me.view_as ? { view_as: { ...me.view_as, types: visibleTypeIds(me.view_as.types) } } : {}),

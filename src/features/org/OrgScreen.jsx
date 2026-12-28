@@ -2,6 +2,7 @@
 
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardNotice } from '@/components/ui/Card';
@@ -12,6 +13,7 @@ import { PageHead } from '@/components/ui/PageHead';
 import { orgApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { useSaveMutation } from '@/lib/useSaveMutation';
+import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { useConfirm } from '@/providers/UiProvider';
 
 import { BookingTypesDialog } from './BookingTypesDialog';
@@ -34,6 +36,13 @@ export function OrgScreen() {
   const [actionError, setActionError] = useState('');
 
   const units = org.data ?? [];
+  const newUnit = useSearchParams().get('newUnit');
+  const setSearchParams = useSetSearchParams();
+  const openDialog = unitDialog ?? (newUnit ? { unit: null, vaticanId: newUnit } : null);
+  const closeDialog = () => {
+    setUnitDialog(null);
+    if (newUnit) setSearchParams({ newUnit: null });
+  };
   const selected = units.find((unit) => unit.id === pickedId) ?? units[0] ?? null;
 
   const pick = (id) => setPickedId(id);
@@ -173,7 +182,7 @@ export function OrgScreen() {
 
       {SHOW_DEPARTMENTS && selected ? <DepartmentsCard unit={selected} /> : null}
 
-      {unitDialog ? <UnitDialog unit={unitDialog.unit} units={units} onClose={() => setUnitDialog(null)} onSaved={pick} /> : null}
+      {openDialog ? <UnitDialog unit={openDialog.unit} units={units} vaticanId={openDialog.vaticanId} onClose={closeDialog} onSaved={pick} /> : null}
       {typesFor ? <BookingTypesDialog unit={typesFor} onClose={() => setTypesFor(null)} /> : null}
     </div>
   );

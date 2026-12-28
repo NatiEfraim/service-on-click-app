@@ -11,6 +11,7 @@ const RANK = [
   'out_unit_food_control_officer',
   'in_unit_food_control_officer',
   'vice_approver',
+  'barber',
   'ict_handler',
   'interview_coordinator',
   'department_security_officer',

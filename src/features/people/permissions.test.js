@@ -350,12 +350,27 @@ describe('reasonError', () => {
 });
 
 describe('barber roles', () => {
-  it('offers only the approver flag on the barber, including the super admin fallback', () => {
-    const matrix = buildMatrix({ approver: approverAnswer([]), admin: adminAnswer([{ id: 5, admin: false }, { id: 1, admin: false }]), permissionNames: ['vice_approver_5'], caller: SUPER_CALLER, targetUuid: 'p' });
-    const barber = matrix.rows.find((row) => row.bookingTypeId === 5);
-    expect(barber.cells.vice_approver).toBeUndefined();
-    expect(matrix.rows.find((row) => row.bookingTypeId === 1).cells.vice_approver).toBeDefined();
-    expect(approverAssignments(matrix, { [cellKey('approver', 5)]: true })).toEqual([{ booking_type_id: 5, is_approver: true }]);
+  const role_options = { approver: 3, vice_approver: 4, barber: 8 };
+  const cells = (matrix, id) => Object.keys(matrix.rows.find((row) => row.bookingTypeId === id).cells).sort();
+
+  it('gives the barber bookings the roles of the other camp domains and the barber, who is of no other', () => {
+    const answer = { ...approverAnswer([{ id: 1, approver: false, vice: false }, { id: 5, approver: false, vice: true }]), role_options };
+    answer.permissions[1].is_barber = false;
+    const matrix = buildMatrix({ approver: answer, permissionNames: [], caller: SUPER_CALLER, targetUuid: 'p' });
+    expect(matrix.roles).toEqual(['approver', 'vice_approver', 'barber']);
+    expect([cells(matrix, 1), cells(matrix, 5)]).toEqual([['approver', 'vice_approver'], ['approver', 'barber', 'vice_approver']]);
+    expect(approverAssignments(matrix, { [cellKey('barber', 5)]: true })).toEqual([{ booking_type_id: 5, is_approver: false, is_vice_approver: true, is_barber: true }]);
+  });
+
+  it('offers the same in the super admin fallback', () => {
+    const matrix = buildMatrix({ approver: { ...approverAnswer([]), role_options }, admin: adminAnswer([{ id: 5, admin: false }, { id: 1, admin: false }]), permissionNames: ['barber_5'], caller: SUPER_CALLER, targetUuid: 'p' });
+    expect([cells(matrix, 1), cells(matrix, 5)]).toEqual([['admin', 'approver', 'vice_approver'], ['admin', 'approver', 'barber', 'vice_approver']]);
+    expect(matrix.rows.find((row) => row.bookingTypeId === 5).cells.barber.value).toBe(true);
+  });
+
+  it('names the role in the chips of the people list', () => {
+    expect(grantChip({ role: 'barber', bookingTypeIds: [5] }, () => 'מספרה').label).toBe('ספר: מספרה');
+    expect(grantsFromPermissionNames(['barber_5', 'approver_1']).map(({ role }) => role)).toEqual(['approver', 'barber']);
   });
 });
 
@@ -403,8 +418,8 @@ describe('ביטחון מידע / תקשוב roles (roles & permissions guide)',
     expect(roleApplies('admin_ict', 1)).toBe(false);
     expect(roleApplies('ict_handler', 20)).toBe(false);
     expect(roleApplies('infosec_officer', 1)).toBe(false);
-    expect(roleApplies('vice_approver', 5)).toBe(false);
-    expect(roleApplies('approver', 5)).toBe(true);
+    expect(['approver', 'vice_approver', 'barber'].map((role) => roleApplies(role, 5))).toEqual([true, true, true]);
+    expect([1, 8, 14, 20].some((id) => roleApplies('barber', id))).toBe(false);
   });
 
   it('builds the super admin fallback without boxes where a role does not apply', () => {

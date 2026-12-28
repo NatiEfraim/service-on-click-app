@@ -99,9 +99,10 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
 
   const nextLabel = statusLabel(action.status_id);
   const tone = actionTone(action);
+  const commentMax = action.comment_max_length ?? COMMENT_MAX;
 
   function submit() {
-    const problem = commentError(comment, action.comment_required);
+    const problem = commentError(comment, action.comment_required, commentMax);
     setFieldError(problem ?? '');
     const problems = {};
     for (const field of handlerFields) {
@@ -182,8 +183,8 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
         <textarea
           className="input"
           value={comment}
-          maxLength={COMMENT_MAX}
-          placeholder={`אותיות בעברית ורווחים בלבד, עד ${COMMENT_MAX} תווים`}
+          maxLength={commentMax}
+          placeholder={`אותיות בעברית ורווחים בלבד, עד ${commentMax} תווים`}
           {...commentA11y('comment')}
           onChange={(event) => {
             const typedText = event.target.value;

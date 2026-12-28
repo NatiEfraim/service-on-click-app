@@ -6,6 +6,10 @@ export function isHoldStatus(statusId, bookingTypeId) {
   return [8, 9, 10].includes(Number(statusId));
 }
 
+export const CANCELLATION_REQUEST_STATUS = 20;
+
+export const isCancellationRequest = (statusId) => Number(statusId) === CANCELLATION_REQUEST_STATUS;
+
 export function isThirdPartyStatus(statusId) {
   return [9, 10].includes(Number(statusId));
 }

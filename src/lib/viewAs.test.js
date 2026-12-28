@@ -33,10 +33,11 @@ const option = (role, label, types) => ({ role, label, types });
 const SUPER_ADMIN = [
   option('admin', 'מפקד מחנה', CAMP),
   option('approver', 'מפקד תחום', CAMP),
-  option('vice_approver', 'מש"ק תחום', [1, 2, 3, 4, 8, 10, 11, 13, ...ICT]),
+  option('vice_approver', 'מש"ק תחום', [...CAMP, ...ICT]),
   option('user', 'משתמש ', [...CAMP, 15, 16, ...ICT]),
   option('transportation_control_officer', 'רמ"ד תו"ב', [8]),
   option('out_unit_food_control_officer', 'רמ"ד תו"ב', [10]),
+  option('barber', 'ספר', [5]),
   option('infosec_officer', 'קצין ביטחון מידע', [14, 15, 16, 24, 26]),
   option('admin_infosec', 'מפקד ביטחון מידע', [14, 15, 16]),
   option('department_security_officer', 'קב"ט מחלקתי', [14]),
@@ -46,10 +47,11 @@ const SUPER_ADMIN = [
 
 const CAMP_COMMANDER = [
   option('approver', 'מפקד תחום', CAMP),
-  option('vice_approver', 'מש"ק תחום', [1, 2, 3, 4, 8, 10, 11, 13]),
+  option('vice_approver', 'מש"ק תחום', CAMP),
   option('user', 'משתמש ', CAMP),
   option('transportation_control_officer', 'רמ"ד תו"ב', [8]),
   option('out_unit_food_control_officer', 'רמ"ד תו"ב', [10]),
+  option('barber', 'ספר', [5]),
 ];
 
 const INFOSEC_COMMANDER = [
@@ -71,6 +73,7 @@ describe('the roles a commander may look through', () => {
       'מש"ק תחום',
       'רמ"ד תו"ב · הובלות',
       'רמ"ד תו"ב · מזון מחוץ ליחידה',
+      'ספר',
       'קצין ביטחון מידע',
       'מפקד ביטחון מידע',
       'קב"ט מחלקתי',
@@ -85,7 +88,7 @@ describe('the roles a commander may look through', () => {
     const choices = viewAsChoices(SUPER_ADMIN, undefined, typeName);
 
     expect(choices.filter((choice) => choice.role === 'vice_approver').map(({ label, types }) => [label, types])).toEqual([
-      ['מש"ק תחום', [1, 2, 3, 4, 8, 10, 11, 13]],
+      ['מש"ק תחום', CAMP],
       ['נציג מוקד', ICT],
     ]);
     expect(new Set(choices.map((choice) => choice.key)).size).toBe(choices.length);
@@ -94,7 +97,7 @@ describe('the roles a commander may look through', () => {
   });
 
   it('offers the camp commander the roles of the camp, each רמ"ד תו"ב named by its type', () => {
-    expect(labels(viewAsChoices(CAMP_COMMANDER, undefined, typeName))).toEqual(['מפקד תחום', 'מש"ק תחום', 'רמ"ד תו"ב · הובלות', 'רמ"ד תו"ב · מזון מחוץ ליחידה', 'משתמש']);
+    expect(labels(viewAsChoices(CAMP_COMMANDER, undefined, typeName))).toEqual(['מפקד תחום', 'מש"ק תחום', 'רמ"ד תו"ב · הובלות', 'רמ"ד תו"ב · מזון מחוץ ליחידה', 'ספר', 'משתמש']);
   });
 
   it('offers the infosec commander the officer, the קב"ט and the coordinator, then the requester', () => {
@@ -141,7 +144,7 @@ describe('the view being looked through', () => {
     const choices = viewAsChoices(SUPER_ADMIN, undefined, typeName);
 
     expect(viewAsStart(choices, { role: 'vice_approver', types: [20, 22] })).toEqual({ key: 'vice_approver:20,21,22,23,24,25,26', types: [20, 22] });
-    expect(viewAsStart(choices, { role: 'vice_approver', types: [1] })).toEqual({ key: 'vice_approver:1,2,3,4,8,10,11,13', types: [1] });
+    expect(viewAsStart(choices, { role: 'vice_approver', types: [1] })).toEqual({ key: 'vice_approver:1,2,3,4,5,8,10,11,13', types: [1] });
     expect(viewAsStart(choices, null)).toEqual({ key: 'admin:1,2,3,4,5,8,10,11,13', types: CAMP });
     expect(viewAsStart(choices, { role: 'ict_handler', types: [20] })).toEqual({ key: 'admin:1,2,3,4,5,8,10,11,13', types: CAMP });
     expect(viewAsStart([], null)).toEqual({ key: undefined, types: [] });

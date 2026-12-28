@@ -1,5 +1,5 @@
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { routeFor, routePosition, withExternalParty, withThirdParty } from '@/features/bookings/route';
+import { routeFor, routePosition, withCancellationRequest, withExternalParty, withThirdParty } from '@/features/bookings/route';
 import { loadAllPages } from '@/features/people/people';
 import { parsePermissionName } from '@/features/people/permissions';
 import { CONTROL_OFFICER_TYPE_IDS, EXTERNAL_PARTY_STATUS, isHoldStatus } from '@/lib/booking-workflow';
@@ -387,7 +387,7 @@ export function stageOf(statusId, bookingTypeId, parkedStatusId = null) {
       return CONTROL_OFFICER_TYPE_IDS.includes(bookingTypeId) ? 'control_officer' : 'vice_approver';
     case 14: case 17: case 18:
       return 'vice_approver';
-    case 2: case 15: case 16:
+    case 2: case 15: case 16: case 20:
       return 'approver';
     case 8:
       return 'supplier_files';
@@ -412,5 +412,6 @@ const ROUTE_CATALOG = {
 export function requestRoute(statusId, bookingTypeId, parkedStatusId = null) {
   const booking = { booking_type_id: bookingTypeId, status_id: statusId, stage: stageOf(statusId, bookingTypeId, parkedStatusId) };
   const stations = routeFor(booking, ROUTE_CATALOG);
-  return { stage: booking.stage, ...withExternalParty(statusId, withThirdParty(statusId, { stations, ...routePosition(booking, stations) }), undefined, booking) };
+  const route = withExternalParty(statusId, withThirdParty(statusId, { stations, ...routePosition(booking, stations) }), undefined, booking);
+  return { stage: booking.stage, ...withCancellationRequest(statusId, route, parkedStatusId) };
 }

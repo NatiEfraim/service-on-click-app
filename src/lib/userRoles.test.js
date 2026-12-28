@@ -24,6 +24,13 @@ describe('userRoles', () => {
     ]);
   });
 
+  it('puts the barber under the vice approver', () => {
+    expect(userRoles({ is_super_admin: false, roles: ['barber', 'vice_approver', 'user'], permissions: ['barber_5', 'vice_approver_5', 'user_5'] })).toEqual([
+      { label: 'מש"ק תחום', typeIds: [5] },
+      { label: 'ספר', typeIds: [5] },
+    ]);
+  });
+
   it('gives the super admin their one role', () => {
     expect(userRoles({ is_super_admin: true, roles: ['super_admin'], permissions: [] })).toEqual([{ label: 'מנהל מערכת', typeIds: [] }]);
   });

@@ -255,6 +255,22 @@ describe('מזון מחוץ ליחידה (10) after the control officer switch',
   });
 });
 
+describe('a request to cancel (20)', () => {
+  const foodCatalog = { booking_type_statuses: { 10: [1, 14, 17, 18, 15, 16, 19, 20, 3, 4, 6], 11: [1, 15, 16, 19, 20, 3, 4, 6] } };
+  const at = (type, parked) => {
+    const { stations, here, mode, branch } = bookingRoute({ booking_type_id: type, status_id: 20, stage: 'approver', parked_status_id: parked }, foodCatalog);
+    return [stations[here].id, mode, branch.label];
+  };
+  it('stands at the station the booking left, where a refusal returns it, with the approval of the cancellation beside it', () => {
+    const beside = ['branch', 'אישור ביטול'];
+    expect([1, 17, 15, 16, 3].map((parked) => at(10, parked))).toEqual([['control_officer', ...beside], ['vice_approver', ...beside], ['approver', ...beside], ['approver', ...beside], ['realization', ...beside]]);
+    expect(at(11, 1)).toEqual(['vice_approver', ...beside]);
+  });
+  it('stands at the first station while where it was is not known, as the API returns it there', () => {
+    expect([at(10, null)[0], at(11, undefined)[0]]).toEqual(['control_officer', 'vice_approver']);
+  });
+});
+
 describe('the service desk (תקשוב, 20-25)', () => {
   const desk = {
     statuses: [{ id: 1, name: 'received' }, { id: 5, name: 'completed' }, { id: 151, name: 'in_service_desk' }],

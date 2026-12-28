@@ -4,8 +4,14 @@ import { isTopicType } from '@/lib/topicTypes';
 
 export const ORG_LABEL = SHOW_DEPARTMENTS ? 'יחידות ומחלקות' : 'יחידות';
 
+const HANDLES = /^(?!vice_approver_5$)(?:admin|admin_ict|admin_infosec|approver|vice_approver|barber|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_(\d+)$/;
+
+export function handlesType(me, bookingTypeId) {
+  return me.is_super_admin || me.permissions.some((permission) => Number(HANDLES.exec(permission)?.[1]) === Number(bookingTypeId));
+}
+
 export function canAct(me) {
-  return me.is_super_admin || me.permissions.some((permission) => /^(admin|admin_ict|admin_infosec|approver|vice_approver|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_\d+$/.test(permission));
+  return me.is_super_admin || me.permissions.some((permission) => HANDLES.test(permission));
 }
 
 export function isCommander(me) {
@@ -35,7 +41,7 @@ export function commandedTypeIds(me) {
 }
 
 export function viceApprovedCampTypeIds(me) {
-  const ids = (me.permissions ?? []).map((permission) => /^vice_approver_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
+  const ids = (me.permissions ?? []).map((permission) => /^(?:vice_approver|barber)_(\d+)$/.exec(permission)).filter(Boolean).map((match) => Number(match[1]));
   return [...new Set(ids.filter((id) => !isTopicType(id)))];
 }
 

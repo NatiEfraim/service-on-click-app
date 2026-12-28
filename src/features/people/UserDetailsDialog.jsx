@@ -11,6 +11,7 @@ import { Select } from '@/components/ui/Select';
 import { useVaticanUnits } from '@/features/org/VaticanUnitSelect';
 import { toApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
+import { invalidateWork } from '@/lib/api/keys';
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
@@ -21,7 +22,7 @@ import { DETAILS_VIEW_ONLY, ownUnitDepartments, PHONE_LOCKED_HINT } from './user
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { invalidatePeople, usePerson } from './queries';
-import { UNIT_ADD_FIRST_HINT, UNIT_FROM_VATICAN_HINT, unitChoices } from './unitChoices';
+import { detailsSaved, UNIT_ADD_FIRST_HINT, UNIT_CHANGE_CANCELS, UNIT_FROM_VATICAN_HINT, unitChoices } from './unitChoices';
 
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
@@ -67,13 +68,14 @@ export function UserDetailsDialog({ target, onClose }) {
   const mutation = useMutation({
     mutationFn: async ({ details, unit, department }) => {
       if (details) await peopleApi.setDetails(user.uuid, details);
-      if (unit) await peopleApi.setUnit(user.uuid, unit.unitId, unit.departmentId);
-      else if (department !== undefined) await peopleApi.setDepartment(user.uuid, department);
+      if (unit) return (await peopleApi.setUnit(user.uuid, unit.unitId, unit.departmentId)).data?.canceled_bookings;
+      if (department !== undefined) await peopleApi.setDepartment(user.uuid, department);
+      return 0;
     },
-    onSuccess: async () => {
-      toast('פרטי המשתמש עודכנו.', 'ok');
+    onSuccess: async (canceled) => {
+      toast(detailsSaved(canceled), 'ok');
       onClose();
-      await invalidatePeople(client);
+      await Promise.all([invalidatePeople(client), canceled > 0 ? invalidateWork(client) : null]);
     },
     onError: (e) => {
       const apiError = toApiError(e, 'עדכון פרטי המשתמש נכשל.');
@@ -223,6 +225,7 @@ export function UserDetailsDialog({ target, onClose }) {
             ) : null}
           </div>
 
+          <Notice show={unitChanged && savedUnit !== ''} tone="warn">{UNIT_CHANGE_CANCELS}</Notice>
           <FormError>{formError}</FormError>
         </form>
       )}

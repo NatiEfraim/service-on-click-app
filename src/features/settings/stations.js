@@ -9,12 +9,17 @@ const STATION_ROLES = {
   control_officer: ['transportation_control_officer'],
   vice_approver: ['vice_approver'],
   approver: ['approver'],
-  barber: ['approver'],
+  barber: ['barber'],
 };
 
 export function peopleWithRoles(managers, roles) {
   const names = managers.filter((manager) => manager.roles.some((role) => roles.includes(role))).map((manager) => manager.full_name);
   return [...new Set(names)];
+}
+
+function peopleAt(stationId, managers) {
+  const people = peopleWithRoles(managers, STATION_ROLES[stationId]);
+  return people.length || stationId !== 'barber' ? people : peopleWithRoles(managers, STATION_ROLES.approver);
 }
 
 export function campCommanders(managers) {
@@ -35,10 +40,7 @@ export function stationsForType(bookingTypeId, catalog, managers) {
 
   const route = routeFor({ booking_type_id: bookingTypeId, stage: hasControlOfficer ? 'control_officer' : 'vice_approver' }, catalog);
 
-  return route.flatMap((station) => {
-    const roles = STATION_ROLES[station.id];
-    return roles ? [{ id: station.id, label: station.label, people: peopleWithRoles(managers, roles) }] : [];
-  });
+  return route.filter((station) => STATION_ROLES[station.id]).map((station) => ({ id: station.id, label: station.label, people: peopleAt(station.id, managers) }));
 }
 
 export function hasEmptyStation(stations) {

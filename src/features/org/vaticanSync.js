@@ -1,3 +1,4 @@
+import { awaitsExport } from '@/components/ui/PendingExportTag';
 import { BASE_UNIT_ID } from './rules';
 
 export function syncUnitChoices(vaticanUnits, units) {
@@ -7,14 +8,21 @@ export function syncUnitChoices(vaticanUnits, units) {
     .sort((a, b) => Number(b.unit !== null) - Number(a.unit !== null));
 }
 
-export const defaultSyncChoice = (choices) =>
-  choices.find((choice) => choice.unit?.id === BASE_UNIT_ID) ?? choices.find((choice) => choice.unit) ?? null;
+export const unitAwaitsExport = (choice) => Boolean(choice?.unit) && awaitsExport(choice.unit.is_exported);
 
-export function missingStep(choice) {
-  if (!choice) return null;
-  if (!choice.unit) return 'add';
-  return choice.unit.booking_type_ids.length === 0 ? 'types' : null;
-}
+export const canPullUsers = (choice) => Boolean(choice?.unit) && !unitAwaitsExport(choice);
+
+export const lacksTypes = (choice) => Boolean(choice?.unit) && choice.unit.booking_type_ids.length === 0;
+
+export const defaultSyncChoice = (choices) =>
+  choices.find((choice) => choice.unit?.id === BASE_UNIT_ID && canPullUsers(choice)) ?? choices.find(canPullUsers) ?? null;
+
+export const createUnitHref = (vaticanId) => `/manage/org?newUnit=${encodeURIComponent(vaticanId)}`;
+
+export const UNIT_NOT_CREATED = 'היחידה עוד לא נוצרה במערכת, אי אפשר למשוך את המשתמשים שלה.';
+export const UNIT_AWAITS_EXPORT = 'היחידה ממתינה לשליחה לאפליקציה (בדרך כלל כ-15 דקות). אפשר יהיה למשוך את המשתמשים שלה אחרי שתישלח.';
+export const UNIT_AWAITS_TYPES = 'אין לה עדיין סוגי קריאות: כדאי לבחור אותם כבר עכשיו במסך יחידות ומחלקות, כדי שיישלחו יחד איתה.';
+export const NO_OPEN_UNITS = 'אין כרגע יחידה שאפשר למשוך את המשתמשים שלה. יחידה נפתחת אחרי שנוצרה במסך יחידות ומחלקות ונשלחה לאפליקציה.';
 
 export const COUNT_LABEL = {
   created: 'נוצרו',
@@ -42,8 +50,8 @@ export function syncCountDetail(kind, key, count) {
   if (key === 'created') return `${number} ${subject} נוספו למערכת.`;
   if (key === 'updated') return `${number} ${subject} עודכנו.`;
   if (key === 'deleted') return `${number} ${subject} סומנו כלא פעילים - התפקידים וההרשאות שלהם הוסרו.`;
-  if (key === 'canceled_bookings') return `${number} קריאות פתוחות של משתמשים לא פעילים בוטלו.`;
-  if (key === 'moved') return `${number} ${subject} הועברו ליחידה מיחידה אחרת, כמשתמשים רגילים - בלי התפקידים והמחלקה הקודמים.`;
+  if (key === 'canceled_bookings') return `${number} קריאות פתוחות של מי שעזב או עבר ליחידה אחרת בוטלו.`;
+  if (key === 'moved') return `${number} ${subject} הועברו ליחידה אחרת, כמשתמשים רגילים - בלי התפקידים והמחלקה הקודמים.`;
   if (key === 'deactivated') return `${number} ${subject} הושבתו.`;
   if (key === 'restored') return `${number} ${subject} חזרו לפעילות.`;
   if (key === 'skipped') return `${number} ${subject} דולגו.`;
@@ -73,20 +81,18 @@ const RUN_MESSAGES = [
   [/^The Vatican unit "(.*)" \(.*\) is not a unit of this system/, (m) => `היחידה ${m[1]} אינה יחידה במערכת. יש להוסיף אותה מרשימת Vatican.`],
 ];
 
-export function syncRunMessage(message) {
-  if (!message) return 'הסנכרון נכשל.';
+function inHebrew(message, otherwise) {
   for (const [pattern, hebrew] of RUN_MESSAGES) {
     const match = pattern.exec(message);
     if (match) return hebrew(match);
   }
-  return HEBREW.test(message) ? message : 'הסנכרון נכשל.';
+  return HEBREW.test(message) ? message : otherwise;
 }
+
+export const syncRunMessage = (message) => inHebrew(message ?? '', 'הסנכרון נכשל.');
 
 export function syncErrorMessage(apiError) {
   if (apiError.status === 502) return VATICAN_FAILED;
-  if (apiError.status === 422) {
-    const validation = Object.keys(apiError.fieldErrors ?? {}).length > 0;
-    return validation && HEBREW.test(apiError.message) ? apiError.message : UNIT_NOT_SYNCABLE;
-  }
+  if (apiError.status === 422) return inHebrew(apiError.message, UNIT_NOT_SYNCABLE);
   return apiError.message;
 }

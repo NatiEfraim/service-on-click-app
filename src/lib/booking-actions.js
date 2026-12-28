@@ -1,3 +1,4 @@
+import { isCancellationRequest } from './booking-workflow';
 import { hasOwnRoute } from './routeTypes';
 
 export function bookingActions(actions) {
@@ -8,7 +9,7 @@ export function bookingActions(actions) {
 
 export function orderedActions(booking) {
   const actions = Array.isArray(booking?.actions) ? booking.actions : [];
-  return hasOwnRoute(booking?.booking_type_id) ? actions : bookingActions(actions);
+  return hasOwnRoute(booking?.booking_type_id) || isCancellationRequest(booking?.status_id) ? actions : bookingActions(actions);
 }
 
 export function isBarberDecision(booking, action) {

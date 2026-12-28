@@ -15,10 +15,10 @@ import { auditSentence } from '@/lib/audit-sentence';
 import { describeValues, uploadAttachments } from '@/lib/booking-values';
 import { fmtDateTime, fmtHours } from '@/lib/format';
 import { targetHoursOr } from '@/lib/targets';
-import { actionTone, actionVariant, STAGE_SHORT } from '@/lib/labels';
+import { actionTone, actionVariant, ROLE_NAME, STAGE_SHORT } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { actionBlock, orderedActions } from '@/lib/booking-actions';
-import { isHoldStatus } from '@/lib/booking-workflow';
+import { isCancellationRequest, isHoldStatus } from '@/lib/booking-workflow';
 import { hasOwnRoute, sectionLabel } from '@/lib/routeTypes';
 import { isTopicType, topicHandlerName } from '@/lib/topicTypes';
 import { AttachmentsPanel } from './Attachments';
@@ -115,6 +115,12 @@ export function Body({ booking }) {
           {isHoldStatus(booking.status_id, booking.booking_type_id) ? (
             <Notice tone="warn">{booking.status_label}. {booking.stage?.startsWith('supplier') ? 'זו המתנה קודמת שלא משויך אליה שלב הטיפול המקורי.' : 'הקריאה נשארת באותו שלב: ' + booking.stage_label + '.'}</Notice>
           ) : null}
+          {isCancellationRequest(booking.status_id) ? (
+            <Notice>
+              המבקש ביקש לבטל את ההזמנה.
+              {actions.map((action) => (action.direction === 'reject' ? ` דחיית הביטול תחזיר אותה לסטטוס "${statusLabel(action.status_id)}".` : ' אישור הביטול יסגור אותה.'))}
+            </Notice>
+          ) : null}
           {routeType ? <HandlerBlock booking={booking} /> : null}
           {actions.length > 0 ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--line-2)' }}>
@@ -159,7 +165,7 @@ export function Body({ booking }) {
               </dd>
               {booking.vice_approver ? (
                 <>
-                  <dt>{'מש"ק תחום'}</dt>
+                  <dt>{booking.booking_type_id === 5 ? ROLE_NAME.barber : ROLE_NAME.vice_approver}</dt>
                   <dd>
                     {booking.vice_approver.full_name ?? booking.vice_approver.personal_id}
                     {booking.vice_approver.phone ? <> · <span className="ltr">{booking.vice_approver.phone}</span></> : null}

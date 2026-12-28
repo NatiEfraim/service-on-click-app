@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon';
+import { Reveal } from './Reveal';
 import { MENU_EXIT_MS } from '@/lib/motion';
 
 export const searchKey = (text) =>
@@ -18,6 +19,7 @@ export function SearchSelect({
   optionValue = (item) => item.value,
   optionLabel = (item) => item.label,
   optionDisabled = () => false,
+  optionHint = () => null,
   placeholder = 'בחרו',
   searchPlaceholder = 'חיפוש',
   emptyText = 'לא נמצאו תוצאות',
@@ -33,6 +35,7 @@ export function SearchSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  const [hintAway, setHintAway] = useState(false);
 
   const selected = options.find((item) => String(optionValue(item)) === String(value)) ?? null;
   const shown = useMemo(() => {
@@ -67,7 +70,7 @@ export function SearchSelect({
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [open, place, shown.length]);
+  }, [open, place, shown.length, active]);
 
   function pick(item) {
     onChange(String(optionValue(item)));
@@ -96,6 +99,7 @@ export function SearchSelect({
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
+      setHintAway(false);
       setActive((at) => Math.min(Math.max(at + step, 0), Math.max(shown.length - 1, 0)));
     } else if (event.key === 'Enter') {
       event.preventDefault();
@@ -148,7 +152,8 @@ export function SearchSelect({
             const key = String(optionValue(item));
             const isSelected = selected !== null && key === String(optionValue(selected));
             const off = Boolean(optionDisabled(item));
-            return (
+            const hint = off ? optionHint(item) : null;
+            const option = (
               <button
                 key={key}
                 type="button"
@@ -162,6 +167,15 @@ export function SearchSelect({
               >
                 {optionLabel(item)}
               </button>
+            );
+            if (!hint) return option;
+            return (
+              <div key={key} className="search-select-off" onMouseEnter={() => { setActive(index); setHintAway(false); }} onMouseLeave={() => setHintAway(true)}>
+                {option}
+                <Reveal open={index === active && !hintAway}>
+                  <div className="search-select-hint">{hint}</div>
+                </Reveal>
+              </div>
             );
           })}
         </div>

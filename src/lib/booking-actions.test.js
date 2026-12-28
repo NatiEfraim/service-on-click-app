@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionBlock, bookingActions, CONFLICT_BLOCK_REASON, hasOpenConflict } from './booking-actions';
+import { actionBlock, bookingActions, CONFLICT_BLOCK_REASON, hasOpenConflict, orderedActions } from './booking-actions';
 const action = (status_id) => ({ status_id, label: String(status_id), comment_required: status_id === 4 });
 
 describe('bookingActions', () => {
@@ -22,6 +22,14 @@ describe('bookingActions', () => {
   it('keeps completion, cancellation and closed bookings intact', () => {
     expect(bookingActions([5, 7].map(action)).map((a) => a.status_id)).toEqual([5, 7]);
     expect(bookingActions([])).toEqual([]);
+  });
+});
+
+describe('orderedActions', () => {
+  it('leaves the two answers to a request to cancel as the API gives them: to return to 3 is no final approval', () => {
+    const booking = { booking_type_id: 11, status_id: 20, actions: [6, 3].map(action) };
+    expect(orderedActions(booking).map((a) => a.status_id)).toEqual([6, 3]);
+    expect(orderedActions({ ...booking, status_id: 15 }).map((a) => a.status_id)).toEqual([3, 6]);
   });
 });
 

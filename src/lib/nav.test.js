@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildNav, canAct, canOpenDomains, commandedTypeIds, viceApprovedCampTypeIds, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref } from './nav';
+import { buildNav, canAct, canOpenDomains, commandedTypeIds, handlesType, viceApprovedCampTypeIds, hasOwnQueue, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref } from './nav';
 
 const NO_CAPABILITIES = {
   'audit.view': false,
@@ -96,6 +96,23 @@ describe('canAct', () => {
     expect(canAct(makeMe({ permissions: ['approver_1'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['admin_1', 'user_1'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['user_1'] }))).toBe(false);
+  });
+
+  it('is true for the barber, and not for the vice approver of the barber bookings, for whom no appointment waits', () => {
+    expect([['barber_5'], ['vice_approver_5'], ['vice_approver_5', 'vice_approver_1']].map((permissions) => canAct(makeMe({ permissions })))).toEqual([true, false, true]);
+    const handles = (permissions, type) => handlesType(makeMe({ permissions }), type);
+    expect([handles(['barber_5'], 5), handles(['vice_approver_5'], 5), handles(['vice_approver_5', 'approver_5'], 5), handles(['barber_5'], 1)]).toEqual([true, false, true, false]);
+    expect(handlesType(makeMe({ is_super_admin: true }), 5)).toBe(true);
+  });
+
+  it('gives the barber the queue and the settings of the barber bookings, and their vice approver the settings alone', () => {
+    const barber = makeMe({ is_handler_only: true, permissions: ['barber_5'], caps: ['dashboard.view'] });
+    expect([labels(barber), viceApprovedCampTypeIds(barber), hasOwnQueue(barber)]).toEqual([['start', 'home', 'requests', 'domains'], [5], true]);
+    expect(requestsHref(barber)).toContain('view=mine');
+    const vice = makeMe({ permissions: ['vice_approver_5'], caps: ['dashboard.view'] });
+    expect([labels(vice), viceApprovedCampTypeIds(vice), hasOwnQueue(vice)]).toEqual([['start', 'home', 'requests', 'domains'], [5], false]);
+    expect(requestsHref(vice)).toBe('/requests?view=open');
+    expect(buildNav(vice).find((entry) => entry.id === 'requests').counter).toBeUndefined();
   });
 });
 

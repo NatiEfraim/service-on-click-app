@@ -320,6 +320,36 @@ describe('a request that waits for an external party (19)', () => {
   });
 });
 
+describe('a request to cancel that waits for an answer (20)', () => {
+  const FOOD = 11;
+  it('is an open request, handled by somebody else, at the approver', () => {
+    expect(OPEN_STATUS_IDS).toContain(20);
+    expect(counterOf({ statusId: 20 })).toBe('handling');
+    expect(stageOf(20, FOOD)).toBe('approver');
+  });
+
+  it('is drawn beside the station it was at', () => {
+    const route = requestRoute(20, FOOD, 3);
+    expect([route.stage, route.stations[route.here].id, route.mode, route.branch.label]).toEqual(['approver', 'realization', 'branch', 'אישור ביטול']);
+    expect(requestRoute(20, 10, 1).here).toBe(1);
+    expect(requestRoute(20, FOOD).stations[requestRoute(20, FOOD).here].id).toBe('vice_approver');
+  });
+
+  it('reads that station from the list and from the request itself', async () => {
+    const booking = { uuid: 'a', booking_type: { id: FOOD }, status: { id: 20, display_name: 'ממתין לאישור ביטול' }, parked_status_id: 15 };
+    const myBookings = vi.spyOn(requesterApi, 'myBookings').mockResolvedValue({ data: [booking, { ...booking, uuid: 'b', status: { id: 1 }, parked_status_id: null }] });
+    const one = vi.spyOn(requesterApi, 'booking').mockResolvedValue(booking);
+    try {
+      const rows = await fetchMyRequests();
+      expect(rows.map((row) => row.parkedStatusId)).toEqual([15, null]);
+      expect((await fetchRequestDetails(rows[0])).parkedStatusId).toBe(15);
+    } finally {
+      myBookings.mockRestore();
+      one.mockRestore();
+    }
+  });
+});
+
 describe('the clearance grant (14): a route of its own', () => {
   it('stages its statuses by its steps, closed at the end or the refusal', () => {
     expect(stageOf(101, 14)).toBe('interview_assignment');

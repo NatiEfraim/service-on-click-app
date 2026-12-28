@@ -22,6 +22,11 @@ describe('commentError (the rule the server enforces on a decision)', () => {
     expect(commentError('א'.repeat(COMMENT_MAX), false)).toBeNull();
     expect(commentError('א'.repeat(COMMENT_MAX + 1), false)).toContain(String(COMMENT_MAX));
   });
+
+  it('takes a shorter limit where the API gives one', () => {
+    expect(commentError('א'.repeat(86), true, 86)).toBeNull();
+    expect(commentError('א'.repeat(87), true, 86)).toBe('ההערה יכולה להכיל עד 86 תווים');
+  });
 });
 
 describe('statusTone', () => {

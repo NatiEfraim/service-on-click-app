@@ -3,7 +3,7 @@ import { ROLE_NAME } from '@/lib/labels';
 import { hasOwnRoute, routeRoleLabel, routeRoles } from '@/lib/routeTypes';
 import { INFOSEC_TYPES, isTopicType, topicHandlerRole } from '@/lib/topicTypes';
 
-const ROLE_ORDER = ['commander', 'admin', 'admin_ict', 'admin_infosec', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer', 'ict_handler', 'infosec_officer', 'interview_coordinator', 'department_security_officer'];
+const ROLE_ORDER = ['commander', 'admin', 'admin_ict', 'admin_infosec', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer', 'barber', 'ict_handler', 'infosec_officer', 'interview_coordinator', 'department_security_officer'];
 
 const NOT_A_GRANT = new Set(['user', 'super_admin']);
 
@@ -133,7 +133,7 @@ export function roleApplies(role, bookingTypeId) {
   if (role === 'infosec_officer' || role === 'ict_handler') return false;
   if (role === 'out_unit_food_control_officer') return id === 10;
   if (role === 'in_unit_food_control_officer') return id === 11;
-  if (role === 'vice_approver') return id !== 5;
+  if (role === 'barber') return id === 5;
   if (CONTROL_OFFICER_ROLES.has(role)) return id === CONTROL_OFFICER_TYPE[role];
   return true;
 }
@@ -141,7 +141,6 @@ export function roleApplies(role, bookingTypeId) {
 export function buildMatrix({ approver, admin, permissionNames, caller, targetUuid, controlOfficerTypes }) {
   const rows = new Map();
   const put = (bookingTypeId, role, value) => {
-    if (Number(bookingTypeId) === 5 && role === 'vice_approver') return;
     if (CONTROL_OFFICER_ROLES.has(role) && controlOfficerTypes && !controlOfficerTypes.includes(Number(bookingTypeId))) return;
     const row = rows.get(bookingTypeId) ?? { bookingTypeId, cells: {} };
     row.cells[role] = { value, lock: lockReason(caller, targetUuid, bookingTypeId, role) };

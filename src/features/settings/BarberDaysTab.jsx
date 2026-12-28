@@ -11,6 +11,7 @@ import { settingsApi } from '@/lib/api/endpoints';
 import { statusTone } from '@/lib/labels';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { fmtDay } from './dates';
+import './settings.css';
 
 const asList = (value) => (Array.isArray(value) ? value : Array.isArray(value?.data) ? value.data : []);
 
@@ -19,7 +20,7 @@ const todayIso = () => new Date().toLocaleDateString('sv-SE');
 const columns = [
   { id: 'time', header: 'שעה', sortValue: (row) => row.start_time, cell: (row) => <span className="ltr">{row.start_time}–{row.end_time}</span> },
   { id: 'name', header: 'שם', sortValue: (row) => row.user?.name ?? '', cell: (row) => row.user?.name ?? '—' },
-  { id: 'personal', header: 'מספר אישי', sortValue: (row) => row.user?.personal_id ?? '', cell: (row) => <span className="ltr">{row.user?.personal_id ?? '—'}</span> },
+  { id: 'personal', header: 'ת״ז', sortValue: (row) => row.user?.personal_id ?? '', cell: (row) => <span className="ltr">{row.user?.personal_id ?? '—'}</span> },
   { id: 'phone', header: 'טלפון', cell: (row) => <span className="ltr">{row.user?.phone ?? '—'}</span> },
   {
     id: 'status',
@@ -51,7 +52,7 @@ export function BarberDaysTab() {
   if (daysQuery.isError) return <div className="st-panel-body"><ErrorNotice error={daysQuery.error} title="לא ניתן להציג את ימי המספרה." onRetry={() => void daysQuery.refetch()} /></div>;
   if (!current) return <EmptyState title="אין ימי שירות קרובים">ימי השירות נקבעים לפי שעות הפעילות שהוגדרו לתחום.</EmptyState>;
 
-  const items = days.map((day) => ({ id: day.date, label: `${day.day_name ?? ''} ${fmtDay(day.date)}`.trim(), meta: `${day.taken ?? 0} תורים` }));
+  const items = days.map((day) => ({ id: day.date, label: fmtDay(day.date), meta: `${day.taken ?? 0} תורים` }));
 
   return (
     <div className="st-opt-split">
@@ -59,7 +60,7 @@ export function BarberDaysTab() {
       <div key={current.date} className="st-opt-main st-opt-fade">
         <div className="st-opt-head">
           <div className="st-opt-title">
-            <h3>{`${current.day_name ?? ''} ${fmtDay(current.date)}`.trim()}</h3>
+            <h3>{fmtDay(current.date)}</h3>
             <span className="small muted">{current.taken ?? 0} תורים</span>
           </div>
           <span className="small muted">
@@ -69,7 +70,7 @@ export function BarberDaysTab() {
           </span>
         </div>
         <div className="st-panel-body">
-          <Notice>לצפייה בלבד. ניהול התורים והימים נעשה באפליקציה.</Notice>
+          <Notice>לטיפול בתור לוחצים על מספר הקריאה. שעות הפעילות והתאריכים החסומים נקבעים בהגדרות התחום.</Notice>
         </div>
         {dayQuery.isPending ? (
           <div className="st-panel-body"><Loading rows={4} /></div>

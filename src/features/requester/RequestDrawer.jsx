@@ -15,6 +15,7 @@ import { CLOSED_STATUS_IDS } from '@/lib/api/endpoints';
 import { usePresence } from '@/components/ui/usePresence';
 import { holdDescription, isHoldStatus } from '@/lib/booking-workflow';
 import { fmtDate, fmtDateTime } from '@/lib/format';
+import { ROLE_NAME } from '@/lib/labels';
 import { SECTION_LABELS } from '@/lib/routeTypes';
 import { daysSince, fetchRequestDetails, isRejectedRequest, parseDay, requestRoute, waitedLabel } from './requesterData';
 import { Celebration } from './Celebration';
@@ -165,7 +166,7 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
                   ) : null}
                   {details.viceApprover ? (
                     <>
-                      <dt>ממלא מקום מאשר</dt>
+                      <dt>{row.bookingTypeId === 5 ? ROLE_NAME.barber : 'ממלא מקום מאשר'}</dt>
                       <dd>{details.viceApprover}</dd>
                     </>
                   ) : null}

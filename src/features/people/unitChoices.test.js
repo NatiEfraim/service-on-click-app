@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NOT_IN_SYSTEM, unitChoices, vaticanUnitOf } from './unitChoices';
+import { detailsSaved, NOT_IN_SYSTEM, unitChoices, vaticanUnitOf } from './unitChoices';
 
 describe('unitChoices', () => {
   const system = [{ id: 1, name: 'חט"ל' }, { id: 2, name: 'N' }];
@@ -18,6 +18,14 @@ describe('unitChoices', () => {
 
   it('still offers the units of the system while Vatican’s list is loading', () => {
     expect(unitChoices(system, undefined).map((choice) => choice.value)).toEqual(['1', '2']);
+  });
+});
+
+describe('detailsSaved', () => {
+  it('tells how many open requests a change of unit canceled, and nothing when it canceled none', () => {
+    expect(detailsSaved(3)).toBe('פרטי המשתמש עודכנו. 3 קריאות פתוחות של המשתמש בוטלו.');
+    expect(detailsSaved(0)).toBe('פרטי המשתמש עודכנו.');
+    expect(detailsSaved(undefined)).toBe('פרטי המשתמש עודכנו.');
   });
 });
 

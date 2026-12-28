@@ -5,7 +5,7 @@ import { bookingsApi, peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { loadAllPages } from '@/features/people/people';
 
-const NCO_ROLE = 'vice_approver';
+const BARBER_TYPE = 5;
 
 export const typeIds = (types) =>
   String(types ?? '')
@@ -13,16 +13,15 @@ export const typeIds = (types) =>
     .map(Number)
     .filter((id) => Number.isInteger(id) && id > 0);
 
+export const handlerRoleOf = (types) => (types.length > 0 && types.every((id) => id === BARBER_TYPE) ? 'barber' : 'vice_approver');
+
 export function topicNcos(handlers, roleHolders, types = []) {
-  const ncos = new Set(
-    (roleHolders ?? [])
-      .filter((person) =>
-        (person.permissions ?? []).some(
-          (permission) => permission.role === NCO_ROLE && (types.length === 0 || types.includes(Number(permission.booking_type_id))),
-        ),
-      )
-      .map((person) => person.uuid),
-  );
+  const handles = ({ role, booking_type_id }) => {
+    const id = Number(booking_type_id);
+    if (handlerRoleOf(types) === 'barber') return id === BARBER_TYPE;
+    return role === 'vice_approver' && id !== BARBER_TYPE && (types.length === 0 || types.includes(id));
+  };
+  const ncos = new Set((roleHolders ?? []).filter((person) => (person.permissions ?? []).some(handles)).map((person) => person.uuid));
   return (handlers ?? []).filter((person) => ncos.has(person.uuid));
 }
 
