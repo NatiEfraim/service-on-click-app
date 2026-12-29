@@ -5,6 +5,7 @@ import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { orgApi } from '@/lib/api/endpoints';
+import { useFormErrors } from '@/lib/useFormErrors';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
 import {
@@ -19,11 +20,13 @@ import {
   NAME_EN_MAX,
   NAME_MAX,
   NO_VATICAN_LINK,
+  UNIT_CREATED,
   UNIT_SYNC_HINT,
   validateApplicationFields,
   validateUnit,
   VATICAN_LINK_HINT,
   VATICAN_LINKED_HINT,
+  VATICAN_NAME_DEFAULT_HINT,
   VATICAN_NAME_MAX,
   vaticanLinkConfirm,
 } from './rules';
@@ -39,22 +42,25 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
   const submitting = useRef(false);
 
   const [code, setCode] = useState(unit?.code ?? '');
-  const [name, setName] = useState(unit && !isUnnamed(unit) ? unit.name : '');
+  const [typedName, setTypedName] = useState(null);
   const linked = Boolean(unit?.vatican_id);
   const [vaticanId, setVaticanId] = useState(startVaticanId);
   const vatican = useVaticanUnits(!linked);
   const vaticanChoices = (vatican.data ?? []).filter((choice) => !choice.used);
   const chosen = vaticanChoices.find((choice) => choice.vatican_id === vaticanId) ?? null;
+  const vaticanName = unit?.vatican_name || chosen?.name || '';
+  const savedName = unit && !isUnnamed(unit) ? unit.name : '';
+  const name = typedName ?? (savedName || vaticanName);
   const [nameEn, setNameEn] = useState(unit?.name_en ?? '');
   const [applicationId, setApplicationId] = useState(unit && unit.application_id !== unit.id ? String(unit.application_id) : '');
-  const [start] = useState({ code, name, nameEn, applicationId });
+  const [start] = useState({ code, nameEn, applicationId });
 
-  const [errors, setErrors] = useState({});
+  const { errors, setErrors, clearErrors } = useFormErrors();
   const [formError, setFormError] = useState('');
 
   const mutation = useSaveMutation({
     mutationFn: (input) => (unit ? orgApi.updateUnit(unit.id, input) : orgApi.createUnit(input)),
-    success: (result) => result.message || 'היחידה נשמרה.',
+    success: (result) => (unit ? result.message || 'היחידה נשמרה.' : UNIT_CREATED),
     reload: afterChange,
     onSaved: (result) => {
       onSaved(result.data.id, result.data);
@@ -82,10 +88,11 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
     if (mutation.isPending) return;
     setFormError('');
     const others = units.filter((other) => other.id !== unit?.id);
-    const unitErrors = validateUnit({ code, name: unit ? name : chosen?.name ?? '' }, others, linked);
-    if (!unit) {
+    const internalName = name.trim() || vaticanName;
+    const unitErrors = validateUnit({ code, name: internalName }, others, linked || Boolean(chosen));
+    if (!unit && !chosen) {
       delete unitErrors.name;
-      if (!chosen) unitErrors.vatican_id = 'יש לבחור יחידה מתוך רשימת Vatican';
+      unitErrors.vatican_id = 'יש לבחור יחידה מתוך רשימת Vatican';
     }
     const found = { ...unitErrors, ...validateApplicationFields({ nameEn, applicationId, rowId: unit?.id }) };
     setErrors(found);
@@ -94,7 +101,7 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
     if (unit && chosen && !(await confirm(vaticanLinkConfirm(code.trim().toUpperCase(), chosen.name)))) return;
     mutation.mutate({
       code: code.trim().toUpperCase(),
-      ...(unit ? { name: name.trim() } : {}),
+      name: internalName,
       ...(chosen ? { vatican_id: chosen.vatican_id } : {}),
       name_en: nameEn.trim(),
       application_id: applicationId.trim(),
@@ -103,7 +110,7 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
 
   return (
     <FormDialog
-      dirty={code !== start.code || name !== start.name || vaticanId !== startVaticanId || nameEn !== start.nameEn || applicationId !== start.applicationId}
+      dirty={code !== start.code || (typedName !== null && typedName !== savedName) || vaticanId !== startVaticanId || nameEn !== start.nameEn || applicationId !== start.applicationId}
       title={unit ? `עריכת היחידה ${unit.code}` : 'יחידה חדשה'}
       onClose={onClose}
       busy={mutation.isPending}
@@ -122,7 +129,10 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
               disabled={vatican.isError || vaticanChoices.length === 0}
               options={unit && vatican.isSuccess ? [NO_VATICAN_LINK, ...vaticanChoices] : vaticanChoices}
               {...a11y('vatican_id')}
-              onChange={setVaticanId}
+              onChange={(value) => {
+                setVaticanId(value);
+                clearErrors('vatican_id', 'name');
+              }}
             />
           </Field>
         )}
@@ -135,7 +145,7 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
           </p>
         ) : null}
         <div className="cols2">
-          <Field label="אות היחידה (השם באפליקציה)" error={error('code')} hint={CODE_HINT}>
+          <Field label="שם באפליקציה (אות היחידה)" error={error('code')} hint={CODE_HINT}>
             <input
               className="input org-code"
               dir="ltr"
@@ -145,31 +155,26 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
               autoComplete="off"
               placeholder="H"
               {...a11y('code')}
-              onChange={(event) => setCode(cleanCode(event.target.value))}
+              onChange={(event) => {
+                setCode(cleanCode(event.target.value));
+                clearErrors('code');
+              }}
             />
           </Field>
-          {unit ? (
-            <Field label="שם היחידה (פנימי)" error={error('name')}>
-              <input
-                className="input"
-                value={name}
-                maxLength={linked ? VATICAN_NAME_MAX : NAME_MAX}
-                autoComplete="off"
-                placeholder="למשל: כנף צפון"
-                {...a11y('name')}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-          ) : (
-            <ApplicationIdField
-              value={applicationId}
-              onChange={setApplicationId}
-              rowId={undefined}
-              noun="היחידה"
-              error={error('application_id')}
-              inputProps={a11y('application_id')}
+          <Field label="שם פנימי" error={error('name')} hint={vaticanName || !unit ? VATICAN_NAME_DEFAULT_HINT : undefined}>
+            <input
+              className="input"
+              value={name}
+              maxLength={vaticanName ? VATICAN_NAME_MAX : NAME_MAX}
+              autoComplete="off"
+              placeholder={vaticanName || 'למשל: כנף צפון'}
+              {...a11y('name')}
+              onChange={(event) => {
+                setTypedName(event.target.value);
+                clearErrors('name');
+              }}
             />
-          )}
+          </Field>
         </div>
         <div className="cols2">
           <Field label="שם באנגלית (לא חובה)" error={error('name_en')}>
@@ -182,19 +187,23 @@ export function UnitDialog({ unit, units, vaticanId: startVaticanId = '', onClos
               autoComplete="off"
               placeholder="North Wing"
               {...a11y('name_en')}
-              onChange={(event) => setNameEn(cleanNameEn(event.target.value))}
+              onChange={(event) => {
+                setNameEn(cleanNameEn(event.target.value));
+                clearErrors('name_en');
+              }}
             />
           </Field>
-          {unit ? (
-            <ApplicationIdField
-              value={applicationId}
-              onChange={setApplicationId}
-              rowId={unit.id}
-              noun="היחידה"
-              error={error('application_id')}
-              inputProps={a11y('application_id')}
-            />
-          ) : null}
+          <ApplicationIdField
+            value={applicationId}
+            onChange={(value) => {
+              setApplicationId(value);
+              clearErrors('application_id');
+            }}
+            rowId={unit?.id}
+            noun="היחידה"
+            error={error('application_id')}
+            inputProps={a11y('application_id')}
+          />
         </div>
         <p className="small muted" style={{ margin: 0, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
           {INTERNAL_NAME_HINT} {UNIT_SYNC_HINT}

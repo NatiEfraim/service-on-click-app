@@ -1,6 +1,7 @@
 'use client';
 
 import { DatePicker } from '@/components/ui/DateRangePicker';
+import { PhoneInput } from '@/components/ui/Phone';
 import { Select } from '@/components/ui/Select';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { fieldKind } from '@/lib/form-fields';
@@ -11,6 +12,7 @@ export function FieldInput({ id, typeName, value, onChange, label, invalid = fal
 
   if (inputType === 'date') return <DatePicker value={value ?? ''} onChange={(day) => onChange(day ?? '')} label={label} min={min} />;
   if (inputType === 'time') return <TimePicker value={value ?? ''} onChange={(time) => onChange(time ?? '')} label={label} invalid={invalid} disabled={disabled} />;
+  if (inputType === 'tel') return <PhoneInput {...common} value={value} onChange={onChange} />;
   if (kind === 'select') {
     return (
       <Select {...common} value={value ?? ''} onChange={(event) => onChange(event.target.value)} all="בחירה…" options={options} optionLabel={(option) => option.name} />

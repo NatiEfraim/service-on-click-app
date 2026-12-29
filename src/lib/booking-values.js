@@ -1,4 +1,5 @@
 import { dmyToIso } from './format';
+import { fmtPhone } from './phone';
 
 const EMPTY = '—';
 
@@ -65,6 +66,8 @@ export function uploadAttachments(nodes) {
   return entries;
 }
 
+export const shownValue = (node) => (node.field_type?.name === 'tel' ? fmtPhone(node.value) : node.value);
+
 function plainText(value) {
   if (typeof value === 'boolean') return value ? 'כן' : 'לא';
   if (Array.isArray(value)) {
@@ -105,7 +108,7 @@ export function describeValues(nodes, depth = 0) {
     } else if (node.option_fields) {
       lines.push({ label, text: optionText(node.option_fields) || EMPTY, depth, group: false });
     } else {
-      lines.push({ label, text: plainText(node.value), depth, group: false });
+      lines.push({ label, text: plainText(shownValue(node)), depth, group: false });
     }
   }
   return lines;

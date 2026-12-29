@@ -2,7 +2,7 @@ import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
 
 export const FULL_NAME_MAX = 30;
 export const PERSONAL_NUMBER_MAX = 8;
-export const PHONE_LENGTH = 10;
+const PHONE_LENGTH = 10;
 
 const NAME_CHARS = /^[א-ת'\-\s]+$/u;
 const PHONE = /^(?:05\d|07[2-9]|0[23489])-?\d{7}$/;
@@ -12,16 +12,21 @@ export function phoneError(value) {
   return phone && !PHONE.test(phone) ? 'מספר טלפון אינו תקין (נייד 05, קו 02/03/04/08/09 או 07)' : '';
 }
 
-export function validateNewUser(input) {
+function fullNameError(value) {
+  const name = value.trim();
+  if (!name || name.length > FULL_NAME_MAX) return `שם מלא הוא שדה חובה ואינו יכול לעלות על ${FULL_NAME_MAX} תווים`;
+  return NAME_CHARS.test(name) ? '' : 'שם מלא יכול להכיל אותיות בעברית בלבד';
+}
+
+export function validateNewUser(input, fromVatican = {}) {
   const errors = {};
 
-  const name = input.fullName.trim();
-  if (!name || name.length > FULL_NAME_MAX) errors.fullName = `שם מלא הוא שדה חובה ואינו יכול לעלות על ${FULL_NAME_MAX} תווים`;
-  else if (!NAME_CHARS.test(name)) errors.fullName = 'שם מלא יכול להכיל אותיות בעברית בלבד';
+  const badName = fromVatican.name ? '' : fullNameError(input.fullName);
+  if (badName) errors.fullName = badName;
 
   if (!PERSONAL_NUMBER_PATTERN.test(input.personalNumber.trim())) errors.personalNumber = 'מספר אישי אינו תקין';
 
-  const badPhone = phoneError(input.phone);
+  const badPhone = fromVatican.phone ? '' : phoneError(input.phone);
   if (badPhone) errors.phone = badPhone;
 
   return errors;
@@ -50,6 +55,8 @@ export function fieldOfServerError(key) {
       return 'personalNumber';
     case 'phone':
       return 'phone';
+    case 'unit_id':
+      return 'unitId';
     case 'department_id':
       return 'departmentId';
     default:

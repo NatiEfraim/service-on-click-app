@@ -1,9 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { FieldInput } from '@/components/booking/FieldInput';
-import { fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
+import { FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { toApiError } from '@/lib/api/client';
 import { bookingsApi } from '@/lib/api/endpoints';
@@ -18,6 +18,7 @@ import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
 import { handleWriteError } from '@/lib/useSaveMutation';
 import { scheduleUndoable } from '@/lib/undoable';
+import { CommentField } from './CommentField';
 import { sortedHandlerFields, splitValueErrors } from './HandlerFieldsPanel';
 
 export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
@@ -25,7 +26,6 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   const toast = useToast();
   const { statusLabel } = useSession();
   const [comment, setComment] = useState('');
-  const commentFormId = useId();
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
   const attempt = useRef({ key: newKey(), fingerprint: '' });
@@ -122,8 +122,6 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
     mutation.mutate();
   }
 
-  const { a11y: commentA11y, error: commentFieldError } = fieldErrors(commentFormId, { comment: fieldError });
-
   return (
     <FormDialog
       dirty={comment.trim() !== '' || Object.keys(typed).length > 0}
@@ -178,23 +176,15 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
           </div>
         )
       ) : null}
-      <label className="field">
-        <span>הערה{action.comment_required ? ' (חובה)' : ' (רשות)'}</span>
-        <textarea
-          className="input"
-          value={comment}
-          maxLength={commentMax}
-          placeholder={`אותיות בעברית ורווחים בלבד, עד ${commentMax} תווים`}
-          {...commentA11y('comment')}
-          onChange={(event) => {
-            const typedText = event.target.value;
-            const clean = typedText.replace(/[^א-ת ]/gu, '');
-            setComment(clean);
-            setFieldError(clean === typedText ? '' : 'ניתן להקליד אותיות בעברית ורווחים בלבד');
-          }}
-        />
-      </label>
-      {commentFieldError('comment')}
+      <CommentField
+        label={`הערה${action.comment_required ? ' (חובה)' : ' (רשות)'}`}
+        rows={2}
+        maxLength={commentMax}
+        value={comment}
+        onChange={setComment}
+        error={fieldError}
+        onError={setFieldError}
+      />
       <FormError>{error}</FormError>
     </FormDialog>
   );

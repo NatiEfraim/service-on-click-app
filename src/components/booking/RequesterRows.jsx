@@ -1,3 +1,5 @@
+import { PhoneText } from '@/components/ui/Phone';
+
 export function RequesterRows({ name, personalNumber, personalId, phone }) {
   return (
     <>
@@ -18,7 +20,7 @@ export function RequesterRows({ name, personalNumber, personalId, phone }) {
       {phone ? (
         <>
           <dt>טלפון</dt>
-          <dd><span className="ltr">{phone}</span></dd>
+          <dd><PhoneText value={phone} /></dd>
         </>
       ) : null}
     </>

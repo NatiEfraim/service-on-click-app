@@ -8,6 +8,18 @@
 .org-act > .btn-tip { display: inline-block; }
 .org-code { text-transform: uppercase; letter-spacing: .08em; }
 
+.unit-steps { display: grid; gap: 10px; justify-items: start; }
+.unit-steps ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.unit-steps li { display: flex; align-items: center; gap: 8px; color: var(--mute); }
+.unit-steps li.is-done { color: var(--ink-2); }
+.unit-steps li.is-next { color: var(--ink); font-weight: 700; }
+.unit-step-mark { display: inline-grid; flex: none; place-items: center; inline-size: 18px; block-size: 18px; border: 2px solid var(--line-2); border-radius: 50%; background: var(--surface); }
+.unit-steps li.is-next .unit-step-mark { border-color: var(--warn); }
+.unit-steps li.is-done .unit-step-mark { border-color: var(--ok); background: var(--ok); }
+.unit-steps li .unit-step-mark .ico { inline-size: 11px; block-size: 11px; margin: 0; color: var(--surface); stroke-width: 3; }
+.notice .unit-steps .btn { margin-inline-start: 0; }
+.notice .unit-steps .btn .ico { margin: 0; color: inherit; }
+
 /* The organisation's dialogs wear ONE colour - the navbar's - never a colour a booking type: the units and the
    departments are the system's own structure, so nothing here is tinted per domain. */
 .org-dialog { --org-accent: var(--nav); display: grid; gap: 14px; }

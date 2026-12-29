@@ -8,6 +8,7 @@ import { DatePicker } from '@/components/ui/DateRangePicker';
 import { EmptyState, ErrorNotice, FormError, Loading } from '@/components/ui/Feedback';
 import { Fold } from '@/components/ui/Fold';
 import { Icon } from '@/components/ui/Icon';
+import { PhoneInput } from '@/components/ui/Phone';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { requesterApi } from '@/lib/api/endpoints';
 import { DocumentModal, useDocumentPopup } from '@/components/ui/DocumentModal';
@@ -329,6 +330,8 @@ export function RequestForm({ found, onHome, onDone }) {
                       />
                     ) : field.inputType === 'time' ? (
                       <TimePicker value={values[field.id] ?? ''} onChange={(time) => set(field.id, time ?? '')} label={field.label} invalid={Boolean(error)} />
+                    ) : field.inputType === 'tel' ? (
+                      <PhoneInput {...props} onChange={(digits) => set(field.id, digits)} />
                     ) : (
                       <input className="input" type={field.inputType} {...props} />
                     )}

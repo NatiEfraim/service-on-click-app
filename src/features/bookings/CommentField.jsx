@@ -2,10 +2,7 @@
 
 import { useId } from 'react';
 import { fieldErrors } from '@/components/ui/Feedback';
-import { COMMENT_MAX } from '@/lib/labels';
-
-const NOT_HEBREW = /[^א-ת ]/gu;
-const ONLY_HEBREW = 'ניתן להקליד אותיות בעברית ורווחים בלבד';
+import { cleanComment, COMMENT_CHARACTERS_ERROR, COMMENT_MAX } from '@/lib/labels';
 
 export function CommentField({ label, value, onChange, error = '', onError, rows = 3, autoFocus = false, maxLength = COMMENT_MAX }) {
   const id = useId();
@@ -20,13 +17,19 @@ export function CommentField({ label, value, onChange, error = '', onError, rows
           value={value}
           maxLength={maxLength}
           autoFocus={autoFocus}
-          placeholder={`אותיות בעברית ורווחים בלבד, עד ${maxLength} תווים`}
+          placeholder={`עברית, אנגלית, ספרות וסימנים, עד ${maxLength} תווים`}
           {...a11y('comment')}
           onChange={(event) => {
-            const typed = event.target.value;
-            const clean = typed.replace(NOT_HEBREW, '');
+            const field = event.target;
+            const typed = field.value;
+            const clean = cleanComment(typed);
+            if (clean !== typed) {
+              const caret = cleanComment(typed.slice(0, field.selectionStart)).length;
+              field.value = clean;
+              field.setSelectionRange(caret, caret);
+            }
             onChange(clean);
-            onError?.(clean === typed ? '' : ONLY_HEBREW);
+            onError?.(clean.length === typed.length ? '' : COMMENT_CHARACTERS_ERROR);
           }}
         />
       </label>

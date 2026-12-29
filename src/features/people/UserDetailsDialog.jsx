@@ -6,13 +6,14 @@ import { useId, useMemo, useState } from 'react';
 import { ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
-import { SearchSelect } from '@/components/ui/SearchSelect';
 import { Select } from '@/components/ui/Select';
+import { useOrgUnits } from '@/features/org/useOrgUnits';
 import { useVaticanUnits } from '@/features/org/VaticanUnitSelect';
 import { toApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { invalidateWork } from '@/lib/api/keys';
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
+import { useFormErrors } from '@/lib/useFormErrors';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
 import { phoneError } from './newUser';
@@ -21,8 +22,9 @@ import { DEPARTMENT_REQUIRED } from './permissions';
 import { DETAILS_VIEW_ONLY, ownUnitDepartments, PHONE_LOCKED_HINT } from './userDepartment';
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
+import { UnitSelect } from './UnitSelect';
 import { invalidatePeople, usePerson } from './queries';
-import { detailsSaved, UNIT_ADD_FIRST_HINT, UNIT_CHANGE_CANCELS, UNIT_FROM_VATICAN_HINT, unitChoices } from './unitChoices';
+import { detailsSaved, READY_UNITS_HINT, UNIT_CHANGE_CANCELS, UNIT_FROM_VATICAN_HINT, unitChoices } from './unitChoices';
 
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
@@ -38,14 +40,19 @@ export function UserDetailsDialog({ target, onClose }) {
   const phoneLocked = Boolean(user) && String(user.phone ?? '').trim() !== '';
   const unitFromVatican = Boolean(user?.is_unit_from_vatican);
   const unitEditable = canEdit && Boolean(user) && !unitFromVatican;
+  const org = useOrgUnits(unitEditable);
   const vaticanUnits = useVaticanUnits(unitEditable);
-  const units = useMemo(() => unitChoices(catalog?.units, vaticanUnits.data), [catalog?.units, vaticanUnits.data]);
+  const presentUnit = user?.unit_id ?? null;
+  const units = useMemo(
+    () => unitChoices(org.data ?? (presentUnit === null ? [] : [{ id: presentUnit, name: user?.unit_name ?? '' }]), vaticanUnits.data, presentUnit),
+    [org.data, vaticanUnits.data, presentUnit, user?.unit_name],
+  );
 
   const [editedPhone, setPhone] = useState(null);
   const [editedRank, setRankId] = useState(null);
   const [editedUnit, setUnitId] = useState(null);
   const [editedDepartment, setDepartmentId] = useState(null);
-  const [errors, setErrors] = useState({});
+  const { errors, setErrors, clearErrors } = useFormErrors();
   const [formError, setFormError] = useState('');
 
   const phone = editedPhone ?? user?.phone ?? '';
@@ -157,7 +164,7 @@ export function UserDetailsDialog({ target, onClose }) {
               hint={canEdit && phoneLocked ? PHONE_LOCKED_HINT : undefined}
               onChange={(digits) => {
                 setPhone(digits);
-                setErrors((current) => ({ ...current, phone: undefined }));
+                clearErrors('phone');
               }}
               a11y={a11y('phone')}
               error={fieldError('phone')}
@@ -170,7 +177,7 @@ export function UserDetailsDialog({ target, onClose }) {
               disabled={mutation.isPending}
               onChange={(value) => {
                 setRankId(value);
-                setErrors((current) => ({ ...current, rankId: undefined }));
+                clearErrors('rankId');
               }}
               a11y={a11y('rankId')}
               error={fieldError('rankId')}
@@ -179,17 +186,12 @@ export function UserDetailsDialog({ target, onClose }) {
 
           <div className="cols2">
             {unitEditable ? (
-              <Field as="div" label="יחידה" hint={UNIT_ADD_FIRST_HINT}>
-                <SearchSelect
+              <Field as="div" label="יחידה" hint={READY_UNITS_HINT}>
+                <UnitSelect
                   value={unitId}
                   options={units}
-                  optionValue={(choice) => choice.value}
-                  optionLabel={(choice) => choice.label}
-                  optionDisabled={(choice) => !choice.inSystem}
+                  loading={org.isPending && units.length === 0}
                   disabled={mutation.isPending}
-                  placeholder={vaticanUnits.isPending ? 'טוען את רשימת היחידות…' : 'בחרו יחידה'}
-                  searchPlaceholder="חיפוש לפי שם יחידה"
-                  emptyText="לא נמצאו יחידות"
                   onChange={(value) => {
                     setUnitId(value);
                     setDepartmentId(value === savedUnit ? savedDepartment : '');
@@ -225,6 +227,7 @@ export function UserDetailsDialog({ target, onClose }) {
             ) : null}
           </div>
 
+          {unitEditable && org.isError ? <ErrorNotice error={org.error} onRetry={() => void org.refetch()} title="לא ניתן לטעון את רשימת היחידות." /> : null}
           <Notice show={unitChanged && savedUnit !== ''} tone="warn">{UNIT_CHANGE_CANCELS}</Notice>
           <FormError>{formError}</FormError>
         </form>

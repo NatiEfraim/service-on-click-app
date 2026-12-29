@@ -8,7 +8,7 @@ import { HIDDEN_TYPE_IDS, isHiddenType } from '@/lib/hiddenTypes';
 import { domainIconSrc, requesterIconSrc } from '@/lib/labels';
 import { routeStageOf } from '@/lib/routeTypes';
 import { isTopicType, topicStatusLabel } from '@/lib/topicTypes';
-import { optionText, uploadAttachment, uploadAttachments } from '@/lib/booking-values';
+import { optionText, shownValue, uploadAttachment, uploadAttachments } from '@/lib/booking-values';
 
 export const ATTACH_ACCEPT = 'image/jpeg,image/png,image/gif,image/webp,application/pdf';
 export const MAX_FILES = 10;
@@ -305,7 +305,7 @@ export async function fetchRequestDetails(row, signal) {
       values.push({ label, value: chosen, depth, section: own });
       return;
     }
-    values.push({ label, value: item.value, depth, section: own });
+    values.push({ label, value: shownValue(item), depth, section: own });
   };
   for (const item of booking.booking_values ?? []) walk(item, 0, 'requester');
 

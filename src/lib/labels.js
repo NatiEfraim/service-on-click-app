@@ -152,13 +152,25 @@ export const CHOICE_LIST_FIELD_TYPES = [5, 8, 20];
 export const FIELD_TYPE_TIME = 4;
 
 export const COMMENT_MAX = 100;
-const COMMENT_PATTERN = /^[א-ת ]+$/u;
+const COMMENT_CHARACTERS = `א-תA-Za-z0-9 !@#$'"_.,:/()+-`;
+const COMMENT_PATTERN = new RegExp(`^[${COMMENT_CHARACTERS}]+$`, 'u');
+const NOT_IN_COMMENT = new RegExp(`[^${COMMENT_CHARACTERS}]`, 'gu');
+export const COMMENT_CHARACTERS_ERROR = `ההערה יכולה להכיל אותיות בעברית ובאנגלית, ספרות, רווח והסימנים ! @ # $ ' " _ . , : / ( ) + - בלבד`;
+
+const LOOK_ALIKES = [
+  [/[׳’‘]/g, "'"],
+  [/[״“”]/g, '"'],
+  [/[־–—]/g, '-'],
+  [/\s/g, ' '],
+];
+
+export const cleanComment = (value) => LOOK_ALIKES.reduce((text, [signs, plain]) => text.replace(signs, plain), value).replace(NOT_IN_COMMENT, '');
 
 export function commentError(comment, required, max = COMMENT_MAX) {
   const text = comment.trim();
   if (!text) return required ? 'יש לצרף הערה לביצוע פעולה זו' : null;
   if (text.length > max) return `ההערה יכולה להכיל עד ${max} תווים`;
-  if (!COMMENT_PATTERN.test(text)) return 'ההערה יכולה להכיל אותיות בעברית ורווחים בלבד';
+  if (!COMMENT_PATTERN.test(text)) return COMMENT_CHARACTERS_ERROR;
   return null;
 }
 

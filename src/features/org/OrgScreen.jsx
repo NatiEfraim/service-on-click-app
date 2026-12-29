@@ -1,7 +1,6 @@
 'use client';
 
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
-import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -11,7 +10,6 @@ import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { PageHead } from '@/components/ui/PageHead';
 import { orgApi } from '@/lib/api/endpoints';
-import { keys } from '@/lib/api/keys';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { useConfirm } from '@/providers/UiProvider';
@@ -20,15 +18,17 @@ import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentsCard } from './DepartmentsCard';
 import { UnitBadge } from './UnitBadge';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
-import { BASE_UNIT_ID, isUnnamed, UNIT_BASE_LOCKED, UNIT_HAS_DEPARTMENTS_LOCKED, UNIT_HAS_USERS_LOCKED } from './rules';
+import { BASE_UNIT_ID, isUnnamed, NO_ACTIVE_DEPARTMENT, NO_ACTIVE_DEPARTMENT_TIP, NOT_LINKED, NOT_LINKED_TIP, UNIT_BASE_LOCKED, UNIT_HAS_DEPARTMENTS_LOCKED, UNIT_HAS_USERS_LOCKED } from './rules';
 import { UnitDialog } from './UnitDialog';
+import { activeDepartments } from './unitReadiness';
 import { useAfterOrgChange } from './useAfterOrgChange';
+import { useOrgUnits } from './useOrgUnits';
 import './org.css';
 
 export function OrgScreen() {
   const confirm = useConfirm();
   const afterChange = useAfterOrgChange();
-  const org = useQuery({ queryKey: keys.org, queryFn: ({ signal }) => orgApi.list(signal) });
+  const org = useOrgUnits();
 
   const [pickedId, setPickedId] = useState(null);
   const [unitDialog, setUnitDialog] = useState(null);
@@ -36,14 +36,15 @@ export function OrgScreen() {
   const [actionError, setActionError] = useState('');
 
   const units = org.data ?? [];
-  const newUnit = useSearchParams().get('newUnit');
+  const search = useSearchParams();
+  const newUnit = search.get('newUnit');
   const setSearchParams = useSetSearchParams();
   const openDialog = unitDialog ?? (newUnit ? { unit: null, vaticanId: newUnit } : null);
   const closeDialog = () => {
     setUnitDialog(null);
     if (newUnit) setSearchParams({ newUnit: null });
   };
-  const selected = units.find((unit) => unit.id === pickedId) ?? units[0] ?? null;
+  const selected = units.find((unit) => unit.id === (pickedId ?? Number(search.get('unit')))) ?? units[0] ?? null;
 
   const pick = (id) => setPickedId(id);
 
@@ -72,21 +73,32 @@ export function OrgScreen() {
   function archiveLock(unit) {
     if (unit.id === BASE_UNIT_ID) return UNIT_BASE_LOCKED;
     if (unit.users > 0) return UNIT_HAS_USERS_LOCKED;
-    if ((unit.departments ?? []).some((department) => department.is_active)) return UNIT_HAS_DEPARTMENTS_LOCKED;
+    if (activeDepartments(unit).length) return UNIT_HAS_DEPARTMENTS_LOCKED;
     return null;
   }
 
   const unitColumns = [
-    { id: 'code', header: 'אות', sortValue: (unit) => unit.code, cell: (unit) => <UnitBadge code={unit.code} selected={SHOW_DEPARTMENTS && unit.id === selected?.id} /> },
+    {
+      id: 'vatican',
+      header: 'שם היחידה מ-Vatican',
+      sortValue: (unit) => unit.vatican_name ?? '',
+      cell: (unit) => unit.vatican_name || <span className="muted" data-tip={NOT_LINKED_TIP}>{NOT_LINKED}</span>,
+    },
     {
       id: 'application',
-      header: 'באפליקציה',
-      sortValue: (unit) => unit.application_id,
-      cell: (unit) => <span>{unit.application_name} <span className="muted ltr">#{unit.application_id}</span></span>,
+      header: 'שם באפליקציה',
+      sortValue: (unit) => unit.application_name,
+      cell: (unit) => (
+        <span className="org-name">
+          <UnitBadge code={unit.application_name} selected={SHOW_DEPARTMENTS && unit.id === selected?.id} />
+          <span className="muted ltr">#{unit.application_id}</span>
+          {awaitsExport(unit.is_exported) ? <PendingExportTag /> : null}
+        </span>
+      ),
     },
     {
       id: 'name',
-      header: 'שם היחידה (פנימי)',
+      header: 'שם פנימי',
       sortValue: (unit) => (isUnnamed(unit) ? '' : unit.name),
       cell: (unit) => (
         <span className="org-name">
@@ -94,12 +106,11 @@ export function OrgScreen() {
             {unit.name}
           </button>
           {isUnnamed(unit) ? <Chip tone="warn">טרם הוגדר שם</Chip> : null}
-          {awaitsExport(unit.is_exported) ? <PendingExportTag /> : null}
         </span>
       ),
     },
     ...(SHOW_DEPARTMENTS
-      ? [{ id: 'departments', header: 'מחלקות', className: 'mid', sortValue: (unit) => unit.departments.filter((department) => department.is_active).length, cell: (unit) => unit.departments.filter((department) => department.is_active).length }]
+      ? [{ id: 'departments', header: 'מחלקות', className: 'mid', sortValue: (unit) => activeDepartments(unit).length, cell: (unit) => activeDepartments(unit).length || <Chip tone="warn" title={NO_ACTIVE_DEPARTMENT_TIP}>{NO_ACTIVE_DEPARTMENT}</Chip> }]
       : []),
     { id: 'users', header: 'משתמשים', className: 'mid', sortValue: (unit) => unit.users, cell: (unit) => unit.users },
     {

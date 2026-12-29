@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Chip } from '@/components/ui/Chips';
 import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState, ErrorNotice, Loading, Notice } from '@/components/ui/Feedback';
+import { PhoneText } from '@/components/ui/Phone';
 import { SideNav } from '@/components/ui/SideNav';
 import { BookingLink } from '@/features/sync/BookingLink';
 import { settingsApi } from '@/lib/api/endpoints';
@@ -21,7 +22,7 @@ const columns = [
   { id: 'time', header: 'שעה', sortValue: (row) => row.start_time, cell: (row) => <span className="ltr">{row.start_time}–{row.end_time}</span> },
   { id: 'name', header: 'שם', sortValue: (row) => row.user?.name ?? '', cell: (row) => row.user?.name ?? '—' },
   { id: 'personal', header: 'ת״ז', sortValue: (row) => row.user?.personal_id ?? '', cell: (row) => <span className="ltr">{row.user?.personal_id ?? '—'}</span> },
-  { id: 'phone', header: 'טלפון', cell: (row) => <span className="ltr">{row.user?.phone ?? '—'}</span> },
+  { id: 'phone', header: 'טלפון', cell: (row) => <PhoneText value={row.user?.phone} /> },
   {
     id: 'status',
     header: 'מצב',

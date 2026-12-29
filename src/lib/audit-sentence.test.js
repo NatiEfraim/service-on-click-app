@@ -125,6 +125,11 @@ describe('configuration', () => {
     expect(sentence(row({ action: 'config.system_reference.update', booking_type_id: 8, before: { dates: ['2026-12-01'] }, after: { dates: [] } }))).toBe('רועי סחייק עדכן/ה הגדרות תחום (הובלות): הוסרו תאריכים חסומים: 01/12/2026');
   });
 
+  it('settings of a booking type: a contact phone is written with a dash, whichever way it was stored', () => {
+    expect(sentence(row({ action: 'config.system_reference.update', booking_type_id: 1, before: { contact_phone: '03-7371111' }, after: { contact_phone: '0533152523' } }))).toBe('רועי סחייק עדכן/ה הגדרות תחום (רכב שיתופי): טלפון מ-03-7371111 ל-053-3152523');
+    expect(sentence(row({ action: 'config.system_reference.update', booking_type_id: 1, before: { contact_phone: null }, after: { contact_phone: '037371111' } }))).toBe('רועי סחייק עדכן/ה הגדרות תחום (רכב שיתופי): טלפון מ-— ל-03-7371111');
+  });
+
   it('real: a form field is created and deleted (the snapshot carries its name)', () => {
     const snapshot = { id: 106, field_name: 'int_7d396affdc95', unit_id: 1, booking_type_id: 11, field_display_name: 'בדיקה - בחירה זמנית', field_type_id: 5, is_required: false, editable: false, position: 1, version: 1, is_custom: true, options: ['אפשרות א', 'אפשרות ב'] };
     expect(sentence(row({ action: 'config.form_field.create', entity_type: 'form_field', entity_id: 'int_7d396affdc95', booking_type_id: 11, before: null, after: snapshot }))).toBe(
