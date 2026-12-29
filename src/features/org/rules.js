@@ -4,7 +4,7 @@ export const VATICAN_NAME_MAX = 100;
 export const CODE_MAX = 4;
 
 export const CODE_ERROR = 'אות היחידה היא שמה באפליקציה: 1 עד 4 אותיות גדולות באנגלית';
-export const CODE_HINT = 'עד 4 אותיות גדולות באנגלית. זה השם של היחידה באפליקציה';
+export const CODE_HINT = 'שדה חובה: עד 4 אותיות גדולות באנגלית. כך היחידה נקראת באפליקציה.';
 export const NAME_LENGTH_ERROR = `השם חייב להכיל בין ${NAME_MIN} ל-${NAME_MAX} תווים`;
 export const NAME_CHARS_ERROR = 'השם יכול להכיל אותיות, ספרות וסימנים בסיסיים בלבד';
 
@@ -31,6 +31,7 @@ const APPLICATION_ID_MAX_DIGITS = String(APPLICATION_ID_MAX).length;
 
 export const NAME_EN_ERROR = 'השם באנגלית יכול להכיל אותיות באנגלית, ספרות, רווח והסימנים _ . - בלבד, עד 100 תווים';
 const APPLICATION_NAME_CHARACTERS = 'אותיות בעברית ובאנגלית, ספרות, רווח והסימנים _ - . \' " / ( ) : ! @ # $ %';
+export const APPLICATION_NAME_REQUIRED = 'יש להזין שם באפליקציה';
 export const APPLICATION_NAME_ERROR = `השם באפליקציה יכול להכיל עד ${APPLICATION_NAME_MAX} תווים: ${APPLICATION_NAME_CHARACTERS}`;
 export const DEPARTMENT_NAME_ERROR = `שם המחלקה יכול להכיל רק ${APPLICATION_NAME_CHARACTERS}`;
 export const APPLICATION_NAME_CHARACTERS_HINT = `עד ${APPLICATION_NAME_MAX} תווים: ${APPLICATION_NAME_CHARACTERS}.`;
@@ -51,16 +52,17 @@ const isApplicationId = (value) => APPLICATION_ID.test(String(value)) && Number(
 export const rowIdIsDefault = (rowId) => rowId == null || isApplicationId(rowId);
 
 export function suggestedApplicationName({ name, startName = '', saved = '' }) {
-  const follows = saved === '' || saved === cleanApplicationName(startName).trim();
-  return follows && name !== startName ? cleanApplicationName(name) : saved;
+  if (saved === '') return cleanApplicationName(name);
+  return name !== startName && saved === cleanApplicationName(startName).trim() ? cleanApplicationName(name) : saved;
 }
 
-export function validateApplicationFields({ nameEn = '', applicationName = '', applicationId = '', rowId = null, takenNames = [] }) {
+export function validateApplicationFields({ nameEn = '', applicationName = '', nameRequired = false, applicationId = '', rowId = null, takenNames = [] }) {
   const errors = {};
   const en = nameEn.trim();
   if (en !== '' && (en.length > NAME_EN_MAX || !NAME_EN.test(en))) errors.name_en = NAME_EN_ERROR;
   const name = plainQuotes(applicationName).trim();
-  if (name !== '' && (name.length > APPLICATION_NAME_MAX || !APPLICATION_NAME.test(name))) errors.application_name = APPLICATION_NAME_ERROR;
+  if (name === '' && nameRequired) errors.application_name = APPLICATION_NAME_REQUIRED;
+  else if (name !== '' && (name.length > APPLICATION_NAME_MAX || !APPLICATION_NAME.test(name))) errors.application_name = APPLICATION_NAME_ERROR;
   else if (name !== '' && takenNames.some((taken) => same(taken, name))) errors.application_name = `השם באפליקציה ${name} כבר בשימוש`;
   const id = String(applicationId).trim();
   if (id === '' ? !rowIdIsDefault(rowId) : !isApplicationId(id)) errors.application_id = APPLICATION_ID_ERROR;
@@ -95,11 +97,17 @@ export const HAS_USERS_LOCKED = 'יש להעביר את המשתמשים למח�
 export const APPLICATION_SYNC_HINT = 'המזהה והשם באפליקציה נשלחים לאפליקציה בקובץ היחידות והמחלקות. שינוי כאן ייצא בסנכרון הבא.';
 export const INTERNAL_NAME_HINT = 'השם הפנימי נשאר במערכת ולא נשלח לאפליקציה.';
 export const UNIT_SYNC_HINT = 'לאפליקציה נשלחים אות היחידה, כשמה שם, והמזהה באפליקציה. שינוי כאן ייצא בסנכרון הבא.';
-export const DEPARTMENT_APPLICATION_NAME_HINT = 'השם שנשלח לאפליקציה. אם ריק, באפליקציה יישאר השם הקיים.';
-export const NEW_DEPARTMENT_APPLICATION_NAME_HINT = 'השם שנשלח לאפליקציה. אם ריק, המחלקה לא תופיע באפליקציה עד שיינתן לה שם.';
+export const DEPARTMENT_APPLICATION_NAME_HINT = 'שדה חובה: השם שנשלח לאפליקציה.';
 export const DEPARTMENTS_HINT = 'כל המחלקות נשלחות לאפליקציה בקובץ היחידות והמחלקות לפי המזהה והשם שלהן באפליקציה; מחלקה מושבתת מסומנת בו כמחוקה';
 export const NO_APPLICATION_NAME = 'ללא שם באפליקציה';
 
+export const NO_ACTIVE_DEPARTMENT = 'אין מחלקה פעילה';
+export const NO_ACTIVE_DEPARTMENT_TIP = 'כדי להוסיף משתמשים ליחידה צריך בה מחלקה פעילה אחת לפחות.';
+
+export const NOT_LINKED = 'לא מקושרת';
+export const NOT_LINKED_TIP = 'אפשר לקשר את היחידה ל-Vatican בחלון העריכה שלה.';
+export const VATICAN_NAME_DEFAULT_HINT = 'ברירת המחדל היא השם מ-Vatican. אפשר לתת שם אחר; שדה ריק מחזיר את השם מ-Vatican.';
+export const UNIT_CREATED = 'היחידה נוספה. עכשיו יש להוסיף לה מחלקה אחת לפחות.';
 export const VATICAN_LINKED_HINT = 'הקישור ל-Vatican קבוע ולא ניתן לשינוי';
 export const VATICAN_LINK_HINT = 'היחידה עדיין לא מקושרת ל-Vatican. אחרי הקישור לא ניתן לשנות אותו';
 export const NO_VATICAN_LINK = { vatican_id: '', name: 'ללא קישור' };

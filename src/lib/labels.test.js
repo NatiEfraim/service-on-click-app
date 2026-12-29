@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { actionTone, actionVariant, commentError, COMMENT_MAX, domainIconSrc, statusTone } from './labels';
+import { actionTone, actionVariant, cleanComment, COMMENT_CHARACTERS_ERROR, commentError, COMMENT_MAX, domainIconSrc, statusTone } from './labels';
 
 describe('commentError (the rule the server enforces on a decision)', () => {
-  it('accepts Hebrew letters and spaces', () => {
-    expect(commentError('חסר מידע בבקשה', true)).toBeNull();
+  it('accepts Hebrew, English, digits and the signs of the schema', () => {
+    for (const text of ['חסר מידע בבקשה', 'בקשה 2', 'Rejected 12 times! Call @ 03-1234567 (room #4), 50$.', 'ו/או: "חסר מידע" - יש להשלים', 'PC_12 + מסך', "ג'"]) {
+      expect(commentError(text, true), text).toBeNull();
+    }
   });
 
   it('requires a comment when the action says so, and allows none otherwise', () => {
@@ -11,11 +13,10 @@ describe('commentError (the rule the server enforces on a decision)', () => {
     expect(commentError('', false)).toBeNull();
   });
 
-  it('rejects digits, punctuation and Latin letters', () => {
-    const message = 'ההערה יכולה להכיל אותיות בעברית ורווחים בלבד';
-    expect(commentError('בקשה 2', false)).toBe(message);
-    expect(commentError('לא, תודה', false)).toBe(message);
-    expect(commentError('abc', false)).toBe(message);
+  it('rejects every other character', () => {
+    for (const text of ['<script>', 'a & b', '100%', 'a*b', 'a|b', 'a\\b', 'a{b}', 'a[b]', 'a;b', 'a=b', 'a?b', 'a`b', 'a~b', 'a^b', 'שָׁלוֹם', 'привет', 'תודה 👍']) {
+      expect(commentError(text, false), text).toBe(COMMENT_CHARACTERS_ERROR);
+    }
   });
 
   it(`rejects more than ${COMMENT_MAX} characters`, () => {
@@ -26,6 +27,28 @@ describe('commentError (the rule the server enforces on a decision)', () => {
   it('takes a shorter limit where the API gives one', () => {
     expect(commentError('א'.repeat(86), true, 86)).toBeNull();
     expect(commentError('א'.repeat(87), true, 86)).toBe('ההערה יכולה להכיל עד 86 תווים');
+  });
+});
+
+describe('cleanComment (what stays in the field while typing)', () => {
+  it('leaves an allowed text as it is, also the space being typed at its end', () => {
+    expect(cleanComment('Rejected 12 times, ראו "נספח" (א) ')).toBe('Rejected 12 times, ראו "נספח" (א) ');
+  });
+
+  it('turns look-alike signs and line breaks into the plain ones', () => {
+    expect(cleanComment('סה״כ ג׳ “חדש” ‘א’ בית־ספר – 5\nשורה\tשנייה')).toBe(`סה"כ ג' "חדש" 'א' בית-ספר - 5 שורה שנייה`);
+  });
+
+  it('blocks only the characters that are not allowed', () => {
+    expect(cleanComment('50% הנחה? <כן> & תודה 👍')).toBe('50 הנחה כן  תודה ');
+  });
+
+  it('never leaves a character the server refuses', () => {
+    for (let code = 32; code < 0x3000; code += 1) {
+      const left = cleanComment(String.fromCodePoint(code));
+      expect(left.length).toBeLessThanOrEqual(1);
+      if (left.trim()) expect(commentError(left, true), code.toString(16)).toBeNull();
+    }
   });
 });
 

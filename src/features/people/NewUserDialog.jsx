@@ -2,18 +2,21 @@
 
 import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { SearchSelect } from '@/components/ui/SearchSelect';
 import { Select } from '@/components/ui/Select';
+import { UnitSteps } from '@/features/org/UnitSteps';
+import { activeDepartments, missingStep } from '@/features/org/unitReadiness';
+import { useOrgUnits } from '@/features/org/useOrgUnits';
 import { useVaticanUnits } from '@/features/org/VaticanUnitSelect';
 import { useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { fieldErrors, FormError } from '@/components/ui/Feedback';
+import { ErrorNotice, fieldErrors, FormError, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { toApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
 import { useDebounced } from '@/lib/useDebounced';
+import { useFormErrors } from '@/lib/useFormErrors';
 
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
@@ -21,24 +24,35 @@ import { digitsOnly, fieldOfServerError, FULL_NAME_MAX, PERSONAL_NUMBER_MAX, toN
 import { invalidatePeople } from './queries';
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
+import { UnitSelect } from './UnitSelect';
+import { PHONE_LOCKED_HINT } from './userDepartment';
 import { lookupState } from './vaticanLookup';
 import { userDetails } from './userDetails';
-import { UNIT_ADD_FIRST_HINT, UNIT_FROM_VATICAN_HINT, unitChoices, vaticanUnitOf } from './unitChoices';
+import {
+  DEPARTMENT_FROM_VATICAN_HINT,
+  NO_READY_UNITS,
+  otherDepartmentHint,
+  READY_UNITS_HINT,
+  UNIT_FROM_VATICAN_HINT,
+  unitChoices,
+  vaticanDepartmentOf,
+  vaticanUnitOf,
+} from './unitChoices';
 
 export function NewUserDialog({ onClose, onCreated }) {
   const client = useQueryClient();
   const toast = useToast();
-  const { me, catalog } = useSession();
+  const { me } = useSession();
   const formId = useId();
 
   const [firstName, setFirstName] = useState('');
   const [surname, setSurname] = useState('');
   const [personalNumber, setPersonalNumber] = useState('');
   const [phone, setPhone] = useState('');
-  const [chosenUnit, setChosenUnit] = useState(me.user.unit_id ?? catalog.units[0]?.id ?? 0);
-  const [departmentId, setDepartmentId] = useState('');
+  const [chosenUnit, setChosenUnit] = useState(null);
+  const [chosenDepartment, setChosenDepartment] = useState('');
   const [rankId, setRankId] = useState('');
-  const [errors, setErrors] = useState({});
+  const { errors, setErrors, clearErrors } = useFormErrors();
   const [formError, setFormError] = useState('');
 
   const settledNumber = useDebounced(personalNumber, 500);
@@ -59,13 +73,20 @@ export function NewUserDialog({ onClose, onCreated }) {
   const lookupError = settled && lookup.isError && !notFound
     ? lookup.error.status === 503 ? 'לא ניתן לגשת ל־Vatican כרגע, נסו שוב בעוד כמה דקות.' : lookup.error.message
     : '';
-  const vaticanRank = person?.rank?.name?.trim() || null;
+  const vaticanRank = person?.rank?.trim() || null;
 
-  const vaticanUnit = vaticanUnitOf(person);
-  const vaticanUnits = useVaticanUnits(Boolean(me.is_super_admin) && ready && !vaticanUnit.locked);
-  const units = useMemo(() => unitChoices(catalog.units, vaticanUnits.data), [catalog.units, vaticanUnits.data]);
-  const unitId = vaticanUnit.locked ? vaticanUnit.unitId : me.is_super_admin ? chosenUnit : me.user.unit_id;
-  const departments = catalog.departments.filter((department) => department.unit_id === unitId && department.is_active !== false);
+  const org = useOrgUnits();
+  const vaticanUnit = vaticanUnitOf(person, org.data);
+  const vaticanUnits = useVaticanUnits(ready && !vaticanUnit.locked);
+  const choices = useMemo(() => unitChoices(org.data, vaticanUnits.data), [org.data, vaticanUnits.data]);
+  const openChoices = choices.filter((choice) => choice.missing === null);
+  const ownUnit = openChoices.find((choice) => choice.unitId === me.user.unit_id)?.value ?? '';
+  const unitChoice = chosenUnit ?? ownUnit;
+  const unit = vaticanUnit.locked ? vaticanUnit.unit : org.data?.find((row) => String(row.id) === unitChoice) ?? null;
+  const closedUnit = vaticanUnit.locked || unit ? missingStep(unit, vaticanUnit.vaticanId) !== null : openChoices.length === 0;
+  const departments = activeDepartments(unit);
+  const vaticanDepartment = vaticanDepartmentOf(person, departments);
+  const departmentId = vaticanDepartment.department ? String(vaticanDepartment.department.id) : chosenDepartment;
 
   const mutation = useMutation({
     mutationFn: async ({ body, rank }) => {
@@ -81,6 +102,7 @@ export function NewUserDialog({ onClose, onCreated }) {
     },
     onSuccess: async (result) => {
       if (result.rankError) toast(`המשתמש נוצר, אך הדרגה לא נשמרה (${result.rankError}). אפשר לבחור אותה בפרטי המשתמש.`, 'bad');
+      else if (vaticanRank && !result.data?.rank_name) toast(`המשתמש נוצר בלי דרגה: הדרגה ${vaticanRank} עוד לא במערכת. יש למשוך את הדרגות במסך משיכה מ-Vatican, או לבחור דרגה בפרטי המשתמש.`, 'bad');
       else toast(result.message || 'המשתמש נוצר.', 'ok');
       onCreated(result.data);
       onClose();
@@ -94,28 +116,29 @@ export function NewUserDialog({ onClose, onCreated }) {
         if (field && messages[0] && !fromServer[field]) fromServer[field] = messages[0];
       }
       setErrors(fromServer);
-      if (fromServer.departmentId) setDepartmentId('');
+      if (fromServer.departmentId) setChosenDepartment('');
+      if (fromServer.unitId || fromServer.departmentId) void org.refetch();
       setFormError(Object.keys(fromServer).length ? '' : apiError.message);
     },
   });
 
+  const canSave = ready && !lookup.isFetching && org.isSuccess && !closedUnit;
+
   function submit(event) {
     event.preventDefault();
-    if (!ready || lookup.isFetching || mutation.isPending) return;
-    if (vaticanUnit.problem) return;
+    if (!canSave || mutation.isPending) return;
     const input = { fullName: details.fullName, personalNumber: person?.personal_number ?? personalNumber, phone: details.phone };
-    const found = validateNewUser(input);
+    const found = validateNewUser(input, { name: details.firstNameLocked && details.surnameLocked, phone: details.phoneLocked });
     if (!details.firstName.trim()) found.firstName = 'יש להזין שם פרטי';
     if (!details.surname.trim()) found.surname = 'יש להזין שם משפחה';
-    if (SHOW_DEPARTMENTS && !departmentId && departments.length > 0) found.departmentId = 'יש לבחור מחלקה';
+    if (found.firstName || found.surname) delete found.fullName;
+    if (!unit) found.unitId = 'יש לבחור יחידה';
+    else if (SHOW_DEPARTMENTS && !departmentId) found.departmentId = 'יש לבחור מחלקה';
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length) return;
     mutation.mutate({
-      body: toNewUserBody(input, {
-        unitId: me.is_super_admin ? unitId : undefined,
-        departmentId: departmentId ? Number(departmentId) : null,
-      }),
+      body: toNewUserBody(input, { unitId: unit.id, departmentId: departmentId ? Number(departmentId) : null }),
       rank: !vaticanRank && rankId !== '' ? Number(rankId) : null,
     });
   }
@@ -124,28 +147,33 @@ export function NewUserDialog({ onClose, onCreated }) {
 
   return (
     <FormDialog
-      dirty={[firstName, surname, personalNumber, phone, departmentId, rankId].some((value) => String(value).trim() !== '')}
+      dirty={[firstName, surname, personalNumber, phone, chosenDepartment, rankId].some((value) => String(value).trim() !== '')}
       title="משתמש חדש"
       onClose={onClose}
       busy={mutation.isPending}
       submitLabel="יצירה"
-      submitDisabled={!ready || lookup.isFetching}
+      submitDisabled={!canSave}
       formId={formId}
     >
       <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
-        <div>
-          <Field label="מספר אישי">
-            <input className="input" value={personalNumber} inputMode="numeric" dir="rtl"
-              maxLength={PERSONAL_NUMBER_MAX} autoComplete="off" required placeholder="7 או 8 ספרות"
-              disabled={mutation.isPending} aria-describedby={formId + '-lookup-status'}
-              onChange={(event) => {
-                setPersonalNumber(digitsOnly(event.target.value, PERSONAL_NUMBER_MAX));
-                setFirstName(''); setSurname(''); setPhone(''); setDepartmentId(''); setRankId('');
-                setChosenUnit(me.user.unit_id ?? catalog.units[0]?.id ?? 0);
-                setErrors({}); setFormError('');
-              }} {...a11y('personalNumber')} />
+        <div className="cols2">
+          <div>
+            <Field label="מספר אישי">
+              <input className="input" value={personalNumber} inputMode="numeric" dir="rtl"
+                maxLength={PERSONAL_NUMBER_MAX} autoComplete="off" required placeholder="7 או 8 ספרות"
+                disabled={mutation.isPending} aria-describedby={formId + '-lookup-status'}
+                onChange={(event) => {
+                  setPersonalNumber(digitsOnly(event.target.value, PERSONAL_NUMBER_MAX));
+                  setFirstName(''); setSurname(''); setPhone(''); setChosenDepartment(''); setRankId('');
+                  setChosenUnit(null);
+                  setErrors({}); setFormError('');
+                }} {...a11y('personalNumber')} />
+            </Field>
+            {fieldError('personalNumber')}
+          </div>
+          <Field label="תעודת זהות" hint={ready && !person?.personal_id ? 'לא התקבלה מ־Vatican.' : 'מגיעה מ־Vatican בלבד.'}>
+            <input className="input" value={person?.personal_id ?? ''} disabled dir="rtl" />
           </Field>
-          {fieldError('personalNumber')}
         </div>
         <div id={formId + '-lookup-status'} aria-live="polite">
           {!validNumber ? <p className="ppl-summary">יש להזין מספר אישי כדי לבדוק את הפרטים ב־Vatican.</p>
@@ -155,11 +183,6 @@ export function NewUserDialog({ onClose, onCreated }) {
           <FormError>{lookupError}</FormError>
           {lookupError ? <Button size="sm" onClick={() => void lookup.refetch()}>ניסיון נוסף</Button> : null}
         </div>
-        {person?.personal_id ? (
-          <Field label="תעודת זהות">
-            <input className="input" value={person.personal_id} readOnly dir="ltr" />
-          </Field>
-        ) : null}
         <fieldset disabled={!ready || lookup.isFetching || mutation.isPending} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 14 }}>
 
         <div className="cols2">
@@ -167,7 +190,10 @@ export function NewUserDialog({ onClose, onCreated }) {
             <Field label="שם פרטי">
               <input className="input" value={details.firstName} disabled={details.firstNameLocked}
                 maxLength={FULL_NAME_MAX} autoComplete="off" required
-                onChange={(event) => setFirstName(event.target.value)} {...a11y('firstName')} />
+                onChange={(event) => {
+                  setFirstName(event.target.value);
+                  clearErrors('firstName', 'fullName');
+                }} {...a11y('firstName')} />
             </Field>
             {fieldError('firstName')}
           </div>
@@ -175,7 +201,10 @@ export function NewUserDialog({ onClose, onCreated }) {
             <Field label="שם משפחה">
               <input className="input" value={details.surname} disabled={details.surnameLocked}
                 maxLength={FULL_NAME_MAX} autoComplete="off" required
-                onChange={(event) => setSurname(event.target.value)} {...a11y('surname')} />
+                onChange={(event) => {
+                  setSurname(event.target.value);
+                  clearErrors('surname', 'fullName');
+                }} {...a11y('surname')} />
             </Field>
             {fieldError('surname')}
           </div>
@@ -183,58 +212,72 @@ export function NewUserDialog({ onClose, onCreated }) {
         {fieldError('fullName')}
 
         <div className="cols2">
-          <PhoneField value={details.phone} readOnly={details.phoneLocked} onChange={setPhone} a11y={a11y('phone')} error={fieldError('phone')} />
+          <PhoneField value={details.phone} disabled={details.phoneLocked} hint={details.phoneLocked ? PHONE_LOCKED_HINT : undefined}
+            onChange={(value) => {
+              setPhone(value);
+              clearErrors('phone');
+            }} a11y={a11y('phone')} error={fieldError('phone')} />
           {ready ? <RankField vaticanRank={vaticanRank} value={rankId} onChange={setRankId} a11y={a11y('rankId')} /> : null}
         </div>
 
         <div className="cols2">
-          {!me.is_super_admin ? null : vaticanUnit.locked ? (
-            <div>
-              <Field label="יחידה" hint={vaticanUnit.problem ? undefined : UNIT_FROM_VATICAN_HINT}>
-                <input className="input" value={vaticanUnit.name ?? ''} disabled />
+          <div>
+            {vaticanUnit.locked ? (
+              <Field label="יחידה" hint={UNIT_FROM_VATICAN_HINT}>
+                <input className="input" value={vaticanUnit.name} disabled />
               </Field>
-              <FormError>{vaticanUnit.problem}</FormError>
-            </div>
-          ) : (
-            <Field as="div" label="יחידה" hint={UNIT_ADD_FIRST_HINT}>
-              <SearchSelect
-                value={String(chosenUnit)}
-                options={units}
-                optionValue={(choice) => choice.value}
-                optionLabel={(choice) => choice.label}
-                optionDisabled={(choice) => !choice.inSystem}
-                placeholder={vaticanUnits.isPending ? 'טוען את רשימת היחידות…' : 'בחרו יחידה'}
-                searchPlaceholder="חיפוש לפי שם יחידה"
-                emptyText="לא נמצאו יחידות"
-                onChange={(value) => {
-                  setChosenUnit(Number(value));
-                  setDepartmentId('');
-                }}
-              />
-            </Field>
-          )}
+            ) : (
+              <Field as="div" label="יחידה" hint={READY_UNITS_HINT}>
+                <UnitSelect
+                  value={unitChoice}
+                  options={choices}
+                  loading={org.isPending}
+                  onChange={(value) => {
+                    setChosenUnit(value);
+                    setChosenDepartment('');
+                    clearErrors('unitId', 'departmentId');
+                  }}
+                  {...a11y('unitId')}
+                />
+              </Field>
+            )}
+            {fieldError('unitId')}
+          </div>
           {SHOW_DEPARTMENTS ? (
           <div>
-            <Field label="מחלקה">
-              <Select
-                className="input"
-                value={departmentId}
-                onChange={(event) => {
-                  setDepartmentId(event.target.value);
-                  setErrors((current) => ({ ...current, departmentId: undefined }));
-                }}
-                all={departments.length ? 'בחרו מחלקה' : 'ללא מחלקה'}
-                options={departments}
-                optionLabel={(department) => department.name}
-                {...a11y('departmentId')}
-              />
-            </Field>
+            {vaticanDepartment.department ? (
+              <Field label="מחלקה" hint={DEPARTMENT_FROM_VATICAN_HINT}>
+                <input className="input" value={vaticanDepartment.department.name} disabled />
+              </Field>
+            ) : (
+              <Field label="מחלקה" hint={vaticanDepartment.name ? otherDepartmentHint(vaticanDepartment.name, departments) : undefined}>
+                <Select
+                  className="input"
+                  value={departmentId}
+                  onChange={(event) => {
+                    setChosenDepartment(event.target.value);
+                    clearErrors('departmentId');
+                  }}
+                  all="בחרו מחלקה"
+                  options={departments}
+                  optionLabel={(department) => department.name}
+                  disabled={departments.length === 0}
+                  {...a11y('departmentId')}
+                />
+              </Field>
+            )}
             {fieldError('departmentId')}
           </div>
           ) : null}
         </div>
 
         </fieldset>
+        {ready && org.isSuccess && closedUnit ? (
+          vaticanUnit.locked || unit
+            ? <UnitSteps unit={unit} vaticanId={vaticanUnit.vaticanId} />
+            : <Notice tone="warn">{NO_READY_UNITS}</Notice>
+        ) : null}
+        {org.isError ? <ErrorNotice error={org.error} onRetry={() => void org.refetch()} title="לא ניתן לטעון את רשימת היחידות." /> : null}
         <FormError>{formError}</FormError>
       </form>
     </FormDialog>

@@ -5,6 +5,7 @@ import { fieldErrors, FormError } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { orgApi } from '@/lib/api/endpoints';
+import { useFormErrors } from '@/lib/useFormErrors';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 import { useConfirm } from '@/providers/UiProvider';
 import {
@@ -13,11 +14,9 @@ import {
   APPLICATION_SYNC_HINT,
   cleanApplicationName,
   cleanNameEn,
-  DEPARTMENT_APPLICATION_NAME_HINT,
   INTERNAL_NAME_HINT,
   NAME_EN_MAX,
   NAME_MAX,
-  NEW_DEPARTMENT_APPLICATION_NAME_HINT,
   suggestedApplicationName,
   validateApplicationFields,
   validateDepartment,
@@ -38,7 +37,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
   const [typedApplicationName, setTypedApplicationName] = useState(null);
   const [start] = useState({ name, nameEn, applicationId, applicationName: department?.application_name ?? '' });
   const applicationName = typedApplicationName ?? suggestedApplicationName({ name, startName: start.name, saved: start.applicationName });
-  const [errors, setErrors] = useState({});
+  const { errors, setErrors, clearErrors } = useFormErrors();
   const [formError, setFormError] = useState('');
 
   const mutation = useSaveMutation({
@@ -69,7 +68,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
     setFormError('');
     const siblings = unit.departments.filter((other) => other.id !== department?.id);
     const takenNames = siblings.map((other) => other.application_name).filter(Boolean);
-    const found = validateApplicationFields({ nameEn, applicationName, applicationId, rowId: department?.id, takenNames });
+    const found = validateApplicationFields({ nameEn, applicationName, applicationId, rowId: department?.id, takenNames, nameRequired: true });
     const problem = validateDepartment(name, siblings.map((other) => other.name));
     if (problem) found.name = problem;
     setErrors(found);
@@ -85,7 +84,7 @@ export function DepartmentDialog({ unit, department, onClose }) {
 
   return (
     <FormDialog
-      dirty={name !== start.name || applicationName !== start.applicationName || nameEn !== start.nameEn || applicationId !== start.applicationId}
+      dirty={name !== start.name || (typedApplicationName !== null && typedApplicationName !== start.applicationName) || nameEn !== start.nameEn || applicationId !== start.applicationId}
       title={department ? 'עריכת מחלקה' : 'מחלקה חדשה'}
       onClose={onClose}
       busy={mutation.isPending}
@@ -100,14 +99,19 @@ export function DepartmentDialog({ unit, department, onClose }) {
             placeholder="למשל: לוגיסטיקה"
             autoComplete="off"
             {...a11y('name')}
-            onChange={(event) => setName(cleanApplicationName(event.target.value))}
+            onChange={(event) => {
+              setName(cleanApplicationName(event.target.value));
+              clearErrors('name', ...(typedApplicationName === null ? ['application_name'] : []));
+            }}
           />
         </Field>
         <ApplicationNameField
           value={applicationName}
-          onChange={setTypedApplicationName}
+          onChange={(value) => {
+            setTypedApplicationName(value);
+            clearErrors('application_name');
+          }}
           placeholder="השם שיוצג באפליקציה"
-          emptyHint={department ? DEPARTMENT_APPLICATION_NAME_HINT : NEW_DEPARTMENT_APPLICATION_NAME_HINT}
           error={error('application_name')}
           inputProps={a11y('application_name')}
         />
@@ -122,12 +126,18 @@ export function DepartmentDialog({ unit, department, onClose }) {
               autoComplete="off"
               placeholder="Logistics"
               {...a11y('name_en')}
-              onChange={(event) => setNameEn(cleanNameEn(event.target.value))}
+              onChange={(event) => {
+                setNameEn(cleanNameEn(event.target.value));
+                clearErrors('name_en');
+              }}
             />
           </Field>
           <ApplicationIdField
             value={applicationId}
-            onChange={setApplicationId}
+            onChange={(value) => {
+              setApplicationId(value);
+              clearErrors('application_id');
+            }}
             rowId={department?.id}
             noun="המחלקה"
             error={error('application_id')}

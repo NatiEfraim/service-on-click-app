@@ -1,7 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
@@ -9,19 +8,20 @@ import { ErrorNotice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { PageHead } from '@/components/ui/PageHead';
 import { Icon } from '@/components/ui/Icon';
-import { awaitsExport } from '@/components/ui/PendingExportTag';
 import { SmoothSize } from '@/components/ui/SmoothSize';
 import { toApiError } from '@/lib/api/client';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { orgApi } from '@/lib/api/endpoints';
-import { invalidateWork, keys } from '@/lib/api/keys';
+import { invalidateWork } from '@/lib/api/keys';
 import { useConfirm, useToast } from '@/providers/UiProvider';
 import { BookingTypesDialog } from './BookingTypesDialog';
+import { ClosedUnitHint } from './ClosedUnitHint';
 import { SyncPreview } from './SyncPreview';
+import { stepAction } from './unitReadiness';
 import { useAfterOrgChange } from './useAfterOrgChange';
+import { useOrgUnits } from './useOrgUnits';
 import {
   canPullUsers,
-  createUnitHref,
   defaultSyncChoice,
   lacksTypes,
   NO_OPEN_UNITS,
@@ -46,31 +46,20 @@ const SYNCS = [
 ];
 
 const TYPES_HINT = 'ליחידה אין עדיין סוגי קריאות. בוחרים אותם לפני המשיכה, כי לפיהם האנשים מקבלים הרשאות.';
-const EXPORT_CHECK_MS = 60_000;
 const NO_UNITS_HINT = 'רשימת היחידות מ-Vatican עדיין ריקה. קודם מושכים יחידות.';
 const choiceLabel = (choice) => (choice.unit ? `${choice.name} · במערכת` : choice.name);
 
-function ClosedUnitHint({ choice, onCreate }) {
-  if (unitAwaitsExport(choice)) return <span>{UNIT_AWAITS_EXPORT}{lacksTypes(choice) ? ` ${UNIT_AWAITS_TYPES}` : ''}</span>;
-  return (
-    <>
-      <span>{UNIT_NOT_CREATED}</span>
-      <Button size="sm" variant="primary" icon="plus" onClick={onCreate}>ליצירת היחידה</Button>
-    </>
-  );
+function whyClosed(choice) {
+  if (unitAwaitsExport(choice)) return <ClosedUnitHint text={lacksTypes(choice) ? `${UNIT_AWAITS_EXPORT} ${UNIT_AWAITS_TYPES}` : UNIT_AWAITS_EXPORT} />;
+  return <ClosedUnitHint text={UNIT_NOT_CREATED} action={stepAction('created', { vaticanId: choice.vatican_id })} />;
 }
 
 export function VaticanSyncScreen() {
   const client = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
-  const router = useRouter();
   const afterOrgChange = useAfterOrgChange();
-  const org = useQuery({
-    queryKey: keys.org,
-    queryFn: ({ signal }) => orgApi.list(signal),
-    refetchInterval: ({ state }) => (state.data?.some((unit) => awaitsExport(unit.is_exported)) ? EXPORT_CHECK_MS : false),
-  });
+  const org = useOrgUnits();
   const vatican = useVaticanUnits();
   const choices = useMemo(() => (org.data && vatican.data ? syncUnitChoices(vatican.data, org.data) : []), [org.data, vatican.data]);
   const [picked, setPicked] = useState(null);
@@ -236,7 +225,7 @@ export function VaticanSyncScreen() {
                       options={choices}
                       optionLabel={choiceLabel}
                       optionDisabled={(choice) => !canPullUsers(choice)}
-                      optionHint={(choice) => <ClosedUnitHint choice={choice} onCreate={() => router.push(createUnitHref(choice.vatican_id))} />}
+                      optionHint={whyClosed}
                       onChange={pickUnit}
                     />
                   </Field>

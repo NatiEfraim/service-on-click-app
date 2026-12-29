@@ -15,7 +15,7 @@ import { useSaveMutation } from '@/lib/useSaveMutation';
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { DepartmentDialog } from './DepartmentDialog';
 import { UnitBadge } from './UnitBadge';
-import { DEPARTMENTS_HINT, HAS_USERS_LOCKED, NO_APPLICATION_NAME, SHARED_LOCKED } from './rules';
+import { DEPARTMENTS_HINT, HAS_USERS_LOCKED, NO_ACTIVE_DEPARTMENT_TIP, NO_APPLICATION_NAME, SHARED_LOCKED } from './rules';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import './org.css';
 
@@ -52,7 +52,7 @@ export function DepartmentsCard({ unit }) {
     },
     {
       id: 'application',
-      header: 'באפליקציה',
+      header: 'שם באפליקציה',
       sortValue: (department) => department.application_id,
       cell: (department) => (
         <span>
@@ -137,7 +137,14 @@ export function DepartmentsCard({ unit }) {
               columns={columns}
               rows={shown.departments ?? []}
               rowKey={(department) => department.id}
-              empty={<EmptyState title="אין מחלקות ביחידה זו">אפשר להוסיף מחלקה חדשה.</EmptyState>}
+              empty={
+                <EmptyState title="אין מחלקות ביחידה זו">
+                  {NO_ACTIVE_DEPARTMENT_TIP}
+                  <div style={{ marginTop: 10 }}>
+                    <Button size="sm" variant="primary" icon="plus" onClick={() => setDialog({ department: null })}>מחלקה חדשה</Button>
+                  </div>
+                </EmptyState>
+              }
             />
           </div>
         </SmoothSize>

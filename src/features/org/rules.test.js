@@ -5,6 +5,7 @@ import {
   APPLICATION_ID_ERROR,
   APPLICATION_ID_NO_DEFAULT_HINT,
   APPLICATION_NAME_ERROR,
+  APPLICATION_NAME_REQUIRED,
   cleanApplicationId,
   cleanApplicationName,
   cleanNameEn,
@@ -136,6 +137,12 @@ describe('validateApplicationFields', () => {
     expect(validateApplicationFields({ applicationName: 'a'.repeat(41) }).application_name).toBe(APPLICATION_NAME_ERROR);
   });
 
+  it('wants an application name where one is required', () => {
+    expect(validateApplicationFields({ applicationName: ' ', nameRequired: true })).toEqual({ application_name: APPLICATION_NAME_REQUIRED });
+    expect(validateApplicationFields({ applicationName: 'לוגיסטיקה', nameRequired: true })).toEqual({});
+    expect(validateApplicationFields({ applicationName: 'שם*אסור', nameRequired: true }).application_name).toBe(APPLICATION_NAME_ERROR);
+  });
+
   it('refuses an application name another row answers to, whatever the letter case or the marks', () => {
     expect(validateApplicationFields({ applicationName: 'log', takenNames: ['LOG'] }).application_name).toBe('השם באפליקציה log כבר בשימוש');
     expect(validateApplicationFields({ applicationName: 'לי״ד', takenNames: ['לי"ד'] }).application_name).toBe('השם באפליקציה לי"ד כבר בשימוש');
@@ -205,9 +212,13 @@ describe('suggestedApplicationName', () => {
     expect(suggestedApplicationName({ name: 'רכש', startName: 'לוגיסטיקה', saved: '' })).toBe('רכש');
   });
 
-  it('keeps a name of its own, and an empty one nobody renamed', () => {
+  it('keeps a name of its own', () => {
     expect(suggestedApplicationName({ name: 'חט"ל 99', startName: 'חט"ל', saved: 'H' })).toBe('H');
-    expect(suggestedApplicationName({ name: 'לוגיסטיקה', startName: 'לוגיסטיקה', saved: '' })).toBe('');
+    expect(suggestedApplicationName({ name: 'רכש, לוגיסטיקה', startName: 'רכש, לוגיסטיקה', saved: 'רכש לוגיסטיקה' })).toBe('רכש לוגיסטיקה');
+  });
+
+  it('fills in the name of an old row that never had one', () => {
+    expect(suggestedApplicationName({ name: 'לוגיסטיקה', startName: 'לוגיסטיקה', saved: '' })).toBe('לוגיסטיקה');
   });
 });
 

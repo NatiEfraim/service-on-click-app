@@ -17,6 +17,14 @@ describe('validateNewUser', () => {
     expect(validateNewUser({ ...valid, fullName: 'בדיקה 2' }).fullName).toBe('שם מלא יכול להכיל אותיות בעברית בלבד');
   });
 
+  it('does not judge a name or a phone that came from Vatican: nobody can correct them here', () => {
+    const given = { ...valid, fullName: 'אביגיל שרה־רחל ' + 'א'.repeat(30), phone: '+1-279-774-7366' };
+    expect(validateNewUser(given, { name: true, phone: true })).toEqual({});
+    expect(Object.keys(validateNewUser(given, { name: true }))).toEqual(['phone']);
+    expect(Object.keys(validateNewUser(given, { phone: true }))).toEqual(['fullName']);
+    expect(validateNewUser({ ...given, personalNumber: '1' }, { name: true, phone: true }).personalNumber).toBeTruthy();
+  });
+
   it('refuses a personal number that is not 7 or 8 digits', () => {
     expect(validateNewUser({ ...valid, personalNumber: '999000' }).personalNumber).toBe('מספר אישי אינו תקין');
     expect(validateNewUser({ ...valid, personalNumber: '999000123' }).personalNumber).toBe('מספר אישי אינו תקין');
@@ -72,6 +80,8 @@ describe('fieldOfServerError', () => {
     expect(fieldOfServerError('personal_number')).toBe('personalNumber');
     expect(fieldOfServerError('full_name')).toBe('fullName');
     expect(fieldOfServerError('phone')).toBe('phone');
-    expect(fieldOfServerError('unit_id')).toBeNull();
+    expect(fieldOfServerError('unit_id')).toBe('unitId');
+    expect(fieldOfServerError('department_id')).toBe('departmentId');
+    expect(fieldOfServerError('uuid')).toBeNull();
   });
 });
