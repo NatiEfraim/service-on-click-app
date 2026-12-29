@@ -216,6 +216,19 @@ describe('requestCategories', () => {
 });
 
 describe('fetchRequestDetails', () => {
+  it('writes phone answers with a dash and leaves every other number alone', async () => {
+    const booking = vi.spyOn(requesterApi, 'booking').mockResolvedValue({
+      booking_values: [
+        { field_display_name: 'מספר טלפון', field_type: { name: 'tel' }, value: '0533152523' },
+        { field_display_name: 'ת"ז', field_type: { name: 'text' }, value: '034879304' },
+        { field_display_name: 'איש קשר', field_type: { name: 'select' }, form_fields: [{ field_display_name: 'טלפון', field_type: { name: 'tel' }, value: '037371111' }] },
+      ],
+    });
+    const details = await fetchRequestDetails({ id: 'u', bookingTypeId: 14, statusId: 1 });
+    expect(details.values.map((item) => item.value)).toEqual(['053-3152523', '034879304', null, '03-7371111']);
+    booking.mockRestore();
+  });
+
   it('names the requester by personal number too', async () => {
     const booking = vi.spyOn(requesterApi, 'booking').mockResolvedValue({
       uuid: 'u',

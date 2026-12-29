@@ -10,6 +10,7 @@ import { actorOf } from './stageTimes';
 import { Button } from '@/components/ui/Button';
 import { Chip, NeedsDecision, SourceTag, StatusChip } from '@/components/ui/Chips';
 import { PendingExportTag } from '@/components/ui/PendingExportTag';
+import { PhoneText } from '@/components/ui/Phone';
 import { Notice } from '@/components/ui/Feedback';
 import { auditSentence } from '@/lib/audit-sentence';
 import { describeValues, uploadAttachments } from '@/lib/booking-values';
@@ -168,7 +169,7 @@ export function Body({ booking }) {
                   <dt>{booking.booking_type_id === 5 ? ROLE_NAME.barber : ROLE_NAME.vice_approver}</dt>
                   <dd>
                     {booking.vice_approver.full_name ?? booking.vice_approver.personal_id}
-                    {booking.vice_approver.phone ? <> · <span className="ltr">{booking.vice_approver.phone}</span></> : null}
+                    {booking.vice_approver.phone ? <> · <PhoneText value={booking.vice_approver.phone} /></> : null}
                   </dd>
                 </>
               ) : null}

@@ -2,7 +2,7 @@ import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
 
 export const FULL_NAME_MAX = 30;
 export const PERSONAL_NUMBER_MAX = 8;
-export const PHONE_LENGTH = 10;
+const PHONE_LENGTH = 10;
 
 const NAME_CHARS = /^[א-ת'\-\s]+$/u;
 const PHONE = /^(?:05\d|07[2-9]|0[23489])-?\d{7}$/;

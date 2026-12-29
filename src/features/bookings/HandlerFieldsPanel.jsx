@@ -8,6 +8,7 @@ import { FormError } from '@/components/ui/Feedback';
 import { toApiError } from '@/lib/api/client';
 import { bookingsApi } from '@/lib/api/endpoints';
 import { invalidateWork } from '@/lib/api/keys';
+import { shownValue } from '@/lib/booking-values';
 import { fieldKind, fieldRules, validateValue } from '@/lib/form-fields';
 import { fmtDate } from '@/lib/format';
 import { handleWriteError } from '@/lib/useSaveMutation';
@@ -22,7 +23,8 @@ export function splitValueErrors(apiError) {
   return { byField, message: Object.keys(byField).length ? '' : apiError?.message ?? '' };
 }
 
-function handlerValueText(field, value) {
+function handlerValueText(field) {
+  const value = shownValue(field);
   if (value === null || value === undefined || value === '') return '—';
   return fieldKind(field.field_type?.name).inputType === 'date' ? fmtDate(String(value)) : String(value);
 }
@@ -110,7 +112,7 @@ export function HandlerFieldsPanel({ booking, title, hint }) {
                 {field.can_edit ? (
                   <FieldInput id={id} typeName={field.field_type?.name} value={values[field.form_field_id] ?? ''} onChange={(value) => set(field.form_field_id, value)} label={field.field_display_name} invalid={Boolean(problem)} required={field.is_required} min={todayIso} />
                 ) : (
-                  <div className="handler-value">{handlerValueText(field, field.value)}</div>
+                  <div className="handler-value">{handlerValueText(field)}</div>
                 )}
                 {problem ? <span className="err">{problem}</span> : null}
               </div>

@@ -11,6 +11,20 @@ const plain = (name, label, value, type = 'text', extra = {}) => ({
 });
 
 describe('describeValues', () => {
+  it('writes a phone answer with a dash, inside a group too', () => {
+    const lines = describeValues([
+      plain('phone', 'טלפון', '0533152523', 'tel'),
+      { field_name: 'g', field_display_name: 'איש קשר', field_type: { name: 'select' }, form_fields: [plain('contact', 'טלפון איש קשר', '037371111', 'tel')] },
+      plain('empty', 'נייד מפקד', null, 'tel'),
+    ]);
+    expect(lines.map((line) => line.text)).toEqual(['053-3152523', '', '03-7371111', '—']);
+  });
+
+  it('never splits a number that is not a phone, even when it has the digits of one', () => {
+    const lines = describeValues([plain('personal_id', 'ת"ז', '034879304'), plain('serial', 'מספר סידורי', '0533152523', 'number')]);
+    expect(lines.map((line) => line.text)).toEqual(['034879304', '0533152523']);
+  });
+
   it('prints plain fields and shows a dash for empty ones', () => {
     const lines = describeValues([plain('a', 'מספר מבנה', 125, 'number'), plain('b', 'הערות', ''), plain('c', 'טלפון', null)]);
     expect(lines.map((l) => [l.label, l.text])).toEqual([

@@ -5,6 +5,7 @@ import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag
 import { TimePicker } from '@/components/ui/TimePicker';
 import { AnimatedText } from '@/components/ui/AnimatedText';
 import { Button } from '@/components/ui/Button';
+import { PhoneInput } from '@/components/ui/Phone';
 import { EmptyState, Notice } from '@/components/ui/Feedback';
 import { settingsApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
@@ -38,21 +39,22 @@ function RefRow({ reference, draft, problems = {}, dirty, readOnly, onChange }) 
           }
           const problem = problems[key];
           if (kind === 'time') return <Field key={key} as="div" label={label}><TimePicker label={label} value={typeof value === 'string' ? value : ''} onChange={(time) => onChange(key, time)} disabled={readOnly} invalid={Boolean(problem)} title={problem || undefined} /></Field>;
+          const props = { value: typeof value === 'string' ? value : '', disabled: readOnly, 'aria-invalid': problem ? true : undefined, 'data-tip': problem || undefined };
           return (
             <label key={key} className="field">
               <span>{label}</span>
-              <input
-                className="input"
-                type={kind === 'number' ? 'number' : kind === 'phone' ? 'tel' : 'text'}
-                {...(kind === 'number' ? { min: 1, step: 1, inputMode: 'numeric', dir: 'ltr' } : {})}
-                {...(kind === 'phone' ? { dir: 'ltr', inputMode: 'numeric', maxLength: 10, pattern: '[0-9]{1,10}' } : {})}
-                style={{ width: kind === 'phone' ? 150 : 110, textAlign: kind === 'number' ? 'right' : undefined }}
-                value={typeof value === 'string' ? value : ''}
-                disabled={readOnly}
-                aria-invalid={problem ? true : undefined}
-                data-tip={problem || undefined}
-                onChange={(event) => onChange(key, kind === 'phone' ? event.target.value.replace(/[^0-9]/g, '').slice(0, 10) : event.target.value)}
-              />
+              {kind === 'phone' ? (
+                <PhoneInput {...props} style={{ width: 150 }} onChange={(digits) => onChange(key, digits)} />
+              ) : (
+                <input
+                  {...props}
+                  className="input"
+                  type={kind === 'number' ? 'number' : 'text'}
+                  {...(kind === 'number' ? { min: 1, step: 1, inputMode: 'numeric', dir: 'ltr' } : {})}
+                  style={{ width: 110, textAlign: kind === 'number' ? 'right' : undefined }}
+                  onChange={(event) => onChange(key, event.target.value)}
+                />
+              )}
             </label>
           );
         })}

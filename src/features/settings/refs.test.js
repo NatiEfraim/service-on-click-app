@@ -33,6 +33,18 @@ describe('drafts', () => {
     expect(isDraftDirty(original, { ...draft, end_time: '18:00' })).toBe(true);
   });
 
+  it('does not call a phone changed when only its dash is missing', () => {
+    const stored = { contact_phone: '03-7371111' };
+    expect(isDraftDirty(stored, { contact_phone: '037371111' })).toBe(false);
+    expect(isDraftDirty(stored, { contact_phone: '037371112' })).toBe(true);
+    expect(isDraftDirty(stored, { contact_phone: '' })).toBe(true);
+    expect(isDraftDirty({ other: '03-7371111' }, { other: '037371111' })).toBe(true);
+  });
+
+  it('sends a changed phone as the digits that were typed', () => {
+    expect(draftToValue({ contact_phone: '03-7371111' }, { contact_phone: '0533152523' })).toEqual({ contact_phone: '0533152523' });
+  });
+
   it('keeps the type of a switch and of a number', () => {
     expect(draftFromValue({ count_businsday: true, max: 2 })).toEqual({ count_businsday: true, max: '2' });
   });

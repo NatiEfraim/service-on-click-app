@@ -3,6 +3,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { auditApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
+import { fmtPhone, isPhoneKey } from '@/lib/phone';
 import { useSession } from '@/providers/SessionProvider';
 import { parsePermissionName, roleLabel } from '@/features/people/permissions';
 
@@ -16,6 +17,7 @@ export function useShowValue() {
     if (Array.isArray(value) && (key === 'permissions' || key === 'roles')) return value.length ? value.map(permission).join(', ') : 'ללא';
     if (Array.isArray(value) && value.every((item) => typeof item !== 'object')) return value.join(', ') || 'ללא';
     if (value === undefined || value === null || value === '') return '—';
+    if (isPhoneKey(key)) return fmtPhone(value);
     if (key === 'unit_id') return unitName(value);
     if (key === 'department_id') return departmentName(value) ?? String(value);
     if ((key === 'status_id' || key === 'parked_status_id') && typeof value === 'number') return statusLabel(value);

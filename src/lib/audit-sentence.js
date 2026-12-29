@@ -1,6 +1,7 @@
 import { isCancellationRequest } from './booking-workflow';
 import { fmtDate, fmtLongHours } from './format';
 import { ROLE_NAME } from './labels';
+import { fmtPhone, isPhoneKey } from './phone';
 
 const VERB = {
   3: 'אישר/ה סופית',
@@ -188,7 +189,8 @@ function settingChanges(before, after) {
       if (added.length) out.push(`נוספו ${label}: ${joinShort(added.map(showValue))}`);
       if (removed.length) out.push(`הוסרו ${label}: ${joinShort(removed.map(showValue))}`);
     } else {
-      out.push(`${label} מ-${showValue(oldValue)} ל-${showValue(newValue)}`);
+      const shown = (value) => showValue(isPhoneKey(key) ? fmtPhone(value) : value);
+      out.push(`${label} מ-${shown(oldValue)} ל-${shown(newValue)}`);
     }
   }
   return out;

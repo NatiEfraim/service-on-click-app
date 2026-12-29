@@ -1,3 +1,5 @@
+import { fmtPhone, isPhoneKey } from '@/lib/phone';
+
 export const isDatesReference = (reference) => reference.name.startsWith('restriction_dates_');
 
 const REF_KEY_LABEL = {
@@ -38,7 +40,8 @@ export function draftFromValue(value) {
 
 export function isDraftDirty(original, draft) {
   const base = draftFromValue(original);
-  return Object.keys(base).some((key) => base[key] !== draft[key]);
+  const same = (key) => base[key] === draft[key] || (isPhoneKey(key) && fmtPhone(base[key]) === fmtPhone(draft[key]));
+  return !Object.keys(base).every(same);
 }
 
 export function draftProblems(original, draft) {
