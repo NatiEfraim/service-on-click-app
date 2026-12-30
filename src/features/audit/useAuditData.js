@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { auditApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { fmtPhone, isPhoneKey } from '@/lib/phone';
+import { stationName } from '@/lib/targets';
 import { useSession } from '@/providers/SessionProvider';
 import { parsePermissionName, roleLabel } from '@/features/people/permissions';
 
@@ -15,12 +16,16 @@ export function useShowValue() {
   };
   return (key, value) => {
     if (Array.isArray(value) && (key === 'permissions' || key === 'roles')) return value.length ? value.map(permission).join(', ') : 'ללא';
+    if (Array.isArray(value) && (key === 'booking_type_ids' || key === 'types')) return value.map(typeName).join(', ') || 'ללא';
     if (Array.isArray(value) && value.every((item) => typeof item !== 'object')) return value.join(', ') || 'ללא';
     if (value === undefined || value === null || value === '') return '—';
     if (isPhoneKey(key)) return fmtPhone(value);
+    if (key === 'from_stage' || key === 'to_stage') return stationName(value);
+    if (key === 'warn_ratio') return `${Math.round(value * 100)}% מהיעד`;
     if (key === 'unit_id') return unitName(value);
     if (key === 'department_id') return departmentName(value) ?? String(value);
-    if ((key === 'status_id' || key === 'parked_status_id') && typeof value === 'number') return statusLabel(value);
+    if (key === 'role') return permission(value);
+    if (key.endsWith('status_id') && typeof value === 'number') return statusLabel(value);
     if (typeof value === 'boolean') return value ? 'כן' : 'לא';
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
   };

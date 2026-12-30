@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DomainIcon } from '@/components/booking/DomainBadge';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Seg } from '@/components/ui/Controls';
 import { FadeIn } from '@/components/ui/FadeIn';
@@ -12,6 +13,7 @@ import { PageHead } from '@/components/ui/PageHead';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { domainColor, STAGE_COLOR } from '@/lib/labels';
+import { prefersReducedMotion } from '@/lib/motion';
 import { CHART_STAGE_ORDER, chartStageCounts, chartStageLabel } from './constants';
 import { useSession } from '@/providers/SessionProvider';
 import { Donut } from './Donut';
@@ -23,10 +25,14 @@ import { TileBody } from './TileBody';
 import { ICT_TYPES, INFOSEC_TYPES } from '@/lib/topicTypes';
 import { StatusBars } from './StatusBars';
 import { ALL_DOMAINS, ALL_DOMAINS_NAME, figuresOf, stageHref, stageItems, statusHref, statusItems } from './statistics';
+import { stagesId, WorkflowSections } from './WorkflowSections';
+import { leadsType } from '@/lib/nav';
 
 const CHART_FADE_MS = 130;
 
 const HOME_FADE_MS = 260;
+
+const STAGES_CARD = 'stages';
 
 const CHART_VIEWS = [
   { value: 'stage', label: 'לפי שלב' },
@@ -56,6 +62,16 @@ function homeFromOverview(overview, typeIds, typeName) {
     domains: typeIds.map((id) => ({ booking_type_id: id, name: typeName(id), open: overview.by_type?.[id] ?? 0, overdue: null })),
     by_type_stage: Object.fromEntries(Object.entries(overview.by_type_stage ?? {}).filter(([type]) => typeIds.includes(Number(type)))),
   };
+}
+
+function DomainStages({ typeIds }) {
+  const query = useQuery({ queryKey: keys.overview, queryFn: ({ signal }) => insightsApi.overview(signal), enabled: typeIds.length > 0 });
+  if (!typeIds.length) return null;
+  return (
+    <Card spaced id={STAGES_CARD} title="מצב הטיפול בכל תחום" hint="לכל תחום התחנות והסטטוסים שלו, מפתיחת הבקשה ועד שהיא נסגרת. לחיצה על תחנה או על סטטוס מציגה את הקריאות">
+      {query.isPending ? <Loading rows={6} /> : query.isError ? <ErrorNotice error={query.error} onRetry={() => void query.refetch()} /> : <WorkflowSections workflow={query.data.workflow} bookingTypeIds={typeIds} />}
+    </Card>
+  );
 }
 
 export function HomeScreen() {
@@ -93,6 +109,9 @@ export function HomeScreen() {
   if (query.isError) return <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />;
 
   const { domains, by_type_stage: byTypeStage } = query.data;
+  const ledTypes = me.dashboard_booking_types.filter((id) => leadsType(me, id));
+  const showStages = () =>
+    document.getElementById(ledTypes.includes(pickedType) ? stagesId(pickedType) : STAGES_CARD)?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
 
   if (pickedType !== chartType && !fading) setFading(true);
   // eslint-disable-next-line react-hooks/refs
@@ -190,7 +209,16 @@ export function HomeScreen() {
           </span>
         }
         hint={`בחירת תחום למטה משנה את שני הגרפים, לחיצה על ${byStatus ? 'סטטוס' : 'עמודה'} פותחת את הקריאות`}
-        tools={<Seg label="תצוגת הגרף" options={CHART_VIEWS} value={chartView} onChange={setChartView} />}
+        tools={
+          <>
+            {ledTypes.length ? (
+              <Button size="sm" icon="down" iconEnd onClick={showStages}>
+                פירוט לפי תחנות
+              </Button>
+            ) : null}
+            <Seg label="תצוגת הגרף" options={CHART_VIEWS} value={chartView} onChange={setChartView} />
+          </>
+        }
       >
         <div className="hcols">
           <div className="hcols-main">
@@ -237,6 +265,7 @@ export function HomeScreen() {
         </div>
       </Card>
       </div>
+      <DomainStages typeIds={ledTypes} />
     </FadeIn>
   );
 }

@@ -1,6 +1,5 @@
 export const STAGE_ORDER = [
   'control_officer',
-  'vice_approver',
   'approver',
   'supplier_files',
   'supplier_approval',
@@ -13,8 +12,7 @@ export const STAGE_ORDER = [
 export const STAGE_SHORT = {
   topic_handler: 'בטיפול',
   control_officer: 'רמ"ד תו"ב',
-  vice_approver: 'מש"ק תחום',
-  approver: 'מפקד תחום',
+  approver: 'מש"ק תחום / מפקד תחום',
   external_party: 'גורם חיצוני',
   supplier_files: 'קבצים מהלקוח',
   supplier_approval: 'אישור ספק',
@@ -34,7 +32,6 @@ export const STAGE_SHORT = {
 export const STAGE_COLOR = {
   topic_handler: '#1F8E8B',
   control_officer: '#8C3F68',
-  vice_approver: '#C46A9B',
   approver: '#1F8E8B',
   supplier_files: '#AD903F',
   supplier_approval: '#D9962F',

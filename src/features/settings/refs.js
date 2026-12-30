@@ -17,10 +17,14 @@ const REF_KEY_LABEL = {
   haircut_time: 'דקות',
   clean_time: 'דקות',
   drivers_amount: 'נהגים',
-  bookings_limit_time: 'שעות מראש',
+  bookings_limit_time: 'מספר ימים שלא ניתן להזמין מראש',
 };
 
-export const refKeyLabel = (key) => REF_KEY_LABEL[key] ?? key;
+const NOTICE_IN_HOURS = 'advance_time_restrictions_barber_booking';
+
+export const refKeyLabel = (key, reference) => (key === 'bookings_limit_time' && reference?.name === NOTICE_IN_HOURS ? 'שעות מראש' : REF_KEY_LABEL[key] ?? key);
+
+export const refMax = (key) => (key === 'bookings_limit_time' ? 99 : undefined);
 
 const TIME_VALUE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -51,6 +55,8 @@ export function draftProblems(original, draft) {
     const kind = refInputKind(key, current);
     if (kind === 'number' && (typeof value !== 'string' || value.trim() === '' || !Number.isFinite(Number(value)))) problems[key] = 'יש להזין מספר';
     else if (kind === 'number' && Number(value) < 0) problems[key] = 'יש להזין מספר חיובי';
+    else if (refMax(key) && !Number.isInteger(Number(value))) problems[key] = 'יש להזין מספר שלם';
+    else if (Number(value) > refMax(key)) problems[key] = `אפשר להזין עד ${refMax(key)}`;
     else if (kind === 'time' && (typeof value !== 'string' || !TIME_VALUE.test(value))) problems[key] = 'יש להזין שעה';
     else if (kind === 'phone' && typeof value === 'string' && value.trim() !== '' && !/^[0-9]{1,10}$/.test(value)) problems[key] = 'יש להזין עד 10 ספרות בלבד';
     else if ((kind === 'text' || kind === 'phone') && (typeof value !== 'string' || value.trim() === '')) problems[key] = 'יש למלא את השדה';

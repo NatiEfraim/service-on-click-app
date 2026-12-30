@@ -160,6 +160,12 @@ describe('attachCommanderGrants', () => {
     expect(unread.find((row) => row.uuid === '1')?.phone).toBeUndefined();
   });
 
+  it('does the same with the ID number, which neither list of role holders carries', async () => {
+    const named = await attachCommanderGrants(rows, async (row) => records[row.uuid] ?? null);
+    expect(named.find((row) => row.uuid === '1')?.personalId).toBe('315552810');
+    expect(named.find((row) => row.uuid === '3')?.personalId).toBeUndefined();
+  });
+
   it('reads nothing when the list is too long, or when a lookup fails', async () => {
     const many = mergeRoleHolders([], Array.from({ length: COMMANDER_LOOKUPS_MAX + 1 }, (_, i) => admin(String(i), `מפקד ${i}`)));
     let asked = 0;

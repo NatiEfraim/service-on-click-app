@@ -242,24 +242,19 @@ describe('fetchRequestDetails', () => {
 });
 
 describe('stageOf (the API Workflow::stageOf, for a requester)', () => {
-  it('sends a received request of a plain domain to the handler, and of הובלות to the control officer', () => {
-    expect(stageOf(1, CONSTRUCTION)).toBe('vice_approver');
+  it('sends a received request of a plain domain to the decision, and of הובלות to the control officer', () => {
+    expect(stageOf(1, CONSTRUCTION)).toBe('approver');
     expect(stageOf(1, TRANSPORT)).toBe('control_officer');
   });
 
-  it('follows the route through the handler, the commander and realization', () => {
-    expect(stageOf(14, TRANSPORT)).toBe('vice_approver');
-    expect(stageOf(17, TRANSPORT)).toBe('vice_approver');
-    expect(stageOf(2, CONSTRUCTION)).toBe('approver');
-    expect(stageOf(15, CONSTRUCTION)).toBe('approver');
-    expect(stageOf(16, CONSTRUCTION)).toBe('approver');
+  it('decides at one station (מש"ק תחום / מפקד תחום), then realization', () => {
+    for (const status of [14, 17, 18, 15, 16]) expect(stageOf(status, TRANSPORT)).toBe('approver');
+    for (const status of [2, 15, 16]) expect(stageOf(status, CONSTRUCTION)).toBe('approver');
     expect(stageOf(3, CONSTRUCTION)).toBe('realization');
   });
 
-  it('puts the supplier holds on their own stages', () => {
-    expect(stageOf(8, TRANSPORT)).toBe('supplier_files');
-    expect(stageOf(9, TRANSPORT)).toBe('supplier_approval');
-    expect(stageOf(10, TRANSPORT)).toBe('supplier_number');
+  it('keeps a supplier hold at the station it was sent out from', () => {
+    for (const status of [8, 9, 10]) expect([stageOf(status, TRANSPORT, 1), stageOf(status, TRANSPORT, 17), stageOf(status, TRANSPORT)]).toEqual(['control_officer', 'approver', 'control_officer']);
   });
 
   it('closes every terminal status', () => {
@@ -279,25 +274,24 @@ describe('requestRoute (drawn as the management screens draw it)', () => {
 
   it('draws a plain domain without the control officer', () => {
     const route = requestRoute(2, CONSTRUCTION);
-    expect(labels(route)).toEqual(['התקבלה', 'מש"ק תחום', 'מפקד תחום', 'מימוש', 'סגירה']);
+    expect(labels(route)).toEqual(['התקבלה', 'מש"ק תחום / מפקד תחום', 'מימוש', 'סגירה']);
     expect(route.stations[route.here].id).toBe('approver');
     expect(route.mode).toBe('here');
   });
 
-  it('draws הובלות with the control officer, and a supplier hold at the third party after the commander', () => {
-    expect(labels(requestRoute(1, TRANSPORT))).toEqual(['התקבלה', 'רמ"ד תו"ב', 'מש"ק תחום', 'מפקד תחום', 'מימוש', 'סגירה']);
-    const hold = requestRoute(9, TRANSPORT);
-    expect(hold.stations[hold.here].id).toBe('third_party');
-    expect(hold.stations[hold.here - 1].id).toBe('approver');
-    expect(hold.mode).toBe('hold');
+  it('draws הובלות with the control officer, and a supplier hold under the station that waits', () => {
+    expect(labels(requestRoute(1, TRANSPORT))).toEqual(['התקבלה', 'רמ"ד תו"ב', 'מש"ק תחום / מפקד תחום', 'מימוש', 'סגירה']);
+    const hold = requestRoute(9, TRANSPORT, 17);
+    expect(labels(hold)).toEqual(labels(requestRoute(1, TRANSPORT)));
+    expect([hold.stations[hold.here].id, hold.mode, hold.waitsFor]).toEqual(['approver', 'hold', 'אישור ספק']);
   });
 
   it('draws the barber as received → the barber → closed, finished when approved', () => {
     const waiting = requestRoute(1, BARBER);
-    expect(labels(waiting)).toEqual(['התקבלה', 'הספר', 'סגירה']);
+    expect(labels(waiting)).toEqual(['התקבלה', 'ספר', 'סגירה']);
     expect(waiting.stations[waiting.here].id).toBe('barber');
     const approved = requestRoute(11, BARBER);
-    expect(labels(approved)).toEqual(['התקבלה', 'הספר', 'סגירה']);
+    expect(labels(approved)).toEqual(['התקבלה', 'ספר', 'סגירה']);
     expect(approved.mode).toBe('finished');
   });
 
@@ -305,22 +299,33 @@ describe('requestRoute (drawn as the management screens draw it)', () => {
     expect(requestRoute(5, CONSTRUCTION).mode).toBe('finished');
     expect(requestRoute(4, CONSTRUCTION).mode).toBe('stopped');
   });
+
+  it('shows which stations a stopped request never reached', () => {
+    const skipped = (...of) => requestRoute(...of).stations.filter((station) => station.skipped).map((station) => station.id);
+    expect(skipped(6, TRANSPORT, null, ['control_officer'])).toEqual(['approver', 'realization']);
+    expect(skipped(4, TRANSPORT)).toEqual(['realization']);
+    expect(skipped(5, TRANSPORT)).toEqual([]);
+  });
 });
 
 describe('a request that waits for an external party (19)', () => {
-  it('stays at the stage it was sent from for transportation and out-unit food, at the first one when that is not known', () => {
-    for (const type of [TRANSPORT, 10]) {
-      expect([1, 17, 15, null].map((parked) => stageOf(19, type, parked))).toEqual(['control_officer', 'vice_approver', 'approver', 'control_officer']);
-    }
-    const waiting = requestRoute(19, TRANSPORT, 17);
-    expect(waiting).toMatchObject({ stage: 'vice_approver', mode: 'hold', branch: { label: 'גורם חיצוני' } });
-    expect(waiting.stations[waiting.here].id).toBe('vice_approver');
+  it('is an open request of the person who opened it', () => {
+    expect(OPEN_STATUS_IDS).toContain(19);
+    expect(counterOf({ statusId: 19 })).toBe('handling');
   });
 
-  it('leaves the other types as they were', () => {
-    const other = requestRoute(19, CONSTRUCTION, 1);
-    expect(other).toMatchObject({ stage: 'closed', mode: 'branch' });
-    expect(other.stations[other.here].id).toBe('approver');
+  it('stays at the station it was sent from, at the first one when that is not known', () => {
+    for (const type of [TRANSPORT, 10]) {
+      expect([1, 17, 15, null].map((parked) => stageOf(19, type, parked))).toEqual(['control_officer', 'approver', 'approver', 'control_officer']);
+    }
+    for (const type of [CONSTRUCTION, 3, 4, 11]) expect([1, null].map((parked) => stageOf(19, type, parked))).toEqual(['approver', 'approver']);
+  });
+
+  it('says under that station what it waits for', () => {
+    for (const [type, parked] of [[TRANSPORT, 17], [CONSTRUCTION, 1]]) {
+      const waiting = requestRoute(19, type, parked);
+      expect([waiting.stage, waiting.mode, waiting.waitsFor, waiting.stations[waiting.here].id]).toEqual(['approver', 'hold', 'גורם חיצוני', 'approver']);
+    }
   });
 
   it('reads where each request was sent from', async () => {
@@ -341,11 +346,11 @@ describe('a request to cancel that waits for an answer (20)', () => {
     expect(stageOf(20, FOOD)).toBe('approver');
   });
 
-  it('is drawn beside the station it was at', () => {
+  it('is drawn at the station it was at', () => {
     const route = requestRoute(20, FOOD, 3);
-    expect([route.stage, route.stations[route.here].id, route.mode, route.branch.label]).toEqual(['approver', 'realization', 'branch', 'אישור ביטול']);
+    expect([route.stage, route.stations[route.here].id, route.mode, route.waitsFor]).toEqual(['approver', 'realization', 'hold', 'אישור ביטול']);
     expect(requestRoute(20, 10, 1).here).toBe(1);
-    expect(requestRoute(20, FOOD).stations[requestRoute(20, FOOD).here].id).toBe('vice_approver');
+    expect(requestRoute(20, FOOD).stations[requestRoute(20, FOOD).here].id).toBe('approver');
   });
 
   it('reads that station from the list and from the request itself', async () => {
@@ -593,9 +598,9 @@ describe('todayIso', () => {
 describe('the food control officer switch (11 -> 10)', () => {
   const labelsOf = (route) => route.stations.map((station) => station.label);
   it('gives מזון מחוץ ליחידה (10) the רמ"ד תו"ב station and מזון בתוך היחידה (11) the plain route', () => {
-    expect(labelsOf(requestRoute(1, 10))).toEqual(['התקבלה', 'רמ"ד תו"ב', 'מש"ק תחום', 'מפקד תחום', 'מימוש', 'סגירה']);
+    expect(labelsOf(requestRoute(1, 10))).toEqual(['התקבלה', 'רמ"ד תו"ב', 'מש"ק תחום / מפקד תחום', 'מימוש', 'סגירה']);
     expect(requestRoute(1, 10).here).toBe(1);
-    expect(labelsOf(requestRoute(1, 11))).toEqual(['התקבלה', 'מש"ק תחום', 'מפקד תחום', 'מימוש', 'סגירה']);
+    expect(labelsOf(requestRoute(1, 11))).toEqual(['התקבלה', 'מש"ק תחום / מפקד תחום', 'מימוש', 'סגירה']);
     expect(requestRoute(1, 11).here).toBe(1);
     expect(requestRoute(17, 10).here).toBe(2);
   });

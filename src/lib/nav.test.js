@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildNav, canAct, canOpenDomains, commandedTypeIds, handlesType, viceApprovedCampTypeIds, hasOwnQueue, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref } from './nav';
+import { buildNav, canAct, canOpenDomains, commandedTypeIds, handlesType, viceApprovedCampTypeIds, hasOwnQueue, homeKind, isActivePath, isCommander, isRequesterPath, leadsType, requestsHref } from './nav';
 
 const NO_CAPABILITIES = {
   'audit.view': false,
@@ -77,6 +77,13 @@ describe('buildNav', () => {
     expect(commandedTypeIds(me)).toEqual([1, 2]);
   });
 
+  it('knows whose domain a type is: its commander and its מפקד תחום, not who only handles it', () => {
+    const leads = (me, ...types) => types.filter((type) => leadsType(me, type));
+    expect(leads(makeMe({ permissions: ['approver_1', 'admin_8', 'vice_approver_13', 'transportation_control_officer_8'] }), 1, 8, 13)).toEqual([1, 8]);
+    expect(leads(makeMe({ is_super_admin: true }), 1, 14, 20)).toEqual([1, 14, 20]);
+    expect(leads(makeMe({ is_handler_only: true, permissions: ['vice_approver_1', 'transportation_control_officer_8'] }), 1, 8)).toEqual([]);
+  });
+
   it('counts the infosec officer\'s own types as domains, but not the ICT types they merely gate', () => {
     const me = makeMe({ permissions: ['infosec_officer_14', 'infosec_officer_15', 'infosec_officer_16', 'infosec_officer_24', 'infosec_officer_26'], caps: ['dashboard.view'] });
     expect(commandedTypeIds(me)).toEqual([14, 15, 16]);
@@ -84,7 +91,7 @@ describe('buildNav', () => {
 
   it('reduces a handler to the queue alone', () => {
     const me = makeMe({ is_handler_only: true, permissions: ['vice_approver_20'] });
-    expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' })]);
+    expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'ניהול קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' })]);
   });
 });
 

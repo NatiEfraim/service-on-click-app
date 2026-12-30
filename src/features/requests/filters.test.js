@@ -30,6 +30,19 @@ describe('parseFilters', () => {
   });
 });
 
+describe('links and saved views of before the one decision station', () => {
+  const read = (query) => { const { stage, statuses } = parseFilters(new URLSearchParams(query)); return { stage, statuses }; };
+  it('finds the מש"ק תחום stage at the decision', () => {
+    expect(read('stage=vice_approver')).toEqual({ stage: 'approver', statuses: '' });
+  });
+  it('finds a wait by its status: it is no stage any more', () => {
+    expect(['supplier_files', 'supplier_approval', 'supplier_number', 'external_party'].map((stage) => read(`stage=${stage}`))).toEqual(['8', '9', '10', '19'].map((statuses) => ({ stage: '', statuses })));
+  });
+  it('leaves the stages of today as they are', () => {
+    expect(read('stage=control_officer&statuses=9')).toEqual({ stage: 'control_officer', statuses: '9' });
+  });
+});
+
 describe('toSearchParams', () => {
   it('leaves out every default so links stay short', () => {
     expect(toSearchParams(DEFAULT_FILTERS).toString()).toBe('');

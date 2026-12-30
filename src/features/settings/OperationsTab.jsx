@@ -10,7 +10,7 @@ import { EmptyState, Notice } from '@/components/ui/Feedback';
 import { settingsApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 
-import { draftFromValue, draftProblems, draftToValue, isDatesReference, isDraftDirty, refInputKind, refKeyLabel } from './refs';
+import { draftFromValue, draftProblems, draftToValue, isDatesReference, isDraftDirty, refInputKind, refKeyLabel, refMax } from './refs';
 import { Switch } from '@/components/ui/Switch';
 import { useReloadSettings } from './useSettings';
 import { Field } from '@/components/ui/Field';
@@ -27,7 +27,7 @@ function RefRow({ reference, draft, problems = {}, dirty, readOnly, onChange }) 
         {Object.entries(reference.value).map(([key, current]) => {
           const kind = refInputKind(key, current);
           const value = draft[key];
-          const label = refKeyLabel(key);
+          const label = refKeyLabel(key, reference);
           if (kind === 'boolean') {
             return (
               <div key={key} className="st-bool">
@@ -50,7 +50,7 @@ function RefRow({ reference, draft, problems = {}, dirty, readOnly, onChange }) 
                   {...props}
                   className="input"
                   type={kind === 'number' ? 'number' : 'text'}
-                  {...(kind === 'number' ? { min: 1, step: 1, inputMode: 'numeric', dir: 'ltr' } : {})}
+                  {...(kind === 'number' ? { min: 1, max: refMax(key), step: 1, inputMode: 'numeric', dir: 'ltr' } : {})}
                   style={{ width: 110, textAlign: kind === 'number' ? 'right' : undefined }}
                   onChange={(event) => onChange(key, event.target.value)}
                 />
@@ -63,7 +63,7 @@ function RefRow({ reference, draft, problems = {}, dirty, readOnly, onChange }) 
         <div className="err" role="alert">
           {Object.entries(problems)
             .filter(([, text]) => text)
-            .map(([key, text]) => `${refKeyLabel(key)}: ${text}`)
+            .map(([key, text]) => `${refKeyLabel(key, reference)}: ${text}`)
             .join(' · ')}
         </div>
       ) : null}

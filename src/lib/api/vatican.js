@@ -1,6 +1,14 @@
 import { ApiError } from './client';
 import { PERSONAL_NUMBER_PATTERN } from '@/lib/patterns';
 
+export function splitName(fullName) {
+  const name = (fullName ?? '').trim();
+  const space = name.indexOf(' ');
+  return space > 0
+    ? { first_name: name.slice(0, space), surname: name.slice(space + 1).trim() }
+    : { first_name: name, surname: '' };
+}
+
 export function validateVaticanPerson(data, personalNumber) {
   if (!data || Array.isArray(data) || typeof data !== 'object'
     || typeof data.personal_number !== 'string' || !PERSONAL_NUMBER_PATTERN.test(data.personal_number)
@@ -12,16 +20,7 @@ export function validateVaticanPerson(data, personalNumber) {
 
   const result = { ...data, full_name: data.full_name?.trim() || null };
 
-  if (result.full_name && !result.first_name && !result.surname) {
-    const space = result.full_name.indexOf(' ');
-    if (space > 0) {
-      result.first_name = result.full_name.slice(0, space).trim();
-      result.surname = result.full_name.slice(space + 1).trim();
-    } else {
-      result.first_name = result.full_name;
-      result.surname = '';
-    }
-  }
+  if (result.full_name && !result.first_name && !result.surname) Object.assign(result, splitName(result.full_name));
 
   return result;
 }

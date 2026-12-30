@@ -143,7 +143,7 @@ export function RequestsScreen() {
 
   return (
     <div>
-      <PageHead title="קריאות" hideTitle />
+      <PageHead title="ניהול קריאות" hideTitle />
       <section ref={card} className="card fit-card">
         <div className="toolbar">
           <Seg label="תצוגה" value={filters.view} onChange={(view) => update({ view })} options={views.map((view) => ({ value: view.id, label: view.label, count: view.count }))} />
@@ -236,8 +236,8 @@ export function RequestsScreen() {
             {bulk.bar}
             <div ref={scroller} className="queue-scroll">
               <div className="tickets" aria-busy={query.isFetching || undefined}>
-                {rows.map((row) => (
-                  <Ticket key={row.serial_number} booking={row} onAction={action.start} outcome={action.outcomes[row.serial_number]} showSelectedIdentity={false} select={bulk.select(row)} focused={focusedKey === bookingKey(row)} />
+                {rows.map((row, index) => (
+                  <Ticket key={row.serial_number} booking={row} index={index + 1} onAction={action.start} outcome={action.outcomes[row.serial_number]} showSelectedIdentity={false} select={bulk.select(row)} focused={focusedKey === bookingKey(row)} />
                 ))}
               </div>
               <ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={hasNextPage}>{`הוצגו כל ${total} הקריאות.`}</ListEnd>

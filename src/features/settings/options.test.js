@@ -25,10 +25,10 @@ function field(id, type, parent = null) {
 describe('buildOptionTree', () => {
   const options = [option(5, 1, 3), option(3, 1, null, true), option(1, 1), option(9, 2), option(6, 1, 3), option(7, 1, 77)];
 
-  it('nests the options of a category and keeps the id order', () => {
+  it('nests the options of a category and keeps the order the API sends', () => {
     const tree = buildOptionTree(options, 1);
-    expect(tree.map((n) => n.option.id)).toEqual([1, 3, 7]);
-    expect(tree[1].children.map((n) => n.option.id)).toEqual([5, 6]);
+    expect(tree.map((n) => n.option.id)).toEqual([3, 1, 7]);
+    expect(tree[0].children.map((n) => n.option.id)).toEqual([5, 6]);
   });
 
   it('shows an option whose parent is gone at the top instead of losing it', () => {

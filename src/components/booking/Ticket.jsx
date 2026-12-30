@@ -8,6 +8,7 @@ import { Chip, NeedsDecision, StatusChip } from '@/components/ui/Chips';
 import { PendingExportTag } from '@/components/ui/PendingExportTag';
 import { Icon } from '@/components/ui/Icon';
 import { RowConflictDialog } from '@/features/bookings/RowConflictDialog';
+import { rowLook } from '@/features/bookings/seen';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 
 import { actionVariant, domainColor, STAGE_SHORT } from '@/lib/labels';
@@ -54,7 +55,7 @@ function useCoveredBox(ref, selected) {
   return selected ? box : null;
 }
 
-export function Ticket({ booking: given, showActions = true, onAction, outcome, entering = false, showSelectedIdentity = true, select, focused = false }) {
+export function Ticket({ booking: given, index = null, showActions = true, onAction, outcome, entering = false, showSelectedIdentity = true, select, focused = false }) {
   const booking = topicBooking(given);
   const { catalog, me, unitName, can } = useSession();
   const canResolve = hasOpenConflict(booking) && can('sync.operate');
@@ -69,6 +70,8 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
   const personalNumber = booking.owner_name && booking.owner_personal_number ? booking.owner_personal_number : null;
   const open = () => drawer.open(booking.uuid ?? booking.serial_number);
   const selected = drawer.matches(booking) && !outcome;
+  const look = rowLook(booking);
+  const serial = <span className="serial">מספר קריאה <bdi>{booking.serial_number}</bdi></span>;
   const lingering = usePresence(selected, DRAWER_EXIT_MS);
   const lifted = selected || (lingering.closing && !outcome && drawer.key == null);
   useEffect(() => {
@@ -92,17 +95,18 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
       <div className="ticket-summary">
         <div className="t1">
           {preview ? (
-            <span>{owner} {personalNumber ? <span className="owner-pn">מ״א <bdi>{personalNumber}</bdi></span> : null} <span className="serial">{booking.serial_number}</span></span>
+            <span>{owner} {personalNumber ? <span className="owner-pn">מ״א <bdi>{personalNumber}</bdi></span> : null} {serial}</span>
           ) : (
             <button
               type="button"
               className="ticket-open"
-              aria-label={`פתיחת קריאה ${booking.serial_number}, ${owner}, ${booking.booking_type_label}, ${booking.status_label}`}
+              aria-label={`פתיחת קריאה ${booking.serial_number}${look === 'new' ? ', חדשה' : ''}, ${owner}, ${booking.booking_type_label}, ${booking.status_label}`}
               onClick={open}
             >
-              {owner} {personalNumber ? <span className="owner-pn">מ״א <bdi>{personalNumber}</bdi></span> : null} <span className="serial">{booking.serial_number}</span>
+              {owner} {personalNumber ? <span className="owner-pn">מ״א <bdi>{personalNumber}</bdi></span> : null} {serial}
             </button>
           )}
+          {look === 'new' ? <span className="tag new">חדשה</span> : null}
           {booking.attachments_count > 0 ? (
             <span className="clip" data-tip={`${booking.attachments_count} קבצים מצורפים`}>
               <Icon name="clip" />
@@ -168,7 +172,7 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
     <>
       <div
         ref={ref}
-        className={`ticket${select ? ' selectable' : ''}${select?.checked ? ' picked' : ''}${outcome ? ` leaving ${outcome}` : ''}${lifted ? ' selected' : ''}${focused ? ' kbd-focus' : ''}${selected && !showSelectedIdentity ? ' hide-selected-identity' : ''}${covered ? ' covered' : ''}`}
+        className={`ticket${look ? ` ${look}` : ''}${index ? ' indexed' : ''}${select ? ' selectable' : ''}${select?.checked ? ' picked' : ''}${outcome ? ` leaving ${outcome}` : ''}${lifted ? ' selected' : ''}${focused ? ' kbd-focus' : ''}${selected && !showSelectedIdentity ? ' hide-selected-identity' : ''}${covered ? ' covered' : ''}`}
         aria-current={selected ? 'true' : focused ? 'location' : undefined}
         aria-hidden={outcome || covered ? true : undefined}
         inert={covered ? true : undefined}
@@ -188,6 +192,7 @@ export function Ticket({ booking: given, showActions = true, onAction, outcome, 
             onChange={select.onChange}
           />
         ) : null}
+        {index ? <span className="ticket-index">{index}</span> : null}
         {identity(false)}
         {side}
         {outcome ? (

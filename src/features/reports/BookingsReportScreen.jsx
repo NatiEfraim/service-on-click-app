@@ -7,6 +7,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { EmptyState, ErrorNotice, Loading, Notice } from '@/components/ui/Feedback';
 import { PageHead } from '@/components/ui/PageHead';
+import { SearchField } from '@/components/ui/SearchField';
 import { Select } from '@/components/ui/Select';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
 import { useRowPreview } from '@/components/booking/useRowPreview';
@@ -14,6 +15,7 @@ import { ClearFilters } from '@/components/ui/ClearFilters';
 import { ApiError } from '@/lib/api/client';
 import { bookingsReportApi } from '@/lib/api/endpoints';
 import { fmtDateTime } from '@/lib/format';
+import { useDebounced } from '@/lib/useDebounced';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { useSession } from '@/providers/SessionProvider';
 import { useInfiniteScroll } from '@/lib/useInfiniteScroll';
@@ -21,10 +23,13 @@ import { downloadBlob } from '@/lib/export/download';
 import { bookingKey } from '@/features/bookings/useBookingDrawer';
 import { ListEnd } from '@/components/ui/ListEnd';
 import { useBookingPages } from '@/features/bookings/useBookingPages';
+import { BookingReportDialog } from './BookingReportDialog';
+import { exportMessage } from './export-message';
+import { reportChoices } from './report-choices';
 
 const PER_PAGE = 25;
 const MIN_TABLE_HEIGHT = 320;
-const COLUMN_WIDTHS = ['10%', '11%', '11%', '15%', '10%', '13%', '15%', '15%'];
+const COLUMN_WIDTHS = ['9%', '12%', '12%', '14%', '9%', '10%', '13%', '13%', '8%'];
 const EMPTY = { booking_type_id: '', status_id: '', from_created_at: '', to_created_at: '' };
 const CENTER = { textAlign: 'center' };
 const orDash = (value) => value ?? '—';
@@ -39,22 +44,23 @@ const REPORT_COLUMNS = [
   { id: 'changed', header: 'סטטוס עודכן', cell: (row) => (row.status_changed_at ? fmtDateTime(row.status_changed_at) : '—') },
 ];
 
-function exportMessage(error) {
-  if (!(error instanceof ApiError)) return 'ההורדה נכשלה. נסו שוב.';
-  if (error.status === 503) return 'שמירת הדוח בגיבוי באחסון הקבצים נכשלה, ולכן הקובץ לא נשלח. נסו שוב בעוד כמה דקות.';
-  if (error.status === 403) return 'אין לך הרשאה לייצא את הדוח.';
-  if (error.status === 422) return 'אחד הסינונים אינו תקין. בדקו את התאריכים ונסו שוב.';
-  return error.message || 'ההורדה נכשלה. נסו שוב.';
-}
-
 export function BookingsReportScreen() {
-  const { catalog } = useSession();
+  const { me, catalog } = useSession();
   const drawer = useBookingDrawer();
   const preview = useRowPreview(drawer.key);
   const [filters, setFilters] = useState(EMPTY);
+  const [search, setSearch] = useState('');
+  const [reportKey, setReportKey] = useState(null);
+  const settledSearch = useDebounced(search.trim());
+  const q = search.trim() && settledSearch;
   const update = (patch) => setFilters((current) => ({ ...current, ...patch }));
+  const { types, statuses } = reportChoices(me, catalog, filters.booking_type_id);
+  const pickType = (id) => {
+    const reachable = reportChoices(me, catalog, id).statuses.map((status) => String(status.id));
+    update({ booking_type_id: id, status_id: reachable.includes(filters.status_id) ? filters.status_id : '' });
+  };
 
-  const sent = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''));
+  const sent = Object.fromEntries(Object.entries({ q, ...filters }).filter(([, value]) => value !== ''));
   const { query, rows, meta } = useBookingPages(['reports', 'bookings', sent], (page, signal) => bookingsReportApi.list({ ...sent, page, per_page: PER_PAGE }, signal));
 
   const card = useRef(null);
@@ -65,12 +71,41 @@ export function BookingsReportScreen() {
   useInfiniteScroll({ sentinel, scroller, query, ahead: 400, remountKey: rows.length });
 
   const exporting = useMutation({
-    mutationFn: () => bookingsReportApi.exportExcel(sent),
+    mutationFn: (withDetails) => bookingsReportApi.exportExcel(sent, { withDetails }),
     onSuccess: ({ blob, fileName }) => downloadBlob(blob, fileName),
   });
 
   const filtered = Object.keys(sent).length > 0;
   const invalid = query.error instanceof ApiError && query.error.invalid;
+  const exportButton = (withDetails, label, tip) => {
+    const running = exporting.isPending && exporting.variables === withDetails;
+    return (
+      <Button size="sm" variant={withDetails ? 'default' : 'primary'} icon="download" loading={running} data-tip={tip} disabled={exporting.isPending || q !== search.trim() || query.isPlaceholderData || query.isError || !meta || meta.total === 0} onClick={() => exporting.mutate(withDetails)}>
+        {running ? 'מכין את הקובץ...' : label}
+      </Button>
+    );
+  };
+
+  const columns = [
+    ...REPORT_COLUMNS,
+    {
+      id: 'report',
+      header: <span className="sr">דו&quot;ח של הקריאה</span>,
+      cell: (row) => (
+        <Button
+          size="sm"
+          aria-label={`דו"ח של קריאה ${row.serial_number}`}
+          onKeyDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            setReportKey(bookingKey(row));
+          }}
+        >
+          דו&quot;ח
+        </Button>
+      ),
+    },
+  ];
 
   return (
     <div>
@@ -84,21 +119,21 @@ export function BookingsReportScreen() {
       {query.isError && query.data ? <ErrorNotice error={query.error} onRetry={() => void query.refetch()} /> : null}
       <section ref={card} className="card fit-card">
         <div className="toolbar">
-          <Select autoWidth value={filters.booking_type_id} aria-label="תחום" onChange={(event) => update({ booking_type_id: event.target.value })} all="כל התחומים" options={catalog.booking_types} />
-          <Select autoWidth value={filters.status_id} aria-label="סטטוס" onChange={(event) => update({ status_id: event.target.value })} all="כל הסטטוסים" options={catalog.statuses} />
+          <SearchField id="report-q" width={240} maxLength={100} value={search} placeholder="מספר קריאה, מספר אישי או שם" aria-label="חיפוש לפי מספר קריאה, מספר אישי או שם" autoComplete="off" onChange={setSearch} />
+          <Select autoWidth value={filters.booking_type_id} aria-label="תחום" onChange={(event) => pickType(event.target.value)} all="כל התחומים" options={types} />
+          <Select autoWidth value={filters.status_id} aria-label="סטטוס" onChange={(event) => update({ status_id: event.target.value })} all="כל הסטטוסים" options={statuses} />
           <DateRangePicker
             label="נוצרה"
             value={{ from: filters.from_created_at, to: filters.to_created_at }}
             onChange={(range) => update({ from_created_at: range.from, to_created_at: range.to })}
           />
           {filtered ? (
-            <ClearFilters onClick={() => update(EMPTY)} />
+            <ClearFilters onClick={() => { setFilters(EMPTY); setSearch(''); }} />
           ) : null}
           <span className="report-export">
             <span className="hint report-count">{meta ? `${meta.total} קריאות` : ''}</span>
-            <Button size="sm" variant="primary" icon="download" loading={exporting.isPending} disabled={query.isPlaceholderData || query.isError || !meta || meta.total === 0} onClick={() => exporting.mutate()}>
-              {exporting.isPending ? 'מכין את הקובץ...' : 'ייצוא לאקסל'}
-            </Button>
+            {exportButton(false, 'ייצוא לאקסל', 'רשימת הקריאות, כמו בטבלה')}
+            {exportButton(true, 'ייצוא עם פרטי הקריאה', 'כל קריאה עם פרטי המבקש ועם כל התשובות שמולאו בטופס')}
           </span>
         </div>
 
@@ -122,12 +157,13 @@ export function BookingsReportScreen() {
               rows={rows}
               rowKey={(row) => row.uuid ?? row.serial_number}
               rowProps={(row) => ({ ...preview.rowAttrs(bookingKey(row)), className: `clk${preview.rowClass(bookingKey(row))}`, tabIndex: 0, onClick: () => drawer.open(bookingKey(row)), onKeyDown: (event) => event.key === 'Enter' && drawer.open(bookingKey(row)) })}
-              columns={REPORT_COLUMNS}
+              columns={columns}
               footer={<ListEnd sentinel={sentinel} loadingMore={isFetchingNextPage} hasMore={query.hasNextPage} />}
             />
           </div>
         )}
       </section>
+      {reportKey ? <BookingReportDialog bookingKey={reportKey} onClose={() => setReportKey(null)} /> : null}
     </div>
   );
 }

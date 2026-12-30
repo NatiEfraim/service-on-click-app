@@ -1,4 +1,4 @@
-import { EXTERNAL_PARTY_STATUS, isHoldStatus } from '@/lib/booking-workflow';
+import { isHoldStatus, stationOf } from '@/lib/booking-workflow';
 import { visibleTypesText } from '@/lib/hiddenTypes';
 import { STAGE_FILTER_ORDER } from '@/lib/labels';
 import { hasOwnRoute, ROUTE_STAGE_ORDER, routeStageOf } from '@/lib/routeTypes';
@@ -25,19 +25,10 @@ export function workflowFilterOptions(me, catalog, selectedTypes = '') {
       }
       continue;
     }
-    const officer = ids.some((id) => [14, 17, 18].includes(id));
     for (const id of ids) {
       statuses.add(id);
-      if (barber) { stages.add(TERMINAL.has(id) || id === 11 ? 'closed' : 'barber'); continue; }
-      if (TERMINAL.has(id)) stages.add('closed');
-      else if (id === 1) stages.add(officer ? 'control_officer' : 'vice_approver');
-      else if ([14, 17, 18].includes(id)) stages.add('vice_approver');
-      else if ([2, 15, 16, 20].includes(id)) stages.add('approver');
-      else if (id === 3) stages.add('realization');
-      else if (id === 8) stages.add('supplier_files');
-      else if (id === 9) stages.add('supplier_approval');
-      else if (id === 10) stages.add('supplier_number');
-      else if (id === EXTERNAL_PARTY_STATUS && !isHoldStatus(id, type.id)) stages.add('external_party');
+      if (barber) stages.add(TERMINAL.has(id) || id === 11 ? 'closed' : 'barber');
+      else if (!isHoldStatus(id, type.id)) stages.add(stationOf(id, type.id));
     }
   }
   return {

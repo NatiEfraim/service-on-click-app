@@ -45,6 +45,11 @@ export function viceApprovedCampTypeIds(me) {
   return [...new Set(ids.filter((id) => !isTopicType(id)))];
 }
 
+export function leadsType(me, bookingTypeId) {
+  const id = Number(bookingTypeId);
+  return Boolean(me.is_super_admin) || commandedTypeIds(me).includes(id) || (me.route_owner_booking_types ?? []).map(Number).includes(id);
+}
+
 export function canOpenDomains(me) {
   return Boolean(me.is_super_admin) || ownsRoutes(me) || commandedTypeIds(me).length > 0 || viceApprovedCampTypeIds(me).length > 0;
 }
@@ -57,7 +62,7 @@ export function buildNav(me) {
     entries.push({ kind: 'link', id: 'home', href: '/overview', label: 'מסך ראשי', also: ['/dashboard'] });
   }
 
-  entries.push({ kind: 'link', id: 'requests', href: requestsHref(me), also: ['/requests', '/queue'], label: 'קריאות', ...(canAct(me) || handlerOnly ? { counter: 'queue' } : {}) });
+  entries.push({ kind: 'link', id: 'requests', href: requestsHref(me), also: ['/requests', '/queue'], label: 'ניהול קריאות', ...(canAct(me) || handlerOnly ? { counter: 'queue' } : {}) });
 
   if (can(me, 'reports.view')) {
     entries.push({ kind: 'link', id: 'reports', href: '/reports', label: 'דו"חות' });

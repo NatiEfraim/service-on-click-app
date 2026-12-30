@@ -2,6 +2,7 @@ import { isCancellationRequest } from './booking-workflow';
 import { fmtDate, fmtLongHours } from './format';
 import { ROLE_NAME } from './labels';
 import { fmtPhone, isPhoneKey } from './phone';
+import { isWholeWay, rangeText } from './targets';
 
 const VERB = {
   3: 'אישר/ה סופית',
@@ -40,9 +41,10 @@ const SETTING_LABEL = {
   haircut_time: 'דקות לתספורת',
   clean_time: 'דקות לניקיון',
   drivers_amount: 'נהגים',
-  bookings_limit_time: 'שעות להגבלת הזמנות',
+  bookings_limit_time: 'הגבלת זמני הזמנות',
   dates: 'תאריכים חסומים',
 };
+export const settingLabel = (key) => SETTING_LABEL[key] ?? key;
 
 const ACTION_NOUN = {
   'booking.status_change': 'לשנות סטטוס של קריאה',
@@ -69,6 +71,7 @@ const ACTION_NOUN = {
   'sync.sync.view': 'לפתוח את מסך הסנכרון',
   'sync.sync.operate': 'להפעיל פעולת סנכרון',
   'sync.outbound.retry': 'לשלוח שוב קובץ לאפליקציה',
+  'report.export': 'לייצא דו"ח',
   'audit.modify': 'לשנות את היסטוריית השינויים',
 };
 
@@ -178,7 +181,7 @@ function settingChanges(before, after) {
   const now = asRecord(after);
   const out = [];
   for (const key of Object.keys(now)) {
-    const label = SETTING_LABEL[key] ?? key;
+    const label = settingLabel(key);
     const oldValue = was[key];
     const newValue = now[key];
     if (Array.isArray(newValue) || Array.isArray(oldValue)) {
@@ -207,6 +210,12 @@ function fieldChanges(before, after) {
   const type = [num(before, 'field_type_id'), num(after, 'field_type_id')];
   if (type[0] !== null && type[1] !== null && type[0] !== type[1]) others.push('סוג השדה שונה');
   return { rename: oldName && newName !== oldName ? oldName : null, others };
+}
+
+function targetScope(details) {
+  const range = { from_stage: text(details, 'from_stage'), to_stage: text(details, 'to_stage') };
+  const choice = text(details, 'choice');
+  return `${range.from_stage && range.to_stage && !isWholeWay(range) ? `, ${rangeText(range)}` : ''}${choice ? `, עבור "${choice}"` : ''}`;
 }
 
 export function auditSentence(row, names, context = {}) {
@@ -256,11 +265,11 @@ export function auditSentence(row, names, context = {}) {
       const hours = num(after, 'target_hours');
       const was = num(before, 'target_hours');
       const type = typeId ? names.typeName(typeId) : target;
-      return `${who} קבע/ה יעד טיפול של ${fmtLongHours(hours)} לתחום ${type}${was !== null && was !== hours ? ` (קודם: ${fmtLongHours(was)})` : ''}`;
+      return `${who} קבע/ה יעד טיפול של ${fmtLongHours(hours)} לתחום ${type}${targetScope(after)}${was !== null && was !== hours ? ` (קודם: ${fmtLongHours(was)})` : ''}`;
     }
     case 'config.sla_target.remove': {
       const was = num(before, 'target_hours');
-      return `${who} הסיר/ה את יעד הטיפול של תחום ${typeId ? names.typeName(typeId) : target}${was !== null ? ` (היה: ${fmtLongHours(was)})` : ''}`;
+      return `${who} הסיר/ה את יעד הטיפול של תחום ${typeId ? names.typeName(typeId) : target}${targetScope(before)}${was !== null ? ` (היה: ${fmtLongHours(was)})` : ''}`;
     }
     case 'config.system_reference.update': {
       const changes = settingChanges(before, after);
@@ -296,9 +305,11 @@ export function auditSentence(row, names, context = {}) {
     case 'config.form_field.reorder':
       return `${who} שינה/תה את סדר השדות בטופס${inType}`;
 
-    case 'user.create': {
+    case 'user.create':
+    case 'user.return': {
       const unit = num(after, 'unit_id');
-      return `${who} יצר/ה משתמש חדש: ${text(after, 'full_name') || target}${text(after, 'personal_number') ? ` (${text(after, 'personal_number')})` : ''}${unit ? ` ב${names.unitName(unit)}` : ''}`;
+      const done = row.action === 'user.create' ? 'יצר/ה משתמש חדש' : 'החזיר/ה לפעילות את המשתמש';
+      return `${who} ${done}: ${text(after, 'full_name') || target}${text(after, 'personal_number') ? ` (${text(after, 'personal_number')})` : ''}${unit ? ` ב${names.unitName(unit)}` : ''}`;
     }
     case 'user.permissions.change': {
       if (denied) return `${who} ניסה/תה להקצות הרשאה מחוץ לסמכות ונחסם/ה`;
@@ -349,6 +360,10 @@ export function auditSentence(row, names, context = {}) {
       return `נשלח קובץ ${target} לאפליקציה`;
     case 'sync.outbound.failed':
       return `שליחת קובץ ${target} לאפליקציה נכשלה`;
+    case 'report.export': {
+      const report = serial ? `את הדו"ח של קריאה ${serial}${inType}` : `דו"ח קריאות${inType}`;
+      return row.result === 'failed' ? `${who} ניסה/תה לייצא ${report}, והקובץ לא נשמר` : `${who} ייצא/ה ${report}`;
+    }
     case 'audit.modify':
       return `${who} ניסה/תה לשנות את היסטוריית השינויים ונחסם/ה`;
 
@@ -385,6 +400,7 @@ export function auditReason(row, names) {
     web_system_cannot_create_bookings: 'קריאות נפתחות באפליקציה בלבד',
     outside_admin_scope: 'ההרשאה מחוץ לתחומים וליחידה של המשתמש שהקצה אותה',
     self_grant: 'ניסיון להעניק הרשאה לעצמו',
+    id_number_already_set: 'תעודת הזהות כבר קיימת ולא ניתן לשנות אותה',
     not_an_assigner: 'הפעולה אינה זמינה למשתמש בשלב הנוכחי של הקריאה',
   };
   return codes[reason] ?? reason;

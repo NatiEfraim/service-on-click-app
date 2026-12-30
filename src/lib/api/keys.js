@@ -15,6 +15,7 @@ export const keys = {
   bottlenecks: (params) => ['bottlenecks', params],
   reports: (params) => ['reports', params],
   targets: ['targets'],
+  targetForm: (bookingTypeId) => ['targets', bookingTypeId],
 
   settings: (unitId, bookingTypeId, departmentId = null) => ['settings', unitId, bookingTypeId, ...(departmentId ? [departmentId] : [])],
   settingsAll: ['settings'],

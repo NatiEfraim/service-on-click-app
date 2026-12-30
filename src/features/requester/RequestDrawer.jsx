@@ -64,16 +64,21 @@ function RequestStepper({ row, rows, onGo }) {
 
 const CELEBRATION_EXIT_MS = 450;
 
-function ProgressRail({ statusId, bookingTypeId, parkedStatusId, progress, label, since, celebrate = false, onCelebrated }) {
-  const stopped = CLOSED_STATUS_IDS.includes(Number(statusId)) && !isFinishedStatus(statusId) ? label : null;
-  const { stations, here, mode, branch } = progress ? progressRoute(progress, stopped) : requestRoute(statusId, bookingTypeId, parkedStatusId);
+function routeOfRequest(details, bookingTypeId) {
+  const { statusId, statusName, progress, parkedStatusId, passedStations } = details;
+  if (!progress) return requestRoute(statusId, bookingTypeId, parkedStatusId, passedStations);
+  return progressRoute(progress, CLOSED_STATUS_IDS.includes(Number(statusId)) && !isFinishedStatus(statusId) ? statusName : null);
+}
+
+function ProgressRail({ route, statusId, label, since, celebrate = false, onCelebrated }) {
+  const { stations, here, mode, waitsFor } = route;
   const waited = mode === 'here' || mode === 'hold' ? waitedLabel(daysSince(since)) : '';
   const presence = usePresence(Boolean(celebrate), CELEBRATION_EXIT_MS);
   const [lastCelebration, setLastCelebration] = useState(celebrate);
   if (celebrate && celebrate !== lastCelebration) setLastCelebration(celebrate);
   return (
-    <ApprovalTrack stations={withTimes(stations, here)} here={here} mode={mode} branch={branch} label={`${stations[here]?.label ?? ''}, ${label}`}>
-      <span className="sub">{mode === 'finished' ? 'הושלמה' : label}</span>
+    <ApprovalTrack stations={withTimes(stations, here)} here={here} mode={mode} waitsFor={waitsFor} label={`${stations[here]?.label ?? ''}, ${label}`}>
+      {waitsFor ? null : <span className="sub">{mode === 'finished' ? 'הושלמה' : label}</span>}
       {waited ? <span className="rq-waited">{waited}</span> : null}
       {presence.mounted && lastCelebration ? <Celebration key={lastCelebration} className={`on-station${presence.closing ? ' leaving' : ''}`} rejected={isRejectedRequest(statusId)} onDone={() => onCelebrated?.()} /> : null}
     </ApprovalTrack>
@@ -102,6 +107,7 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
   const details = query.data;
   const catalog = useCatalog();
   const typeImg = (catalog.data?.topics ?? []).flatMap((topic) => topic.groups.flatMap((group) => group.types)).find((type) => type.id === row.bookingTypeId)?.img ?? null;
+  const route = details ? routeOfRequest(details, row.bookingTypeId) : null;
   const requesterValues = details?.values.filter((item) => item.section !== 'handler') ?? [];
   const handlerValues = details?.values.filter((item) => item.section === 'handler') ?? [];
 
@@ -137,10 +143,10 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
           <section className="panel">
             <header>
               <h2>איפה הקריאה עומדת</h2>
-              <span className="hint">{details.statusName}</span>
+              <span className="hint">{details.statusName} · שלב {route.here + 1} מתוך {route.stations.length}</span>
             </header>
             <div className="body">
-              <ProgressRail statusId={details.statusId} bookingTypeId={row.bookingTypeId} parkedStatusId={details.parkedStatusId} progress={details.progress} label={details.statusName} since={details.updatedAt || details.createdAt} celebrate={celebrate} onCelebrated={onCelebrated} />
+              <ProgressRail route={route} statusId={details.statusId} label={details.statusName} since={details.updatedAt || details.createdAt} celebrate={celebrate} onCelebrated={onCelebrated} />
             </div>
           </section>
 
@@ -166,7 +172,7 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
                   ) : null}
                   {details.viceApprover ? (
                     <>
-                      <dt>{row.bookingTypeId === 5 ? ROLE_NAME.barber : 'ממלא מקום מאשר'}</dt>
+                      <dt>{row.bookingTypeId === 5 ? ROLE_NAME.barber : ROLE_NAME.vice_approver}</dt>
                       <dd>{details.viceApprover}</dd>
                     </>
                   ) : null}

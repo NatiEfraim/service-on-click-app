@@ -1,21 +1,20 @@
 'use client';
 
-import { Fragment, useState, useContext } from 'react';
+import { useState, useContext } from 'react';
 import { DataTable } from '@/components/ui/DataTable';
-import { RequesterRows } from '@/components/booking/RequesterRows';
 import { DepartmentChip } from '@/components/booking/DepartmentChip';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { Rail, StageTimeline } from '@/components/booking/RouteViz';
-import { actorOf } from './stageTimes';
+import { actorOf, hoursUntilNext } from './stageTimes';
 import { Button } from '@/components/ui/Button';
 import { Chip, NeedsDecision, SourceTag, StatusChip } from '@/components/ui/Chips';
 import { PendingExportTag } from '@/components/ui/PendingExportTag';
 import { PhoneText } from '@/components/ui/Phone';
 import { Notice } from '@/components/ui/Feedback';
 import { auditSentence } from '@/lib/audit-sentence';
-import { describeValues, uploadAttachments } from '@/lib/booking-values';
+import { attachmentsOf } from '@/lib/booking-values';
 import { fmtDateTime, fmtHours } from '@/lib/format';
-import { targetHoursOr } from '@/lib/targets';
+import { isWholeWay, targetOf, targetText } from '@/lib/targets';
 import { actionTone, actionVariant, ROLE_NAME, STAGE_SHORT } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { actionBlock, orderedActions } from '@/lib/booking-actions';
@@ -23,13 +22,13 @@ import { isCancellationRequest, isHoldStatus } from '@/lib/booking-workflow';
 import { hasOwnRoute, sectionLabel } from '@/lib/routeTypes';
 import { isTopicType, topicHandlerName } from '@/lib/topicTypes';
 import { AttachmentsPanel } from './Attachments';
+import { BookingAnswers, BookingComments, BookingRequester } from './BookingParts';
 import { ConflictBanner } from './ConflictBanner';
 import { HandlerBlock } from './HandlerBlock';
 import { HandlerFieldsPanel } from './HandlerFieldsPanel';
 import { ResolveConflictDialog } from './ResolveConflictDialog';
 import { useStatusAction } from './useStatusAction';
 import { DrawerDecisionContext } from './drawerList';
-import { CommentsPanel } from '@/components/booking/CommentsPanel';
 
 function FadingTag({ value, children }) {
   const [current, setCurrent] = useState({ value, children });
@@ -57,6 +56,13 @@ function FadingTag({ value, children }) {
   );
 }
 
+function openText(booking) {
+  if (booking.stage === 'closed') return '';
+  const target = isTopicType(booking.booking_type_id) ? null : targetOf(booking);
+  if (target && isWholeWay(target)) return ` · פתוחה ${targetText(target)}`;
+  return ` · פתוחה ${fmtHours(booking.total_age_hours)}${target ? ` · ${targetText(target)}` : ''}`;
+}
+
 export function Body({ booking }) {
   const session = useSession();
   const { catalog, can, canAct, unitName, typeName, departmentName, statusLabel } = session;
@@ -66,11 +72,8 @@ export function Body({ booking }) {
   const routeType = hasOwnRoute(booking.booking_type_id) || (Array.isArray(booking.progress) && booking.progress.length > 0);
   const handlerFields = Array.isArray(booking.handler_fields) ? booking.handler_fields : [];
   const requesterValues = handlerFields.length ? (booking.booking_values ?? []).filter((node) => node.section !== 'handler') : booking.booking_values;
-  const lines = describeValues(requesterValues);
-  const valueAttachments = uploadAttachments(booking.booking_values);
-  const attachments = valueAttachments.length ? valueAttachments : booking.attachments;
+  const attachments = attachmentsOf(booking);
   const conflict = booking.sync.open_conflict;
-  const owner = booking.owner_name || booking.booking_owner?.full_name || null;
   const history = booking.history;
   const webOnly = isTopicType(booking.booking_type_id);
   const actions = orderedActions(booking).toSorted((a, b) => {
@@ -104,17 +107,15 @@ export function Body({ booking }) {
           <h2>{routeType ? 'מסלול הבקשה' : 'מסלול האישור'}</h2>
           <span className="hint">
             {booking.stage_label}
-            {webOnly
-              ? ` · פתוחה ${fmtHours(booking.total_age_hours)}`
-              : ` · פתוחה ${fmtHours(booking.total_age_hours)} מתוך יעד ${fmtHours(targetHoursOr(booking.target_hours))}${booking.target_hours == null ? ' (ברירת מחדל)' : ''}`}
+            {openText(booking)}
             {booking.stage_due_at && booking.stage !== 'closed' ? ` · מועד התחקיר: ${fmtDateTime(booking.stage_due_at)}` : ''}
           </span>
         </header>
         <div className="body">
-          <Rail booking={booking} catalog={catalog} history={history} />
+          <Rail booking={booking} catalog={catalog} />
           <StageTimeline history={history} closed={booking.stage === 'closed'} />
           {isHoldStatus(booking.status_id, booking.booking_type_id) ? (
-            <Notice tone="warn">{booking.status_label}. {booking.stage?.startsWith('supplier') ? 'זו המתנה קודמת שלא משויך אליה שלב הטיפול המקורי.' : 'הקריאה נשארת באותו שלב: ' + booking.stage_label + '.'}</Notice>
+            <Notice tone="warn">{booking.status_label}. הקריאה נשארת באותו שלב: {booking.stage_label}.</Notice>
           ) : null}
           {isCancellationRequest(booking.status_id) ? (
             <Notice>
@@ -157,7 +158,7 @@ export function Body({ booking }) {
           </header>
           <div className="body">
             <dl className="kv">
-              <RequesterRows name={owner} personalNumber={booking.owner_personal_number ?? booking.booking_owner?.personal_number} personalId={booking.owner_personal_id} phone={booking.booking_owner?.phone} />
+              <BookingRequester booking={booking} />
               <dt>נפתחה בתאריך</dt>
               <dd>{fmtDateTime(booking.opened_at)}</dd>
               <dt>שינוי סטטוס אחרון</dt>
@@ -173,25 +174,13 @@ export function Body({ booking }) {
                   </dd>
                 </>
               ) : null}
-              {lines.map((line, index) => (
-                <Fragment key={index}>
-                  <dt className={line.depth ? 'sub' : undefined}>{line.label}</dt>
-                  <dd className={line.depth ? 'sub' : undefined}>{line.text}</dd>
-                </Fragment>
-              ))}
+              <BookingAnswers values={requesterValues} />
             </dl>
           </div>
         </section>
 
         <div className="drawer-stack">
-        <CommentsPanel
-          comments={booking.comments.map((comment) => ({
-            id: comment.id,
-            author: comment.user?.full_name || comment.user?.personal_id || 'מבקש',
-            when: comment.created_at,
-            text: comment.comment,
-          }))}
-        />
+        <BookingComments booking={booking} />
 
         <section className="panel">
           <header>
@@ -201,8 +190,7 @@ export function Body({ booking }) {
           <div className="body">
             <ol className="timeline">
               {history.map((entry, index) => {
-                const next = history[index + 1];
-                const dwell = next ? (Date.parse(next.occurred_at) - Date.parse(entry.occurred_at)) / 36e5 : null;
+                const dwell = hoursUntilNext(history, index);
                 const actor = actorOf(entry);
                 return (
                   <li key={index}>

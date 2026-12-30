@@ -171,8 +171,8 @@ describe('runEach', () => {
 
 describe('leavingSerials (the rows that leave the list after a bulk move)', () => {
   const rows = [{ serial_number: 1, booking_type_id: 10 }, { serial_number: 2, booking_type_id: 11 }, { serial_number: 3, booking_type_id: 8 }];
-  it('keeps the requests that only wait at their stage: every hold, and the external party (19) for transportation and out-unit food', () => {
-    expect(leavingSerials([1, 2, 3], rows, 19)).toEqual([2]);
+  it('keeps the requests that only wait at their stage: every hold, the external party (19) too', () => {
+    expect(leavingSerials([1, 2, 3], rows, 19)).toEqual([]);
     expect(leavingSerials([3], rows, 9)).toEqual([]);
     expect(leavingSerials([1, 3], rows, 17)).toEqual([1, 3]);
   });

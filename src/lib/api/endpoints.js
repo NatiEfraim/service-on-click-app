@@ -43,7 +43,7 @@ export const authApi = {
 };
 
 export const CLOSED_STATUS_IDS = [4, 5, 6, 7, 11, 12, 13, 105];
-export const OPEN_STATUS_IDS = [1, 2, 3, 8, 9, 10, 14, 15, 16, 17, 18, 20, 101, 102, 103, 104, 151, 152];
+export const OPEN_STATUS_IDS = [1, 2, 3, 8, 9, 10, 14, 15, 16, 17, 18, 19, 20, 101, 102, 103, 104, 151, 152];
 
 export const requesterApi = {
   user: (signal) => getData('/user', undefined, signal),
@@ -78,6 +78,7 @@ export const bookingsApi = {
     send('put', `${APPROVER}/bookings/${uuid}/values`, body),
   setHandler: (uuid, body) =>
     send('put', `${APPROVER}/bookings/${uuid}/handler`, body),
+  markSeen: (uuid) => send('post', `${APPROVER}/bookings/${uuid}/seen`),
   handlerCandidates: (uuid, signal) => getData(`${APPROVER}/bookings/${uuid}/handler-candidates`, undefined, signal),
   handlers: (signal) => getData(`${APPROVER}/handlers`, undefined, signal),
 };
@@ -101,7 +102,7 @@ export const insightsApi = {
   home: (signal) => getData(`${ADMIN}/home`, undefined, signal).then(visibleHome),
   domainDashboard: (params, signal) => getData(`${APPROVER}/domain-dashboard`, withShownTypes(params), signal),
   bottlenecks: (params, signal) => getData(`${APPROVER}/bottlenecks`, withShownTypes(params), signal),
-  targets: (signal) => getData(`${ADMIN}/targets`, undefined, signal),
+  targetForm: (bookingTypeId, signal) => getData(`${ADMIN}/targets/${bookingTypeId}`, undefined, signal),
   setTarget: (body) =>
     send('put', `${ADMIN}/targets`, body),
 };
@@ -208,18 +209,23 @@ export const auditApi = {
   verify: (signal) => getData(`${SUPER}/audit/verify`, undefined, signal),
 };
 
+const REPORT = `${ADMIN}/bookings-report`;
+
+async function excelFile(path, body) {
+  const response = await http.post(`${REPORT}/${path}`, body, {
+    responseType: 'blob',
+    headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+    timeout: 120_000,
+  });
+  const disposition = response.headers['content-disposition'] ?? '';
+  const fileName = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1] ?? `bookings_${Date.now()}.xlsx`;
+  return { blob: response.data, fileName };
+}
+
 export const bookingsReportApi = {
-  list: (params, signal) => loadVisiblePage((asked) => getPage(`${ADMIN}/bookings-report`, asked, signal), params, 'booking_type_id'),
-  async exportExcel(filters) {
-    const response = await http.post(`${ADMIN}/bookings-report/export`, filters, {
-      responseType: 'blob',
-      headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-      timeout: 120_000,
-    });
-    const disposition = response.headers['content-disposition'] ?? '';
-    const fileName = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1] ?? `bookings_${Date.now()}.xlsx`;
-    return { blob: response.data, fileName };
-  },
+  list: (params, signal) => loadVisiblePage((asked) => getPage(REPORT, asked, signal), params, 'booking_type_id'),
+  exportExcel: (filters, { withDetails = false } = {}) => excelFile('export', withDetails ? { ...filters, with_details: true } : filters),
+  exportBooking: (bookingKey) => excelFile(`${bookingKey}/export`),
 };
 
 const HATCH = `${SUPER}/digital-hatch`;

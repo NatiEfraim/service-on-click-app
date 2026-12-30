@@ -11,11 +11,11 @@ const type = (id, by_stage, by_status, extra = {}) => {
 const statistics = {
   totals: { total: 22, open: 14, closed: 8, overdue: 2 },
   booking_types: [
-    type(1, { vice_approver: 3, approver: 2 }, { 1: 3, 15: 2, 5: 4 }, { overdue: 2 }),
+    type(1, { approver: 5 }, { 1: 3, 15: 2, 5: 4 }, { overdue: 2 }),
     type(5, { barber: 1, closed: 1 }, { 1: 1, 11: 1, 6: 2 }),
     type(8, { control_officer: 1, approver: 1 }, { 1: 1, 15: 1, 4: 2 }),
     type(13, {}, {}),
-    type(15, { vice_approver: 2, approver: 3 }, { 1: 2, 15: 3 }),
+    type(15, { approver: 5 }, { 1: 2, 15: 3 }),
   ],
 };
 
@@ -39,8 +39,7 @@ describe('stageItems', () => {
   const by = (id) => stages.find((stage) => stage.id === id);
 
   it('adds the domains up by stage, and remembers which domains each stage is of', () => {
-    expect(by('vice_approver')).toMatchObject({ count: 3, types: [1], label: 'מש"ק תחום' });
-    expect(by('approver')).toMatchObject({ count: 3, types: [1, 8], label: 'מפקד תחום' });
+    expect(by('approver')).toMatchObject({ count: 6, types: [1, 8], label: 'מש"ק תחום / מפקד תחום' });
     expect(by('control_officer')).toMatchObject({ count: 1, types: [8] });
   });
 

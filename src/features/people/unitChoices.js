@@ -2,6 +2,7 @@ import { searchKey } from '@/components/ui/SearchSelect';
 import { missingStep, STEP_TAG } from '@/features/org/unitReadiness';
 
 export const UNIT_FROM_VATICAN_HINT = 'היחידה מגיעה מ־Vatican ולא ניתן לשנות אותה.';
+export const UNIT_LINKED_HINT = 'היחידה מקושרת ל־Vatican, ולכן לא ניתן לשנות אותה כאן.';
 export const DEPARTMENT_FROM_VATICAN_HINT = 'המחלקה מגיעה מ־Vatican ולא ניתן לשנות אותה.';
 export const READY_UNITS_HINT = 'אפשר לבחור רק יחידה שנוצרה, שיש לה מחלקה ושנשלחה לאפליקציה.';
 export const NO_READY_UNITS = 'אין כרגע יחידה שאפשר להוסיף אליה משתמשים. יחידה נפתחת אחרי שנוצרה עם שם באפליקציה, נוספה לה מחלקה אחת לפחות והיא נשלחה לאפליקציה.';

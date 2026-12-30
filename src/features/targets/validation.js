@@ -20,13 +20,13 @@ function durationText(minutes) {
   return parts.join(' ו־');
 }
 
-export function warningExplanation(value, unit, percent) {
+export function warningExplanation(value, unit, percent, start = 'פתיחת הקריאה') {
   if (validateTargetInput(value, unit, percent)) return '';
   const total = Number(value) * (unit === 'd' ? 1440 : 60);
   const elapsed = Math.round(total * Number(percent) / 100);
   const remaining = total - elapsed;
   if (!remaining) return 'ההתראה תופיע בהגעה ליעד עצמו.';
-  return `תופיע התראה מוקדמת ${durationText(remaining)} לפני היעד, לאחר ${durationText(elapsed)} מפתיחת הקריאה.`;
+  return `תופיע התראה מוקדמת ${durationText(remaining)} לפני היעד, לאחר ${durationText(elapsed)} מ${start}.`;
 }
 
 export function targetWarningRatio(targetHours, percent, fallback) {

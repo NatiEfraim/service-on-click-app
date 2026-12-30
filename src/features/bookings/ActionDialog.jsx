@@ -136,7 +136,7 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
       <p style={{ margin: 0 }}>
         קריאה <span className="serial">{booking.serial_number}</span> ({booking.booking_type_label}) תעבור מ&quot;{booking.status_label}&quot; ל&quot;{nextLabel}&quot;.
       </p>
-      {hold ? <p className="small muted">{holdMoveNote(booking, action.status_id)}</p> : null}
+      {hold ? <p className="small muted">{holdMoveNote(booking)}</p> : null}
       {clearedIds.length ? (
         <Notice tone="warn">
           {clearedNames.length ? `הפרטים שמילאו הגורמים המטפלים יימחקו: ${clearedNames.join(', ')}.` : 'פרטי התחקיר (מקום, תאריך ושעה) יימחקו.'} המטפל נשאר.

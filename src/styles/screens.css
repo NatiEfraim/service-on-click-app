@@ -27,23 +27,57 @@
   .stat-divider { width: auto; height: 1px; margin: 0 20px; }
 }
 
-/* ---------- stage pipeline: connected cells, coloured by severity */
-.pipe { display: flex; gap: 0; overflow-x: auto; }
-.cell { all: unset; cursor: pointer; flex: 1 1 0; min-width: 120px; position: relative; padding: 16px 18px 14px; border-inline-start: 1px solid var(--line-2); box-sizing: border-box; }
-.cell:first-child { border-inline-start: 0; }
-.cell::before { content: ""; position: absolute; top: 0; inset-inline: 0; height: 4px; background: var(--c); }
-.cell:hover { background: var(--surface-2); }
-.cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.cell .n { display: block; font-size: 26px; font-weight: 700; line-height: 1.2; }
-.cell .s { display: block; font-size: 14px; font-weight: 600; color: var(--ink-2); }
-.cell .m { display: block; font-size: 13px; color: var(--mute); margin-top: 2px; }
-.cell .sdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-inline-end: 6px; vertical-align: 1px; }
-.cell.critical { background: var(--bad-w); } .cell.critical .n { color: var(--bad); }
-.cell.warning { background: var(--warn-w); } .cell.warning .n { color: var(--warn); }
-.cell.critical .m, .cell.warning .m { font-weight: 600; color: var(--ink-2); }
-.cell .arrow { position: absolute; inset-inline-end: -9px; top: 26px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; z-index: 1; color: var(--mute); }
-.cell:last-child .arrow { display: none; }
-.cell .arrow .ico { width: 10px; height: 10px; }
+/* ---------- the stages of a domain (WorkflowSections): a card for each stage, from the opened request to its end,
+   with every status of the stage and how many requests are in it */
+.flow + .flow { border-top: 1px solid var(--line); }
+.flow > header { display: flex; align-items: center; gap: 10px; padding: 14px 18px 0; }
+.flow > header h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.flow > header h3 a { color: inherit; }
+.flow > header h3 a:hover { text-decoration: underline; }
+.flow > header .btn { margin-inline-start: auto; }
+.flow ol, .flow ul { list-style: none; margin: 0; padding: 0; }
+.flow > ol { display: flex; gap: 20px; padding: 14px 18px 18px; overflow-x: auto; }
+.flow-step { flex: 1 1 0; min-width: 190px; position: relative; border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 10px; }
+.flow-top { display: grid; gap: 4px; padding: 10px 12px 8px; color: var(--ink); }
+.flow-name { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.flow-no { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #fff; font-size: 12px; font-style: normal; }
+.flow-figure { display: flex; align-items: baseline; gap: 7px; }
+.flow-figure b { font-size: 26px; line-height: 1.15; }
+.flow-note { font-size: 13px; color: var(--mute); }
+.flow-late { font-size: 13px; font-weight: 600; color: var(--bad); }
+.flow-step ul { border-top: 1px solid var(--line-2); padding: 5px 0; }
+.flow-status { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; padding: 3px 12px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.flow-status b { color: var(--ink); }
+.flow-status.none, .flow-status.none b { color: var(--mute); font-weight: 400; }
+a.flow-top:hover, a.flow-status:hover { background: var(--surface-2); }
+a.flow-top:focus-visible, a.flow-status:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.flow-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.flow-dot.ok { background: var(--ok); }
+.flow-dot.bad { background: var(--bad); }
+.flow-dot.acc { background: var(--accent); }
+.flow-dot.hold { background: var(--hold); }
+.flow-status.none .flow-dot { opacity: .45; }
+.flow-arrow { position: absolute; inset-inline-end: -19px; top: 22px; width: 16px; height: 16px; display: grid; place-items: center; color: var(--mute); }
+.flow-arrow .ico { width: 14px; height: 14px; stroke-width: 2.2; }
+.flow-step:last-child .flow-arrow { display: none; }
+/* the whole route in a window (FullRouteDialog): the same stages from top to bottom, and what can be done in each */
+.way, .way-moves, .way-notes { list-style: none; margin: 0; padding: 0; }
+.way > li { position: relative; display: grid; gap: 8px; padding: 0 44px 20px 0; }
+.way > li:not(:last-child)::before { content: ""; position: absolute; inset-inline-start: 14px; top: 30px; bottom: 0; width: 2px; background: var(--line); }
+.way-no { position: absolute; inset-inline-start: 0; top: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--c); color: #fff; font-weight: 700; }
+.way h4 { margin: 0; font-size: 16px; line-height: 30px; }
+.way p { margin: 0; }
+.way-statuses { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.way-moves { border: 1px solid var(--line-2); border-radius: 10px; }
+.way-moves li { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 7px 12px; font-size: 14px; }
+.way-moves li + li { border-top: 1px solid var(--line-2); }
+.way-act.danger { color: var(--bad); }
+.way-act.hold { color: var(--hold); }
+.way-who { color: var(--ink-2); }
+.way-to { display: flex; align-items: center; gap: 6px; }
+.way-to .ico { width: 14px; height: 14px; color: var(--mute); }
+.way-notes { display: grid; gap: 4px; padding: 10px 14px; border-radius: 10px; background: var(--insight-bg); font-size: 14px; }
+@media (max-width: 640px) { .way-moves li { grid-template-columns: 1fr; gap: 2px; } }
 .insight { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--line-2); font-size: 14px; background: var(--insight-bg); }
 .insight .ico { color: var(--bad); }
 .insight.calm .ico { color: var(--ok); }
@@ -82,8 +116,19 @@
 .ticket-stamp .ico { width: 30px; height: 30px; stroke-width: 2.8; animation: stamp-in calc(var(--stamp-ms, 300ms) * 0.5) var(--ease-out) calc(var(--stamp-ms, 300ms) * 0.1) both; }
 @keyframes stamp-in { from { opacity: 0; transform: scale(0.6); } }
 .ticket:hover { background: var(--hover); }
+/* the row for the person who looks at it (seen.js): tinted as long as they have not opened it, grey once they have */
+.ticket.new { background: color-mix(in srgb, var(--accent-teal) 11%, var(--surface)); }
+.ticket.new:hover { background: color-mix(in srgb, var(--accent-teal) 17%, var(--surface)); }
+.ticket.opened { background: #E9E8E6; border-bottom-color: #DBD9D6; }
+.ticket.opened:hover { background: #E1DFDD; }
+.ticket.opened .t1 { font-weight: 600; color: var(--ink-2); }
+.ticket.opened > .dom { filter: grayscale(.7); }
+.ticket.opened .bar { background: #D6D3CF; }
 /* bulk decisions (useBulkActions): a box at the row's start picks it; the bar above the list acts on the picked rows */
-.ticket.selectable { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.ticket.selectable, .ticket.indexed { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.ticket.selectable.indexed { grid-template-columns: auto auto auto minmax(0, 1fr) auto; }
+/* the running number of the row in the list; the width of three digits, so the pictures stay in one line */
+.ticket-index { min-width: 3ch; text-align: center; font-size: 14px; font-weight: 600; color: var(--mute); font-variant-numeric: tabular-nums; }
 /* a picked row is tinted with its domain colour (its box is filled with it); the open row's own look (.selected) wins */
 .ticket.picked { background: color-mix(in srgb, var(--dc) 9%, var(--surface)); }
 .ticket.picked:hover { background: color-mix(in srgb, var(--dc) 14%, var(--surface)); }
@@ -100,6 +145,7 @@
 .bulk-bar-row .bulk-all { font-weight: 600; font-size: 14px; }
 .ticket .t1 { font-weight: 700; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ticket .t1 .owner-pn { font-weight: 400; font-size: 13px; color: var(--mute); }
+.ticket .t1 .serial { font-weight: 700; font-size: 14px; color: var(--ink); }
 .ticket .t2 { font-size: 13px; color: var(--mute); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
 .ticket .ticket-open { all: unset; cursor: pointer; display: inline-flex; gap: 8px; align-items: baseline; }
 .ticket .ticket-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
@@ -119,13 +165,6 @@ img.dico { width: 18px; height: 18px; object-fit: contain; flex: none; vertical-
 .mr i.d { background: var(--s3); } .mr i.d::before { background: var(--s3); }
 .mr i.h { background: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
 .mr i.hold { background: var(--hold); } .mr i.stop { background: var(--bad); } .mr i.fin { background: var(--ok); }
-/* the external party's split, small: a dashed tick down from the gap after the sending station to a dot in the hold colour */
-.mr i { position: relative; }
-.mr { transition: opacity 200ms var(--ease-out); } .mr.waiting { opacity: .35; }
-.mr-branch { position: absolute; top: 9px; inset-inline-end: -6.5px; width: 6px; height: 6px; border-radius: 50%; background: var(--hold); animation: mr-branch-in 320ms var(--ease-out) both; }
-.mr-branch::before { content: ""; position: absolute; bottom: 100%; inset-inline-start: 2.25px; height: 5px; border-inline-start: 1.5px dashed var(--hold); }
-@keyframes mr-branch-in { from { opacity: 0; transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .mr-branch { animation: none; } }
 /* --age-w: the room of the two times ("1234 שעות" beside "1234 שעות" in a call's row; the requester's rows, in days, need less) */
 .ticket { --age-w: 152px; }
 .age { display: grid; gap: 4px; min-width: var(--age-w, 116px); }
@@ -142,7 +181,8 @@ img.dico { width: 18px; height: 18px; object-fit: contain; flex: none; vertical-
 .clip .ico { width: 14px; height: 14px; }
 @media (max-width: 980px) {
   .ticket { grid-template-columns: auto minmax(0, 1fr); }
-  .ticket.selectable { grid-template-columns: auto auto minmax(0, 1fr); }
+  .ticket.selectable, .ticket.indexed { grid-template-columns: auto auto minmax(0, 1fr); }
+  .ticket.selectable.indexed { grid-template-columns: auto auto auto minmax(0, 1fr); }
   .ticket .side { grid-column: 1 / -1; flex-wrap: wrap; }
 }
 
@@ -309,59 +349,44 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .rail-track { position: relative; isolation: isolate; display: flex; align-items: flex-start; min-width: var(--rail-min-width); --rail-duration: 360ms; }
 .rail-track::before, .rail-progress { content: ""; position: absolute; top: 10px; inset-inline-start: var(--rail-start); height: 3px; }
 .rail-track::before { inset-inline-end: var(--rail-start); background: var(--line); }
-.rail-progress { width: var(--rail-progress); background: var(--accent); transition: width var(--rail-duration) var(--ease-out); }
+.rail-progress { width: var(--rail-passed); background: var(--accent); transition: width var(--rail-duration) var(--ease-out); }
 .station { flex: 1 1 0; min-width: 86px; position: relative; text-align: center; padding-top: 24px; }
 .station .dot, .rail-marker { position: absolute; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); border: 3px solid var(--line); }
 .station .dot { inset-inline-start: calc(50% - 10px); z-index: 1; transition: background-color 200ms, border-color 200ms; }
 .station.done .dot { background: var(--accent); border-color: var(--accent); }
-.rail-marker { z-index: 2; pointer-events: none; inset-inline-start: calc(var(--rail-start) + var(--rail-progress) - 10px); border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-wash); transition: inset-inline-start var(--rail-duration) var(--ease-out), background-color 200ms, border-color 200ms, box-shadow 200ms; }
+.rail-marker { z-index: 2; pointer-events: none; inset-inline-start: calc(var(--rail-start) + var(--rail-here) - 10px); border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-wash); transition: inset-inline-start var(--rail-duration) var(--ease-out), background-color 200ms, border-color 200ms, box-shadow 200ms; }
 .rail-track.hold .rail-marker { border-color: var(--hold); box-shadow: 0 0 0 5px var(--hold-w); }
 .rail-track.stopped .rail-marker { border-color: var(--bad); background: var(--bad); box-shadow: none; }
 .rail-track.finished .rail-marker { border-color: var(--ok); background: var(--ok); box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
   .rail-progress, .rail-marker, .station .dot { transition: none; }
 }
-.station .name { font-size: 13px; color: var(--ink-2); display: block; }
+.station .name { font-size: 13px; color: var(--ink-2); display: block; white-space: pre-line; }
 .station.here .name, .station.hold .name { font-weight: 700; color: var(--ink); }
+/* a station a refused or canceled request never reached: a dash instead of the mark of a passed one */
+.station.skipped .dot::after { content: ""; position: absolute; inset: 6px 3px; height: 2px; border-radius: 1px; background: var(--mute); }
 .station .sub { font-size: 12px; color: var(--mute); display: block; }
-/* the third party (the external supplier, statuses 9 / 10): its station opens into the route - from no width, fading in -
-   while the bar and the marker glide on to it in the same time; there the marker breathes in the hold colour (waiting) */
-.rail-track:has(.station.third-party) { --rail-duration: 560ms; }
-.station.third-party { animation: station-open 560ms var(--ease-out) both; }
-.station.third-party .dot { border-style: dashed; }
-.station.third-party.hold .name { color: var(--hold); }
-@keyframes station-open { from { flex-grow: 0; min-width: 0; opacity: 0; } 40% { opacity: 0; } to { flex-grow: 1; min-width: 86px; opacity: 1; } }
-.rail-track.hold:has(.station.third-party.hold) .rail-marker { animation: third-party-wait 1.8s ease-in-out 600ms infinite; }
-@keyframes third-party-wait { 0%, 100% { box-shadow: 0 0 0 5px var(--hold-w); } 50% { box-shadow: 0 0 0 9px var(--hold-w); } }
-.mr i.third-party { animation: mr-open 420ms var(--ease-out) both; }
-/* an external party (status 19): the route splits - the main line stops at the station that sent the request out, and a
-   dashed branch grows down from it to the external party, where the marker waits (breathing in the hold colour) */
-.rail-track.branch { padding-bottom: 92px; }
-/* a request that only waits (transportation, out-unit food) is still at its station: the marker stays on it */
-.rail-track.branch:not(.hold) .rail-marker { opacity: 0; }
-/* the external party is done: the split closes in reverse (name, node, then the line back up into the station), and
-   only then does the space under the line fold away and the marker fade back onto it and move on */
+/* a wait (statuses 8 / 9 / 10 / 19, and a request to cancel) never moves the request: its marker stays on the station and
+   breathes in the hold colour, and what it waits for hangs under the station's name */
+.rail-track.waits { padding-bottom: 70px; }
 .rail-track { transition: padding-bottom 240ms var(--ease-out); }
-.rail-marker { transition-property: inset-inline-start, background-color, border-color, box-shadow, opacity; }
-.rail-track[data-branch-closing] .rail-branch-name { animation: branch-name-out 140ms var(--ease-out) both; }
-.rail-track[data-branch-closing] .rail-branch-node { animation: branch-node-out 180ms var(--ease-out) 80ms both; }
-.rail-track[data-branch-closing] .rail-branch-line { animation: branch-line-out 200ms var(--ease-out) 140ms both; }
-@keyframes branch-name-out { to { opacity: 0; transform: translateY(-4px); } }
-@keyframes branch-node-out { to { opacity: 0; transform: scale(.6); } }
-@keyframes branch-line-out { to { transform: scaleY(0); } }
-@media (prefers-reduced-motion: reduce) { .rail-track { transition: none; } .rail-track[data-branch-closing] .rail-branch > * { animation-name: branch-name-out; animation-delay: 0ms; } }
-.rail-branch { position: absolute; top: 0; inset-inline-start: var(--branch-at); width: 0; pointer-events: none; }
-.rail-branch-line { position: absolute; top: 12px; inset-inline-start: -1.5px; height: 36px; border-inline-start: 3px dashed var(--hold); transform-origin: top; animation: branch-grow 420ms var(--ease-out) both; }
-.rail-branch-node { position: absolute; top: 46px; inset-inline-start: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); border: 3px solid var(--hold); box-shadow: 0 0 0 5px var(--hold-w);
-  animation: branch-node-in 380ms cubic-bezier(.34, 1.56, .64, 1) 360ms both, third-party-wait 1.8s ease-in-out 1s infinite; }
-.rail-branch-name { position: absolute; top: 72px; inset-inline-start: 0; translate: 50% 0; display: grid; justify-items: center; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--hold); animation: branch-name-in 300ms var(--ease-out) 520ms both; }
-.rail-branch-name .sub { font-weight: 400; color: var(--mute); }
-@keyframes branch-grow { from { transform: scaleY(0); } }
-@keyframes branch-node-in { from { opacity: 0; transform: scale(.3); } }
-@keyframes branch-name-in { from { opacity: 0; transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .rail-branch-line, .rail-branch-node, .rail-branch-name { animation: none; } }
-@keyframes mr-open { from { width: 0; margin-inline-start: 0; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .station.third-party, .mr i.third-party, .rail-track.hold .rail-marker { animation: none; } }
+.rail-track.waits .rail-marker { animation: rail-wait-breath 1.8s ease-in-out 600ms infinite; }
+@keyframes rail-wait-breath { 0%, 100% { box-shadow: 0 0 0 5px var(--hold-w); } 50% { box-shadow: 0 0 0 9px var(--hold-w); } }
+.station.hold .name { color: var(--hold); }
+.rail-wait { position: absolute; top: 100%; inset-inline-start: 50%; translate: 50% 0; display: grid; justify-items: center; white-space: nowrap; pointer-events: none; }
+.rail-wait-line { width: 2px; height: 14px; margin-top: 3px; background: var(--hold); transform-origin: top; animation: rail-wait-grow 260ms var(--ease-out) both; }
+.rail-wait-name { padding: 2px 10px; border-radius: 999px; background: var(--hold-w); color: var(--hold); font-size: 13px; font-weight: 700; animation: rail-wait-in 280ms var(--ease-out) 180ms both; }
+@keyframes rail-wait-grow { from { transform: scaleY(0); } }
+@keyframes rail-wait-in { from { opacity: 0; transform: translateY(-4px); } }
+/* the wait is over: its name goes, the line folds back into the station, and only then does the space under it close */
+.rail-track[data-wait-closing] .rail-wait-name { animation: rail-wait-out 140ms var(--ease-out) both; }
+.rail-track[data-wait-closing] .rail-wait-line { animation: rail-wait-fold 200ms var(--ease-out) 120ms both; }
+@keyframes rail-wait-out { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes rail-wait-fold { to { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .rail-track { transition: none; }
+  .rail-track.waits .rail-marker, .rail-wait-line, .rail-wait-name { animation: none; }
+}
 .kv { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: 7px 14px; margin: 0; }
 .kv dt { color: var(--mute); font-size: 14px; }
 /* pre-line keeps the line breaks of a multi-line form value (the "הערות" textarea of forms 14/20/21) */
@@ -624,12 +649,14 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 /* the folds take no room while shut, so the form's gap does not leave a hole */
 .hatch-upload-fold:not(.open) { margin-block-end: -10px; }
 .hatch-form .cbx:has(input:disabled) { opacity: .5; }
-.report-export { display: inline-flex; align-items: center; gap: 12px; margin-inline-start: auto; }
+.report-export { display: inline-flex; align-items: center; gap: 12px; margin-inline-start: auto; flex-wrap: wrap; }
 /* the bookings report: fixed column widths (set by its colgroup), so the columns do not re-size when the next page of
    rows arrives right after load; a step bigger text than the console's other tables */
-table.t.report-table { table-layout: fixed; font-size: 15px; }
+table.t.report-table { table-layout: fixed; min-width: 1000px; font-size: 15px; }
 .report-table th { font-size: 14px; white-space: normal; }
 .report-table td { overflow-wrap: break-word; }
+/* in a narrow window it scrolls sideways, from its first column */
+@media (max-width: 1080px) { .tbl-scroll:has(> .report-table) { direction: rtl; } }
 /* the count keeps its room before the data arrives, so its arrival cannot widen / wrap the toolbar */
 .report-count { display: inline-block; min-width: 10ch; white-space: nowrap; text-align: end; }
 

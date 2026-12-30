@@ -1,102 +1,89 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 
 import { usePresence } from '@/components/ui/usePresence';
-import { bookingRoute, THIRD_PARTY } from '@/features/bookings/route';
+import { bookingRoute } from '@/features/bookings/route';
 
-import { bookingsApi } from '@/lib/api/endpoints';
-import { keys } from '@/lib/api/keys';
-import { EXTERNAL_PARTY_STATUS } from '@/lib/booking-workflow';
 import { fmtDateTime, fmtHours, hoursText, minutesText } from '@/lib/format';
-import { DEFAULT_WARN_RATIO, targetHoursOr } from '@/lib/targets';
+import { targetOf, targetText } from '@/lib/targets';
 import { SLOW_STAGE_HOURS, stageTimes } from '@/features/bookings/stageTimes';
 
 export function withTimes(stations, here) {
   return stations.map((station, index) => (index !== here && station.at ? { ...station, sub: fmtDateTime(station.at) } : station));
 }
 
-const BRANCH_EXIT_MS = 340;
+const WAIT_EXIT_MS = 340;
 
-export function Rail({ booking, catalog, history }) {
-  const { stations, here, mode, branch } = bookingRoute(booking, catalog, history);
-
-  const status = mode === 'hold' || mode === 'stopped' || mode === 'branch' ? booking.status_label
-    : mode === 'finished' ? 'הושלמה' : fmtHours(booking.stage_age_hours);
+export function Rail({ booking, catalog }) {
+  const { stations, here, mode, waitsFor } = bookingRoute(booking, catalog);
+  const status = mode === 'stopped' ? booking.status_label : mode === 'finished' ? 'הושלמה' : fmtHours(booking.stage_age_hours);
 
   return (
-    <ApprovalTrack stations={withTimes(stations, here)} here={here} mode={mode} branch={branch} label={booking.stage_label}>
+    <ApprovalTrack stations={withTimes(stations, here)} here={here} mode={mode} waitsFor={waitsFor} label={booking.stage_label}>
       <span className="sub">{status}</span>
     </ApprovalTrack>
   );
 }
 
+const twoLines = (label) => label.replaceAll(' / ', '\u00A0/\n');
+
 export function ApprovalTrack(props) {
   const [frozen, setFrozen] = useState(null);
-  if (props.branch && frozen !== props) setFrozen(props);
-  const { closing } = usePresence(Boolean(props.branch), BRANCH_EXIT_MS);
-  const { stations, here, mode, label, branch = null, children } = closing && frozen ? frozen : props;
+  if (props.waitsFor && frozen !== props) setFrozen(props);
+  const { closing } = usePresence(Boolean(props.waitsFor), WAIT_EXIT_MS);
+  const { stations, here, mode, label, waitsFor = null, children } = closing && frozen ? frozen : props;
   const stepWidth = 100 / stations.length;
+  const passed = mode === 'stopped' ? stations.findLastIndex((station, index) => index < here && !station.skipped) : here;
 
   return (
-    <div className="rail" dir="rtl" role="img" aria-label={`מסלול הקריאה: ${label}`}>
-      <div className={`rail-track ${mode}${branch && mode !== 'branch' ? ' branch' : ''}`} data-branch-closing={closing || undefined} style={{
+    <div className="rail" dir="rtl" role="img" aria-label={`מסלול הקריאה: ${[label, waitsFor].filter(Boolean).join(', ')}`}>
+      <div className={`rail-track ${mode}${waitsFor ? ' waits' : ''}`} data-wait-closing={closing || undefined} style={{
         '--rail-min-width': `${stations.length * 86}px`,
         '--rail-start': `${stepWidth / 2}%`,
-        '--rail-progress': `${here * stepWidth}%`,
-        '--branch-at': `${stepWidth / 2 + (here + (here < stations.length - 1 ? 0.5 : -0.5)) * stepWidth}%`,
+        '--rail-here': `${here * stepWidth}%`,
+        '--rail-passed': `${Math.max(0, passed) * stepWidth}%`,
       }}>
         <span className="rail-progress" aria-hidden="true" />
         <span className="rail-marker" aria-hidden="true" />
         {stations.map((station, index) => {
-          const state = index < here || (mode === 'branch' && index === here) ? 'done' : index === here ? mode : '';
-          const extra = station.id === THIRD_PARTY ? ' third-party' : '';
+          const isHere = index === here;
+          const state = isHere ? mode : index > here ? '' : station.skipped ? 'skipped' : 'done';
           return (
-            <div key={station.id} className={`station ${state}${extra}`.trim()}>
+            <div key={station.id} className={`station ${state}`.trim()}>
               <span className="dot" />
-              <span className="name">{station.label}</span>
-              {index !== here && station.sub ? <span className="sub">{station.sub}</span> : null}
-              {index === here && !branch ? children : null}
+              <span className="name">{twoLines(station.label)}</span>
+              {!isHere && station.sub ? <span className="sub">{station.sub}</span> : null}
+              {isHere && !waitsFor ? children : null}
+              {isHere && waitsFor ? (
+                <span className="rail-wait">
+                  <span className="rail-wait-line" aria-hidden="true" />
+                  <span className="rail-wait-name">{waitsFor}</span>
+                  {children}
+                </span>
+              ) : null}
             </div>
           );
         })}
-        {branch ? (
-          <div className="rail-branch">
-            <span className="rail-branch-line" aria-hidden="true" />
-            <span className="rail-branch-node" aria-hidden="true" />
-            <span className="rail-branch-name">
-              {branch.label}
-              {children}
-            </span>
-          </div>
-        ) : null}
       </div>
     </div>
   );
 }
 
-export function MiniRoute({ booking, catalog }) {
-  const atExternal = Number(booking.status_id) === EXTERNAL_PARTY_STATUS && booking.stage === 'external_party' && Boolean(booking.uuid) && (booking.parked_status_id == null || [1, 14].includes(Number(booking.parked_status_id)));
-  const detail = useQuery({
-    queryKey: keys.bookingDetail(booking.uuid),
-    queryFn: ({ signal }) => bookingsApi.get(booking.uuid, signal),
-    enabled: atExternal,
-    staleTime: 60_000,
-    retry: false,
-  });
-  const known = atExternal && detail.data ? { ...booking, vice_approver: detail.data.vice_approver } : booking;
-  const { stations, here, mode, branch } = bookingRoute(known, catalog, atExternal ? detail.data?.history : undefined);
-  const waiting = atExternal && detail.isPending;
-  const modeClass = { here: 'h', hold: 'hold', stopped: 'stop', finished: 'fin' }[mode];
+const MINI_DOT = { here: 'h', hold: 'hold', stopped: 'stop', finished: 'fin' };
 
+export function MiniTrack({ route, tip }) {
+  const { stations, here, mode } = route;
   return (
-    <span className={waiting ? 'mr waiting' : 'mr'} data-tip={mode === 'hold' || mode === 'branch' ? `${booking.stage_label} · ${booking.status_label}` : booking.stage_label}>
+    <span className="mr" data-tip={tip} aria-hidden={tip ? undefined : true}>
       {stations.map((station, index) => (
-        <i key={station.id} className={`${index < here || (mode === 'branch' && index === here) ? 'd' : index === here ? modeClass : ''}${station.id === THIRD_PARTY ? ' third-party' : ''}`.trim() || undefined}>
-          {branch && index === here && !waiting ? <b className="mr-branch" aria-hidden="true" /> : null}
-        </i>
+        <i key={station.id} className={index === here ? MINI_DOT[mode] : index < here && !station.skipped ? 'd' : undefined} />
       ))}
     </span>
   );
+}
+
+export function MiniRoute({ booking, catalog }) {
+  const route = bookingRoute(booking, catalog);
+  return <MiniTrack route={route} tip={route.waitsFor ? `${booking.stage_label} · ${booking.status_label}` : booking.stage_label} />;
 }
 
 const soonLabel = (left) => `חורגת בעוד ${left >= 1 ? hoursText(Math.round(left)) : minutesText(Math.max(1, Math.round(left * 60)))}`;
@@ -104,16 +91,14 @@ const soonLabel = (left) => `חורגת בעוד ${left >= 1 ? hoursText(Math.ro
 export function AgeBar({ booking }) {
   if (booking.stage === 'closed') return <span className="muted small">סגורה</span>;
 
-  const age = booking.total_age_hours ?? booking.stage_age_hours ?? 0;
-  const target = targetHoursOr(booking.target_hours);
-  const ratio = Math.min(1, age / target);
-  const overdue = booking.overdue || (booking.target_hours == null && age > target);
-  const tone = overdue ? 'over' : ratio >= DEFAULT_WARN_RATIO ? 'late' : ratio >= 0.5 ? 'near' : '';
+  const target = targetOf(booking);
+  const used = target ? Math.min(1, target.elapsed_hours / target.target_hours) : 0;
+  const tone = !target ? '' : target.overdue ? 'over' : used >= target.warn_ratio ? 'late' : used >= 0.5 ? 'near' : '';
   const inStage = hoursText(Math.round(booking.stage_age_hours ?? 0));
   const inAll = booking.total_age_hours == null ? null : hoursText(Math.round(booking.total_age_hours));
 
   return (
-    <div className={`age ${tone}`.trim()} data-tip={`שעות בשלב הנוכחי ושעות מאז שהקריאה נפתחה. הפס: הזמן הכולל מול יעד הטיפול (${hoursText(target)}${booking.target_hours == null ? ', ברירת מחדל' : ''})`}>
+    <div className={`age ${tone}`.trim()} data-tip={`שעות בשלב הנוכחי ושעות מאז שהקריאה נפתחה. ${target ? `הפס: ${targetText(target)}` : 'לשלב הזה לא הוגדר יעד טיפול'}`}>
       <span className="age-columns" aria-label={`${inStage} בשלב הנוכחי, ${inAll ?? 'זמן לא ידוע'} בסך הכול`}>
         <span className="age-cell">
           <span className="v">{inStage}</span>
@@ -124,12 +109,12 @@ export function AgeBar({ booking }) {
           <span className="cap">סה״כ</span>
         </span>
       </span>
-      {target && ratio !== null ? (
+      {target ? (
         <span className="bar">
-          <span style={{ width: `${Math.max(4, ratio * 100)}%` }} />
+          <span style={{ width: `${Math.max(4, used * 100)}%` }} />
         </span>
       ) : null}
-      {tone === 'late' ? <span className="age-soon">{soonLabel(target - age)}</span> : null}
+      {tone === 'late' ? <span className="age-soon">{soonLabel(target.target_hours - target.elapsed_hours)}</span> : null}
     </div>
   );
 }

@@ -6,6 +6,11 @@ export const isSlowStage = (hours, limit = SLOW_STAGE_HOURS) => Number.isFinite(
 
 export const actorOf = (entry) => entry.actor_name || (entry.source === 'system' ? 'המערכת' : '');
 
+export function hoursUntilNext(history, index) {
+  const next = history[index + 1];
+  return next ? (Date.parse(next.occurred_at) - Date.parse(history[index].occurred_at)) / 36e5 : null;
+}
+
 export function stageTimes(history, { now = Date.now(), closed = false, limit = SLOW_STAGE_HOURS } = {}) {
   const rows = (Array.isArray(history) ? history : [])
     .map((entry) => ({ entry, at: Date.parse(entry?.occurred_at) }))

@@ -283,7 +283,7 @@ button.rq-counter:focus-visible { outline: 2px solid var(--accent); outline-offs
 
 /* "כבר 3 ימים" under the current step of a request's progress */
 .rq-waited { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-wash); }
-.station.hold .rq-waited, .rail-branch .rq-waited { color: var(--hold); background: var(--hold-w); }
+.station.hold .rq-waited { color: var(--hold); background: var(--hold-w); }
 
 /* a request that has just become completed: a one-time celebration at its status. A green checkmark pops in, a small
    burst of soft confetti flies out of it and falls away, then it all fades (1.7s = CELEBRATION_MS) */

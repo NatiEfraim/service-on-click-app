@@ -10,6 +10,7 @@
 .tag.ext { background: var(--info-w); color: var(--info); }
 .tag.int { background: var(--accent-wash); color: var(--accent-ink); }
 .tag.sys { background: var(--hold-w); color: var(--hold); }
+.tag.new { background: var(--accent-teal); color: #fff; }
 .code { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; font-family: ui-monospace, Consolas, monospace; }
 /* request, personal and ID numbers: the regular font (no monospace), with even-width digits so columns of numbers line up */
 .serial { font-size: 13px; color: var(--mute); font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -273,6 +274,33 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
 .target-dialog-body { display: grid; gap: 14px; font-size: 16px; line-height: 1.6; }
 .target-dialog-body .small, .target-dialog-body .field > span { font-size: 15px; line-height: 1.6; }
 .target-dialog-body .input { font-size: 16px; }
+.target-dialog-body p { margin: 0; }
+.target-fields { display: grid; grid-template-columns: repeat(4, minmax(0, auto)); gap: 12px; align-items: end; justify-content: start; }
+.target-time, .target-warn { display: inline-flex; align-items: center; gap: 6px; }
+.target-time > input.input, .target-warn > input.input { width: 68px; text-align: center; }
+.target-time > select.input { width: 98px; }
+.target-dialog-body :is(input, select).input { height: 46px; }
+.target-choices { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); }
+.target-choices-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.target-choices-head .search { margin-inline-start: auto; }
+.target-choice-list { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 28px; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.target-choice-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.target-choice-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.target-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.target-list li { display: grid; gap: 8px; padding: 10px 12px; border-block-end: 1px solid var(--line-2); border-radius: 8px; }
+.target-list li:last-child { border-block-end: 0; }
+.target-list li.picked { background: var(--accent-wash); }
+.target-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; min-height: 30px; }
+.target-row .btn { margin-inline-start: auto; align-self: center; }
+.target-range { font-weight: 600; }
+.target-range::after { content: ":"; }
+.target-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.target-domain + .target-domain { margin-block-start: 14px; }
+.target-domain h3 { margin: 0 0 4px; font-size: 16px; }
+@media (max-width: 760px) {
+  .target-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .target-choice-list { grid-template-columns: minmax(0, 1fr); }
+}
 /* Time picker: same surface, accent and top-layer placement as the calendar. */
 .tp-trigger.input { display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; width: 132px; min-height: 44px; padding: 9px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; cursor: pointer; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: 0 2px 3px rgb(61 49 74 / 3%); transition: border-color 160ms, box-shadow 160ms, background-color 160ms; }
 .tp-trigger .ico { width: 20px; height: 20px; color: var(--accent-mid); }
@@ -493,7 +521,7 @@ input.input[type="number"]::-webkit-inner-spin-button, input.input[type="number"
 
 /* a booking drawer's number beside "קריאה" (SerialTitle): a little apart, lighter */
 /* the number reads left to right, so its own "start" is its left: the space goes on its right, towards "קריאה" */
-.drawer-serial { margin-right: 10px; font-size: 16px; font-weight: 400; }
+.drawer-serial { margin-right: 10px; font-size: 16px; font-weight: 700; }
 
 /* Reveal: content that folds open and closed - its height glides between 0 and its own (grid rows 0fr ↔ 1fr) and, with
    .fade, it fades with it. Each caller fine-tunes through its own class (timing, padding, flex) in its feature CSS. */

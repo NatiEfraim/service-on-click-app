@@ -1,20 +1,32 @@
 import { describe, expect, it } from 'vitest';
 
-import { bookingRoute, isFinishedStatus, progressRoute, routeFor, routePosition, withExternalParty } from './route';
+import { bookingRoute, isFinishedStatus, progressRoute, routeFor, routePosition } from './route';
 
+const PLAIN = [1, 3, 4, 5, 6, 7, 15, 16, 19];
+const WITH_OFFICER = [1, 17, 18, 15, 16, 3, 4, 5, 6, 7, 8, 9, 10, 19, 20];
 const catalog = {
   booking_type_statuses: {
-    '1': [1, 3, 4, 5, 6, 7, 15, 16],
-    '5': [1, 6, 11, 12, 13],
+    1: [1, 3, 4, 5, 6, 7, 15, 16],
+    5: [1, 6, 11, 12, 13],
+    8: WITH_OFFICER,
+    10: WITH_OFFICER,
+    11: [...PLAIN, 20],
+    13: PLAIN,
   },
 };
 
 const ids = (stations) => stations.map((s) => s.id);
-const entry = (statusId) => ({ action_type_id: null, action_label: null, status_id: statusId, status_label: '', actor_name: null, actor_id: null, source: 'external', occurred_at: '', correlation_id: null });
 
 describe('routeFor', () => {
-  it('is received - vice approver - approver - realization - closed for an ordinary type', () => {
-    expect(ids(routeFor({ booking_type_id: 1, stage: 'approver' }, catalog))).toEqual(['received', 'vice_approver', 'approver', 'realization', 'closed']);
+  it('has one station for the decision of the מש"ק תחום and the מפקד תחום', () => {
+    const stations = routeFor({ booking_type_id: 1, stage: 'approver' }, catalog);
+    expect(ids(stations)).toEqual(['received', 'approver', 'realization', 'closed']);
+    expect(stations.map((station) => station.label)).toEqual(['התקבלה', 'מש"ק תחום / מפקד תחום', 'מימוש', 'סגירה']);
+  });
+
+  it('adds the רמ"ד תו"ב before it on הובלות and מזון מחוץ ליחידה only', () => {
+    for (const type of [8, 10]) expect(ids(routeFor({ booking_type_id: type, stage: 'approver' }, catalog))).toEqual(['received', 'control_officer', 'approver', 'realization', 'closed']);
+    for (const type of [1, 11, 13]) expect(ids(routeFor({ booking_type_id: type, stage: 'approver' }, catalog))).not.toContain('control_officer');
   });
 
   it('gives a barber booking its one step: received - barber - closed', () => {
@@ -27,14 +39,9 @@ describe('routeFor', () => {
     expect(routePosition({ stage: 'closed', status_id: 12 }, stations)).toEqual({ here: 2, mode: 'stopped' });
   });
 
-  it('adds the control-officer station only when a booking is, or has been, in it', () => {
-    expect(ids(routeFor({ booking_type_id: 1, stage: 'control_officer' }, catalog))).toContain('control_officer');
-    expect(ids(routeFor({ booking_type_id: 1, stage: 'vice_approver' }, catalog, [entry(1), entry(17)]))).toContain('control_officer');
-    expect(ids(routeFor({ booking_type_id: 1, stage: 'vice_approver' }, catalog, [entry(1), entry(15)]))).not.toContain('control_officer');
-  });
-
-  it('copes with a missing catalog', () => {
-    expect(ids(routeFor({ booking_type_id: 1, stage: 'approver' }, undefined))).toEqual(['received', 'vice_approver', 'approver', 'realization', 'closed']);
+  it('copes with a missing catalog, and still shows the officer a booking waits for', () => {
+    expect(ids(routeFor({ booking_type_id: 1, stage: 'approver' }, undefined))).toEqual(['received', 'approver', 'realization', 'closed']);
+    expect(ids(routeFor({ booking_type_id: 8, stage: 'control_officer' }, undefined))).toContain('control_officer');
   });
 });
 
@@ -42,33 +49,63 @@ describe('routePosition', () => {
   const stations = routeFor({ booking_type_id: 1, stage: 'approver' }, catalog);
 
   it('marks the current station', () => {
-    expect(routePosition({ stage: 'vice_approver', status_id: 1 }, stations)).toEqual({ here: 1, mode: 'here' });
-    expect(routePosition({ stage: 'realization', status_id: 3 }, stations)).toEqual({ here: 3, mode: 'here' });
+    expect(routePosition({ booking_type_id: 1, stage: 'approver', status_id: 1 }, stations)).toEqual({ here: 1, mode: 'here' });
+    expect(routePosition({ booking_type_id: 1, stage: 'realization', status_id: 3 }, stations)).toEqual({ here: 2, mode: 'here' });
   });
 
-  it('puts a supplier wait on hold at the approver (the decision stays with the domain commander)', () => {
-    expect(routePosition({ stage: 'supplier_approval', status_id: 9 }, stations)).toEqual({ here: 2, mode: 'hold' });
+  it('puts a request of the old route (15, 16) at the one decision station', () => {
+    for (const status_id of [15, 16]) expect(routePosition({ booking_type_id: 1, stage: 'approver', status_id }, stations)).toEqual({ here: 1, mode: 'here' });
   });
 
   it('ends at the last station: finished when completed, stopped otherwise', () => {
-    expect(routePosition({ stage: 'closed', status_id: 5 }, stations)).toEqual({ here: 4, mode: 'finished' });
-    expect(routePosition({ stage: 'closed', status_id: 4 }, stations)).toEqual({ here: 4, mode: 'stopped' });
+    expect(routePosition({ stage: 'closed', status_id: 5 }, stations)).toEqual({ here: 3, mode: 'finished' });
+    expect(routePosition({ stage: 'closed', status_id: 4 }, stations)).toEqual({ here: 3, mode: 'stopped' });
   });
 });
 
-describe('parked holds from the updated API', () => {
-  it.each([8, 9, 10])('keeps status %s at the control officer and marks it as on hold', (status_id) => {
-    const booking = { booking_type_id: 8, stage: 'control_officer', status_id };
-    const stations = routeFor(booking, catalog);
-    expect(routePosition(booking, stations)).toEqual({ here: ids(stations).indexOf('control_officer'), mode: 'hold' });
+describe('a request that waits (8, 9, 10, 19)', () => {
+  const at = (booking_type_id, stage, status_id) => {
+    const { stations, here, mode, waitsFor } = bookingRoute({ booking_type_id, stage, status_id }, catalog);
+    return [stations[here].id, mode, waitsFor];
+  };
+
+  it.each([
+    [8, 'קבצים מהלקוח'],
+    [9, 'אישור ספק'],
+    [10, 'מספר ספק'],
+    [19, 'גורם חיצוני'],
+  ])('stays at the station it was sent out from with status %s, and says what it waits for', (status, waitsFor) => {
+    expect(at(8, 'control_officer', status)).toEqual(['control_officer', 'hold', waitsFor]);
+    expect(at(8, 'approver', status)).toEqual(['approver', 'hold', waitsFor]);
   });
-  it.each(['vice_approver', 'approver'])('preserves the server supplied %s stage while waiting', (stage) => {
-    const stations = routeFor({ booking_type_id: 1, stage }, catalog);
-    expect(routePosition({ stage, status_id: 10 }, stations)).toEqual({ here: ids(stations).indexOf(stage), mode: 'hold' });
+
+  it('never moves on to a station of its own, on the plain domains too', () => {
+    for (const type of [11, 13]) expect(at(type, 'approver', 19)).toEqual(['approver', 'hold', 'גורם חיצוני']);
+    expect(ids(bookingRoute({ booking_type_id: 8, stage: 'approver', status_id: 9 }, catalog).stations)).toEqual(['received', 'control_officer', 'approver', 'realization', 'closed']);
   });
-  it('keeps the control officer in routes after takeover when the catalog includes that stage', () => {
-    const stations = routeFor({ booking_type_id: 8, stage: 'vice_approver' }, { booking_type_statuses: { 8: [1, 17, 18, 15, 16] } });
-    expect(ids(stations)).toContain('control_officer');
+
+  it('says nothing of a wait for a request that waits for a decision', () => {
+    expect(at(8, 'approver', 17)).toEqual(['approver', 'here', null]);
+  });
+});
+
+describe('a request that was stopped', () => {
+  const skipped = (booking) => bookingRoute({ stage: 'closed', ...booking }, catalog).stations.filter((station) => station.skipped).map((station) => station.id);
+
+  it('shows the stations it never reached, as the server tells which it passed', () => {
+    expect(skipped({ booking_type_id: 8, status_id: 6, passed_stations: [] })).toEqual(['control_officer', 'approver', 'realization']);
+    expect(skipped({ booking_type_id: 8, status_id: 6, passed_stations: ['control_officer'] })).toEqual(['approver', 'realization']);
+    expect(skipped({ booking_type_id: 8, status_id: 7, passed_stations: ['control_officer', 'approver', 'realization'] })).toEqual([]);
+  });
+
+  it('knows from the status alone, in a list, that a refusal came at the decision', () => {
+    expect(skipped({ booking_type_id: 8, status_id: 4 })).toEqual(['realization']);
+    expect(skipped({ booking_type_id: 13, status_id: 4 })).toEqual(['realization']);
+    expect(skipped({ booking_type_id: 8, status_id: 6 })).toEqual(['control_officer', 'approver', 'realization']);
+  });
+
+  it('skips nothing on a request that was completed', () => {
+    expect(skipped({ booking_type_id: 8, status_id: 5 })).toEqual([]);
   });
 });
 
@@ -129,67 +166,6 @@ describe('progressRoute (the server\'s progress bar)', () => {
   });
 });
 
-describe('a request with a third party (the external supplier)', () => {
-  const route = (booking) => bookingRoute(booking, catalog);
-
-  it('widens the route with the third party station right after the commander, and waits there', () => {
-    for (const status of [9, 10]) {
-      const { stations, here, mode } = route({ booking_type_id: 1, stage: 'approver', status_id: status });
-      expect(ids(stations)).toEqual(['received', 'vice_approver', 'approver', 'third_party', 'realization', 'closed']);
-      expect(stations[here].id).toBe('third_party');
-      expect(stations[here].label).toBe('גורם צד שלישי');
-      expect(mode).toBe('hold');
-    }
-  });
-
-  it('opens it after the station that sent it out: the control officer when the request is still there', () => {
-    const { stations, here } = route({ booking_type_id: 8, stage: 'control_officer', status_id: 9 });
-    expect(stations[here - 1].id).toBe('control_officer');
-    expect(stations[here].id).toBe('third_party');
-  });
-
-  it('leaves the files from the requester (8) at the owning station, with no third party station', () => {
-    const { stations, here, mode } = route({ booking_type_id: 1, stage: 'approver', status_id: 8 });
-    expect(ids(stations)).not.toContain('third_party');
-    expect(stations[here].id).toBe('approver');
-    expect(mode).toBe('hold');
-  });
-
-  it('draws no third party station for a request that has none', () => {
-    expect(ids(route({ booking_type_id: 1, stage: 'approver', status_id: 15 }).stations)).not.toContain('third_party');
-  });
-});
-
-describe('a request with an external party (status 19): the route splits', () => {
-  const route = (booking, history) => bookingRoute(booking, catalog, history);
-  const entry = (status_id) => ({ status_id });
-
-  it('branches from the station that sent it out (the status before 19 in the history)', () => {
-    const fromVice = route({ booking_type_id: 1, stage: 'external_party', status_id: 19 }, [entry(1), entry(19)]);
-    expect(fromVice.mode).toBe('branch');
-    expect(fromVice.branch).toEqual({ label: 'גורם חיצוני' });
-    expect(fromVice.stations[fromVice.here].id).toBe('vice_approver');
-
-    const fromCommander = route({ booking_type_id: 1, stage: 'external_party', status_id: 19 }, [entry(1), entry(15), entry(19)]);
-    expect(fromCommander.stations[fromCommander.here].id).toBe('approver');
-  });
-
-  it('branches from the control officer when the request was still there', () => {
-    const r = bookingRoute({ booking_type_id: 8, stage: 'external_party', status_id: 19 }, { booking_type_statuses: { 8: [1, 14, 17, 18, 15, 16, 3, 4, 5, 19] } }, [entry(1), entry(19)]);
-    expect(r.stations[r.here].id).toBe('control_officer');
-  });
-
-  it('never jumps back to the start: with no history it branches from the commander, whose decision it waits for', () => {
-    const r = route({ booking_type_id: 1, stage: 'external_party', status_id: 19 });
-    expect(r.here).toBeGreaterThan(0);
-    expect(r.stations[r.here].id).toBe('approver');
-  });
-
-  it('leaves every other route as it was', () => {
-    expect(route({ booking_type_id: 1, stage: 'approver', status_id: 15 }).branch).toBeUndefined();
-  });
-});
-
 describe('progressRoute station ids', () => {
   it('gives a step keyed like the submission an id of its own', () => {
     const { stations } = progressRoute([{ key: 'submitted', label: 'הוגשה', state: 'done' }, { key: 'received', label: 'התקבלה', state: 'current' }, { key: 'done', label: 'טופלה', state: 'pending' }]);
@@ -197,77 +173,18 @@ describe('progressRoute station ids', () => {
   });
 });
 
-describe('withExternalParty with no status before 19 in the history', () => {
-  const stations = [{ id: 'received' }, { id: 'vice_approver' }, { id: 'approver' }, { id: 'realization' }, { id: 'closed' }];
-  it('splits after the מש"ק תחום when the loaded history starts at 19 (opened in the app)', () => {
-    expect(withExternalParty(19, { stations, here: 2, mode: 'here' }, [{ status_id: 19 }]).here).toBe(1);
-  });
-  it('splits after the commander when there is no history (lists)', () => {
-    expect(withExternalParty(19, { stations, here: 2, mode: 'here' }).here).toBe(2);
-  });
-});
-
-describe('withExternalParty sent by the מש"ק תחום', () => {
-  const stations = [{ id: 'received' }, { id: 'control_officer' }, { id: 'vice_approver' }, { id: 'approver' }, { id: 'realization' }, { id: 'closed' }];
-  it('splits after the מש"ק תחום even from the control officer turn', () => {
-    const history = [{ status_id: 1 }, { status_id: 19, actor_name: 'שרית גבאי' }];
-    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, history, { vice_approver: { full_name: 'שרית גבאי' } }).here).toBe(2);
-    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, history, { vice_approver: { full_name: 'אחר' } }).here).toBe(1);
-  });
-});
-
-describe('withExternalParty with the server parked status', () => {
-  const stations = [{ id: 'received' }, { id: 'control_officer' }, { id: 'vice_approver' }, { id: 'approver' }, { id: 'realization' }, { id: 'closed' }];
-  it('splits after the station the request was parked from, over any guess', () => {
-    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, [], { parked_status_id: 17 }).here).toBe(2);
-    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, [], { parked_status_id: 1 }).here).toBe(1);
-  });
-});
-
-describe('withExternalParty: the מש"ק תחום sends from the control officer turn', () => {
-  const stations = [{ id: 'received' }, { id: 'control_officer' }, { id: 'vice_approver' }, { id: 'approver' }, { id: 'realization' }, { id: 'closed' }];
-  it('splits after the מש"ק תחום even when the server parked it at 1, and after רמ"ד for 14 by someone else', () => {
-    const history = [{ status_id: 19, actor_name: 'שרית' }];
-    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, history, { parked_status_id: 1, vice_approver: { full_name: 'שרית' } }).here).toBe(2);
-    expect(withExternalParty(19, { stations, here: 1, mode: 'here' }, [], { parked_status_id: 14 }).here).toBe(1);
-  });
-});
-
-describe('מזון מחוץ ליחידה (10) after the control officer switch', () => {
-  const foodCatalog = { booking_type_statuses: { 10: [1, 14, 17, 18, 15, 16, 19, 3, 4] } };
-  const stageOf = { 1: 'control_officer', 17: 'vice_approver', 15: 'approver' };
-  const at = (status, parked) => bookingRoute({ booking_type_id: 10, status_id: status, stage: stageOf[status === 19 ? parked : status], parked_status_id: parked }, foodCatalog);
-  it('has the רמ"ד station and waits for the external party at the station the request was parked from', () => {
-    expect(at(1).stations.map((station) => station.id)).toEqual(['received', 'control_officer', 'vice_approver', 'approver', 'realization', 'closed']);
-    const branch = { label: 'גורם חיצוני' };
-    expect(at(19, 1)).toMatchObject({ here: 1, mode: 'hold', branch });
-    expect(at(19, 17)).toMatchObject({ here: 2, mode: 'hold', branch });
-    expect(at(19, 15)).toMatchObject({ here: 3, mode: 'hold', branch });
-  });
-  it('stands at the stage the server gives, also when the מש"ק תחום sent it out in the control officer turn', () => {
-    const booking = { booking_type_id: 8, status_id: 19, stage: 'control_officer', parked_status_id: 1, vice_approver: { full_name: 'שרית' } };
-    const { stations, here, mode } = bookingRoute(booking, { booking_type_statuses: { 8: [1, 14, 17, 18, 15, 16, 8, 9, 10, 19, 3, 4] } }, [{ status_id: 1 }, { status_id: 19, actor_name: 'שרית' }]);
-    expect([stations[here].id, mode]).toEqual(['control_officer', 'hold']);
-  });
-  it('leaves the other types at the external party itself', () => {
-    const other = bookingRoute({ booking_type_id: 11, status_id: 19, stage: 'external_party', parked_status_id: 1 }, { booking_type_statuses: { 11: [1, 15, 16, 19, 3, 4] } });
-    expect([other.stations[other.here].id, other.mode]).toEqual(['vice_approver', 'branch']);
-  });
-});
-
 describe('a request to cancel (20)', () => {
-  const foodCatalog = { booking_type_statuses: { 10: [1, 14, 17, 18, 15, 16, 19, 20, 3, 4, 6], 11: [1, 15, 16, 19, 20, 3, 4, 6] } };
   const at = (type, parked) => {
-    const { stations, here, mode, branch } = bookingRoute({ booking_type_id: type, status_id: 20, stage: 'approver', parked_status_id: parked }, foodCatalog);
-    return [stations[here].id, mode, branch.label];
+    const { stations, here, mode, waitsFor } = bookingRoute({ booking_type_id: type, status_id: 20, stage: 'approver', parked_status_id: parked }, catalog);
+    return [stations[here].id, mode, waitsFor];
   };
-  it('stands at the station the booking left, where a refusal returns it, with the approval of the cancellation beside it', () => {
-    const beside = ['branch', 'אישור ביטול'];
-    expect([1, 17, 15, 16, 3].map((parked) => at(10, parked))).toEqual([['control_officer', ...beside], ['vice_approver', ...beside], ['approver', ...beside], ['approver', ...beside], ['realization', ...beside]]);
-    expect(at(11, 1)).toEqual(['vice_approver', ...beside]);
+  it('stands at the station the booking left, where a refusal returns it, with the approval of the cancellation under it', () => {
+    const waits = ['hold', 'אישור ביטול'];
+    expect([1, 17, 15, 16, 3].map((parked) => at(10, parked))).toEqual([['control_officer', ...waits], ['approver', ...waits], ['approver', ...waits], ['approver', ...waits], ['realization', ...waits]]);
+    expect(at(11, 1)).toEqual(['approver', ...waits]);
   });
   it('stands at the first station while where it was is not known, as the API returns it there', () => {
-    expect([at(10, null)[0], at(11, undefined)[0]]).toEqual(['control_officer', 'vice_approver']);
+    expect([at(10, null)[0], at(11, undefined)[0]]).toEqual(['control_officer', 'approver']);
   });
 });
 

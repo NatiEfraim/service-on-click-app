@@ -32,8 +32,13 @@ describe('peopleWithRoles', () => {
 describe('stationsForType', () => {
   it('gives the plain route to a type without a barber or a control officer', () => {
     const stations = stationsForType(1, catalog, managers);
-    expect(stations.map((s) => s.id)).toEqual(['vice_approver', 'approver']);
-    expect(stations.map((s) => s.people)).toEqual([['גיל'], ['דנה', 'נעם']]);
+    expect(stations.map((s) => [s.id, s.label])).toEqual([['approver', 'מש"ק תחום / מפקד תחום']]);
+    expect(stations[0].people).toEqual(['דנה', 'גיל', 'נעם']);
+  });
+
+  it('asks for one of the two at the decision: a מש"ק תחום alone is enough', () => {
+    expect(hasEmptyStation(stationsForType(1, catalog, [manager('גיל', 'vice_approver')]))).toBe(false);
+    expect(hasEmptyStation(stationsForType(1, catalog, [manager('מירב', 'admin')]))).toBe(true);
   });
 
   it('gives the barber type only the barber step, held by the approver until somebody is the barber', () => {
@@ -46,18 +51,18 @@ describe('stationsForType', () => {
 
   it('adds the control officer where his statuses can be reached, and flags the station nobody holds', () => {
     const stations = stationsForType(8, catalog, managers);
-    expect(stations.map((s) => s.id)).toEqual(['control_officer', 'vice_approver', 'approver']);
+    expect(stations.map((s) => s.id)).toEqual(['control_officer', 'approver']);
     expect(stations[0].people).toEqual([]);
     expect(hasEmptyStation(stations)).toBe(true);
     expect(hasEmptyStation(stationsForType(1, catalog, managers))).toBe(false);
   });
 
   it('leaves out opening and closing, which nobody holds', () => {
-    expect(stationsForType(1, catalog, []).every((s) => ['vice_approver', 'approver'].includes(s.id))).toBe(true);
+    expect(stationsForType(1, catalog, []).map((s) => s.id)).toEqual(['approver']);
   });
 
   it('copes with a type the catalog does not know', () => {
-    expect(stationsForType(99, catalog, managers).map((s) => s.id)).toEqual(['vice_approver', 'approver']);
+    expect(stationsForType(99, catalog, managers).map((s) => s.id)).toEqual(['approver']);
   });
 });
 

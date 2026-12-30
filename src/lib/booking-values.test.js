@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeValues, editableInitialValue, optionText, uploadAttachments } from './booking-values';
+import { attachmentsOf, describeValues, editableInitialValue, optionText, uploadAttachments } from './booking-values';
 
 const plain = (name, label, value, type = 'text', extra = {}) => ({
   field_name: name,
@@ -183,6 +183,16 @@ describe('uploadAttachments', () => {
       { id: 7, kind: 'image', name: 'photo.png', inline: true, available: true },
       { id: 8, kind: 'file', name: 'form.pdf', mime: 'application/pdf', inline: true, available: true },
     ]);
+  });
+});
+
+describe('attachmentsOf', () => {
+  const uploaded = { field_name: 'files', field_type: { name: 'file' }, value: [{ type: 'file', name: 'a.pdf', url: 'https://x/a.pdf' }, { type: 'image', name: 'b.png', url: 'https://x/b.png' }] };
+
+  it('takes the files of the answers, else the files of the booking', () => {
+    expect(attachmentsOf({ booking_values: [uploaded], attachments: [{ id: 1 }] }).map((file) => file.name)).toEqual(['a.pdf', 'b.png']);
+    expect(attachmentsOf({ booking_values: [plain('notes', 'הערות', 'x')], attachments: [{ id: 1 }] })).toEqual([{ id: 1 }]);
+    expect(attachmentsOf({ booking_values: [] })).toEqual([]);
   });
 });
 

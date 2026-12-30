@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftFromValue, draftProblems, draftToValue, isDatesReference, isDraftDirty, refInputKind, refKeyLabel } from './refs';
+import { draftFromValue, draftProblems, draftToValue, isDatesReference, isDraftDirty, refInputKind, refKeyLabel, refMax } from './refs';
 
 describe('isDatesReference', () => {
   it('sets the blocked-dates list apart from the operating settings', () => {
@@ -64,6 +64,29 @@ describe('drafts', () => {
     });
     expect(draftProblems(value, { stock_cars: '-3', start_time: '09:30', contact_phone: '0501234567' })).toEqual({ stock_cars: 'יש להזין מספר חיובי' });
     expect(draftProblems(value, { stock_cars: '12', start_time: '09:30', contact_phone: '0501234567' })).toEqual({});
+  });
+});
+
+describe('the order-ahead limit', () => {
+  const value = { bookings_limit_time: 2 };
+
+  it('is in days, and in hours only at the barber', () => {
+    expect(refKeyLabel('bookings_limit_time', { name: 'restrictions_car_booking' })).toBe('מספר ימים שלא ניתן להזמין מראש');
+    expect(refKeyLabel('bookings_limit_time', { name: 'advance_time_restrictions_barber_booking' })).toBe('שעות מראש');
+  });
+
+  it('takes whole numbers up to 99, the most the file to the app can carry', () => {
+    expect(refMax('bookings_limit_time')).toBe(99);
+    for (const good of ['0', '2', '5', '99']) expect(draftProblems(value, { bookings_limit_time: good }), good).toEqual({});
+    expect(draftProblems(value, { bookings_limit_time: '100' })).toEqual({ bookings_limit_time: 'אפשר להזין עד 99' });
+    expect(draftProblems(value, { bookings_limit_time: '2.5' })).toEqual({ bookings_limit_time: 'יש להזין מספר שלם' });
+    expect(draftProblems(value, { bookings_limit_time: '-1' })).toEqual({ bookings_limit_time: 'יש להזין מספר חיובי' });
+    expect(draftProblems(value, { bookings_limit_time: '' })).toEqual({ bookings_limit_time: 'יש להזין מספר' });
+  });
+
+  it('leaves every other number without a limit', () => {
+    expect(refMax('stock_cars')).toBeUndefined();
+    expect(draftProblems({ stock_cars: 15 }, { stock_cars: '150' })).toEqual({});
   });
 });
 

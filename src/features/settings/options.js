@@ -1,7 +1,7 @@
 import { CHOICE_LIST_FIELD_TYPES } from '@/lib/labels';
 
 export function buildOptionTree(options, formFieldId) {
-  const own = options.filter((option) => option.form_field_id === formFieldId).sort((a, b) => a.id - b.id);
+  const own = options.filter((option) => option.form_field_id === formFieldId);
   const nodes = new Map(own.map((option) => [option.id, { option, children: [] }]));
   const roots = [];
   for (const option of own) {

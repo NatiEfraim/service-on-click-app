@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { barberStatusTiles } from './barber-dashboard';
-import { APPROVAL_STAGES, FOLDED_INTO, pipelineStagesFor } from './constants';
+import { APPROVAL_STAGES, openStagesOf } from './constants';
+import { WORKFLOW_CATALOG } from './workflows.fixture';
 import { isBarberDecision } from '@/lib/booking-actions';
 import { OPEN_STATUS_IDS, CLOSED_STATUS_IDS } from '@/lib/api/endpoints';
 
@@ -16,8 +17,7 @@ describe('new barber route', () => {
   });
   it('counts waiting barber bookings in their own approval stage', () => {
     expect(APPROVAL_STAGES).toContain('barber');
-    expect(FOLDED_INTO.barber).toBeUndefined();
-    expect(pipelineStagesFor([5], { booking_type_statuses: { 5: [1, 6, 11, 12, 13] } })).toEqual(['barber']);
+    expect(openStagesOf(5, WORKFLOW_CATALOG)).toEqual(['barber']);
   });
   it('classifies an approved barber appointment as closed in the requester filter', () => {
     expect(OPEN_STATUS_IDS).not.toContain(11);
