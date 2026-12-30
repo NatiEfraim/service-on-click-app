@@ -2,11 +2,11 @@ import { searchKey } from '@/components/ui/SearchSelect';
 import { missingStep, STEP_TAG } from '@/features/org/unitReadiness';
 
 export const UNIT_FROM_VATICAN_HINT = 'היחידה מגיעה מ־Vatican ולא ניתן לשנות אותה.';
-export const UNIT_LINKED_HINT = 'היחידה מקושרת ל־Vatican, ולכן לא ניתן לשנות אותה כאן.';
 export const DEPARTMENT_FROM_VATICAN_HINT = 'המחלקה מגיעה מ־Vatican ולא ניתן לשנות אותה.';
 export const READY_UNITS_HINT = 'אפשר לבחור רק יחידה שנוצרה, שיש לה מחלקה ושנשלחה לאפליקציה.';
 export const NO_READY_UNITS = 'אין כרגע יחידה שאפשר להוסיף אליה משתמשים. יחידה נפתחת אחרי שנוצרה עם שם באפליקציה, נוספה לה מחלקה אחת לפחות והיא נשלחה לאפליקציה.';
-export const UNIT_CHANGE_CANCELS = 'עם שמירת היחידה החדשה, כל הקריאות הפתוחות של המשתמש יבוטלו.';
+export const UNIT_CHANGE_EFFECTS =
+  'עם שמירת היחידה החדשה, כל הקריאות הפתוחות של המשתמש יבוטלו, והוא יוכל לפתוח קריאות רק בתחומים של היחידה החדשה. התפקידים שלו יישארו.';
 
 export const detailsSaved = (canceled) =>
   canceled > 0 ? `פרטי המשתמש עודכנו. ${canceled} קריאות פתוחות של המשתמש בוטלו.` : 'פרטי המשתמש עודכנו.';

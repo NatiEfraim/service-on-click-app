@@ -25,7 +25,7 @@ import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { UnitSelect } from './UnitSelect';
 import { invalidatePeople, usePerson } from './queries';
-import { detailsSaved, READY_UNITS_HINT, UNIT_CHANGE_CANCELS, UNIT_FROM_VATICAN_HINT, UNIT_LINKED_HINT, unitChoices } from './unitChoices';
+import { detailsSaved, READY_UNITS_HINT, UNIT_CHANGE_EFFECTS, UNIT_FROM_VATICAN_HINT, unitChoices } from './unitChoices';
 
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
@@ -43,7 +43,6 @@ export function UserDetailsDialog({ target, onClose }) {
   const idNumberOpen = canEdit && Boolean(user) && !user.personal_id;
   const unitFromVatican = Boolean(user?.is_unit_from_vatican);
   const unitEditable = canEdit && Boolean(user) && !unitFromVatican;
-  const unitLockedHint = user?.is_added_by_hand ? UNIT_LINKED_HINT : UNIT_FROM_VATICAN_HINT;
   const org = useOrgUnits(unitEditable);
   const vaticanUnits = useVaticanUnits(unitEditable);
   const presentUnit = user?.unit_id ?? null;
@@ -88,7 +87,7 @@ export function UserDetailsDialog({ target, onClose }) {
     onSuccess: async (canceled) => {
       toast(detailsSaved(canceled), 'ok');
       onClose();
-      await Promise.all([invalidatePeople(client), canceled > 0 ? invalidateWork(client) : null]);
+      await Promise.all([invalidatePeople(client, user.uuid === me.user.uuid), canceled > 0 ? invalidateWork(client) : null]);
     },
     onError: (e) => {
       const apiError = toApiError(e, 'עדכון פרטי המשתמש נכשל.');
@@ -219,7 +218,7 @@ export function UserDetailsDialog({ target, onClose }) {
                 />
               </Field>
             ) : (
-              <Field label="יחידה" hint={unitFromVatican ? unitLockedHint : undefined}>
+              <Field label="יחידה" hint={unitFromVatican ? UNIT_FROM_VATICAN_HINT : undefined}>
                 <input className="input" value={user.unit_name ?? ''} disabled />
               </Field>
             )}
@@ -247,7 +246,7 @@ export function UserDetailsDialog({ target, onClose }) {
           </div>
 
           {unitEditable && org.isError ? <ErrorNotice error={org.error} onRetry={() => void org.refetch()} title="לא ניתן לטעון את רשימת היחידות." /> : null}
-          <Notice show={unitChanged && savedUnit !== ''} tone="warn">{UNIT_CHANGE_CANCELS}</Notice>
+          <Notice show={unitChanged && savedUnit !== ''} tone="warn">{UNIT_CHANGE_EFFECTS}</Notice>
           <FormError>{formError}</FormError>
         </form>
       )}
