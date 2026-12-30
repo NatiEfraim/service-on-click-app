@@ -1,7 +1,12 @@
-export function Field({ label, as: Tag = 'label', hint, error, children }) {
+import { SapTag } from './SapTag';
+
+export function Field({ label, as: Tag = 'label', hint, error, fromVatican = false, children }) {
   const field = (
     <Tag className="field">
-      <span>{label}</span>
+      <span>
+        {label}
+        {fromVatican ? <SapTag /> : null}
+      </span>
       {children}
     </Tag>
   );

@@ -26,15 +26,12 @@ import { invalidatePeople } from './queries';
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { UnitSelect } from './UnitSelect';
-import { PHONE_LOCKED_HINT } from './userDepartment';
 import { findByNumber, lookupState } from './vaticanLookup';
 import { savedDetails, userDetails } from './userDetails';
 import {
-  DEPARTMENT_FROM_VATICAN_HINT,
   NO_READY_UNITS,
   otherDepartmentHint,
   READY_UNITS_HINT,
-  UNIT_FROM_VATICAN_HINT,
   unitChoices,
   vaticanDepartmentOf,
   vaticanUnitOf,
@@ -187,7 +184,8 @@ export function NewUserDialog({ onClose, onCreated }) {
             {fieldError('personalNumber')}
           </div>
           <IdNumberField value={details.idNumber} open={ready && !details.idNumberLocked} disabled={mutation.isPending}
-            hint={details.idNumberLocked ? ID_NUMBER_LOCKED_HINT : undefined}
+            fromVatican={details.idNumberLocked && person !== null}
+            hint={details.idNumberLocked && person === null ? ID_NUMBER_LOCKED_HINT : undefined}
             onChange={(value) => {
               setIdNumber(value);
               clearErrors('idNumber');
@@ -206,7 +204,7 @@ export function NewUserDialog({ onClose, onCreated }) {
 
         <div className="cols2">
           <div>
-            <Field label="שם פרטי">
+            <Field label="שם פרטי" fromVatican={details.firstNameLocked}>
               <input className="input" value={details.firstName} disabled={details.firstNameLocked}
                 maxLength={FULL_NAME_MAX} autoComplete="off" required
                 onChange={(event) => {
@@ -217,7 +215,7 @@ export function NewUserDialog({ onClose, onCreated }) {
             {fieldError('firstName')}
           </div>
           <div>
-            <Field label="שם משפחה">
+            <Field label="שם משפחה" fromVatican={details.surnameLocked}>
               <input className="input" value={details.surname} disabled={details.surnameLocked}
                 maxLength={FULL_NAME_MAX} autoComplete="off" required
                 onChange={(event) => {
@@ -231,7 +229,7 @@ export function NewUserDialog({ onClose, onCreated }) {
         {fieldError('fullName')}
 
         <div className="cols2">
-          <PhoneField value={details.phone} disabled={details.phoneLocked} hint={details.phoneLocked ? PHONE_LOCKED_HINT : undefined}
+          <PhoneField value={details.phone} disabled={details.phoneLocked} fromVatican={details.phoneLocked}
             onChange={(value) => {
               setPhone(value);
               clearErrors('phone');
@@ -242,7 +240,7 @@ export function NewUserDialog({ onClose, onCreated }) {
         <div className="cols2">
           <div>
             {vaticanUnit.locked ? (
-              <Field label="יחידה" hint={UNIT_FROM_VATICAN_HINT}>
+              <Field label="יחידה" fromVatican>
                 <input className="input" value={vaticanUnit.name} disabled />
               </Field>
             ) : (
@@ -265,7 +263,7 @@ export function NewUserDialog({ onClose, onCreated }) {
           {SHOW_DEPARTMENTS ? (
           <div>
             {vaticanDepartment.department ? (
-              <Field label="מחלקה" hint={DEPARTMENT_FROM_VATICAN_HINT}>
+              <Field label="מחלקה" fromVatican>
                 <input className="input" value={vaticanDepartment.department.name} disabled />
               </Field>
             ) : (

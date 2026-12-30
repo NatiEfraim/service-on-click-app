@@ -20,12 +20,13 @@ import { IdNumberField } from './IdNumberField';
 import { idNumberError, phoneError } from './newUser';
 import { INACTIVE_DETAILS } from './people';
 import { DEPARTMENT_REQUIRED } from './permissions';
-import { ADDED_BY_HAND, DETAILS_VIEW_ONLY, maySetDepartment, ONLY_DEPARTMENT_EDITABLE, ownUnitDepartments, PHONE_LOCKED_HINT } from './userDepartment';
+import { ADDED_BY_HAND, maySetDepartment, ownUnitDepartments, PHONE_LOCKED_HINT } from './userDepartment';
+import { vaticanFields } from './userDetails';
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { UnitSelect } from './UnitSelect';
 import { invalidatePeople, usePerson } from './queries';
-import { detailsSaved, READY_UNITS_HINT, UNIT_CHANGE_EFFECTS, UNIT_FROM_VATICAN_HINT, unitChoices } from './unitChoices';
+import { detailsSaved, READY_UNITS_HINT, UNIT_CHANGE_EFFECTS, unitChoices } from './unitChoices';
 
 export function UserDetailsDialog({ target, onClose }) {
   const client = useQueryClient();
@@ -37,12 +38,12 @@ export function UserDetailsDialog({ target, onClose }) {
   const inactive = user?.is_deleted === true;
   const canEdit = Boolean(me?.is_super_admin) && !inactive;
   const canSetDepartment = maySetDepartment(me, user);
-  const superAdmin = user?.can_manage === false && !inactive;
-  const rankEditable = Boolean(user) && !user.is_rank_from_vatican;
+  const editsSuperAdmin = canEdit && user?.can_manage === false;
+  const fromVatican = vaticanFields(user);
+  const rankEditable = Boolean(user) && !fromVatican.rank;
   const phoneLocked = Boolean(user) && String(user.phone ?? '').trim() !== '';
   const idNumberOpen = canEdit && Boolean(user) && !user.personal_id;
-  const unitFromVatican = Boolean(user?.is_unit_from_vatican);
-  const unitEditable = canEdit && Boolean(user) && !unitFromVatican;
+  const unitEditable = canEdit && Boolean(user) && !fromVatican.unit;
   const org = useOrgUnits(unitEditable);
   const vaticanUnits = useVaticanUnits(unitEditable);
   const presentUnit = user?.unit_id ?? null;
@@ -151,17 +152,18 @@ export function UserDetailsDialog({ target, onClose }) {
       ) : (
         <form id={formId} onSubmit={submit} noValidate style={{ display: 'grid', gap: 14 }}>
           {awaitsExport(user.is_exported_role) ? <div><PendingExportTag /></div> : null}
-          {inactive ? <Notice tone="warn">{INACTIVE_DETAILS}</Notice> : canEdit ? null : <Notice tone="info">{canSetDepartment ? ONLY_DEPARTMENT_EDITABLE : DETAILS_VIEW_ONLY}</Notice>}
-          {superAdmin ? <Notice tone="info">מנהל מערכת: ניתן לעדכן את הפרטים, היחידה והמחלקה שלו. התפקידים וההרשאות שלו לצפייה בלבד.</Notice> : null}
+          {inactive ? <Notice tone="warn">{INACTIVE_DETAILS}</Notice> : null}
+          {editsSuperAdmin ? <Notice tone="info">מנהל מערכת: ניתן לעדכן את הפרטים, היחידה והמחלקה שלו. התפקידים וההרשאות שלו לצפייה בלבד.</Notice> : null}
           {user.is_added_by_hand && !inactive ? <Notice tone="info">{ADDED_BY_HAND}</Notice> : null}
           <div className="cols2">
-            <Field label="מספר אישי">
+            <Field label="מספר אישי" fromVatican={fromVatican.personalNumber}>
               <input className="input" value={user.personal_number ?? ''} disabled dir="rtl" />
             </Field>
             <IdNumberField
               value={user.personal_id || idNumber}
               open={idNumberOpen}
               disabled={mutation.isPending}
+              fromVatican={fromVatican.idNumber}
               onChange={(value) => {
                 setIdNumber(value);
                 clearErrors('idNumber');
@@ -171,7 +173,7 @@ export function UserDetailsDialog({ target, onClose }) {
             />
           </div>
 
-          <Field label="שם מלא">
+          <Field label="שם מלא" fromVatican={fromVatican.name}>
             <input className="input" value={user.name ?? ''} disabled />
           </Field>
 
@@ -179,6 +181,7 @@ export function UserDetailsDialog({ target, onClose }) {
             <PhoneField
               value={phone}
               disabled={!canEdit || phoneLocked || mutation.isPending}
+              fromVatican={fromVatican.phone}
               hint={canEdit && phoneLocked ? PHONE_LOCKED_HINT : undefined}
               onChange={(digits) => {
                 setPhone(digits);
@@ -218,7 +221,7 @@ export function UserDetailsDialog({ target, onClose }) {
                 />
               </Field>
             ) : (
-              <Field label="יחידה" hint={unitFromVatican ? UNIT_FROM_VATICAN_HINT : undefined}>
+              <Field label="יחידה" fromVatican={fromVatican.unit}>
                 <input className="input" value={user.unit_name ?? ''} disabled />
               </Field>
             )}
