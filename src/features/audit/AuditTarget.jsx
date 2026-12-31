@@ -2,10 +2,14 @@
 
 import { Icon } from '@/components/ui/Icon';
 import { useBookingDrawer } from '@/features/bookings/useBookingDrawer';
+import { useSession } from '@/providers/SessionProvider';
 import { ENTITY_LABEL } from './labels';
 import { useTargetPerson } from './useTargetPerson';
 
+const NAMED_BY_DOMAIN = ['booking_type', 'sla_target'];
+
 export function AuditTarget({ row, onPeek }) {
+  const { catalog } = useSession();
   const person = useTargetPerson(row);
   const drawer = useBookingDrawer();
   if (row.booking_serial) {
@@ -29,5 +33,7 @@ export function AuditTarget({ row, onPeek }) {
     );
   }
   if (person) return person.name ?? (person.loading ? 'טוען...' : `משתמש ${person.personalNumber}`);
-  return row.entity_id ? `${ENTITY_LABEL[row.entity_type] ?? row.entity_type} ${row.entity_id}` : (ENTITY_LABEL[row.entity_type] ?? row.entity_type);
+  const domain = NAMED_BY_DOMAIN.includes(row.entity_type) ? catalog.booking_types.find((type) => type.id === Number(row.entity_id)) : null;
+  const unit = row.entity_type === 'unit' ? catalog.units.find((one) => one.id === Number(row.entity_id)) : null;
+  return [ENTITY_LABEL[row.entity_type] ?? row.entity_type, domain?.display_name ?? unit?.name ?? row.entity_id].filter(Boolean).join(' ');
 }

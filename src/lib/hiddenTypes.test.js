@@ -70,6 +70,12 @@ describe('visibleMe', () => {
     expect([both.roles, both.permissions, both.is_handler_only]).toEqual([['vice_approver'], ['vice_approver_1'], true]);
   });
 
+  it('leaves the type out of the types a רמ"ד תו"ב only looks at', () => {
+    const viewer = visibleMe(person({ roles: ['control_officer'], permissions: ['control_officer_1', 'control_officer_5'], managed_booking_types: [1, 5], dashboard_booking_types: [1, 5], viewed_booking_types: [1, 5], capabilities: { 'dashboard.view': true } }));
+    expect([viewer.viewed_booking_types, viewer.managed_booking_types, viewer.permissions, viewer.roles, viewer.capabilities['dashboard.view']]).toEqual([[1], [1], ['control_officer_1'], ['control_officer'], true]);
+    expect(visibleMe(person({})).viewed_booking_types).toBeUndefined();
+  });
+
   it('keeps the other domains of an approver who is also the barber', () => {
     const both = visibleMe(person({ roles: ['approver'], permissions: ['approver_3', 'approver_5'], managed_booking_types: [3, 5], dashboard_booking_types: [3, 5], capabilities: { 'dashboard.view': true } }));
     expect(both.roles).toEqual(['approver']);
@@ -81,9 +87,9 @@ describe('visibleMe', () => {
 
   it('keeps a commander of other domains, and closes the management of a commander of the barber alone', () => {
     const rights = { 'dashboard.view': true, 'users.manage': true, 'reports.view': true, 'targets.manage': true, 'audit.view': false };
-    const camp = visibleMe(person({ roles: ['admin'], is_admin: true, permissions: ['admin_1', 'admin_5'], commanded_booking_types: [1, 5], dashboard_booking_types: [1, 5], capabilities: rights }));
-    expect([camp.is_admin, camp.roles, camp.commanded_booking_types, camp.capabilities]).toEqual([true, ['admin'], [1], rights]);
-    const alone = visibleMe(person({ roles: ['admin'], is_admin: true, permissions: ['admin_5'], commanded_booking_types: [5], dashboard_booking_types: [5], capabilities: rights }));
+    const camp = visibleMe(person({ roles: ['admin'], is_admin: true, permissions: ['admin_1', 'admin_5'], commanded_booking_types: [1, 5], dashboard_booking_types: [1, 5], report_booking_types: [1, 5], capabilities: rights }));
+    expect([camp.is_admin, camp.roles, camp.commanded_booking_types, camp.report_booking_types, camp.capabilities]).toEqual([true, ['admin'], [1], [1], rights]);
+    const alone = visibleMe(person({ roles: ['admin'], is_admin: true, permissions: ['admin_5'], commanded_booking_types: [5], dashboard_booking_types: [5], report_booking_types: [5], capabilities: rights }));
     expect([alone.is_admin, alone.roles, Object.values(alone.capabilities).some(Boolean)]).toEqual([false, [], false]);
   });
 
@@ -107,6 +113,7 @@ describe('the catalogs', () => {
     const catalog = visibleCatalog({
       booking_types: [{ id: 1 }, { id: 5 }, { id: 15 }],
       booking_type_statuses: { 1: [1, 5], 5: [1, 6, 11, 12, 13] },
+      workflows: { 1: { stations: [] }, 5: { stations: [] } },
       statuses: [{ id: 1 }, { id: 11 }, { id: 12 }, { id: 13 }, { id: 14 }],
       units: [{ id: 1, booking_type_ids: [1, 5] }, { id: 2 }],
       departments: [{ id: 7, booking_type_ids: [5] }],
@@ -114,6 +121,7 @@ describe('the catalogs', () => {
     });
     expect(catalog.booking_types).toEqual([{ id: 1 }, { id: 15 }]);
     expect(catalog.booking_type_statuses).toEqual({ 1: [1, 5] });
+    expect(Object.keys(catalog.workflows)).toEqual(['1']);
     expect(catalog.statuses.map((status) => status.id)).toEqual([1, 14]);
     expect(catalog.units).toEqual([{ id: 1, booking_type_ids: [1] }, { id: 2 }]);
     expect(catalog.departments).toEqual([{ id: 7, booking_type_ids: [] }]);
@@ -135,8 +143,9 @@ describe('the catalogs', () => {
 
 describe('the figures', () => {
   it('counts the open requests of the other domains only', () => {
-    expect(visibleOverview({ awaiting_me: { count: 3 }, by_type: { 1: 2, 5: 9 }, by_type_stage: { 1: { approver: 2 }, 5: { barber: 9 } } }))
-      .toEqual({ awaiting_me: { count: 3 }, by_type: { 1: 2 }, by_type_stage: { 1: { approver: 2 } } });
+    const workflow = { window_days: 30, booking_types: [{ booking_type_id: 1, opened: 2 }, { booking_type_id: 5, opened: 9 }] };
+    expect(visibleOverview({ awaiting_me: { count: 3 }, by_type: { 1: 2, 5: 9 }, by_type_stage: { 1: { approver: 2 }, 5: { barber: 9 } }, workflow }))
+      .toEqual({ awaiting_me: { count: 3 }, by_type: { 1: 2 }, by_type_stage: { 1: { approver: 2 } }, workflow: { window_days: 30, booking_types: [{ booking_type_id: 1, opened: 2 }] } });
     expect(visibleHome({ domains: [{ booking_type_id: 1 }, { booking_type_id: 5 }], by_type_stage: { 5: { barber: 9 } } })).toEqual({ domains: [{ booking_type_id: 1 }], by_type_stage: {} });
   });
 

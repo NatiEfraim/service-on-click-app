@@ -5,12 +5,15 @@ import { Chip } from '@/components/ui/Chips';
 import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/Feedback';
 import { fmtHours, fmtLongHours } from '@/lib/format';
-import { DEFAULT_TARGET_HOURS } from '@/lib/targets';
+import { DEFAULT_TARGET_HOURS, rangesOf, rangeText } from '@/lib/targets';
 import { STAGE_SHORT, WAIT_LABEL } from '@/lib/labels';
 import { BottlenecksPanel } from './BottlenecksPanel';
 import { SEVERITY } from './constants';
 
+const targetLines = (targets) => rangesOf(targets).filter((range) => range.domain).map((range) => `${fmtLongHours(range.domain.target_hours)} ${rangeText(range)}`);
+
 export function FullAnalysis({ data, ordered, pct, goIds }) {
+  const targets = targetLines(data.booking_type_ids.length === 1 ? data.targets : []);
   return (
     <>
       <Card spaced title="זמני טיפול ותוצאות" hint={`${data.rates.closed} נסגרו בחלון`}>
@@ -25,7 +28,7 @@ export function FullAnalysis({ data, ordered, pct, goIds }) {
             <dt>90% מהקריאות</dt>
             <dd>תוך {fmtLongHours(data.handling.p90_hours)}</dd>
             <dt>יעד התחום</dt>
-            <dd>{data.target ? fmtLongHours(data.target.target_hours) : `${fmtLongHours(DEFAULT_TARGET_HOURS)} (ברירת מחדל)`}</dd>
+            <dd>{targets.length ? targets.join(' · ') : data.targets.length ? 'לפי היעדים שהוגדרו' : `${fmtLongHours(DEFAULT_TARGET_HOURS)} (ברירת מחדל)`}</dd>
           </dl>
           {data.rates.closed ? (
             (

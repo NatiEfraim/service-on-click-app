@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MOBILE_BOOKING_TYPE_IDS, cleanPhone, isMobilePhone, isMobileSyncedType, mobileReachGap } from './mobileSync';
+import { MOBILE_BOOKING_TYPE_IDS, MOBILE_REACH_TIP, cleanPhone, isMobilePhone, isMobileSyncedType, mobileGrantWarning, mobileReachGap } from './mobileSync';
 
 const person = (overrides) => ({ phone: '0501234567', affiliation: { unitName: 'מחנה' }, grants: [], isSuperAdmin: false, ...overrides });
 const userOn = (...ids) => [{ role: 'user', bookingTypeIds: ids }];
@@ -34,6 +34,21 @@ describe('mobileSync', () => {
     expect(mobileReachGap(person({ grants: userOn(8), phone: '03-1234567' }))).toBe('phone');
     expect(mobileReachGap(person({ grants: userOn(8), affiliation: null }))).toBe('unit');
     expect(mobileReachGap(person({ grants: userOn(8) }))).toBe(null);
+  });
+
+  it('names a missing ID number, and only where the list says that there is none', () => {
+    expect(mobileReachGap(person({ grants: userOn(8), personalId: null }))).toBe('idNumber');
+    expect(mobileReachGap(person({ grants: userOn(8), personalId: '034879304' }))).toBe(null);
+    expect(mobileReachGap(person({ grants: userOn(8), personalId: undefined }))).toBe(null);
+    expect(mobileReachGap(person({ grants: userOn(20), personalId: null }))).toBe(null);
+    expect(MOBILE_REACH_TIP[mobileReachGap(person({ grants: userOn(8), personalId: null }))]).toContain('תעודת זהות');
+  });
+
+  it('warns before a role is given to a person the app will not hear about, and says what is missing', () => {
+    expect(mobileGrantWarning({ personal_id: '034879304', phone: '0541234567' })).toBe('');
+    expect(mobileGrantWarning({ personal_id: '034879304', phone: '037368839' })).toContain('לאדם זה אין מספר נייד, ולכן');
+    expect(mobileGrantWarning({ personal_id: null, phone: '0541234567' })).toContain('לאדם זה אין תעודת זהות, ולכן');
+    expect(mobileGrantWarning({ personal_id: null, phone: null })).toContain('לאדם זה אין תעודת זהות ואין מספר נייד, ולכן');
   });
 
   it('treats a commander and a super admin as reaching the app', () => {

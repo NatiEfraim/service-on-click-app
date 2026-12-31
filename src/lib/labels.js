@@ -1,6 +1,5 @@
 export const STAGE_ORDER = [
   'control_officer',
-  'vice_approver',
   'approver',
   'supplier_files',
   'supplier_approval',
@@ -13,8 +12,7 @@ export const STAGE_ORDER = [
 export const STAGE_SHORT = {
   topic_handler: 'בטיפול',
   control_officer: 'רמ"ד תו"ב',
-  vice_approver: 'מש"ק תחום',
-  approver: 'מפקד תחום',
+  approver: 'מש"ק תחום / מפקד תחום',
   external_party: 'גורם חיצוני',
   supplier_files: 'קבצים מהלקוח',
   supplier_approval: 'אישור ספק',
@@ -34,7 +32,6 @@ export const STAGE_SHORT = {
 export const STAGE_COLOR = {
   topic_handler: '#1F8E8B',
   control_officer: '#8C3F68',
-  vice_approver: '#C46A9B',
   approver: '#1F8E8B',
   supplier_files: '#AD903F',
   supplier_approval: '#D9962F',
@@ -66,7 +63,7 @@ export const ROLE_NAME = {
   vice_approver: 'מש"ק תחום',
   transportation_control_officer: 'רמ"ד תו"ב',
   out_unit_food_control_officer: 'רמ"ד תו"ב',
-  in_unit_food_control_officer: 'רמ"ד תו"ב',
+  control_officer: 'רמ"ד תו"ב',
   barber: 'ספר',
   infosec_officer: 'קצין ביטחון מידע',
   ict_handler: 'מנהל תקשוב',
@@ -127,6 +124,12 @@ const REQUEST_TYPE_NAMES = {
 export function domainIconSrc(bookingTypeId, name = REQUEST_TYPE_NAMES[bookingTypeId]) {
   return requesterIconSrc(name) ?? (DOMAIN_ICONS.has(bookingTypeId) ? `/icons/domains/${bookingTypeId}.svg` : null);
 }
+
+export const DOMAIN_GROUPS = [
+  { name: 'רכב', types: [1, 2], iconType: 1, iconSrc: '/icons/groups/car.svg' },
+  { name: 'ציוד', types: [3, 4], iconType: 3, iconSrc: '/icons/groups/equipment.svg' },
+  { name: 'מזון', types: [10, 11], iconType: 10, iconSrc: '/icons/groups/food.svg' },
+];
 
 export function statusTone(statusId) {
   if ([5, 105].includes(statusId)) return 'ok';

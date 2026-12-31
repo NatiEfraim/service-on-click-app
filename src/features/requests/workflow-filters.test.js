@@ -8,28 +8,30 @@ const catalog = {
 describe('workflow-aware filters',()=>{
  it('hides barber and transportation stages for a commander of cars only',()=>{
   const result=workflowFilterOptions({managed_booking_types:[1]},catalog);
-  expect(result.stages).toEqual(['vice_approver','approver','realization','closed']);
+  expect(result.stages).toEqual(['approver','realization','closed']);
   expect(result.statuses.map(s=>s.id)).not.toContain(11);
   expect(result.statuses.map(s=>s.id)).not.toContain(8);
  });
  it('the barber has only its one waiting stage and closed, even for a commander',()=>{
   expect(workflowFilterOptions({managed_booking_types:[5]},catalog).stages).toEqual(['barber','closed']);
  });
- it('transportation exposes officer and supplier stages but never the barber',()=>{
-  const stages=workflowFilterOptions({managed_booking_types:[8]},catalog).stages;
-  expect(stages).toEqual(['control_officer','vice_approver','approver','supplier_files','supplier_approval','supplier_number','realization','closed']);
+ it('transportation adds the officer, and its supplier waits are statuses, not stages',()=>{
+  const {stages,statuses}=workflowFilterOptions({managed_booking_types:[8]},catalog);
+  expect(stages).toEqual(['control_officer','approver','realization','closed']);
+  expect(statuses.map(s=>s.id)).toEqual(expect.arrayContaining([8,9,10]));
  });
- it('offers the external party as a stage only for a type that leaves its stage there (19)',()=>{
+ it('never offers the external party (19) as a stage: the request stays where it was sent from',()=>{
   const withWait={...catalog,booking_types:[...catalog.booking_types,{id:10,name:'out_unit_food_booking'},{id:11,name:'in_unit_food_booking'}],booking_type_statuses:{8:[1,14,17,18,15,16,3,4,8,9,10,19],10:[1,14,17,18,15,16,3,4,19],11:[1,15,16,3,4,19]},statuses:[...catalog.statuses,{id:19}]};
   const of=(types)=>workflowFilterOptions({managed_booking_types:types},withWait);
   expect(of([8,10]).stages).not.toContain('external_party');
   expect(of([8,10]).statuses.map(s=>s.id)).toContain(19);
-  expect(of([10,11]).stages).toContain('external_party');
+  expect(of([10,11]).stages).not.toContain('external_party');
+  expect(of([11]).statuses.map(s=>s.id)).toContain(19);
  });
- it('a request to cancel (20) is found at the approver, and among the statuses',()=>{
+ it('a request to cancel (20) is found at the decision, and among the statuses',()=>{
   const food={...catalog,booking_types:[{id:11,name:'in_unit_food_booking'}],booking_type_statuses:{11:[1,20,6]},statuses:[{id:1},{id:6},{id:20}]};
   const result=workflowFilterOptions({managed_booking_types:[11]},food);
-  expect(result.stages).toEqual(['vice_approver','approver','closed']);
+  expect(result.stages).toEqual(['approver','closed']);
   expect(result.statuses.map(s=>s.id)).toEqual([1,6,20]);
  });
  it('narrows to the selected domain and never includes an unauthorized domain',()=>{
@@ -73,13 +75,13 @@ describe('the service desk (תקשוב): its queue and handling as stages',()=>{
   statuses:[...catalog.statuses,{id:151,name:'in_service_desk'}],
   routes:{20:{key:'ict_service_desk',initial_status_id:1,success_status_id:5,status_ids:[1,151,5,7,6],steps:[{status_id:1,label:'ההזמנה נשלחה'},{status_id:151,label:'בטיפול המוקד'},{status_id:5,label:'סיום טיפול'}],requester_role:{id:5,name:'user',label:'משתמש'},owner_role:{id:152,name:'admin_ict',label:'מפקד תקשוב'},roles:[{id:4,name:'vice_approver',label:'גורם מטפל'},{id:152,name:'admin_ict',label:'מפקד תקשוב'}]}},
  };
- it('offers the desk\'s two stages, then closed, and never the vice approver\'s stage for its sent requests',()=>{
+ it('offers the desk\'s two stages, then closed, and never the decision of the camp for its sent requests',()=>{
   const result=workflowFilterOptions({managed_booking_types:[20,24]},withDesk);
   expect(result.stages).toEqual(['service_desk_queue','service_desk_handling','closed']);
   expect(result.statuses.map(s=>s.id)).toEqual([1,5,6,7,151]);
  });
  it('lists the desk\'s stages after the approval route\'s for the commander who sees both',()=>{
-  expect(workflowFilterOptions({managed_booking_types:[1,20]},withDesk).stages).toEqual(['vice_approver','approver','realization','service_desk_queue','service_desk_handling','closed']);
+  expect(workflowFilterOptions({managed_booking_types:[1,20]},withDesk).stages).toEqual(['approver','realization','service_desk_queue','service_desk_handling','closed']);
  });
  it('keeps a chosen desk stage',()=>{
   expect(normalizeWorkflowFilters({types:'20',stage:'service_desk_handling',statuses:'151'},{managed_booking_types:[20]},withDesk)).toEqual({types:'20',stage:'service_desk_handling',statuses:'151'});

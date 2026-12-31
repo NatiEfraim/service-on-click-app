@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSlowStage, SLOW_STAGE_HOURS, stageTimes } from './stageTimes';
+import { hoursUntilNext, isSlowStage, SLOW_STAGE_HOURS, stageTimes } from './stageTimes';
 
 describe('stageTimes', () => {
   const history = [
@@ -36,6 +36,9 @@ describe('stageTimes', () => {
     const stages = stageTimes(split, { now: Date.parse('2026-12-05T01:00:00Z') });
     expect(stages).toHaveLength(2);
     expect(stages[0]).toMatchObject({ hours: 96, actor: 'דנה', slow: true });
+  });
+  it('tells how long each entry lasted, and nothing for the last one', () => {
+    expect(history.map((entry, index) => hoursUntilNext(history, index))).toEqual([72, 2, null]);
   });
   it('copes with missing history', () => {
     expect(stageTimes(undefined)).toEqual([]);

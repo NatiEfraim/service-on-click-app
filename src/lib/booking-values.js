@@ -66,6 +66,11 @@ export function uploadAttachments(nodes) {
   return entries;
 }
 
+export function attachmentsOf(booking) {
+  const uploaded = uploadAttachments(booking.booking_values);
+  return uploaded.length ? uploaded : (booking.attachments ?? []);
+}
+
 export const shownValue = (node) => (node.field_type?.name === 'tel' ? fmtPhone(node.value) : node.value);
 
 function plainText(value) {

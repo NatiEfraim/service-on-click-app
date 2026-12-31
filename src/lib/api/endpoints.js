@@ -14,7 +14,7 @@ import {
   visibleSyncFile,
   visibleTypesText,
 } from '@/lib/hiddenTypes';
-import { topicBooking } from '@/lib/topicTypes';
+import { namedBooking } from '@/lib/booking-decision';
 
 const APPROVER = '/bookings-approver-management';
 const ADMIN = '/bookings-admin-management';
@@ -43,7 +43,7 @@ export const authApi = {
 };
 
 export const CLOSED_STATUS_IDS = [4, 5, 6, 7, 11, 12, 13, 105];
-export const OPEN_STATUS_IDS = [1, 2, 3, 8, 9, 10, 14, 15, 16, 17, 18, 20, 101, 102, 103, 104, 151, 152];
+export const OPEN_STATUS_IDS = [1, 2, 3, 8, 9, 10, 14, 15, 16, 17, 18, 19, 20, 101, 102, 103, 104, 151, 152];
 
 export const requesterApi = {
   user: (signal) => getData('/user', undefined, signal),
@@ -70,14 +70,17 @@ export const startupApi = {
 };
 
 export const bookingsApi = {
-  list: (params, signal) => getPage(`${APPROVER}/bookings`, withShownTypes(params), signal).then((page) => ({ ...page, data: Array.isArray(page?.data) ? page.data.map(topicBooking) : page?.data })),
-  get: (uuid, signal) => getData(`${APPROVER}/bookings/${uuid}`, undefined, signal).then(topicBooking).then(shownBooking),
+  list: (params, signal) => getPage(`${APPROVER}/bookings`, withShownTypes(params), signal).then((page) => ({ ...page, data: Array.isArray(page?.data) ? page.data.map(namedBooking) : page?.data })),
+  get: (uuid, signal) => getData(`${APPROVER}/bookings/${uuid}`, undefined, signal).then(namedBooking).then(shownBooking),
   changeStatus: (uuid, body, idempotencyKey) =>
     send('post', `${APPROVER}/bookings/${uuid}/status`, body, { headers: { 'Idempotency-Key': idempotencyKey } }),
   updateValues: (uuid, body) =>
     send('put', `${APPROVER}/bookings/${uuid}/values`, body),
+  updateSupplierDetails: (uuid, details) =>
+    send('put', `${APPROVER}/bookings/${uuid}/supplier-details`, { supplier_details: details }),
   setHandler: (uuid, body) =>
     send('put', `${APPROVER}/bookings/${uuid}/handler`, body),
+  markSeen: (uuid) => send('post', `${APPROVER}/bookings/${uuid}/seen`),
   handlerCandidates: (uuid, signal) => getData(`${APPROVER}/bookings/${uuid}/handler-candidates`, undefined, signal),
   handlers: (signal) => getData(`${APPROVER}/handlers`, undefined, signal),
 };
@@ -101,7 +104,7 @@ export const insightsApi = {
   home: (signal) => getData(`${ADMIN}/home`, undefined, signal).then(visibleHome),
   domainDashboard: (params, signal) => getData(`${APPROVER}/domain-dashboard`, withShownTypes(params), signal),
   bottlenecks: (params, signal) => getData(`${APPROVER}/bottlenecks`, withShownTypes(params), signal),
-  targets: (signal) => getData(`${ADMIN}/targets`, undefined, signal),
+  targetForm: (bookingTypeId, signal) => getData(`${ADMIN}/targets/${bookingTypeId}`, undefined, signal),
   setTarget: (body) =>
     send('put', `${ADMIN}/targets`, body),
 };
@@ -115,6 +118,8 @@ export const settingsApi = {
     send('post', `${APPROVER}/settings/references/${referenceId}/impact`, { dates }),
   saveSystemReferences: (bookingTypeId, details) =>
     send('put', `${APPROVER}/system-references`, { booking_type_id: bookingTypeId, details_values: details }),
+  saveRequiredSupplierDetail: (unitId, bookingTypeId, name, isRequired) =>
+    send('put', `${ADMIN}/supplier-details/${unitId}/${bookingTypeId}`, { name, is_required: isRequired }),
 
   saveOption: (isSuper, formFieldId, body) => send('put', `${isSuper ? SUPER : ADMIN}/update-option/${formFieldId}`, body),
   removeOption: (isSuper, formFieldId, optionId) =>
@@ -194,7 +199,7 @@ export const orgApi = {
     previewUsers: (unitId) => send('post', `${SUPER}/vatican/sync-users/preview`, unitId ? { unit_id: unitId } : {}, { timeout: VATICAN_SYNC_TIMEOUT }),
     units: () => send('post', `${SUPER}/vatican/sync-units`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
     ranks: () => send('post', `${SUPER}/vatican/sync-ranks`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
-    users: (unitId) => send('post', `${SUPER}/vatican/sync-users`, unitId ? { unit_id: unitId } : {}, { timeout: VATICAN_SYNC_TIMEOUT }),
+    users: (body) => send('post', `${SUPER}/vatican/sync-users`, body, { timeout: VATICAN_SYNC_TIMEOUT }),
   },
 };
 
@@ -208,18 +213,23 @@ export const auditApi = {
   verify: (signal) => getData(`${SUPER}/audit/verify`, undefined, signal),
 };
 
+const REPORT = `${ADMIN}/bookings-report`;
+
+async function excelFile(path, body) {
+  const response = await http.post(`${REPORT}/${path}`, body, {
+    responseType: 'blob',
+    headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+    timeout: 120_000,
+  });
+  const disposition = response.headers['content-disposition'] ?? '';
+  const fileName = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1] ?? `bookings_${Date.now()}.xlsx`;
+  return { blob: response.data, fileName };
+}
+
 export const bookingsReportApi = {
-  list: (params, signal) => loadVisiblePage((asked) => getPage(`${ADMIN}/bookings-report`, asked, signal), params, 'booking_type_id'),
-  async exportExcel(filters) {
-    const response = await http.post(`${ADMIN}/bookings-report/export`, filters, {
-      responseType: 'blob',
-      headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-      timeout: 120_000,
-    });
-    const disposition = response.headers['content-disposition'] ?? '';
-    const fileName = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1] ?? `bookings_${Date.now()}.xlsx`;
-    return { blob: response.data, fileName };
-  },
+  list: (params, signal) => loadVisiblePage((asked) => getPage(REPORT, asked, signal), params, 'booking_type_id'),
+  exportExcel: (filters, { withDetails = false } = {}) => excelFile('export', withDetails ? { ...filters, with_details: true } : filters),
+  exportBooking: (bookingKey) => excelFile(`${bookingKey}/export`),
 };
 
 const HATCH = `${SUPER}/digital-hatch`;

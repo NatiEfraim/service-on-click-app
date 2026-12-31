@@ -31,7 +31,7 @@ export function RankField({ vaticanRank, value, onChange, disabled, readOnly = f
           />
         </Field>
       ) : (
-        <Field label="דרגה" hint={vaticanRank == null ? undefined : 'הדרגה מגיעה מ־Vatican ולא ניתן לשנות אותה.'}>
+        <Field label="דרגה" fromVatican={vaticanRank != null}>
           <input className="input" value={vaticanRank ?? rankName ?? NO_RANK.name} disabled />
         </Field>
       )}

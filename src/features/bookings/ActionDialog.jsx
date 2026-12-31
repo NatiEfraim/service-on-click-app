@@ -2,8 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { FieldInput } from '@/components/booking/FieldInput';
-import { FormError, Loading, Notice } from '@/components/ui/Feedback';
+import { FieldsGrid } from '@/components/booking/FieldsGrid';
+import { ErrorNotice, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { toApiError } from '@/lib/api/client';
 import { bookingsApi } from '@/lib/api/endpoints';
@@ -12,14 +12,16 @@ import { invalidateWork, keys } from '@/lib/api/keys';
 import { newKey } from '@/lib/id';
 import { notifyBookingDecision } from '@/lib/booking-decisions';
 import { holdMoveNote, isHoldStatus } from '@/lib/booking-workflow';
-import { fieldKind, fieldRules, validateValue } from '@/lib/form-fields';
 import { actionTone, COMMENT_MAX, commentError } from '@/lib/labels';
+import { dialogHint, isClosing, lacksSupplierDetails, SUPPLIER_DETAILS, supplierFields } from '@/lib/supplier-details';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
+import { useFieldsDraft } from '@/lib/useFieldsDraft';
 import { handleWriteError } from '@/lib/useSaveMutation';
 import { scheduleUndoable } from '@/lib/undoable';
 import { CommentField } from './CommentField';
-import { sortedHandlerFields, splitValueErrors } from './HandlerFieldsPanel';
+import { splitFieldErrors } from './FieldsPanel';
+import { handlerField, sortedHandlerFields } from './HandlerFieldsPanel';
 
 export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   const client = useQueryClient();
@@ -35,26 +37,30 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   const requiredIds = (action.required_fields ?? []).map(Number);
   const clearedIds = (action.clears_fields ?? []).map(Number);
   const needsFields = requiredIds.length > 0;
+  const fillsDetails = Boolean(action.fills_supplier_details);
   const detail = useQuery({
     queryKey: keys.bookingDetail(booking.uuid ?? String(booking.serial_number)),
     queryFn: ({ signal }) => bookingsApi.get(booking.uuid ?? booking.serial_number, signal),
-    enabled: (needsFields || clearedIds.length > 0) && !Array.isArray(booking.handler_fields),
+    enabled: ((needsFields || clearedIds.length > 0) && !Array.isArray(booking.handler_fields)) || (fillsDetails && !booking.supplier_details),
     staleTime: 5_000,
   });
   const allHandlerFields = sortedHandlerFields(Array.isArray(booking.handler_fields) ? booking.handler_fields : detail.data?.handler_fields);
   const handlerFields = allHandlerFields.filter((field) => requiredIds.includes(Number(field.form_field_id)));
   const clearedNames = allHandlerFields.filter((field) => clearedIds.includes(Number(field.form_field_id))).map((field) => field.field_display_name);
   const waitingForFields = needsFields && handlerFields.length === 0 && detail.isPending;
-  const [typed, setTyped] = useState({});
-  const [valueErrors, setValueErrors] = useState({});
-  const valueOf = (field) => typed[field.form_field_id] ?? (field.value == null ? '' : String(field.value));
-  const [todayIso] = useState(() => new Date().toLocaleDateString('sv-SE'));
+  const details = fillsDetails ? booking.supplier_details ?? detail.data?.supplier_details : null;
+  const fields = needsFields
+    ? handlerFields.map((field) => handlerField(field, { editable: true, required: true }))
+    : supplierFields(details, { editable: true, musts: isClosing(action) });
+  const draft = useFieldsDraft(fields);
+  const sendsDetails = fillsDetails && Object.keys(draft.changes).length > 0;
 
   const mutation = useMutation({
     mutationFn: async () => {
       const text = comment.trim();
       const body = { status_id: action.status_id, version: booking.version, comment: text || null };
-      if (needsFields) body.values = Object.fromEntries(handlerFields.map((field) => [String(field.form_field_id), valueOf(field)]));
+      if (needsFields) body.values = Object.fromEntries(fields.map((field) => [String(field.key), draft.textOf(field)]));
+      if (sendsDetails) body.supplier_details = draft.changes;
       const fingerprint = JSON.stringify(body);
       if (attempt.current.fingerprint !== fingerprint) attempt.current = { key: newKey(), fingerprint };
       return bookingsApi.changeStatus(booking.uuid ?? booking.serial_number, body, attempt.current.key);
@@ -87,12 +93,12 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
         onClose();
       });
       if (!shown) return;
+      const { byField, message } = splitFieldErrors(shown);
       if (deferred.current) {
-        toast(`${action.label} - קריאה ${booking.serial_number}: ${shown.message || 'הפעולה נכשלה.'}`, 'bad');
+        toast(`${action.label} - קריאה ${booking.serial_number}: ${message || Object.values(byField).join(', ') || 'הפעולה נכשלה.'}`, 'bad');
         return;
       }
-      const { byField, message } = splitValueErrors(shown);
-      setValueErrors(byField);
+      draft.setErrors(byField);
       setError(message);
     },
   });
@@ -104,15 +110,10 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
   function submit() {
     const problem = commentError(comment, action.comment_required, commentMax);
     setFieldError(problem ?? '');
-    const problems = {};
-    for (const field of handlerFields) {
-      const found = validateValue(fieldRules(field.validations), valueOf(field), { required: true, kind: fieldKind(field.field_type?.name).inputType });
-      if (found) problems[field.form_field_id] = found;
-    }
-    setValueErrors(problems);
-    if (problem || Object.keys(problems).length) return;
+    const valid = draft.isValid();
+    if (problem || !valid) return;
     setError('');
-    if (!needsFields) {
+    if (!needsFields && !sendsDetails) {
       deferred.current = true;
       onDone?.({ hold });
       onClose();
@@ -124,57 +125,39 @@ export function ActionDialog({ booking, action, onClose, onDone, onDecided }) {
 
   return (
     <FormDialog
-      dirty={comment.trim() !== '' || Object.keys(typed).length > 0}
+      dirty={comment.trim() !== '' || draft.touched}
       title={action.label}
       onClose={onClose}
       busy={mutation.isPending}
       submitLabel={action.label}
       submitVariant={tone === 'danger' ? 'danger-solid' : 'primary'}
-      submitDisabled={waitingForFields}
+      submitDisabled={waitingForFields || (lacksSupplierDetails(action) && !details)}
       onSubmit={submit}
     >
       <p style={{ margin: 0 }}>
         קריאה <span className="serial">{booking.serial_number}</span> ({booking.booking_type_label}) תעבור מ&quot;{booking.status_label}&quot; ל&quot;{nextLabel}&quot;.
       </p>
-      {hold ? <p className="small muted">{holdMoveNote(booking, action.status_id)}</p> : null}
+      {hold ? <p className="small muted">{holdMoveNote(booking)}</p> : null}
       {clearedIds.length ? (
         <Notice tone="warn">
           {clearedNames.length ? `הפרטים שמילאו הגורמים המטפלים יימחקו: ${clearedNames.join(', ')}.` : 'פרטי התחקיר (מקום, תאריך ושעה) יימחקו.'} המטפל נשאר.
         </Notice>
       ) : null}
-      {needsFields ? (
-        waitingForFields ? (
-          <Loading rows={2} />
-        ) : (
-          <div className="handler-fields">
-            {handlerFields.map((field) => {
-              const id = `act-${field.form_field_id}`;
-              const problem = valueErrors[field.form_field_id];
-              return (
-                <div key={field.form_field_id} className="field" style={{ gridColumn: `span ${Math.min(Math.max(Number(field.col_span) || 1, 1), 4)}` }}>
-                  <span>
-                    {field.field_display_name}
-                    <span className="req" aria-hidden> *</span>
-                  </span>
-                  <FieldInput
-                    id={id}
-                    typeName={field.field_type?.name}
-                    value={valueOf(field)}
-                    onChange={(value) => {
-                      setTyped((current) => ({ ...current, [field.form_field_id]: value }));
-                      setValueErrors((current) => (current[field.form_field_id] ? { ...current, [field.form_field_id]: undefined } : current));
-                    }}
-                    label={field.field_display_name}
-                    invalid={Boolean(problem)}
-                    required
-                    min={todayIso}
-                  />
-                  {problem ? <span className="err">{problem}</span> : null}
-                </div>
-              );
-            })}
+      {needsFields ? waitingForFields ? <Loading rows={2} /> : <FieldsGrid fields={fields} draft={draft} idPrefix="act" /> : null}
+      {fillsDetails ? (
+        <div className="dialog-details">
+          <div className="dialog-details-head">
+            <b>{SUPPLIER_DETAILS}</b>
+            {details ? <span className="small muted">{dialogHint(details, action)}</span> : null}
           </div>
-        )
+          {details ? (
+            <FieldsGrid fields={fields} draft={draft} idPrefix="act" />
+          ) : detail.isError ? (
+            <ErrorNotice error={detail.error} title="לא ניתן לטעון את הפרטים." onRetry={() => void detail.refetch()} />
+          ) : (
+            <Loading rows={2} />
+          )}
+        </div>
       ) : null}
       <CommentField
         label={`הערה${action.comment_required ? ' (חובה)' : ' (רשות)'}`}

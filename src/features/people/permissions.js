@@ -1,9 +1,11 @@
+import { CONTROL_OFFICER_TYPE_IDS } from '@/lib/booking-workflow';
+import { domainsText } from '@/lib/format';
 import { isHiddenPermission, isHiddenType } from '@/lib/hiddenTypes';
 import { ROLE_NAME } from '@/lib/labels';
 import { hasOwnRoute, routeRoleLabel, routeRoles } from '@/lib/routeTypes';
 import { INFOSEC_TYPES, isTopicType, topicHandlerRole } from '@/lib/topicTypes';
 
-const ROLE_ORDER = ['commander', 'admin', 'admin_ict', 'admin_infosec', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'in_unit_food_control_officer', 'barber', 'ict_handler', 'infosec_officer', 'interview_coordinator', 'department_security_officer'];
+const ROLE_ORDER = ['commander', 'admin', 'admin_ict', 'admin_infosec', 'approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'control_officer', 'barber', 'ict_handler', 'infosec_officer', 'interview_coordinator', 'department_security_officer'];
 
 const NOT_A_GRANT = new Set(['user', 'super_admin']);
 
@@ -20,7 +22,7 @@ const roleRank = (role) => {
   return index === -1 ? ROLE_ORDER.length : index;
 };
 
-const byRole = (a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b);
+export const byRole = (a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b);
 
 export const roleLabel = (role, bookingTypeId) => (bookingTypeId != null ? routeRoleLabel(role, bookingTypeId) : null) ?? ROLE_NAME[role] ?? role;
 
@@ -60,16 +62,21 @@ export function grantsFromApprover(row) {
   return groupGrants(row.permissions.filter((permission) => !isHiddenType(permission.booking_type_id)).map((permission) => ({ role: permission.role, bookingTypeId: permission.booking_type_id })));
 }
 
-const MAX_NAMED_DOMAINS = 2;
+export function grantsByLabel(grants) {
+  const byLabel = new Map();
+  for (const grant of grants) {
+    const label = roleLabel(grant.role);
+    const met = byLabel.get(label);
+    byLabel.set(label, met ? { ...met, bookingTypeIds: [...met.bookingTypeIds, ...grant.bookingTypeIds].sort((a, b) => a - b) } : grant);
+  }
+  return [...byLabel.values()];
+}
 
 export function grantChip(grant, domainName) {
   const role = roleLabel(grant.role);
   if (grant.bookingTypeIds === null) return { label: role, title: role };
   const names = grant.bookingTypeIds.map(domainName);
-  return {
-    label: `${role}: ${names.length <= MAX_NAMED_DOMAINS ? names.join(', ') : `${names.length} תחומים`}`,
-    title: `${role}: ${names.join(', ')}`,
-  };
+  return { label: `${role}: ${domainsText(names)}`, title: `${role}: ${names.join(', ')}` };
 }
 
 export function callerFrom(me) {
@@ -110,10 +117,15 @@ const isApproverSide = (role) => !COMMANDER_ROLES.has(role) && !NOT_A_GRANT.has(
 
 const CONTROL_OFFICER_STATUSES = [14, 17, 18];
 
-const CONTROL_OFFICER_TYPE = { transportation_control_officer: 8, out_unit_food_control_officer: 10 };
-const CONTROL_OFFICER_ROLES = new Set(Object.keys(CONTROL_OFFICER_TYPE));
+const VIEWING_OFFICER = 'control_officer';
+const CONTROL_OFFICER_TYPES = { transportation_control_officer: [8], out_unit_food_control_officer: [10], [VIEWING_OFFICER]: [1, 2, 3, 4, 5, 11, 13] };
+const CONTROL_OFFICER_ROLES = new Set(Object.keys(CONTROL_OFFICER_TYPES));
+const needsStation = (role) => role !== VIEWING_OFFICER && CONTROL_OFFICER_ROLES.has(role);
 
 export const holdsControlOfficer = (grants) => grants.some((grant) => CONTROL_OFFICER_ROLES.has(grant.role));
+
+export const roleTip = (role, bookingTypeId) =>
+  role === VIEWING_OFFICER && !CONTROL_OFFICER_TYPE_IDS.includes(Number(bookingTypeId)) ? 'רואה את הקריאות של המחלקה שלו בתחום זה, לצפייה בלבד.' : undefined;
 
 export function controlOfficerTypesOf(catalog) {
   return Object.entries(catalog?.booking_type_statuses ?? {})
@@ -131,17 +143,15 @@ export function roleApplies(role, bookingTypeId) {
   const handler = topicHandlerRole(id);
   if (handler) return role === handler;
   if (role === 'infosec_officer' || role === 'ict_handler') return false;
-  if (role === 'out_unit_food_control_officer') return id === 10;
-  if (role === 'in_unit_food_control_officer') return id === 11;
   if (role === 'barber') return id === 5;
-  if (CONTROL_OFFICER_ROLES.has(role)) return id === CONTROL_OFFICER_TYPE[role];
+  if (CONTROL_OFFICER_ROLES.has(role)) return CONTROL_OFFICER_TYPES[role].includes(id);
   return true;
 }
 
 export function buildMatrix({ approver, admin, permissionNames, caller, targetUuid, controlOfficerTypes }) {
   const rows = new Map();
   const put = (bookingTypeId, role, value) => {
-    if (CONTROL_OFFICER_ROLES.has(role) && controlOfficerTypes && !controlOfficerTypes.includes(Number(bookingTypeId))) return;
+    if (needsStation(role) && controlOfficerTypes && !controlOfficerTypes.includes(Number(bookingTypeId))) return;
     const row = rows.get(bookingTypeId) ?? { bookingTypeId, cells: {} };
     row.cells[role] = { value, lock: lockReason(caller, targetUuid, bookingTypeId, role) };
     rows.set(bookingTypeId, row);
@@ -187,7 +197,19 @@ export function shownValue(row, role, edits) {
   return edits[cellKey(role, row.bookingTypeId)] ?? cell.value;
 }
 
-const DEPARTMENT_REQUIRED_FLAGS = ['is_transportation_control_officer', 'is_out_unit_food_control_officer'];
+export const heldRoles = (row, order, edits) => order.filter((role) => shownValue(row, role, edits) === true);
+
+export const rolesAfterPress = (held, role) => (held.includes(role) ? held.filter((one) => one !== role) : [role]);
+
+export function withRowRoles(edits, row, roles) {
+  const updated = { ...edits };
+  for (const [role, cell] of Object.entries(row.cells)) {
+    if (role !== REQUESTER && cell.lock === null) updated[cellKey(role, row.bookingTypeId)] = roles.includes(role);
+  }
+  return updated;
+}
+
+const DEPARTMENT_REQUIRED_FLAGS = [...CONTROL_OFFICER_ROLES].map((role) => `is_${role}`);
 
 export function departmentRequiredRoles(approver) {
   const flags = approver?.department_required_flags ?? DEPARTMENT_REQUIRED_FLAGS;

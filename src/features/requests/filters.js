@@ -29,6 +29,8 @@ export const SORTS = [
 
 const VIEWS = ['open', 'mine', 'overdue', 'decide', 'all'];
 const SORT_KEYS = SORTS.map((s) => s.sort);
+const STAGE_OF_OLDER_LINKS = { vice_approver: 'approver' };
+const WAIT_OF_OLDER_LINKS = { supplier_files: '8', supplier_approval: '9', supplier_number: '10', external_party: '19' };
 const TEXT_KEYS = ['q', 'types', 'stage', 'statuses', 'units', 'departments', 'handler', 'assigned', 'from', 'to', 'ids'];
 
 export function parseFilters(params) {
@@ -38,6 +40,11 @@ export function parseFilters(params) {
   if (view && (VIEWS).includes(view)) filters.view = view;
 
   for (const key of TEXT_KEYS) filters[key] = (params.get(key) ?? '').trim();
+  filters.stage = STAGE_OF_OLDER_LINKS[filters.stage] ?? filters.stage;
+  if (WAIT_OF_OLDER_LINKS[filters.stage]) {
+    filters.statuses = WAIT_OF_OLDER_LINKS[filters.stage];
+    filters.stage = '';
+  }
 
   const sort = params.get('sort');
   if (sort && (SORT_KEYS).includes(sort)) filters.sort = sort;

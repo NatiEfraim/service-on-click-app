@@ -10,7 +10,7 @@ export const INACTIVE_TIP = 'לא מופיע יותר ב-Vatican ביחידה ש
 export const INACTIVE_PERMISSIONS_TIP = 'משתמש אינו פעיל - אין לו תפקידים והרשאות, ולא ניתן לשבץ לו.';
 export const INACTIVE_TAB = {
   label: 'משתמשים לא פעילים',
-  note: 'משתמשים שכבר לא מופיעים ב-Vatican ביחידה שלהם. הם נשמרים במערכת לצפייה בלבד, בלי תפקידים והרשאות. מי שיופיע שוב בסנכרון יחזור כמשתמש רגיל.',
+  note: 'משתמשים שכבר לא מופיעים ב-Vatican ביחידה שלהם. הם נשמרים במערכת לצפייה בלבד, בלי תפקידים והרשאות. מי שיופיע שוב בסנכרון יחזור כמשתמש רגיל. את מי ש־Vatican לא מכיר אפשר להחזיר דרך "משתמש חדש".',
   emptyTitle: 'אין משתמשים לא פעילים',
   emptyText: 'כאן יופיעו משתמשים שהסנכרון מ-Vatican סימן כלא פעילים.',
 };
@@ -53,7 +53,6 @@ const holderRow = (row, grants, phone) => ({
   uuid: row.uuid,
   name: row.full_name,
   personalNumber: row.personal_number,
-  personalId: null,
   phone,
   affiliation: row.unit_name == null ? null : { unitName: row.unit_name },
   department: departmentOf(row),
@@ -133,7 +132,7 @@ export async function attachCommanderGrants(rows, loadUser) {
     const record = records[index];
     if (!record?.permissions) return;
     const exact = shownGrants(record.permissions).filter((grant) => grant.role !== 'user');
-    if (exact.length) named.set(row.uuid, { grants: exact, phone: record.phone });
+    if (exact.length) named.set(row.uuid, { grants: exact, personalId: record.personal_id, phone: record.phone });
   });
   return rows.map((row) => (named.has(row.uuid) ? { ...row, ...named.get(row.uuid) } : row));
 }

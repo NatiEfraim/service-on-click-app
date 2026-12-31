@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildNav, canAct, canOpenDomains, commandedTypeIds, handlesType, viceApprovedCampTypeIds, hasOwnQueue, homeKind, isActivePath, isCommander, isRequesterPath, requestsHref } from './nav';
+import { buildNav, canAct, canOpenDomains, commandedTypeIds, handlesType, viceApprovedCampTypeIds, hasOwnQueue, homeKind, isActivePath, isCommander, isRequesterPath, leadsType, requestsHref } from './nav';
 
 const NO_CAPABILITIES = {
   'audit.view': false,
@@ -77,6 +77,13 @@ describe('buildNav', () => {
     expect(commandedTypeIds(me)).toEqual([1, 2]);
   });
 
+  it('knows whose domain a type is: its commander and its מפקד תחום, not who only handles it', () => {
+    const leads = (me, ...types) => types.filter((type) => leadsType(me, type));
+    expect(leads(makeMe({ permissions: ['approver_1', 'admin_8', 'vice_approver_13', 'transportation_control_officer_8'] }), 1, 8, 13)).toEqual([1, 8]);
+    expect(leads(makeMe({ is_super_admin: true }), 1, 14, 20)).toEqual([1, 14, 20]);
+    expect(leads(makeMe({ is_handler_only: true, permissions: ['vice_approver_1', 'transportation_control_officer_8'] }), 1, 8)).toEqual([]);
+  });
+
   it('counts the infosec officer\'s own types as domains, but not the ICT types they merely gate', () => {
     const me = makeMe({ permissions: ['infosec_officer_14', 'infosec_officer_15', 'infosec_officer_16', 'infosec_officer_24', 'infosec_officer_26'], caps: ['dashboard.view'] });
     expect(commandedTypeIds(me)).toEqual([14, 15, 16]);
@@ -84,7 +91,7 @@ describe('buildNav', () => {
 
   it('reduces a handler to the queue alone', () => {
     const me = makeMe({ is_handler_only: true, permissions: ['vice_approver_20'] });
-    expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' })]);
+    expect(buildNav(me)).toEqual([expect.objectContaining({ id: 'start', href: '/' }), expect.objectContaining({ id: 'requests', label: 'ניהול קריאות', href: '/requests?view=mine&sort=stage_age_hours&dir=desc', counter: 'queue' })]);
   });
 });
 
@@ -92,7 +99,7 @@ describe('canAct', () => {
   it('is true for admins, approvers, vice approvers and control officers, false for plain users', () => {
     expect(canAct(makeMe({ permissions: ['vice_approver_8'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['transportation_control_officer_8'] }))).toBe(true);
-    expect(canAct(makeMe({ permissions: ['in_unit_food_control_officer_11'] }))).toBe(true);
+    expect(canAct(makeMe({ permissions: ['out_unit_food_control_officer_10'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['approver_1'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['admin_1', 'user_1'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['user_1'] }))).toBe(false);
@@ -113,6 +120,24 @@ describe('canAct', () => {
     expect([labels(vice), viceApprovedCampTypeIds(vice), hasOwnQueue(vice)]).toEqual([['start', 'home', 'requests', 'domains'], [5], false]);
     expect(requestsHref(vice)).toBe('/requests?view=open');
     expect(buildNav(vice).find((entry) => entry.id === 'requests').counter).toBeUndefined();
+  });
+});
+
+describe('the רמ"ד תו"ב who only looks (control_officer)', () => {
+  const viewer = makeMe({ roles: ['control_officer'], permissions: ['control_officer_1', 'control_officer_2', 'user_1'], managed_booking_types: [1, 2], dashboard_booking_types: [1, 2], viewed_booking_types: [1, 2], caps: ['dashboard.view'] });
+
+  it('never acts: no queue of their own, no service domains, and the requests open on the open ones', () => {
+    expect([canAct(viewer), hasOwnQueue(viewer), canOpenDomains(viewer), handlesType(viewer, 1), leadsType(viewer, 1)]).toEqual([false, false, false, false, false]);
+    expect(labels(viewer)).toEqual(['start', 'home', 'requests']);
+    expect(requestsHref(viewer)).toBe('/requests?view=open');
+    expect(buildNav(viewer).find((entry) => entry.id === 'requests').counter).toBeUndefined();
+    expect(homeKind(viewer)).toBe('tiles');
+  });
+
+  it('keeps the queue of a person who also handles another type, and only for that type', () => {
+    const mixed = makeMe({ permissions: ['control_officer_1', 'transportation_control_officer_8'], managed_booking_types: [1, 8], viewed_booking_types: [1], caps: ['dashboard.view'] });
+    expect([canAct(mixed), handlesType(mixed, 8), handlesType(mixed, 1)]).toEqual([true, true, false]);
+    expect(requestsHref(mixed)).toContain('view=mine');
   });
 });
 

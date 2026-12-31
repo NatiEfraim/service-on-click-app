@@ -19,5 +19,5 @@ export function FieldInput({ id, typeName, value, onChange, label, invalid = fal
     );
   }
   if (kind === 'textarea') return <textarea {...common} className="input" rows={3} value={value ?? ''} onChange={(event) => onChange(event.target.value)} />;
-  return <input {...common} className="input" type={inputType} dir={ltr ? 'ltr' : undefined} value={value ?? ''} onChange={(event) => onChange(event.target.value)} />;
+  return <input {...common} className="input" type={inputType} dir={ltr ? 'ltr' : 'auto'} value={value ?? ''} onChange={(event) => onChange(event.target.value)} />;
 }

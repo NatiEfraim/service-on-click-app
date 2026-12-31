@@ -20,20 +20,18 @@ import { useFormErrors } from '@/lib/useFormErrors';
 
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
-import { digitsOnly, fieldOfServerError, FULL_NAME_MAX, PERSONAL_NUMBER_MAX, toNewUserBody, validateNewUser } from './newUser';
+import { IdNumberField } from './IdNumberField';
+import { digitsOnly, fieldOfServerError, FULL_NAME_MAX, ID_NUMBER_LOCKED_HINT, PERSONAL_NUMBER_MAX, returnsToWork, toNewUserBody, validateNewUser } from './newUser';
 import { invalidatePeople } from './queries';
 import { PhoneField } from './PhoneField';
 import { RankField } from './RankField';
 import { UnitSelect } from './UnitSelect';
-import { PHONE_LOCKED_HINT } from './userDepartment';
-import { lookupState } from './vaticanLookup';
-import { userDetails } from './userDetails';
+import { findByNumber, lookupState } from './vaticanLookup';
+import { savedDetails, userDetails } from './userDetails';
 import {
-  DEPARTMENT_FROM_VATICAN_HINT,
   NO_READY_UNITS,
   otherDepartmentHint,
   READY_UNITS_HINT,
-  UNIT_FROM_VATICAN_HINT,
   unitChoices,
   vaticanDepartmentOf,
   vaticanUnitOf,
@@ -45,13 +43,14 @@ export function NewUserDialog({ onClose, onCreated }) {
   const { me } = useSession();
   const formId = useId();
 
-  const [firstName, setFirstName] = useState('');
-  const [surname, setSurname] = useState('');
   const [personalNumber, setPersonalNumber] = useState('');
-  const [phone, setPhone] = useState('');
+  const [firstName, setFirstName] = useState(null);
+  const [surname, setSurname] = useState(null);
+  const [idNumber, setIdNumber] = useState('');
+  const [phone, setPhone] = useState(null);
   const [chosenUnit, setChosenUnit] = useState(null);
-  const [chosenDepartment, setChosenDepartment] = useState('');
-  const [rankId, setRankId] = useState('');
+  const [chosenDepartment, setChosenDepartment] = useState(null);
+  const [chosenRank, setChosenRank] = useState(null);
   const { errors, setErrors, clearErrors } = useFormErrors();
   const [formError, setFormError] = useState('');
 
@@ -60,7 +59,7 @@ export function NewUserDialog({ onClose, onCreated }) {
   const settled = validNumber && settledNumber === personalNumber;
   const lookup = useQuery({
     queryKey: ['vatican-new-user', settledNumber],
-    queryFn: ({ signal }) => peopleApi.lookupVatican(settledNumber, signal),
+    queryFn: ({ signal }) => findByNumber(settledNumber, signal),
     enabled: settled,
     retry: false,
     gcTime: 0,
@@ -68,9 +67,16 @@ export function NewUserDialog({ onClose, onCreated }) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const { person, notFound, ready } = lookupState(personalNumber, settledNumber, lookup);
-  const details = userDetails(person, { firstName, surname, phone });
-  const lookupError = settled && lookup.isError && !notFound
+  const { person, inactive, ready } = lookupState(personalNumber, settledNumber, lookup);
+  const saved = savedDetails(inactive);
+  const details = userDetails(person ?? { personal_id: inactive?.personal_id }, {
+    firstName: firstName ?? saved.firstName,
+    surname: surname ?? saved.surname,
+    idNumber,
+    phone: phone ?? saved.phone,
+  });
+  const rankId = chosenRank ?? saved.rankId ?? '';
+  const lookupError = settled && lookup.isError
     ? lookup.error.status === 503 ? 'לא ניתן לגשת ל־Vatican כרגע, נסו שוב בעוד כמה דקות.' : lookup.error.message
     : '';
   const vaticanRank = person?.rank?.trim() || null;
@@ -80,13 +86,14 @@ export function NewUserDialog({ onClose, onCreated }) {
   const vaticanUnits = useVaticanUnits(ready && !vaticanUnit.locked);
   const choices = useMemo(() => unitChoices(org.data, vaticanUnits.data), [org.data, vaticanUnits.data]);
   const openChoices = choices.filter((choice) => choice.missing === null);
-  const ownUnit = openChoices.find((choice) => choice.unitId === me.user.unit_id)?.value ?? '';
-  const unitChoice = chosenUnit ?? ownUnit;
+  const openChoiceOf = (unitId) => openChoices.find((choice) => choice.unitId === unitId)?.value;
+  const unitChoice = chosenUnit ?? openChoiceOf(inactive?.unit_id) ?? openChoiceOf(me.user.unit_id) ?? '';
   const unit = vaticanUnit.locked ? vaticanUnit.unit : org.data?.find((row) => String(row.id) === unitChoice) ?? null;
   const closedUnit = vaticanUnit.locked || unit ? missingStep(unit, vaticanUnit.vaticanId) !== null : openChoices.length === 0;
   const departments = activeDepartments(unit);
   const vaticanDepartment = vaticanDepartmentOf(person, departments);
-  const departmentId = vaticanDepartment.department ? String(vaticanDepartment.department.id) : chosenDepartment;
+  const savedDepartment = departments.find((department) => department.id === inactive?.department_id);
+  const departmentId = String(vaticanDepartment.department?.id ?? chosenDepartment ?? savedDepartment?.id ?? '');
 
   const mutation = useMutation({
     mutationFn: async ({ body, rank }) => {
@@ -127,7 +134,12 @@ export function NewUserDialog({ onClose, onCreated }) {
   function submit(event) {
     event.preventDefault();
     if (!canSave || mutation.isPending) return;
-    const input = { fullName: details.fullName, personalNumber: person?.personal_number ?? personalNumber, phone: details.phone };
+    const input = {
+      fullName: details.fullName,
+      personalNumber: person?.personal_number ?? personalNumber,
+      idNumber: details.idNumberLocked ? '' : details.idNumber,
+      phone: details.phone,
+    };
     const found = validateNewUser(input, { name: details.firstNameLocked && details.surnameLocked, phone: details.phoneLocked });
     if (!details.firstName.trim()) found.firstName = 'יש להזין שם פרטי';
     if (!details.surname.trim()) found.surname = 'יש להזין שם משפחה';
@@ -147,11 +159,11 @@ export function NewUserDialog({ onClose, onCreated }) {
 
   return (
     <FormDialog
-      dirty={[firstName, surname, personalNumber, phone, chosenDepartment, rankId].some((value) => String(value).trim() !== '')}
+      dirty={personalNumber !== ''}
       title="משתמש חדש"
       onClose={onClose}
       busy={mutation.isPending}
-      submitLabel="יצירה"
+      submitLabel={inactive ? 'החזרה לפעילות' : 'יצירה'}
       submitDisabled={!canSave}
       formId={formId}
     >
@@ -164,22 +176,27 @@ export function NewUserDialog({ onClose, onCreated }) {
                 disabled={mutation.isPending} aria-describedby={formId + '-lookup-status'}
                 onChange={(event) => {
                   setPersonalNumber(digitsOnly(event.target.value, PERSONAL_NUMBER_MAX));
-                  setFirstName(''); setSurname(''); setPhone(''); setChosenDepartment(''); setRankId('');
-                  setChosenUnit(null);
+                  setFirstName(null); setSurname(null); setIdNumber(''); setPhone(null);
+                  setChosenUnit(null); setChosenDepartment(null); setChosenRank(null);
                   setErrors({}); setFormError('');
                 }} {...a11y('personalNumber')} />
             </Field>
             {fieldError('personalNumber')}
           </div>
-          <Field label="תעודת זהות" hint={ready && !person?.personal_id ? 'לא התקבלה מ־Vatican.' : 'מגיעה מ־Vatican בלבד.'}>
-            <input className="input" value={person?.personal_id ?? ''} disabled dir="rtl" />
-          </Field>
+          <IdNumberField value={details.idNumber} open={ready && !details.idNumberLocked} disabled={mutation.isPending}
+            fromVatican={details.idNumberLocked && person !== null}
+            hint={details.idNumberLocked && person === null ? ID_NUMBER_LOCKED_HINT : undefined}
+            onChange={(value) => {
+              setIdNumber(value);
+              clearErrors('idNumber');
+            }} a11y={a11y('idNumber')} error={fieldError('idNumber')} />
         </div>
         <div id={formId + '-lookup-status'} aria-live="polite">
           {!validNumber ? <p className="ppl-summary">יש להזין מספר אישי כדי לבדוק את הפרטים ב־Vatican.</p>
             : !settled || lookup.isFetching ? <p className="ppl-summary">מחפש ב־Vatican…</p>
               : person ? <p className="ppl-summary">המשתמש נמצא ב־Vatican. הפרטים שהתקבלו נעולים לעריכה; אפשר להשלים פרטים חסרים.</p>
-                : notFound ? <p className="ppl-summary">המספר האישי לא נמצא ב־Vatican. אפשר להזין את הפרטים ידנית.</p> : null}
+                : inactive ? <Notice tone="info">{returnsToWork(inactive.name)}</Notice>
+                  : ready ? <p className="ppl-summary">המספר האישי לא נמצא ב־Vatican. אפשר להזין את הפרטים ידנית, גם את תעודת הזהות.</p> : null}
           <FormError>{lookupError}</FormError>
           {lookupError ? <Button size="sm" onClick={() => void lookup.refetch()}>ניסיון נוסף</Button> : null}
         </div>
@@ -187,7 +204,7 @@ export function NewUserDialog({ onClose, onCreated }) {
 
         <div className="cols2">
           <div>
-            <Field label="שם פרטי">
+            <Field label="שם פרטי" fromVatican={details.firstNameLocked}>
               <input className="input" value={details.firstName} disabled={details.firstNameLocked}
                 maxLength={FULL_NAME_MAX} autoComplete="off" required
                 onChange={(event) => {
@@ -198,7 +215,7 @@ export function NewUserDialog({ onClose, onCreated }) {
             {fieldError('firstName')}
           </div>
           <div>
-            <Field label="שם משפחה">
+            <Field label="שם משפחה" fromVatican={details.surnameLocked}>
               <input className="input" value={details.surname} disabled={details.surnameLocked}
                 maxLength={FULL_NAME_MAX} autoComplete="off" required
                 onChange={(event) => {
@@ -212,18 +229,18 @@ export function NewUserDialog({ onClose, onCreated }) {
         {fieldError('fullName')}
 
         <div className="cols2">
-          <PhoneField value={details.phone} disabled={details.phoneLocked} hint={details.phoneLocked ? PHONE_LOCKED_HINT : undefined}
+          <PhoneField value={details.phone} disabled={details.phoneLocked} fromVatican={details.phoneLocked}
             onChange={(value) => {
               setPhone(value);
               clearErrors('phone');
             }} a11y={a11y('phone')} error={fieldError('phone')} />
-          {ready ? <RankField vaticanRank={vaticanRank} value={rankId} onChange={setRankId} a11y={a11y('rankId')} /> : null}
+          {ready ? <RankField vaticanRank={vaticanRank} value={rankId} onChange={setChosenRank} a11y={a11y('rankId')} /> : null}
         </div>
 
         <div className="cols2">
           <div>
             {vaticanUnit.locked ? (
-              <Field label="יחידה" hint={UNIT_FROM_VATICAN_HINT}>
+              <Field label="יחידה" fromVatican>
                 <input className="input" value={vaticanUnit.name} disabled />
               </Field>
             ) : (
@@ -234,7 +251,7 @@ export function NewUserDialog({ onClose, onCreated }) {
                   loading={org.isPending}
                   onChange={(value) => {
                     setChosenUnit(value);
-                    setChosenDepartment('');
+                    setChosenDepartment(null);
                     clearErrors('unitId', 'departmentId');
                   }}
                   {...a11y('unitId')}
@@ -246,7 +263,7 @@ export function NewUserDialog({ onClose, onCreated }) {
           {SHOW_DEPARTMENTS ? (
           <div>
             {vaticanDepartment.department ? (
-              <Field label="מחלקה" hint={DEPARTMENT_FROM_VATICAN_HINT}>
+              <Field label="מחלקה" fromVatican>
                 <input className="input" value={vaticanDepartment.department.name} disabled />
               </Field>
             ) : (

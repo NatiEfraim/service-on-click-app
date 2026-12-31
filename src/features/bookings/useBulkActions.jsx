@@ -9,7 +9,7 @@ import { usePresence } from '@/components/ui/usePresence';
 import { actionVariant } from '@/lib/labels';
 import { EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { useSession } from '@/providers/SessionProvider';
-import { BULK_MAX, bulkActions, canBulkSelect, pickAll, togglePick } from './bulk';
+import { BULK_MAX, bulkActions, canBulkSelect, lackingText, pickAll, togglePick } from './bulk';
 import { BulkActionDialog } from './BulkActionDialog';
 
 const ACTIONS_EXIT_MS = 200;
@@ -59,11 +59,12 @@ export function useBulkActions(rows, resetKey, { decideMany } = {}) {
     />
   ) : null;
 
-  const liveTargets = running ? actions.find((action) => action.key === running.key)?.targets ?? [] : [];
+  const live = running ? actions.find((action) => action.key === running.key) : null;
   const dialog = running ? (
     <BulkActionDialog
-      bookings={liveTargets}
+      bookings={live?.targets ?? []}
       pickedCount={selected.length}
+      lacking={live?.lacking ?? 0}
       decideMany={decideMany}
       action={running}
       onClose={() => setRunning(null)}
@@ -126,17 +127,20 @@ function BulkActionButton({ action, index, picked, onClick }) {
     return () => enter.cancel();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const partial = action.targets.length < picked;
+  const fits = action.targets.length;
+  const partial = fits > 0 && fits < picked;
+  const tips = [partial ? `חל על ${fits} מתוך ${picked} הקריאות שנבחרו` : '', action.lacking ? lackingText(action.lacking) : ''].filter(Boolean);
   return (
     <span ref={ref} className="bulk-action">
       <Button
         size="sm"
         variant={actionVariant(action)}
-        data-tip={partial ? `חל על ${action.targets.length} מתוך ${picked} הקריאות שנבחרו` : undefined}
+        disabled={!fits}
+        data-tip={tips.join('. ') || undefined}
         onClick={onClick}
       >
         {action.label}
-        {partial ? <span className="bulk-count">{action.targets.length}</span> : null}
+        {partial ? <span className="bulk-count">{fits}</span> : null}
       </Button>
     </span>
   );

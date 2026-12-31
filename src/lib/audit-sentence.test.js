@@ -79,6 +79,21 @@ describe('bookings', () => {
     expect(auditReason(r)).toBe('תיאום מחדש');
   });
 
+  it('details that were filled for the first time, corrected and taken away', () => {
+    const base = { action: 'booking.values.update', booking_serial: 5901, booking_type_id: 8 };
+    expect(sentence(row({ ...base, before: { 'מספר אסמכתא': null, 'מספר חמ"ל': null }, after: { 'מספר אסמכתא': '4711', 'מספר חמ"ל': '031234567' } }))).toBe('רועי סחייק עדכן/ה בקריאה 5901 (הובלות): מספר אסמכתא: 4711, מספר חמ"ל: 03-1234567');
+    expect(sentence(row({ ...base, before: { 'מספר אסמכתא': '4711' }, after: { 'מספר אסמכתא': '4712' } }))).toBe('רועי סחייק עדכן/ה בקריאה 5901 (הובלות): מספר אסמכתא מ-4711 ל-4712');
+    expect(sentence(row({ ...base, before: { 'מספר אסמכתא': null }, after: { 'מספר אסמכתא': '12-AB' } }))).toBe('רועי סחייק עדכן/ה בקריאה 5901 (הובלות): מספר אסמכתא: \u206812-AB\u2069');
+    expect(sentence(row({ ...base, before: { 'טלפון הספק': '0501234567' }, after: { 'טלפון הספק': null } }))).toBe('רועי סחייק עדכן/ה בקריאה 5901 (הובלות): טלפון הספק נמחק (היה: 050-1234567)');
+  });
+
+  it('what must be filled before a closing', () => {
+    const base = { action: 'config.supplier_details.required', booking_type_id: 8 };
+    expect(sentence(row({ ...base, before: { 'מספר אסמכתא': false }, after: { 'מספר אסמכתא': true } }))).toBe('רועי סחייק קבע/ה כי מספר אסמכתא הוא חובה לפני סיום קריאה (הובלות)');
+    expect(sentence(row({ ...base, before: { 'מספר אסמכתא': true }, after: { 'מספר אסמכתא': false } }))).toBe('רועי סחייק קבע/ה כי מספר אסמכתא אינו חובה לפני סיום קריאה (הובלות)');
+    expect(sentence(row({ ...base, result: 'denied', reason: 'no_permission' }))).toBe('רועי סחייק ניסה/תה לקבוע אילו פרטים חובה למלא לפני סיום קריאה ונחסם/ה');
+  });
+
   it('a refused correction', () => {
     expect(sentence(row({ action: 'booking.values.update', result: 'denied', booking_serial: 5, reason: 'not_allowed_at_stage' }))).toBe('רועי סחייק ניסה/תה לעדכן פרטים בקריאה 5 ונחסם/ה');
   });
@@ -111,6 +126,15 @@ describe('configuration', () => {
       'רועי סחייק קבע/ה יעד טיפול של 24 שעות לתחום רכב שיתופי (קודם: 2 ימים)',
     );
     expect(sentence(row({ action: 'config.sla_target.remove', entity_id: '1', booking_type_id: 1, before: { target_hours: 72, warn_ratio: 0.8 }, after: null }))).toBe('רועי סחייק הסיר/ה את יעד הטיפול של תחום רכב שיתופי (היה: 3 ימים)');
+  });
+
+  it('names the stages and the sub-choice of a target', () => {
+    const plumbing = { from_stage: 'received', to_stage: 'realization', choice: 'אינסטלציה', target_hours: 4, warn_ratio: 0.8 };
+    const set = (before, after) => sentence(row({ action: 'config.sla_target.set', entity_id: '1', booking_type_id: 1, before, after }));
+    expect(set(null, plumbing)).toBe('רועי סחייק קבע/ה יעד טיפול של 4 שעות לתחום רכב שיתופי, מ"התקבלה" עד "מימוש", עבור "אינסטלציה"');
+    expect(set({ ...plumbing, choice: null, target_hours: 72 }, { ...plumbing, choice: null, target_hours: 48 })).toBe('רועי סחייק קבע/ה יעד טיפול של 2 ימים לתחום רכב שיתופי, מ"התקבלה" עד "מימוש" (קודם: 3 ימים)');
+    expect(set(null, { ...plumbing, to_stage: 'closed', choice: null, target_hours: 48 })).toBe('רועי סחייק קבע/ה יעד טיפול של 2 ימים לתחום רכב שיתופי');
+    expect(sentence(row({ action: 'config.sla_target.remove', entity_id: '1', booking_type_id: 1, before: plumbing, after: null }))).toBe('רועי סחייק הסיר/ה את יעד הטיפול של תחום רכב שיתופי, מ"התקבלה" עד "מימוש", עבור "אינסטלציה" (היה: 4 שעות)');
   });
 
   it('a refused target', () => {
@@ -201,6 +225,13 @@ describe('people and organisation', () => {
     expect(sentence(r)).toBe('רועי סחייק שינה/תה הרשאות למשתמש 99815386 - נוסף: מש"ק תחום ציוד גברים | הוסר: מפקד תחום ציוד גברים');
   });
 
+  it('names the three רמ"ד תו"ב roles once, with all their booking types', () => {
+    const officer = ['control_officer_1', 'control_officer_3', 'transportation_control_officer_8', 'out_unit_food_control_officer_10'];
+    const change = (before, after) => sentence(row({ action: 'user.permissions.change', entity_id: '99815386', before: { permissions: before }, after: { permissions: after } }));
+    expect(change([], officer)).toBe('רועי סחייק שינה/תה הרשאות למשתמש 99815386 - נוסף: רמ"ד תו"ב ב-4 תחומים');
+    expect(change(['control_officer_1', 'transportation_control_officer_8'], [])).toBe('רועי סחייק שינה/תה הרשאות למשתמש 99815386 - הוסר: רמ"ד תו"ב רכב שיתופי, הובלות');
+  });
+
   it('refused role grants say why', () => {
     const r = row({ action: 'user.permissions.change', result: 'denied', reason: 'self_grant' });
     expect(sentence(r)).toBe('רועי סחייק ניסה/תה להקצות הרשאה מחוץ לסמכות ונחסם/ה');
@@ -211,6 +242,16 @@ describe('people and organisation', () => {
   it('a user is created', () => {
     const r = row({ action: 'user.create', entity_id: '99800001', after: { personal_number: '99800001', full_name: 'דנה כהן', unit_id: 1, department_id: null } });
     expect(sentence(r)).toBe('רועי סחייק יצר/ה משתמש חדש: דנה כהן (99800001) בH');
+  });
+
+  it('an inactive user is brought back by hand', () => {
+    const r = row({ action: 'user.return', entity_id: '99800001', before: { full_name: 'דנה כץ', is_deleted: true }, after: { personal_number: '99800001', full_name: 'דנה כהן', unit_id: 1, is_deleted: false } });
+    expect(sentence(r)).toBe('רועי סחייק החזיר/ה לפעילות את המשתמש: דנה כהן (99800001) בH');
+  });
+
+  it('a saved ID number is not replaced', () => {
+    const r = row({ action: 'user.details.change', result: 'denied', reason: 'id_number_already_set' });
+    expect(auditReason(r)).toBe('תעודת הזהות כבר קיימת ולא ניתן לשנות אותה');
   });
 
   it('a user moves between departments', () => {
@@ -265,6 +306,22 @@ describe('sync with the app', () => {
   it('refused sync actions', () => {
     expect(sentence(row({ action: 'sync.outbound.retry', result: 'denied', reason: 'no_permission' }))).toBe('רועי סחייק ניסה/תה לשלוח שוב קובץ לאפליקציה ונחסם/ה');
     expect(sentence(row({ action: 'sync.sync.view', result: 'denied' }))).toBe('רועי סחייק ניסה/תה לפתוח את מסך הסנכרון ונחסם/ה');
+  });
+});
+
+describe('reports', () => {
+  const report = { action: 'report.export', entity_type: 'report', entity_id: 'booking_56031_2026-12-30_12-00-00.xlsx' };
+
+  it('the report of one booking names the booking, and a list of bookings its booking type', () => {
+    expect(sentence(row({ ...report, booking_serial: 56031, booking_type_id: 4 }))).toBe('רועי סחייק ייצא/ה את הדו"ח של קריאה 56031 (ציוד נשים)');
+    expect(sentence(row({ ...report, booking_type_id: 8 }))).toBe('רועי סחייק ייצא/ה דו"ח קריאות (הובלות)');
+    expect(sentence(row(report))).toBe('רועי סחייק ייצא/ה דו"ח קריאות');
+    expect(auditSentence({ action: 'report.export', actor_name: 'דנה', result: 'success', before: null, after: { rows: 1 } }, names, { serial: 88, bookingTypeId: 8 })).toBe('דנה ייצא/ה את הדו"ח של קריאה 88 (הובלות)');
+  });
+
+  it('a report that was refused, or that could not be saved', () => {
+    expect(sentence(row({ ...report, result: 'denied', reason: 'no_permission' }))).toBe('רועי סחייק ניסה/תה לייצא דו"ח ונחסם/ה');
+    expect(sentence(row({ ...report, result: 'failed', booking_serial: 88, booking_type_id: 8 }))).toBe('רועי סחייק ניסה/תה לייצא את הדו"ח של קריאה 88 (הובלות), והקובץ לא נשמר');
   });
 });
 

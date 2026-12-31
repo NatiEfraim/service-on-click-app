@@ -100,6 +100,12 @@ describe('the roles a commander may look through', () => {
     expect(labels(viewAsChoices(CAMP_COMMANDER, undefined, typeName))).toEqual(['מפקד תחום', 'מש"ק תחום', 'רמ"ד תו"ב · הובלות', 'רמ"ד תו"ב · מזון מחוץ ליחידה', 'ספר', 'משתמש']);
   });
 
+  it('names the רמ"ד תו"ב of many types by how many they are, next to the two of one type', () => {
+    const officers = [option('transportation_control_officer', 'רמ"ד תו"ב', [8]), option('out_unit_food_control_officer', 'רמ"ד תו"ב', [10]), option('control_officer', 'רמ"ד תו"ב', [1, 2, 3, 4, 11, 13])];
+    expect(labels(viewAsChoices(officers, undefined, typeName))).toEqual(['רמ"ד תו"ב · הובלות', 'רמ"ד תו"ב · מזון מחוץ ליחידה', 'רמ"ד תו"ב · 6 תחומים']);
+    expect(labels(viewAsChoices([officers[2]], undefined, typeName))).toEqual(['רמ"ד תו"ב']);
+  });
+
   it('offers the infosec commander the officer, the קב"ט and the coordinator, then the requester', () => {
     expect(labels(viewAsChoices(INFOSEC_COMMANDER, undefined, typeName))).toEqual(['קצין ביטחון מידע', 'קב"ט מחלקתי', 'מתאם תחקיר', 'משתמש']);
   });

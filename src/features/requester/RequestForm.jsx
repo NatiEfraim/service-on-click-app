@@ -9,6 +9,7 @@ import { EmptyState, ErrorNotice, FormError, Loading } from '@/components/ui/Fee
 import { Fold } from '@/components/ui/Fold';
 import { Icon } from '@/components/ui/Icon';
 import { PhoneInput } from '@/components/ui/Phone';
+import { SapTag } from '@/components/ui/SapTag';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { requesterApi } from '@/lib/api/endpoints';
 import { DocumentModal, useDocumentPopup } from '@/components/ui/DocumentModal';
@@ -266,7 +267,7 @@ export function RequestForm({ found, onHome, onDone }) {
                     <label htmlFor={props.id} id={`${props.id}-label`}>
                       {field.label}
                       {field.required ? <span className="req" aria-hidden> *</span> : null}
-                      {isLocked ? <span className="rq-sap">נתון נגזר מהמערכת SAP</span> : null}
+                      {isLocked ? <SapTag /> : null}
                       {field.helpUrl ? (
                         <a
                           className="rq-help"

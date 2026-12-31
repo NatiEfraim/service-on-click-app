@@ -54,27 +54,6 @@
    (everything here can be clicked again mid-way and must pick up from where it is), hover motion only for a real
    pointer, and a gentler version under reduced motion. */
 .pp-wrap { border: 0; border-radius: 0; }
-/* the role buttons - feedback: a press gives a short push in; the chosen one fills */
-.pp-card-roles { display: flex; flex-wrap: wrap; gap: 6px; }
-/* may the person open requests in this domain (is_user): its own switch, under the role buttons */
-.pp-card-roles button {
-  all: unset; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
-  border: 1px solid var(--line); color: var(--ink-2);
-  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform 120ms var(--ease-out);
-}
-.pp-card-roles button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-.pp-card-roles button:active:not(:disabled) { transform: scale(.96); }
-.pp-card-roles button:disabled { cursor: default; }
-.pp-card-roles button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (hover: hover) and (pointer: fine) {
-  .pp-card-roles button:hover:not(:disabled):not([aria-pressed="true"]) { border-color: var(--accent-soft); background: var(--accent-wash); }
-}
-
-/* reduced motion: fewer and gentler - opacity and colour stay, movement, scaling and the stagger go */
-@media (prefers-reduced-motion: reduce) {
-  .pp-card-roles button { transition-property: color, background-color, border-color; }
-  .pp-card-roles button:active { transform: none; }
-}
 /* the change-reason field: folds open and fades in once a permission changed; reverses when the changes are undone */
 /* (the fold itself is Reveal's: components.css .reveal) - here only its own: room for the focus ring, the fade a little after */
 .ppl-reason-reveal > .ppl-reason { padding: 3px; margin: -3px; }

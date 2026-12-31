@@ -122,4 +122,9 @@ describe('isPhoneKey', () => {
     expect(['phone', 'contact_phone'].every(isPhoneKey)).toBe(true);
     expect(['personal_id', 'personal_number', 'unit_id', 'serial_number'].some(isPhoneKey)).toBe(false);
   });
+
+  it('knows a detail that is kept under its Hebrew name', () => {
+    expect(['טלפון הספק', 'מספר חמ"ל'].every(isPhoneKey)).toBe(true);
+    expect(['מספר אסמכתא', 'מספר פק"א', 'שם הספק'].some(isPhoneKey)).toBe(false);
+  });
 });

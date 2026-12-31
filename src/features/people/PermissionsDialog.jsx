@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
+import { PermissionsCards } from '@/components/booking/PermissionsCards';
 import { EmptyState, ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
@@ -10,7 +11,7 @@ import { ApiError } from '@/lib/api/client';
 import { peopleApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { isHiddenType } from '@/lib/hiddenTypes';
-import { isMobilePhone, isMobileSyncedType, MOBILE_GRANT_WARNING } from '@/lib/mobileSync';
+import { isMobileSyncedType, mobileGrantWarning } from '@/lib/mobileSync';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
 import {
@@ -26,14 +27,14 @@ import {
   reasonError,
   REASON_MAX,
   REQUESTER,
+  withRowRoles,
 } from './permissions';
 import { invalidatePeople, usePerson } from './queries';
-import { PermissionsCards } from './PermissionsPicker';
 import { SAVED_PART_LABEL } from './constants';
 import { Reveal } from '@/components/ui/Reveal';
 import { SaveFailure, savePermissionsPlan, successMessage } from './savePermissions';
 import { useMatrixFit } from './useMatrixFit';
-import { officerDepartmentProblem } from './userDepartment';
+import { maySetDepartment, officerDepartmentProblem } from './userDepartment';
 
 export function PermissionsDialog({ target, onClose }) {
   const client = useQueryClient();
@@ -58,14 +59,8 @@ export function PermissionsDialog({ target, onClose }) {
   });
 
   const [edits, setEdits] = useState({});
-  const setRole = (row, role) => {
-    setEdits((current) => {
-      const updated = { ...current };
-      for (const [other, cell] of Object.entries(row.cells)) {
-        if (other !== REQUESTER && cell.lock === null) updated[cellKey(other, row.bookingTypeId)] = other === role;
-      }
-      return updated;
-    });
+  const setRoles = (row, roles) => {
+    setEdits((current) => withRowRoles(current, row, roles));
     setFormError('');
   };
   const setRequester = (row, value) => {
@@ -96,7 +91,7 @@ export function PermissionsDialog({ target, onClose }) {
   const shownRows = (matrix?.rows ?? []).filter((row) => !isHiddenType(row.bookingTypeId));
   const changes = matrix ? pendingChanges(matrix, edits) : [];
   const changed = new Set(changes.map((change) => cellKey(change.role, change.bookingTypeId)));
-  const mobileGap = !isMobilePhone(personData?.phone) && changes.some((change) => change.to && isMobileSyncedType(change.bookingTypeId));
+  const mobileGap = changes.some((change) => change.to && isMobileSyncedType(change.bookingTypeId)) ? mobileGrantWarning(personData) : '';
 
   const approverUser = approver.data?.user ?? null;
   const adminUser = admin.data?.user ?? null;
@@ -150,7 +145,7 @@ export function PermissionsDialog({ target, onClose }) {
       return;
     }
     const departmentProblem = officerAfterSave
-      ? officerDepartmentProblem({ unitId: currentUnitId, departmentId: currentDepartment, catalog, superAdmin: me.is_super_admin })
+      ? officerDepartmentProblem({ unitId: currentUnitId, departmentId: currentDepartment, catalog, canSet: maySetDepartment(me, personData) })
       : null;
     if (departmentProblem) {
       setFormError(departmentProblem);
@@ -214,7 +209,7 @@ export function PermissionsDialog({ target, onClose }) {
 
           {shownRows.length ? (
             <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
-              <PermissionsCards matrix={{ ...matrix, rows: shownRows }} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
+              <PermissionsCards matrix={{ ...matrix, rows: shownRows }} edits={edits} busy={busy} changed={changed} onSetRoles={setRoles} onSetRequester={setRequester} typeName={typeName} />
             </div>
           ) : (
             <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>
@@ -243,7 +238,7 @@ export function PermissionsDialog({ target, onClose }) {
             {reasonFieldError('reason')}
           </Reveal>
 
-          {mobileGap ? <Notice tone="warn">{MOBILE_GRANT_WARNING}</Notice> : null}
+          {mobileGap ? <Notice tone="warn">{mobileGap}</Notice> : null}
           {alreadySaved ? <Notice tone="warn">{alreadySaved}</Notice> : null}
           <FormError>{formError}</FormError>
         </>

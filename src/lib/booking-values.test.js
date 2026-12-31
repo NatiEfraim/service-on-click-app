@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeValues, editableInitialValue, optionText, uploadAttachments } from './booking-values';
+import { attachmentsOf, describeValues, editableInitialValue, optionText, uploadAttachments } from './booking-values';
 
 const plain = (name, label, value, type = 'text', extra = {}) => ({
   field_name: name,
@@ -32,6 +32,18 @@ describe('describeValues', () => {
       ['הערות', '—'],
       ['טלפון', '—'],
     ]);
+  });
+
+  it('prints the רמ"ד תו"ב that was chosen in the app by name, one or more, whether the answer is text or an option', () => {
+    const officer = (extra) => ({ field_name: 'vice_approver_handler_car_booking', field_display_name: 'בחירת רמ"ד תו"ב', field_type: { name: 'multi_select' }, editable: false, ...extra });
+    const lines = describeValues([
+      officer({ value: 'לירז עזרה, דנה כהן' }),
+      officer({ value: 'לירז עזרה' }),
+      officer({ option_fields: [{ display_name: 'לוגיסטיקה', value: 'לירז עזרה, דנה כהן' }] }),
+      officer({ value: null }),
+    ]);
+    expect(lines.map((line) => line.text)).toEqual(['לירז עזרה, דנה כהן', 'לירז עזרה', 'לוגיסטיקה: לירז עזרה, דנה כהן', '—']);
+    expect(new Set(lines.map((line) => line.label))).toEqual(new Set(['בחירת רמ"ד תו"ב']));
   });
 
   it('prints a boolean as yes / no', () => {
@@ -183,6 +195,16 @@ describe('uploadAttachments', () => {
       { id: 7, kind: 'image', name: 'photo.png', inline: true, available: true },
       { id: 8, kind: 'file', name: 'form.pdf', mime: 'application/pdf', inline: true, available: true },
     ]);
+  });
+});
+
+describe('attachmentsOf', () => {
+  const uploaded = { field_name: 'files', field_type: { name: 'file' }, value: [{ type: 'file', name: 'a.pdf', url: 'https://x/a.pdf' }, { type: 'image', name: 'b.png', url: 'https://x/b.png' }] };
+
+  it('takes the files of the answers, else the files of the booking', () => {
+    expect(attachmentsOf({ booking_values: [uploaded], attachments: [{ id: 1 }] }).map((file) => file.name)).toEqual(['a.pdf', 'b.png']);
+    expect(attachmentsOf({ booking_values: [plain('notes', 'הערות', 'x')], attachments: [{ id: 1 }] })).toEqual([{ id: 1 }]);
+    expect(attachmentsOf({ booking_values: [] })).toEqual([]);
   });
 });
 

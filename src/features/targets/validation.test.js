@@ -21,6 +21,7 @@ it('explains the actual warning threshold and time remaining', () => {
   expect(warningExplanation('2', 'd', '50')).toBe('תופיע התראה מוקדמת יום לפני היעד, לאחר יום מפתיחת הקריאה.');
   expect(warningExplanation('10', 'h', '80')).toContain('2 שעות לפני היעד');
   expect(warningExplanation('', 'h', '50')).toBe('');
+  expect(warningExplanation('2', 'd', '50', 'אישור סופי')).toBe('תופיע התראה מוקדמת יום לפני היעד, לאחר יום מאישור סופי.');
 });
 
 it('uses a valid fallback warning ratio when removing a target', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
-import { bulkActions, canBulkSelect, commentMaxOf, leavingSerials, runBulkMove, runEach } from './bulk';
+import { bulkActions, canBulkSelect, commentMaxOf, lackingText, leavingSerials, runBulkMove, runEach } from './bulk';
 
 const action = (status_id, extra = {}) => ({ status_id, label: String(status_id), comment_required: false, ...extra });
 const booking = (serial, actions, extra = {}) => ({ serial_number: serial, booking_type_id: 1, actions, ...extra });
@@ -101,6 +101,42 @@ describe('requests to cancel (20) in a bulk move', () => {
   });
 });
 
+describe('closing bookings that lack details which must be filled', () => {
+  const approved = (serial, missing = [], extra = {}) => booking(serial, [
+    action(5, { label: 'סיום', direction: 'close', fills_supplier_details: true, missing_supplier_details: missing, ...extra }),
+    action(7, { label: 'ביטול', direction: 'close', comment_required: true, fills_supplier_details: false, missing_supplier_details: [] }),
+  ], { booking_type_id: 8, status_id: 3 });
+  const closing = (bookings) => bulkActions(bookings).find((move) => move.status_id === 5);
+  const serials = (move) => move.targets.map((one) => one.serial_number);
+
+  it('leaves them out of the closing, counts them, and keeps them in the other moves', () => {
+    const bookings = [approved(1), approved(2, ['מספר אסמכתא']), approved(3, ['מספר אסמכתא'])];
+    expect([serials(closing(bookings)), closing(bookings).lacking]).toEqual([[1], 2]);
+    const cancel = bulkActions(bookings).find((move) => move.status_id === 7);
+    expect([serials(cancel), cancel.lacking, cancel.comment_required]).toEqual([[1, 2, 3], 0, true]);
+  });
+
+  it('keeps the button, with nobody to close, when all of them lack details', () => {
+    const move = closing([approved(2, ['מספר אסמכתא'])]);
+    expect([move.targets, move.lacking, move.label]).toEqual([[], 1, 'סיום']);
+  });
+
+  it('counts them also for whoever waits for the domain commander to fill them', () => {
+    const waiting = approved(2, ['מספר אסמכתא'], { fills_supplier_details: false, enabled: false, disabled_reason: 'לפני הסיום מפקד התחום צריך למלא: מספר אסמכתא' });
+    expect([serials(closing([approved(1), waiting])), closing([approved(1), waiting]).lacking]).toEqual([[1], 1]);
+  });
+
+  it('can still be picked, for a cancellation', () => {
+    expect(canBulkSelect(approved(2, ['מספר אסמכתא']))).toBe(true);
+    expect(canBulkSelect(booking(3, [action(5, { missing_supplier_details: ['מספר אסמכתא'] })]))).toBe(false);
+  });
+
+  it('says how many', () => {
+    expect(lackingText(1)).toBe('בקריאה אחת מהנבחרות חסרים פרטים שחובה למלא לפני הסיום');
+    expect(lackingText(3)).toBe('ב-3 מהנבחרות חסרים פרטים שחובה למלא לפני הסיום');
+  });
+});
+
 describe('canBulkSelect', () => {
   it('needs at least one move that fits a bulk run', () => {
     expect(canBulkSelect(booking(1, [action(3)]))).toBe(true);
@@ -171,8 +207,8 @@ describe('runEach', () => {
 
 describe('leavingSerials (the rows that leave the list after a bulk move)', () => {
   const rows = [{ serial_number: 1, booking_type_id: 10 }, { serial_number: 2, booking_type_id: 11 }, { serial_number: 3, booking_type_id: 8 }];
-  it('keeps the requests that only wait at their stage: every hold, and the external party (19) for transportation and out-unit food', () => {
-    expect(leavingSerials([1, 2, 3], rows, 19)).toEqual([2]);
+  it('keeps the requests that only wait at their stage: every hold, the external party (19) too', () => {
+    expect(leavingSerials([1, 2, 3], rows, 19)).toEqual([]);
     expect(leavingSerials([3], rows, 9)).toEqual([]);
     expect(leavingSerials([1, 3], rows, 17)).toEqual([1, 3]);
   });

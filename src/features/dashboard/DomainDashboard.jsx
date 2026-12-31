@@ -17,36 +17,29 @@ import { usePublishDrawerList } from '@/features/bookings/drawerList';
 import { useStatusAction } from '@/features/bookings/useStatusAction';
 import { BarberDaysTab } from '@/features/settings/BarberDaysTab';
 import { TargetDialog } from '@/features/targets/TargetDialog';
+import { TargetsCard } from '@/features/targets/TargetsCard';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
 import { fmtLongHours } from '@/lib/format';
-import { DEFAULT_TARGET_HOURS } from '@/lib/targets';
+import { DEFAULT_TARGET_HOURS, WHOLE_WAY } from '@/lib/targets';
 import { isTopicType } from '@/lib/topicTypes';
-import { hasOwnRoute, routeHandlerStages, routeStages } from '@/lib/routeTypes';
-import { STAGE_COLOR, STAGE_ORDER, STAGE_SHORT } from '@/lib/labels';
-import { handlesType, homeKind, isCommander } from '@/lib/nav';
+import { hasOwnRoute, routeHandlerStages } from '@/lib/routeTypes';
+import { STAGE_COLOR, STAGE_SHORT } from '@/lib/labels';
+import { handlesType, homeKind, isCommander, leadsType, requestsHref } from '@/lib/nav';
 import { useArrivals } from '@/lib/useArrivals';
 import { useHeldHeight } from '@/lib/useHeldHeight';
 import { useSetSearchParams } from '@/lib/useSetSearchParams';
 import { useSession } from '@/providers/SessionProvider';
-import { indexStages, Pipeline, TrendChart, worstStage } from './charts';
-import { ALL_WINDOW_DAYS, APPROVAL_STAGES, DEFAULT_WINDOW_DAYS, handlerStagesOf, pipelineStagesFor, STAT_COLOR, WINDOWS } from './constants';
+import { indexStages, TrendChart, worstStage } from './charts';
+import { ALL_WINDOW_DAYS, APPROVAL_STAGES, CHART_STAGE_ORDER, DEFAULT_WINDOW_DAYS, handlerStagesOf, STAT_COLOR, WINDOWS } from './constants';
 import { BarberStatusSummary } from './BarberStatusSummary';
 import { StageBars } from './StageBars';
 import { FullAnalysis } from './FullAnalysis';
-import { StatusBars } from './StatusBars';
 import { bookingKey } from '@/features/bookings/useBookingDrawer';
 import { LastActivity } from './LastActivity';
 import { statusName } from './statistics';
-
-const THIRD_PARTY_STAGES = [
-  { id: 'supplier_files', label: 'קבצים מהלקוח' },
-  { id: 'supplier_approval', label: 'אישור ספק' },
-  { id: 'supplier_number', label: 'מספר ספק' },
-];
-const THIRD_PARTY_STATUSES = [8, 9, 10];
-
-const ROUTE_STAGE_ICONS = ['users', 'calendar', 'check', 'shield'];
+import { hasOutsideWaits, WAIT_STATUSES, waitingOutside } from './workflow-steps';
+import { FullRouteButton, WorkflowSections } from './WorkflowSections';
 
 function parseTypes(raw) {
   return (raw ?? '')
@@ -61,7 +54,7 @@ export function DomainDashboard() {
   const setParams = useSetSearchParams();
   const { me, typeName, catalog } = useSession();
   const action = useStatusAction({ animateOut: true });
-  const [targetOpen, setTargetOpen] = useState(false);
+  const [targetRange, setTargetRange] = useState(null);
   const [full, setFull] = useState(false);
 
   const types = useMemo(() => parseTypes(search.get('types')), [search]);
@@ -81,16 +74,13 @@ export function DomainDashboard() {
   const single = data.booking_type_ids.length === 1 ? data.booking_type_ids[0] : null;
   const typesParam = data.booking_type_ids.length ? `&types=${data.booking_type_ids.join(',')}` : '';
   const info = indexStages(data.stages);
-  const ordered = STAGE_ORDER.map((id) => info[id]).filter((s) => Boolean(s));
-  const worst = worstStage(data.stages);  const scale = Math.max(1, ...ordered.map((s) => s.p90_hours ?? 0)) * 1.15;
+  const ordered = CHART_STAGE_ORDER.map((id) => info[id]).filter((s) => Boolean(s));
+  const worst = worstStage(data.stages);
+  const scale = Math.max(1, ...ordered.map((s) => s.p90_hours ?? 0)) * 1.15;
   const pct = (hours) => `${Math.min(100, ((hours ?? 0) / scale) * 100)}%`;
   const awaitingApproval = APPROVAL_STAGES.reduce((sum, id) => sum + (data.by_stage[id] ?? 0), 0);
-  const hasThirdParty = data.booking_type_ids.some((id) => (catalog?.booking_type_statuses?.[String(id)] ?? []).some((status) => THIRD_PARTY_STATUSES.includes(status)));
-  const thirdPartyCounts = THIRD_PARTY_STAGES.map(({ id, label }) => ({ label, count: data.by_stage[id] ?? 0 }));
-  const thirdParty = {
-    total: thirdPartyCounts.reduce((sum, part) => sum + part.count, 0),
-    parts: thirdPartyCounts.filter((part) => part.count > 0).map((part) => `${part.count} ${part.label}`),
-  };
+  const hasThirdParty = data.booking_type_ids.some((id) => hasOutsideWaits(id, catalog));
+  const thirdParty = waitingOutside(data.workflow);
 
   const canGoBack = homeKind(me) === 'tiles';
   const isManager = Boolean(me.is_super_admin || isCommander(me));
@@ -98,14 +88,14 @@ export function DomainDashboard() {
   const handles = data.booking_type_ids.some((id) => handlesType(me, id));
   const handlerView = !isManager && Boolean(me.is_handler_only) && handles;
   const routeOnly = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => hasOwnRoute(id, catalog));
-  const routeStageIds = routeOnly ? routeStages(data.booking_type_ids[0], catalog) : [];
   const handlerStageIds = routeOnly ? routeHandlerStages(data.booking_type_ids[0], catalog) : handlerStagesOf(me.permissions, data.booking_type_ids);
   const myCount = handlerStageIds.reduce((sum, stage) => sum + (data.by_stage[stage] ?? 0), 0);
+  const ledTypes = isManager ? data.booking_type_ids : data.booking_type_ids.filter((id) => leadsType(me, id));
   const noTarget = data.booking_type_ids.length > 0 && data.booking_type_ids.every((id) => isTopicType(id));
   const canSetTarget = !noTarget && single !== null && me.capabilities['targets.manage'] && (me.is_super_admin || me.permissions.includes(`admin_${single}`));
-  const targetText = data.target ? `יעד טיפול: ${fmtLongHours(data.target.target_hours)} מפתיחה ועד סגירה` : `יעד טיפול: ${fmtLongHours(DEFAULT_TARGET_HOURS)} מפתיחה ועד סגירה (ברירת מחדל)`;
+  const targetText = data.target ? `יעד טיפול: ${fmtLongHours(data.target.target_hours)} מפתיחה ועד סגירה.` : data.targets.length ? '' : `יעד טיפול: ${fmtLongHours(DEFAULT_TARGET_HOURS)} מפתיחה ועד סגירה (ברירת מחדל).`;
+  const overdueFoot = data.target && data.targets.length === 1 ? `מעל ${fmtLongHours(data.target.target_hours)} מפתיחה` : data.targets.length ? 'לפי יעדי הטיפול שהוגדרו' : 'נספרות רק לפי יעד שהוגדר';
 
-  const goStage = (stage) => router.push(`/requests?view=open&stage=${stage}${typesParam}`);
   const goIds = (ids) => ids.length && router.push(`/requests?view=all&ids=${ids.join(',')}`);
 
   const opened = data.trend.reduce((sum, point) => sum + point.opened, 0);
@@ -113,7 +103,7 @@ export function DomainDashboard() {
 
   const attention = [
     { count: data.totals.needs_decision, title: 'קריאות דורשות הכרעה', text: 'הקריאה שונתה במקביל במערכת החיצונית.', tone: 'var(--bad)', href: `/requests?view=decide${typesParam}` },
-    { count: data.totals.overdue, title: 'קריאות חורגות מיעד הטיפול', text: 'הזמן מפתיחה ארוך מהיעד שהוגדר לתחום.', tone: 'var(--bad)', href: `/requests?view=overdue${typesParam}` },
+    { count: data.totals.overdue, title: 'קריאות חורגות מיעד הטיפול', text: 'עבר הזמן שהוגדר ביעד הטיפול.', tone: 'var(--bad)', href: `/requests?view=overdue${typesParam}` },
     { count: data.totals.stale, title: 'קריאות לא התקדמו מעל שבוע', text: 'לא נרשם בהן שינוי סטטוס 7 ימים ומעלה.', tone: 'var(--warn)', href: `/requests?view=open&sort=stage_age_hours&dir=desc${typesParam}` },
   ].filter((row) => row.count > 0);
 
@@ -133,15 +123,15 @@ export function DomainDashboard() {
           </h1>
           <p>
             {single ? '' : `${data.booking_type_ids.map((id) => typeName(id)).join(', ')}. `}
-            {noTarget ? null : `${targetText}.`}
+            {noTarget ? null : targetText}
           </p>
           {data.last_activity ? <LastActivity activity={data.last_activity} statusLabel={(id) => statusName(catalog, id)} /> : null}
         </div>
         <div className="actions">
           <Seg label="חלון זמן" options={WINDOWS} value={String(data.window_days)} onChange={(value) => setParams({ days: value })} />
           {canSetTarget ? (
-            <Button icon="sliders" onClick={() => setTargetOpen(true)}>
-              יעד טיפול
+            <Button icon="sliders" onClick={() => setTargetRange(WHOLE_WAY)}>
+              יעדי טיפול
             </Button>
           ) : null}
         </div>
@@ -162,7 +152,7 @@ export function DomainDashboard() {
           bad={data.totals.overdue > 0}
           label="חורגות מיעד"
           value={data.totals.overdue}
-          foot={data.target ? `מעל ${fmtLongHours(data.target.target_hours)} מפתיחה` : 'נספרות רק לפי יעד שהוגדר'}
+          foot={overdueFoot}
           onClick={() => router.push(`/requests?view=overdue${typesParam}`)}
           side={
             me.is_handler_only || !hasThirdParty
@@ -172,27 +162,35 @@ export function DomainDashboard() {
                   color: STAGE_COLOR.supplier_approval,
                   label: 'ממתינות לצד שלישי',
                   value: thirdParty.total,
-                  foot: thirdParty.parts.length ? thirdParty.parts.join(' · ') : 'ספק או לקוח',
-                  onClick: () => router.push(`/requests?view=open&statuses=${THIRD_PARTY_STATUSES.join(',')}${typesParam}`),
+                  foot: thirdParty.parts.length ? thirdParty.parts.join(' · ') : 'ספק, לקוח או גורם חיצוני',
+                  onClick: () => router.push(`/requests?view=open&statuses=${WAIT_STATUSES.join(',')}${typesParam}`),
                 }
           }
         />
         <Stat index={3} icon="pulse" color={STAT_COLOR.stale} label="ללא התקדמות" value={data.totals.stale} foot="יותר משבוע באותו שלב" onClick={() => router.push(`/requests?view=open&sort=stage_age_hours&dir=desc${typesParam}`)} />
       </div>
       )}
+      </>
+      ) : null}
 
+      {ledTypes.length ? (
       <Card
-        spaced
+        spaced={isManager}
         title="מצב הטיפול לפי שלב"
-        hint="לחיצה על שלב מציגה את הקריאות שבו"
+        hint="לחיצה על שלב או על סטטוס מציגה את הקריאות שבו"
         tools={
-          <Button size="sm" variant="ghost" aria-expanded={full} onClick={() => setFull(!full)}>
-            {full ? 'הסתרת הניתוח' : 'לניתוח המלא'}
-          </Button>
+          <>
+            {isManager ? (
+              <Button size="sm" variant="ghost" aria-expanded={full} onClick={() => setFull(!full)}>
+                {full ? 'הסתרת הניתוח' : 'לניתוח המלא'}
+              </Button>
+            ) : null}
+            {single ? <FullRouteButton bookingTypeId={single} /> : null}
+          </>
         }
       >
-        <Pipeline byStage={data.by_stage} analysis={info} onStage={goStage} stages={pipelineStagesFor(data.booking_type_ids, catalog)} />
-        {worst ? (
+        <WorkflowSections workflow={data.workflow} bookingTypeIds={ledTypes} analysis={info} single={single !== null} />
+        {!isManager ? null : worst ? (
           <div className="insight">
             <Icon name="alert" />
             <span>
@@ -209,36 +207,13 @@ export function DomainDashboard() {
           </div>
         )}
       </Card>
-
-      {data.open_by_status ? (
-        <Card spaced title="קריאות פתוחות לפי סטטוס" hint="לחיצה על סטטוס מציגה את הקריאות בו">
-          <StatusBars counts={data.open_by_status} onStatus={(id) => router.push(`/requests?view=open&statuses=${id}${typesParam}`)} />
-        </Card>
       ) : null}
 
-      <SmoothSize>{full ? <FullAnalysis data={data} ordered={ordered} pct={pct} goIds={goIds} /> : null}</SmoothSize>
+      <TargetsCard targets={data.targets} bookingTypeIds={data.booking_type_ids} onEdit={canSetTarget ? setTargetRange : undefined} />
 
-      </>
-      ) : null}
+      {isManager ? <SmoothSize>{full ? <FullAnalysis data={data} ordered={ordered} pct={pct} goIds={goIds} /> : null}</SmoothSize> : null}
 
-      {!isManager && !me.is_handler_only && routeOnly ? (
-        <div className="card stats stagger">
-          {routeStageIds.map((stage, index) => (
-            <Stat key={stage} index={index} icon={ROUTE_STAGE_ICONS[index] ?? 'users'} color={STAGE_COLOR[stage]} label={STAGE_SHORT[stage]} value={data.by_stage[stage] ?? 0} foot={catalog?.stages?.find((candidate) => candidate.id === stage)?.label ?? ''} onClick={() => goStage(stage)} />
-          ))}
-        </div>
-      ) : null}
-
-      {!isManager && !handlerView && !routeOnly && !barber ? (
-        <div className="card stats stagger">
-          <Stat index={0} icon="shield" color={STAGE_COLOR.approver} label="בטיפולך" value={data.by_stage.approver ?? 0} foot="ממתינות להחלטתך" onClick={() => goStage('approver')} />
-          <Stat index={1} icon="users" color={STAGE_COLOR.vice_approver} label='בטיפול מש"ק תחום' value={data.by_stage.vice_approver ?? 0} foot="ממתינות למש&quot;ק התחום" onClick={() => goStage('vice_approver')} />
-          <Stat index={2} icon="clip" color={STAGE_COLOR.supplier_approval} label="בטיפול גורם צד שלישי" value={thirdParty.total} foot={thirdParty.parts.length ? thirdParty.parts.join(' · ') : 'ספק או לקוח'} onClick={() => router.push(`/requests?view=open&statuses=${THIRD_PARTY_STATUSES.join(',')}${typesParam}`)} />
-          <Stat index={3} icon="check" color={STAGE_COLOR.realization} label="בשלב מימוש וסגירה" value={data.by_stage.realization ?? 0} foot="אושרו וממתינות למימוש" onClick={() => goStage('realization')} />
-        </div>
-      ) : null}
-
-      <div className={handlerView && !barber ? 'grid g-7-5' : 'grid g-7-5 mt'}>
+      <div className={!ledTypes.length && !barber ? 'grid g-7-5' : 'grid g-7-5 mt'}>
         <Card
           title={
             handlerView ? (
@@ -251,7 +226,7 @@ export function DomainDashboard() {
           hint="הוותיקות קודם"
           tools={
             handlerView ? (
-              <Button size="sm" variant="ghost" onClick={() => goStage(handlerStageIds[0] ?? 'vice_approver')}>
+              <Button size="sm" variant="ghost" onClick={() => router.push(`${requestsHref(me)}${typesParam}`)}>
                 לכל הקריאות
                 <Icon name="left" />
               </Button>
@@ -320,7 +295,7 @@ export function DomainDashboard() {
       ) : null}
 
       {action.dialog}
-      {targetOpen && single !== null ? <TargetDialog bookingTypeId={single} current={data.target} onClose={() => setTargetOpen(false)} /> : null}
+      {targetRange && single !== null ? <TargetDialog bookingTypeId={single} range={targetRange} onClose={() => setTargetRange(null)} /> : null}
     </>
   );
 }

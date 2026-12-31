@@ -76,11 +76,11 @@ describe('the service desk (20-25): a תקשוב type with a route of its own', 
 
 describe('topic route', () => {
   it('is received, the handler, realization, closed', () => {
-    expect(routeFor({ booking_type_id: 16, stage: 'vice_approver' }).map((station) => station.label)).toEqual(['התקבלה', 'קצין ביטחון מידע', 'מימוש', 'סגירה']);
+    expect(routeFor({ booking_type_id: 16, stage: 'approver' }).map((station) => station.label)).toEqual(['התקבלה', 'קצין ביטחון מידע', 'מימוש', 'סגירה']);
   });
-  it('puts every open stage at the handler, and a closed one at the end', () => {
-    for (const stage of ['vice_approver', 'approver', 'supplier_files']) {
-      const booking = { booking_type_id: 15, stage, status_id: 15 };
+  it('puts a request that waits for the decision at the handler, and a closed one at the end', () => {
+    for (const status_id of [1, 15]) {
+      const booking = { booking_type_id: 15, stage: 'approver', status_id };
       expect(routePosition(booking, routeFor(booking)).here).toBe(1);
     }
     const approved = { booking_type_id: 15, stage: 'realization', status_id: 3 };
@@ -89,19 +89,19 @@ describe('topic route', () => {
     expect(routePosition(closed, routeFor(closed))).toEqual({ here: 3, mode: 'finished' });
   });
   it('leaves the other domains on the approval route', () => {
-    expect(routeFor({ booking_type_id: 1, stage: 'vice_approver' }).map((station) => station.id)).toContain('approver');
+    expect(routeFor({ booking_type_id: 1, stage: 'approver' }).map((station) => station.id)).toContain('approver');
   });
 });
 
 describe('topicBooking', () => {
   it('names a topic booking by its handler: status, stage, actions and history', () => {
     const booking = topicBooking({
-      booking_type_id: 15, status_id: 1, stage: 'vice_approver', status_label: 'ההזמנה נשלחה', stage_label: 'ממתין לגורם מטפל',
+      booking_type_id: 15, status_id: 1, stage: 'approver', status_label: 'ההזמנה נשלחה', stage_label: 'ממתין לגורם מטפל',
       actions: [{ status_id: 15, label: 'אישור והעברה למפקד התחום' }, { status_id: 4, label: 'דחייה' }],
       history: [{ status_id: 7, status_label: 'בוטל ע"י גורם טכני' }],
     });
     expect(booking.status_label).toBe('הקריאה נשלחה');
-    expect(booking.stage_label).toBe('בטיפול קצין ביטחון מידע');
+    expect(booking.stage_label).toBe('ממתין לגורם מטפל');
     expect(booking.actions.map((action) => action.label)).toEqual(['העברה לאישור סופי', 'דחייה סופית']);
     expect(booking.history[0].status_label).toBe('בוטלה ע"י קצין ביטחון מידע');
     expect(topicBooking(booking)).toBe(booking);

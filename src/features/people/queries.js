@@ -63,10 +63,11 @@ export function usePerson(target) {
   });
 }
 
-export function invalidatePeople(client) {
+export function invalidatePeople(client, isMe = false) {
   return Promise.all([
     client.invalidateQueries({ queryKey: keys.usersAll, predicate: (query) => query.queryKey[1] !== 'person' }),
     client.invalidateQueries({ queryKey: keys.approversAll }),
     client.invalidateQueries({ queryKey: keys.permissionsAll, refetchType: 'none' }),
+    isMe ? client.invalidateQueries({ queryKey: keys.me }) : null,
   ]);
 }

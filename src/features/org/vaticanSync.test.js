@@ -50,6 +50,15 @@ describe('syncSummary', () => {
     expect(syncCountDetail('users', 'canceled_bookings', 7)).toBe('7 קריאות פתוחות של מי שעזב או עבר ליחידה אחרת בוטלו.');
     expect(syncCountDetail('users', 'restored', 1)).toBe('1 משתמשים חזרו לפעילות.');
   });
+  it('names what a pull by ranks gave, and who came twice', () => {
+    expect(syncSummary({ created: 5, merged: 1, roles_given: 3, roles_refused: 0 })).toBe('נוצרו 5 · הגיעו פעמיים ונשמרו פעם אחת 1 · קיבלו הרשאות לפי דרגה 3');
+    expect(syncCountDetail('users', 'merged', 2)).toBe('2 משתמשים הגיעו פעמיים מ-Vatican ונשמרו פעם אחת.');
+    expect(syncCountDetail('users', 'roles_given', 3)).toBe('3 משתמשים קיבלו הרשאות לפי הדרגה שלהם.');
+    expect(syncCountDetail('users', 'roles_refused', 2)).toBe('2 משתמשים לא קיבלו רמ"ד תו"ב: המחלקה שלהם אינה מוכרת לאפליקציה.');
+    expect(syncCountDetail('users', 'merged', 1)).toBe('משתמש אחד הגיע פעמיים מ-Vatican ונשמר פעם אחת.');
+    expect(syncCountDetail('users', 'roles_given', 1)).toBe('משתמש אחד קיבל הרשאות לפי הדרגה שלו.');
+    expect(syncCountDetail('users', 'roles_refused', 1)).toBe('משתמש אחד לא קיבל רמ"ד תו"ב: המחלקה שלו אינה מוכרת לאפליקציה.');
+  });
   it('shows an unknown key by its own name', () => {
     expect(syncSummary({ mystery: 2 })).toBe('mystery 2');
   });

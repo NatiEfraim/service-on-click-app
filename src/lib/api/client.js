@@ -9,6 +9,7 @@ export const http = axios.create({
 });
 
 const HEBREW = /[֐-׿]/;
+const MORE_ERRORS = /\s*\(and \d+ more errors?\)$/;
 
 const FALLBACK_MESSAGE = {
   0: 'אין תקשורת עם השרת. בדקו את החיבור ונסו שוב.',
@@ -100,7 +101,7 @@ export function toApiError(error, fallbackMessage) {
     message = HEBREW.test(data) && data.length < 300 ? data.trim() : null;
   } else if (data && typeof data === 'object') {
     const body = data;
-    if (typeof body.message === 'string' && HEBREW.test(body.message)) message = body.message;
+    if (typeof body.message === 'string' && HEBREW.test(body.message)) message = body.message.replace(MORE_ERRORS, '');
     message ??= firstHebrewFieldError(body.errors);
   }
 

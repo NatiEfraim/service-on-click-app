@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { digitsOnly, fieldOfServerError, toNewUserBody, validateNewUser } from './newUser';
+import { digitsOnly, fieldOfServerError, idNumberError, toNewUserBody, validateNewUser } from './newUser';
 
 const valid = { fullName: 'בדיקה אלפא', personalNumber: '9990001', phone: '' };
 
@@ -45,6 +45,22 @@ describe('validateNewUser', () => {
   });
 });
 
+describe('idNumberError', () => {
+  it('accepts an empty field and an ID number with a right last digit, also one that begins with 0', () => {
+    for (const id of ['', undefined, '123456782', '000000018', '034879304']) expect(idNumberError(id)).toBe('');
+  });
+
+  it('refuses the same numbers as the API, with the same words', () => {
+    for (const id of ['12345678', '1234567820', '12345678a']) expect(idNumberError(id)).toBe('תעודת זהות חייבת להכיל 9 ספרות, כולל אפס בהתחלה');
+    for (const id of ['123456789', '123456783', '000000000']) expect(idNumberError(id)).toBe('מספר תעודת הזהות אינו תקין, יש לבדוק את הספרות');
+  });
+
+  it('is part of the check of the whole window', () => {
+    expect(validateNewUser({ ...valid, idNumber: '123456782' })).toEqual({});
+    expect(Object.keys(validateNewUser({ ...valid, idNumber: '123456783' }))).toEqual(['idNumber']);
+  });
+});
+
 describe('digitsOnly', () => {
   it('keeps digits and cuts at the limit', () => {
     expect(digitsOnly('99 900-01a2', 8)).toBe('99900012');
@@ -69,6 +85,11 @@ describe('toNewUserBody', () => {
     });
   });
 
+  it('sends the ID number only when one was typed', () => {
+    expect(toNewUserBody({ ...valid, idNumber: '012345674' }, { departmentId: null }).personal_id).toBe('012345674');
+    expect(toNewUserBody({ ...valid, idNumber: '' }, { departmentId: null })).not.toHaveProperty('personal_id');
+  });
+
   it('sends the phone as plain digits, dropping a hyphen', () => {
     expect(toNewUserBody({ ...valid, phone: '054-3524993' }, { departmentId: null }).phone).toBe('0543524993');
     expect(toNewUserBody({ ...valid, phone: '03-7368839' }, { departmentId: null }).phone).toBe('037368839');
@@ -79,6 +100,7 @@ describe('fieldOfServerError', () => {
   it('maps the API field names to the form fields', () => {
     expect(fieldOfServerError('personal_number')).toBe('personalNumber');
     expect(fieldOfServerError('full_name')).toBe('fullName');
+    expect(fieldOfServerError('personal_id')).toBe('idNumber');
     expect(fieldOfServerError('phone')).toBe('phone');
     expect(fieldOfServerError('unit_id')).toBe('unitId');
     expect(fieldOfServerError('department_id')).toBe('departmentId');

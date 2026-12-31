@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { SerialTitle } from '@/components/booking/SerialTitle';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DrawerStepper } from './DrawerStepper';
+import { BookingReportButton } from '@/features/reports/BookingReportDialog';
 import { Drawer } from '@/components/ui/Drawer';
 import { ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { bookingsApi } from '@/lib/api/endpoints';
@@ -12,6 +13,7 @@ import { Body } from './BookingBody';
 import { isBookingKey } from './useBookingDrawer';
 import { DrawerDecisionContext, placeInList, useDrawerList } from './drawerList';
 import { useRecentBookings } from './useRecentBookings';
+import { useMarkSeen } from './seen';
 
 const SWAP_OUT_MS = 90;
 
@@ -31,6 +33,7 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
   const recent = useRecentBookings();
   const { record, forget } = recent;
   const readySerial = ready?.serial_number ?? null;
+  useMarkSeen(ready?.uuid ?? null);
   useEffect(() => {
     if (ready) record(ready);
   }, [readySerial]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -94,7 +97,12 @@ export function BookingDrawer({ bookingKey, onClose, onGo }) {
       label={`קריאה ${number}`}
       onClose={onClose}
       scrollKey={shown?.uuid ?? shown?.serial_number ?? bookingKey}
-      tools={<DrawerStepper bookingKey={bookingKey} onGo={onGo} />}
+      tools={
+        <>
+          {shown && !query.isError ? <BookingReportButton bookingKey={bookingKey} bookingTypeId={shown.booking_type_id} /> : null}
+          <DrawerStepper bookingKey={bookingKey} onGo={onGo} />
+        </>
+      }
       title={
         <>
           <SerialTitle serial={number} />

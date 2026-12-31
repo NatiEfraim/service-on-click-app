@@ -6,9 +6,8 @@ import { topicHandlerRole } from '@/lib/topicTypes';
 const CONTROL_OFFICER_STATUSES = [14, 17, 18];
 
 const STATION_ROLES = {
-  control_officer: ['transportation_control_officer'],
-  vice_approver: ['vice_approver'],
-  approver: ['approver'],
+  control_officer: ['transportation_control_officer', 'out_unit_food_control_officer'],
+  approver: ['vice_approver', 'approver'],
   barber: ['barber'],
 };
 
@@ -19,7 +18,7 @@ export function peopleWithRoles(managers, roles) {
 
 function peopleAt(stationId, managers) {
   const people = peopleWithRoles(managers, STATION_ROLES[stationId]);
-  return people.length || stationId !== 'barber' ? people : peopleWithRoles(managers, STATION_ROLES.approver);
+  return people.length || stationId !== 'barber' ? people : peopleWithRoles(managers, ['approver']);
 }
 
 export function campCommanders(managers) {
@@ -38,7 +37,7 @@ export function stationsForType(bookingTypeId, catalog, managers) {
   const reachable = catalog.booking_type_statuses?.[String(bookingTypeId)] ?? [];
   const hasControlOfficer = reachable.some((statusId) => CONTROL_OFFICER_STATUSES.includes(statusId));
 
-  const route = routeFor({ booking_type_id: bookingTypeId, stage: hasControlOfficer ? 'control_officer' : 'vice_approver' }, catalog);
+  const route = routeFor({ booking_type_id: bookingTypeId, stage: hasControlOfficer ? 'control_officer' : 'approver' }, catalog);
 
   return route.filter((station) => STATION_ROLES[station.id]).map((station) => ({ id: station.id, label: station.label, people: peopleAt(station.id, managers) }));
 }

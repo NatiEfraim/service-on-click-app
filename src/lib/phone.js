@@ -6,7 +6,7 @@ const NOT_JUST_A_NUMBER = /[^\d\s()+.-]/;
 
 const digitsOf = (value) => String(value ?? '').replace(/\D/g, '');
 
-export const isPhoneKey = (key) => key === 'phone' || key === 'contact_phone';
+export const isPhoneKey = (key) => key === 'phone' || key === 'contact_phone' || /טלפון|חמ"ל/.test(key);
 
 export function fmtPhone(value) {
   const text = String(value ?? '').trim();

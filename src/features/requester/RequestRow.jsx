@@ -1,13 +1,14 @@
 'use client';
 
 import { DomainBadge } from '@/components/booking/DomainBadge';
+import { MiniTrack } from '@/components/booking/RouteViz';
 import { StatusChip } from '@/components/ui/Chips';
 import { isCancellationRequest, isHoldStatus } from '@/lib/booking-workflow';
 import { fmtDateTime } from '@/lib/format';
 import { domainColor, STAGE_SHORT } from '@/lib/labels';
-import { DEFAULT_WARN_RATIO, targetHoursOr } from '@/lib/targets';
+import { DEFAULT_TARGET_HOURS, DEFAULT_WARN_RATIO } from '@/lib/targets';
 import { Celebration } from './Celebration';
-import { daysSince, isRejectedRequest, requestRoute } from './requesterData';
+import { daysSince, isRejectedRequest, requestDecisionText, requestRoute } from './requesterData';
 
 const RISING = ['', '✦', '', '✧'];
 function UpdateMark({ negative = false }) {
@@ -21,20 +22,10 @@ function UpdateMark({ negative = false }) {
   );
 }
 
-function MiniSteps({ route }) {
-  const { stations, here, mode } = route;
-  const current = { here: 'h', hold: 'hold', branch: 'hold', stopped: 'stop', finished: 'fin' }[mode];
-  return (
-    <span className="mr" aria-hidden="true">
-      {stations.map((station, index) => <i key={station.id} className={index < here ? 'd' : index === here ? current : ''} />)}
-    </span>
-  );
-}
-
 function AgeDays({ updatedAt, createdAt }) {
   const inStep = daysSince(updatedAt || createdAt);
   const total = daysSince(createdAt);
-  const targetDays = targetHoursOr(null) / 24;
+  const targetDays = DEFAULT_TARGET_HOURS / 24;
   const ratio = total === null ? null : Math.min(1, total / targetDays);
   const tone = ratio === null ? '' : ratio >= 1 ? 'over' : ratio >= DEFAULT_WARN_RATIO ? 'late' : ratio >= 0.5 ? 'near' : '';
   const days = (value) => (value === null ? '—' : `${value} ימ׳`);
@@ -81,8 +72,8 @@ export function RequestRow({ row, img, changed, selected, celebrating, arriving 
         <span className="t2">
           <span>נפתחה בתאריך {fmtDateTime(row.createdAt)}</span>
           <span>·</span>
-          <MiniSteps route={route} />
-          <span>{closed ? row.statusName : route.stations.some((station) => station.id === 'handler') ? route.stations[route.here]?.label : STAGE_SHORT[route.stage]}</span>
+          <MiniTrack route={route} />
+          <span>{closed ? row.statusName : requestDecisionText(row) ?? STAGE_SHORT[route.stage]}</span>
         </span>
       </span>
       <span className="rq-ticket-side">

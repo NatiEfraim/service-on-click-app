@@ -1,8 +1,9 @@
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { routeFor, routePosition, withCancellationRequest, withExternalParty, withThirdParty } from '@/features/bookings/route';
+import { bookingRoute } from '@/features/bookings/route';
 import { loadAllPages } from '@/features/people/people';
 import { parsePermissionName } from '@/features/people/permissions';
-import { CONTROL_OFFICER_TYPE_IDS, EXTERNAL_PARTY_STATUS, isHoldStatus } from '@/lib/booking-workflow';
+import { decisionText } from '@/lib/booking-decision';
+import { CONTROL_OFFICER_TYPE_IDS, stationOf } from '@/lib/booking-workflow';
 import { fieldKind, fieldRules } from '@/lib/form-fields';
 import { HIDDEN_TYPE_IDS, isHiddenType } from '@/lib/hiddenTypes';
 import { domainIconSrc, requesterIconSrc } from '@/lib/labels';
@@ -320,7 +321,9 @@ export async function fetchRequestDetails(row, signal) {
     viceApprover: booking.vice_approver?.user?.full_name ?? null,
     handler: booking.handler?.full_name ?? null,
     progress: Array.isArray(booking.progress) && booking.progress.length ? booking.progress : null,
+    passedStations: booking.passed_stations ?? null,
     isCancelable: Boolean(booking.is_cancelable),
+    supplierDetails: Array.isArray(booking.supplier_details) ? booking.supplier_details : null,
     requester: booking.user
       ? { name: booking.user.full_name ?? '', personalNumber: booking.user.personal_number ?? '', personalId: booking.user.personal_id ?? '', phone: booking.user.phone ?? '' }
       : null,
@@ -379,27 +382,8 @@ const TERMINAL_STATUS_IDS = [4, 5, 6, 7, 12, 13, 105];
 export function stageOf(statusId, bookingTypeId, parkedStatusId = null) {
   const routeStage = routeStageOf(statusId, bookingTypeId);
   if (routeStage) return routeStage;
-  if (statusId === EXTERNAL_PARTY_STATUS && isHoldStatus(statusId, bookingTypeId)) return stageOf(parkedStatusId ?? 1, bookingTypeId);
   if (bookingTypeId === BARBER_TYPE_ID) return TERMINAL_STATUS_IDS.includes(statusId) || statusId === 11 ? 'closed' : 'barber';
-  if (TERMINAL_STATUS_IDS.includes(statusId)) return 'closed';
-  switch (statusId) {
-    case 1:
-      return CONTROL_OFFICER_TYPE_IDS.includes(bookingTypeId) ? 'control_officer' : 'vice_approver';
-    case 14: case 17: case 18:
-      return 'vice_approver';
-    case 2: case 15: case 16: case 20:
-      return 'approver';
-    case 8:
-      return 'supplier_files';
-    case 9:
-      return 'supplier_approval';
-    case 10:
-      return 'supplier_number';
-    case 3:
-      return 'realization';
-    default:
-      return 'closed';
-  }
+  return stationOf(statusId, bookingTypeId, parkedStatusId);
 }
 
 const ROUTE_CATALOG = {
@@ -409,9 +393,13 @@ const ROUTE_CATALOG = {
   },
 };
 
-export function requestRoute(statusId, bookingTypeId, parkedStatusId = null) {
-  const booking = { booking_type_id: bookingTypeId, status_id: statusId, stage: stageOf(statusId, bookingTypeId, parkedStatusId) };
-  const stations = routeFor(booking, ROUTE_CATALOG);
-  const route = withExternalParty(statusId, withThirdParty(statusId, { stations, ...routePosition(booking, stations) }), undefined, booking);
-  return { stage: booking.stage, ...withCancellationRequest(statusId, route, parkedStatusId) };
+export function requestDecisionText({ statusId, bookingTypeId, typeName, parkedStatusId = null }) {
+  const stage = stageOf(statusId, bookingTypeId, parkedStatusId);
+  return decisionText({ stage, status_id: statusId, booking_type_id: bookingTypeId, booking_type_label: typeName }, { mine: true });
+}
+
+export function requestRoute(statusId, bookingTypeId, parkedStatusId = null, passedStations = null) {
+  const stage = stageOf(statusId, bookingTypeId, parkedStatusId);
+  const booking = { booking_type_id: bookingTypeId, status_id: statusId, stage, parked_status_id: parkedStatusId, passed_stations: passedStations };
+  return { stage, ...bookingRoute(booking, ROUTE_CATALOG) };
 }

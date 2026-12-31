@@ -10,7 +10,7 @@ import { EmptyState, Notice } from '@/components/ui/Feedback';
 import { settingsApi } from '@/lib/api/endpoints';
 import { useSaveMutation } from '@/lib/useSaveMutation';
 
-import { draftFromValue, draftProblems, draftToValue, isDatesReference, isDraftDirty, refInputKind, refKeyLabel } from './refs';
+import { draftFromValue, draftProblems, draftToValue, isDatesReference, isDraftDirty, refInputKind, refKeyLabel, refRange } from './refs';
 import { Switch } from '@/components/ui/Switch';
 import { useReloadSettings } from './useSettings';
 import { Field } from '@/components/ui/Field';
@@ -50,7 +50,7 @@ function RefRow({ reference, draft, problems = {}, dirty, readOnly, onChange }) 
                   {...props}
                   className="input"
                   type={kind === 'number' ? 'number' : 'text'}
-                  {...(kind === 'number' ? { min: 1, step: 1, inputMode: 'numeric', dir: 'ltr' } : {})}
+                  {...(kind === 'number' ? { ...refRange(key), step: 1, inputMode: 'numeric', dir: 'ltr' } : {})}
                   style={{ width: 110, textAlign: kind === 'number' ? 'right' : undefined }}
                   onChange={(event) => onChange(key, event.target.value)}
                 />

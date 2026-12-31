@@ -46,6 +46,13 @@ describe('toApiError', () => {
     expect(error.fieldErrors.full_name).toEqual(['שם מלא יכול להכיל אותיות בעברית בלבד']);
   });
 
+  it('drops the English count that Laravel adds when several fields are wrong', () => {
+    const shown = (message) => toApiError(failure(422, { message, errors: { a: ['א'], b: ['ב'] } })).message;
+    expect(shown('לרמ"ד תו"ב חייבים לבחור מחלקה. (and 1 more error)')).toBe('לרמ"ד תו"ב חייבים לבחור מחלקה.');
+    expect(shown('יש לבחור תחום. (and 12 more errors)')).toBe('יש לבחור תחום.');
+    expect(shown('השדה (and 1 more error) חסר.')).toBe('השדה (and 1 more error) חסר.');
+  });
+
   it('treats no answer at all as offline', () => {
     const error = toApiError(new AxiosError('Network Error', 'ERR_NETWORK'));
     expect(error.offline).toBe(true);

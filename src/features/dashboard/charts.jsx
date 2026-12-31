@@ -1,40 +1,8 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Icon } from '@/components/ui/Icon';
 
 import { fmtDate } from '@/lib/format';
-import { STAGE_COLOR, STAGE_SHORT } from '@/lib/labels';
-import { FOLDED_INTO, PIPELINE_STAGES } from './constants';
-
-export function Pipeline({ byStage: raw, analysis, onStage, stages = PIPELINE_STAGES }) {
-  const byStage = { ...raw };
-  for (const [from, to] of Object.entries(FOLDED_INTO)) {
-    if (raw[from] && !stages.includes(from)) byStage[to] = (byStage[to] ?? 0) + (raw[from] ?? 0);
-  }
-  return (
-    <div className="pipe">
-      {stages.map((id) => {
-        const info = analysis[id];
-        return (
-          <button key={id} type="button" className={`cell ${info?.severity ?? ''}`} style={{ '--c': STAGE_COLOR[id] }} data-tip="הצגת הקריאות בשלב" onClick={() => onStage(id)}>
-            <span className="s">
-              <i className="sdot" />
-              {STAGE_SHORT[id]}
-            </span>
-            <span className="n">{byStage[id] ?? 0}</span>
-            <span className="m">
-              {info?.breached_open ? `${info.breached_open} חורגות` : ' '}
-            </span>
-            <span className="arrow">
-              <Icon name="left" />
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function niceMax(value) {
   const power = 10 ** Math.floor(Math.log10(Math.max(1, value)));

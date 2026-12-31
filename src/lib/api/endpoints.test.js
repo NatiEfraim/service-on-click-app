@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { http } from './client';
-import { authApi, bookingsApi, insightsApi, peopleApi, requesterApi, settingsApi, startupApi } from './endpoints';
+import { authApi, bookingsApi, bookingsReportApi, insightsApi, peopleApi, requesterApi, settingsApi, startupApi } from './endpoints';
 
 async function sentBy(call) {
   let sent = null;
@@ -98,6 +98,40 @@ describe('authApi', () => {
 
   it('logs in through ADFS by sending the token ADFS handed the page, and nothing else', async () => {
     expect(await sentBy(() => authApi.loginWithToken('token-from-adfs'))).toEqual({ method: 'post', url: '/login', body: { token: 'token-from-adfs' } });
+  });
+});
+
+describe('bookingsReportApi', () => {
+  async function filesFrom(headers, ...calls) {
+    const sent = [];
+    const adapter = http.defaults.adapter;
+    http.defaults.adapter = async (config) => {
+      sent.push([config.method, config.url, config.data === undefined ? null : JSON.parse(config.data), config.responseType]);
+      return { data: 'the file', status: 200, statusText: 'OK', headers, config };
+    };
+    try {
+      const files = [];
+      for (const call of calls) files.push(await call());
+      return { sent, files };
+    } finally {
+      http.defaults.adapter = adapter;
+    }
+  }
+
+  it('asks for a list with its filters, with or without the details, and for one booking by its key', async () => {
+    const { sent } = await filesFrom({}, () => bookingsReportApi.exportExcel({ q: 'דנה' }), () => bookingsReportApi.exportExcel({ booking_type_id: '8' }, { withDetails: true }), () => bookingsReportApi.exportBooking('b1f0'));
+    expect(sent).toEqual([
+      ['post', '/bookings-admin-management/bookings-report/export', { q: 'דנה' }, 'blob'],
+      ['post', '/bookings-admin-management/bookings-report/export', { booking_type_id: '8', with_details: true }, 'blob'],
+      ['post', '/bookings-admin-management/bookings-report/b1f0/export', null, 'blob'],
+    ]);
+  });
+
+  it('keeps the name the server gave the file', async () => {
+    const { files } = await filesFrom({ 'content-disposition': 'attachment; filename=booking_100064_2026-12-30_12-00-00.xlsx' }, () => bookingsReportApi.exportBooking('b1f0'));
+    expect(files).toEqual([{ blob: 'the file', fileName: 'booking_100064_2026-12-30_12-00-00.xlsx' }]);
+    const unnamed = await filesFrom({}, () => bookingsReportApi.exportBooking('b1f0'));
+    expect(unnamed.files[0].fileName).toMatch(/^bookings_\d+\.xlsx$/);
   });
 });
 

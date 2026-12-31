@@ -1,8 +1,8 @@
 export const HIDDEN_TYPE_IDS = [5];
 const HIDDEN_STATUS_IDS = [11, 12, 13];
 
-const TYPE_LISTS = ['commanded_booking_types', 'managed_booking_types', 'dashboard_booking_types', 'route_booking_types', 'route_owner_booking_types'];
-const RIGHTS_OF_LIST = { dashboard_booking_types: ['dashboard.view'], commanded_booking_types: ['users.manage', 'reports.view', 'targets.manage'] };
+const TYPE_LISTS = ['commanded_booking_types', 'managed_booking_types', 'viewed_booking_types', 'dashboard_booking_types', 'report_booking_types', 'route_booking_types', 'route_owner_booking_types'];
+const RIGHTS_OF_LIST = { dashboard_booking_types: ['dashboard.view'], commanded_booking_types: ['users.manage', 'targets.manage'], report_booking_types: ['reports.view'] };
 const TYPE_PERMISSION = /^(.+)_(\d+)$/;
 
 export const isHiddenType = (bookingTypeId) => HIDDEN_TYPE_IDS.includes(Number(bookingTypeId));
@@ -51,6 +51,7 @@ export function visibleCatalog(catalog) {
     ...catalog,
     booking_types: visibleTypes(catalog.booking_types),
     booking_type_statuses: visibleKeys(catalog.booking_type_statuses),
+    workflows: visibleKeys(catalog.workflows),
     statuses: (catalog.statuses ?? []).filter((status) => !isHiddenStatus(status.id)),
     units: withVisibleLinks(catalog.units),
     departments: withVisibleLinks(catalog.departments),
@@ -67,7 +68,12 @@ export function visibleRequesterCatalog(catalog) {
 }
 
 export function visibleOverview(overview) {
-  return { ...overview, by_type: visibleKeys(overview.by_type), by_type_stage: visibleKeys(overview.by_type_stage) };
+  return {
+    ...overview,
+    by_type: visibleKeys(overview.by_type),
+    by_type_stage: visibleKeys(overview.by_type_stage),
+    workflow: { ...overview.workflow, booking_types: (overview.workflow?.booking_types ?? []).filter(isShownRow) },
+  };
 }
 
 export function visibleHome(home) {

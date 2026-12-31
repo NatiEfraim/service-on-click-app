@@ -24,6 +24,14 @@ describe('userRoles', () => {
     ]);
   });
 
+  it('counts the רמ"ד תו"ב who only looks as the same one role', () => {
+    const me = { is_super_admin: false, roles: ['control_officer', 'transportation_control_officer', 'vice_approver'], permissions: ['control_officer_1', 'control_officer_2', 'transportation_control_officer_8', 'vice_approver_3'] };
+    expect(userRoles(me)).toEqual([
+      { label: 'רמ"ד תו"ב', typeIds: [1, 2, 8] },
+      { label: 'מש"ק תחום', typeIds: [3] },
+    ]);
+  });
+
   it('puts the barber under the vice approver', () => {
     expect(userRoles({ is_super_admin: false, roles: ['barber', 'vice_approver', 'user'], permissions: ['barber_5', 'vice_approver_5', 'user_5'] })).toEqual([
       { label: 'מש"ק תחום', typeIds: [5] },
