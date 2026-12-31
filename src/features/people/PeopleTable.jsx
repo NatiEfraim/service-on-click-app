@@ -1,5 +1,6 @@
 'use client';
 
+import { GrantChips } from '@/components/booking/GrantChips';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chips';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
@@ -9,7 +10,7 @@ import { SHOW_DEPARTMENTS } from '@/lib/labels';
 import { MOBILE_REACH_LABEL, MOBILE_REACH_TIP, mobileReachGap } from '@/lib/mobileSync';
 import { useSession } from '@/providers/SessionProvider';
 import { INACTIVE_LABEL, INACTIVE_PERMISSIONS_TIP, INACTIVE_TIP } from './people';
-import { grantChip, holdsControlOfficer } from './permissions';
+import { holdsControlOfficer } from './permissions';
 
 const OFFICER_TIP = 'רמ"ד תו"ב - המחלקה קובעת אילו בקשות הוא רואה';
 const OFFICER_MISSING = 'רמ"ד תו"ב חייב להיות משויך למחלקה';
@@ -94,14 +95,7 @@ export function PeopleTable({ rows, onOpen, onDetails, ...tableProps }) {
         return (
           <div className="ppl-roles">
             {row.isSuperAdmin ? <Chip tone="info">מנהל מערכת</Chip> : null}
-            {row.grants.map((grant) => {
-              const chip = grantChip(grant, typeName);
-              return (
-                <Chip key={grant.role} tone={grant.role === 'admin' ? 'hold' : 'acc'} title={chip.title}>
-                  {chip.label}
-                </Chip>
-              );
-            })}
+            <GrantChips grants={row.grants} typeName={typeName} />
             {reachGap ? (
               <Chip tone="warn" title={MOBILE_REACH_TIP[reachGap]}>
                 {MOBILE_REACH_LABEL}

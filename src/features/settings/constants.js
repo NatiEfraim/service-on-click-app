@@ -1,8 +1,11 @@
+import { SUPPLIER_DETAILS } from '@/lib/supplier-details';
+
 export const TABS = [
   { id: 'form', label: 'מבנה הטופס' },
   { id: 'target', label: 'יעד טיפול' },
   { id: 'refs', label: 'הגדרות תפעול' },
   { id: 'dates', label: 'תאריכים חסומים' },
+  { id: 'details', label: SUPPLIER_DETAILS },
   { id: 'barber', label: 'ימי מספרה' },
   { id: 'options', label: 'אפשרויות בחירה' },
   { id: 'statement', label: 'הצהרה' },

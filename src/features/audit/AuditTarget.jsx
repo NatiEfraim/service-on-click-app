@@ -34,5 +34,6 @@ export function AuditTarget({ row, onPeek }) {
   }
   if (person) return person.name ?? (person.loading ? 'טוען...' : `משתמש ${person.personalNumber}`);
   const domain = NAMED_BY_DOMAIN.includes(row.entity_type) ? catalog.booking_types.find((type) => type.id === Number(row.entity_id)) : null;
-  return [ENTITY_LABEL[row.entity_type] ?? row.entity_type, domain?.display_name ?? row.entity_id].filter(Boolean).join(' ');
+  const unit = row.entity_type === 'unit' ? catalog.units.find((one) => one.id === Number(row.entity_id)) : null;
+  return [ENTITY_LABEL[row.entity_type] ?? row.entity_type, domain?.display_name ?? unit?.name ?? row.entity_id].filter(Boolean).join(' ');
 }

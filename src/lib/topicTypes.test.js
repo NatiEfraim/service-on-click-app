@@ -101,7 +101,7 @@ describe('topicBooking', () => {
       history: [{ status_id: 7, status_label: 'בוטל ע"י גורם טכני' }],
     });
     expect(booking.status_label).toBe('הקריאה נשלחה');
-    expect(booking.stage_label).toBe('בטיפול קצין ביטחון מידע');
+    expect(booking.stage_label).toBe('ממתין לגורם מטפל');
     expect(booking.actions.map((action) => action.label)).toEqual(['העברה לאישור סופי', 'דחייה סופית']);
     expect(booking.history[0].status_label).toBe('בוטלה ע"י קצין ביטחון מידע');
     expect(topicBooking(booking)).toBe(booking);

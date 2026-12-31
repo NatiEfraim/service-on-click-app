@@ -6,11 +6,11 @@ import { Icon } from '@/components/ui/Icon';
 import { DomainBadge } from '@/components/booking/DomainBadge';
 import { usePresence } from '@/components/ui/usePresence';
 import { useSession } from '@/providers/SessionProvider';
-import { roleLabel, shownGrants } from '@/features/people/permissions';
+import { grantsByLabel, roleLabel, shownGrants } from '@/features/people/permissions';
 import { useOutsideClose } from '@/components/ui/useOutsideClose';
 import { useWindowMeasure } from '@/components/ui/useWindowMeasure';
 
-const ROLE_ICON = { admin: 'shield', admin_ict: 'shield', commander: 'shield', approver: 'check', vice_approver: 'users', transportation_control_officer: 'car', out_unit_food_control_officer: 'check', in_unit_food_control_officer: 'check', barber: 'scissors', infosec_officer: 'shield', ict_handler: 'layers', interview_coordinator: 'calendar', department_security_officer: 'user' };
+const ROLE_ICON = { admin: 'shield', admin_ict: 'shield', commander: 'shield', approver: 'check', vice_approver: 'users', transportation_control_officer: 'car', out_unit_food_control_officer: 'check', control_officer: 'eye', barber: 'scissors', infosec_officer: 'shield', ict_handler: 'layers', interview_coordinator: 'calendar', department_security_officer: 'user' };
 
 export function PermissionsPeek({ person }) {
   const { typeName } = useSession();
@@ -34,7 +34,7 @@ export function PermissionsPeek({ person }) {
 
   useOutsideClose(open, () => setOpen(false), [ref, popRef]);
 
-  const grants = person.permissions ? shownGrants(person.permissions) : [];
+  const grants = person.permissions ? grantsByLabel(shownGrants(person.permissions)) : [];
 
   return (
     <span ref={ref} className="audit-peek">

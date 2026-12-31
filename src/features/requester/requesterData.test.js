@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
-import { autofillValue, counterOf, fetchCounters, fetchForm, fetchMyRequests, fetchRequestDetails, leafChoices, requestCategories, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
+import { autofillValue, counterOf, fetchCounters, fetchForm, fetchMyRequests, fetchRequestDetails, leafChoices, requestCategories, requestDecisionText, requestRoute, shownFields, stageOf, submitRequest, accessibleBookingTypeIds, cleanInput, inputRuleOf, todayIso } from './requesterData';
 
 const CONSTRUCTION = 13;
 const TRANSPORT = 8;
@@ -335,6 +335,31 @@ describe('a request that waits for an external party (19)', () => {
     } finally {
       myBookings.mockRestore();
     }
+  });
+});
+
+describe('requestDecisionText (who my request waits for)', () => {
+  const text = (bookingTypeId, typeName, statusId, parkedStatusId) => requestDecisionText({ bookingTypeId, typeName, statusId, parkedStatusId });
+
+  it('follows a request from my רמ"ד תו"ב to the מפקד תחום, and ends with the answer', () => {
+    expect([1, 17, 18, 15, 3, 4, 5].map((status) => text(TRANSPORT, 'הובלות', status))).toEqual([
+      'ממתין לאישור / דחייה של רמ"ד תו"ב שלך',
+      ...Array(3).fill('ממתין לאישור / דחייה של מפקד תחום הובלות'),
+      null, null, null,
+    ]);
+  });
+
+  it('stays with the station the request was parked at', () => {
+    expect([1, 17, null].map((parked) => text(10, 'מזון מחוץ ליחידה', 19, parked))).toEqual(['ממתין לאישור / דחייה של רמ"ד תו"ב שלך', 'ממתין לאישור / דחייה של מפקד תחום מזון', 'ממתין לאישור / דחייה של רמ"ד תו"ב שלך']);
+    expect(text(CONSTRUCTION, 'בינוי', 19, 1)).toBe('ממתין לאישור / דחייה של מפקד תחום בינוי');
+    expect(text(11, 'מזון בתוך היחידה', 20, 3)).toBe('הביטול ממתין לאישור / דחייה של מפקד תחום מזון');
+  });
+
+  it('names the barber and the קצין ביטחון מידע, and nobody while the service desk or an interview goes on', () => {
+    expect(text(BARBER, 'מספרה', 1)).toBe('ממתין לאישור / דחייה של הספר');
+    expect(text(15, 'מדיה נתיקה', 1)).toBe('ממתין לאישור / דחייה של קצין ביטחון מידע');
+    expect(text(24, 'פתיחת משתמש', 152)).toBe('ממתין לאישור / דחייה של קצין ביטחון מידע');
+    expect([text(SOFTWARE_INSTALL, 'התקנת תוכנה', 1), text(24, 'פתיחת משתמש', 1), text(CLEARANCE_GRANT, 'סיווג', 101)]).toEqual([null, null, null]);
   });
 });
 

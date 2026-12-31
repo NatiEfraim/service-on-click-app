@@ -18,6 +18,7 @@ export function FormDialog({
   wide,
   initialFocus,
   readOnly = false,
+  note = '',
   children,
 }) {
   const confirm = useConfirm();
@@ -64,6 +65,7 @@ export function FormDialog({
             <Button onClick={requestClose} disabled={busy}>
               ביטול
             </Button>
+            {note ? <p className="modal-note" role="status">{note}</p> : null}
           </>
         )
       }

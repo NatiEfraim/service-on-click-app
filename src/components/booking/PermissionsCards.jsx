@@ -1,17 +1,15 @@
 'use client';
 
-import { CategoryGroup, groupBySection, PendingTag } from '@/components/booking/CategoryGroup';
-import { DomainBadge } from '@/components/booking/DomainBadge';
 import { AnimatedText } from '@/components/ui/AnimatedText';
-import { domainColor } from '@/lib/labels';
 import { Switch } from '@/components/ui/Switch';
-import { cellKey, REQUESTER, roleLabel, shownValue } from './permissions';
+import { cellKey, heldRoles, REQUESTER, roleLabel, rolesAfterPress, roleTip, shownValue } from '@/features/people/permissions';
+import { domainColor } from '@/lib/labels';
 import { isTopicType } from '@/lib/topicTypes';
 import { useToggleSet } from '@/lib/useToggleSet';
+import { CategoryGroup, groupBySection, PendingTag } from './CategoryGroup';
+import { DomainBadge } from './DomainBadge';
 
-function currentRole(row, edits) {
-  return Object.keys(row.cells).find((role) => role !== REQUESTER && shownValue(row, role, edits)) ?? null;
-}
+const NOTHING_CHANGED = new Set();
 
 const rolesOf = (row, order) => order.filter((role) => row.cells[role]);
 
@@ -24,30 +22,30 @@ const isChanged = (row, changed) => Object.keys(row.cells).some((role) => change
 
 const REQUESTER_TIP = 'המשתמש יוכל לפתוח קריאות בתחום זה. אינו תפקיד - אפשר להחזיק אותו גם יחד עם תפקיד.';
 
-function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, onSetRequester, typeName }) {
+function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRoles, onSetRequester, typeName }) {
   const lock = lockOf(row);
-  const now = currentRole(row, edits);
+  const held = heldRoles(row, roles, edits);
   const requester = isTopicType(row.bookingTypeId) ? null : row.cells[REQUESTER];
   return (
     <article
-      className={`pp-card${now ? ' set' : ''}${isChanged(row, changed) ? ' changed' : ''}${lock ? ' locked' : ''}`}
+      className={`pp-card${held.length ? ' set' : ''}${isChanged(row, changed) ? ' changed' : ''}${lock ? ' locked' : ''}`}
       style={{ '--dc': domainColor(row.bookingTypeId), '--i': index }}
       data-tip={lock ?? undefined}
     >
       <header>
         <DomainBadge bookingTypeId={row.bookingTypeId} />
         <b>{typeName(row.bookingTypeId)}</b>
-        <span key={now ?? 'none'} className={`pp-badge${now ? '' : ' none'}`}>{now ? roleLabel(now, row.bookingTypeId) : 'ללא תפקיד'}</span>
+        <span key={held.join() || 'none'} className={`pp-badge${held.length ? '' : ' none'}`}>{held.length ? held.map((role) => roleLabel(role, row.bookingTypeId)).join(' + ') : 'ללא תפקיד'}</span>
       </header>
       <div className="pp-card-roles">
         {rolesOf(row, roles).map((role) => (
           <button
             key={role}
             type="button"
-            aria-pressed={now === role}
+            aria-pressed={held.includes(role)}
             disabled={Boolean(row.cells[role].lock) || busy}
-            data-tip={!lock && row.cells[role].lock ? row.cells[role].lock : undefined}
-            onClick={() => onSetRole(row, now === role ? null : role)}
+            data-tip={lock ? undefined : (row.cells[role].lock ?? roleTip(role, row.bookingTypeId))}
+            onClick={() => onSetRoles(row, rolesAfterPress(held, role))}
           >
             {roleLabel(role, row.bookingTypeId)}
           </button>
@@ -69,7 +67,7 @@ function DomainCard({ index = 0, row, roles, edits, busy, changed, onSetRole, on
   );
 }
 
-export function PermissionsCards({ matrix, edits, busy, changed, onSetRole, onSetRequester, typeName }) {
+export function PermissionsCards({ matrix, edits, busy = false, changed = NOTHING_CHANGED, onSetRoles, onSetRequester, typeName }) {
   const sections = groupBySection(matrix.rows, (row) => row.bookingTypeId).map((section) => ({ ...section, rows: section.items }));
   const [open, toggle] = useToggleSet(() => (sections.length === 1 ? [sections[0].id] : []));
 
@@ -77,7 +75,7 @@ export function PermissionsCards({ matrix, edits, busy, changed, onSetRole, onSe
     <div className="pp-cards">
       {sections.map((section) => {
         const isOpen = open.has(section.id);
-        const assigned = section.rows.filter((row) => currentRole(row, edits)).length;
+        const assigned = section.rows.filter((row) => heldRoles(row, matrix.roles, edits).length).length;
         const pending = section.rows.some((row) => isChanged(row, changed));
         return (
           <CategoryGroup
@@ -91,7 +89,7 @@ export function PermissionsCards({ matrix, edits, busy, changed, onSetRole, onSe
           >
             <div className="pp-cards-grid">
               {section.rows.map((row, index) => (
-                <DomainCard key={row.bookingTypeId} index={index} row={row} roles={matrix.roles} edits={edits} busy={busy} changed={changed} onSetRole={onSetRole} onSetRequester={onSetRequester} typeName={typeName} />
+                <DomainCard key={row.bookingTypeId} index={index} row={row} roles={matrix.roles} edits={edits} busy={busy} changed={changed} onSetRoles={onSetRoles} onSetRequester={onSetRequester} typeName={typeName} />
               ))}
             </div>
           </CategoryGroup>

@@ -1,7 +1,7 @@
 export const HIDDEN_TYPE_IDS = [5];
 const HIDDEN_STATUS_IDS = [11, 12, 13];
 
-const TYPE_LISTS = ['commanded_booking_types', 'managed_booking_types', 'dashboard_booking_types', 'report_booking_types', 'route_booking_types', 'route_owner_booking_types'];
+const TYPE_LISTS = ['commanded_booking_types', 'managed_booking_types', 'viewed_booking_types', 'dashboard_booking_types', 'report_booking_types', 'route_booking_types', 'route_owner_booking_types'];
 const RIGHTS_OF_LIST = { dashboard_booking_types: ['dashboard.view'], commanded_booking_types: ['users.manage', 'targets.manage'], report_booking_types: ['reports.view'] };
 const TYPE_PERMISSION = /^(.+)_(\d+)$/;
 

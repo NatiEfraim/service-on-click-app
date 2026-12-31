@@ -8,7 +8,7 @@ import { fmtDateTime } from '@/lib/format';
 import { domainColor, STAGE_SHORT } from '@/lib/labels';
 import { DEFAULT_TARGET_HOURS, DEFAULT_WARN_RATIO } from '@/lib/targets';
 import { Celebration } from './Celebration';
-import { daysSince, isRejectedRequest, requestRoute } from './requesterData';
+import { daysSince, isRejectedRequest, requestDecisionText, requestRoute } from './requesterData';
 
 const RISING = ['', '✦', '', '✧'];
 function UpdateMark({ negative = false }) {
@@ -73,7 +73,7 @@ export function RequestRow({ row, img, changed, selected, celebrating, arriving 
           <span>נפתחה בתאריך {fmtDateTime(row.createdAt)}</span>
           <span>·</span>
           <MiniTrack route={route} />
-          <span>{closed ? row.statusName : route.stations.some((station) => station.id === 'handler') ? route.stations[route.here]?.label : STAGE_SHORT[route.stage]}</span>
+          <span>{closed ? row.statusName : requestDecisionText(row) ?? STAGE_SHORT[route.stage]}</span>
         </span>
       </span>
       <span className="rq-ticket-side">

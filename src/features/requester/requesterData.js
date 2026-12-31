@@ -2,6 +2,7 @@ import { OPEN_STATUS_IDS, requesterApi } from '@/lib/api/endpoints';
 import { bookingRoute } from '@/features/bookings/route';
 import { loadAllPages } from '@/features/people/people';
 import { parsePermissionName } from '@/features/people/permissions';
+import { decisionText } from '@/lib/booking-decision';
 import { CONTROL_OFFICER_TYPE_IDS, stationOf } from '@/lib/booking-workflow';
 import { fieldKind, fieldRules } from '@/lib/form-fields';
 import { HIDDEN_TYPE_IDS, isHiddenType } from '@/lib/hiddenTypes';
@@ -322,6 +323,7 @@ export async function fetchRequestDetails(row, signal) {
     progress: Array.isArray(booking.progress) && booking.progress.length ? booking.progress : null,
     passedStations: booking.passed_stations ?? null,
     isCancelable: Boolean(booking.is_cancelable),
+    supplierDetails: Array.isArray(booking.supplier_details) ? booking.supplier_details : null,
     requester: booking.user
       ? { name: booking.user.full_name ?? '', personalNumber: booking.user.personal_number ?? '', personalId: booking.user.personal_id ?? '', phone: booking.user.phone ?? '' }
       : null,
@@ -390,6 +392,11 @@ const ROUTE_CATALOG = {
     ...Object.fromEntries(CONTROL_OFFICER_TYPE_IDS.map((id) => [id, [14, 17, 18]])),
   },
 };
+
+export function requestDecisionText({ statusId, bookingTypeId, typeName, parkedStatusId = null }) {
+  const stage = stageOf(statusId, bookingTypeId, parkedStatusId);
+  return decisionText({ stage, status_id: statusId, booking_type_id: bookingTypeId, booking_type_label: typeName }, { mine: true });
+}
 
 export function requestRoute(statusId, bookingTypeId, parkedStatusId = null, passedStations = null) {
   const stage = stageOf(statusId, bookingTypeId, parkedStatusId);

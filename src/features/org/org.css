@@ -27,6 +27,29 @@
 .org-dialog .cbx { --cbx: var(--org-accent); }
 
 
+/* the window before a pull of people: rights by rank (PullPeopleDialog, RankGroups, RankRolesDialog) */
+.by-rank { display: grid; gap: 10px; justify-items: start; padding-top: 14px; border-top: 1px solid var(--line-2); }
+.by-rank > :is(.field, .fold, p) { justify-self: stretch; margin: 0; }
+.by-rank .seg { justify-self: start; }
+.by-rank-body { display: grid; gap: 10px; justify-items: start; }
+.by-rank-body > :is(.notice, .by-rank-list) { justify-self: stretch; }
+.by-rank-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.by-rank-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.by-rank-row.rest { border-style: dashed; }
+.by-rank-who { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.by-rank-who span { color: var(--mute); font-size: 13px; }
+.by-rank-act { display: flex; gap: 6px; }
+.by-rank-row > :is(.by-rank-gets, .err) { grid-column: 1 / -1; margin: 0; }
+.by-rank-gets { display: flex; flex-wrap: wrap; gap: 6px; }
+.by-rank-gets .chip { white-space: normal; }
+/* a rank is a pill that stays pressed; its number of people is quieter than its name */
+.by-rank-picks { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.by-rank-pick { border-radius: 999px; }
+.by-rank-pick .c { font-weight: 400; opacity: .75; }
+.by-rank-pick[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.by-rank-status { margin: 2px 0 0; }
+@media (max-width: 560px) { .by-rank .seg { flex-wrap: wrap; } }
+
 /* Ranks screen (RanksScreen.jsx): roomier rows than the default table, the name leads, the people bar is the one accent */
 .rank-bar { padding: 12px 18px; border-bottom: 1px solid var(--line-2); background: var(--surface-2); }
 .rank-t table.t { font-size: 15px; }

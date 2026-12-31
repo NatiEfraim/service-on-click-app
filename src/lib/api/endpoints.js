@@ -14,7 +14,7 @@ import {
   visibleSyncFile,
   visibleTypesText,
 } from '@/lib/hiddenTypes';
-import { topicBooking } from '@/lib/topicTypes';
+import { namedBooking } from '@/lib/booking-decision';
 
 const APPROVER = '/bookings-approver-management';
 const ADMIN = '/bookings-admin-management';
@@ -70,12 +70,14 @@ export const startupApi = {
 };
 
 export const bookingsApi = {
-  list: (params, signal) => getPage(`${APPROVER}/bookings`, withShownTypes(params), signal).then((page) => ({ ...page, data: Array.isArray(page?.data) ? page.data.map(topicBooking) : page?.data })),
-  get: (uuid, signal) => getData(`${APPROVER}/bookings/${uuid}`, undefined, signal).then(topicBooking).then(shownBooking),
+  list: (params, signal) => getPage(`${APPROVER}/bookings`, withShownTypes(params), signal).then((page) => ({ ...page, data: Array.isArray(page?.data) ? page.data.map(namedBooking) : page?.data })),
+  get: (uuid, signal) => getData(`${APPROVER}/bookings/${uuid}`, undefined, signal).then(namedBooking).then(shownBooking),
   changeStatus: (uuid, body, idempotencyKey) =>
     send('post', `${APPROVER}/bookings/${uuid}/status`, body, { headers: { 'Idempotency-Key': idempotencyKey } }),
   updateValues: (uuid, body) =>
     send('put', `${APPROVER}/bookings/${uuid}/values`, body),
+  updateSupplierDetails: (uuid, details) =>
+    send('put', `${APPROVER}/bookings/${uuid}/supplier-details`, { supplier_details: details }),
   setHandler: (uuid, body) =>
     send('put', `${APPROVER}/bookings/${uuid}/handler`, body),
   markSeen: (uuid) => send('post', `${APPROVER}/bookings/${uuid}/seen`),
@@ -116,6 +118,8 @@ export const settingsApi = {
     send('post', `${APPROVER}/settings/references/${referenceId}/impact`, { dates }),
   saveSystemReferences: (bookingTypeId, details) =>
     send('put', `${APPROVER}/system-references`, { booking_type_id: bookingTypeId, details_values: details }),
+  saveRequiredSupplierDetail: (unitId, bookingTypeId, name, isRequired) =>
+    send('put', `${ADMIN}/supplier-details/${unitId}/${bookingTypeId}`, { name, is_required: isRequired }),
 
   saveOption: (isSuper, formFieldId, body) => send('put', `${isSuper ? SUPER : ADMIN}/update-option/${formFieldId}`, body),
   removeOption: (isSuper, formFieldId, optionId) =>
@@ -195,7 +199,7 @@ export const orgApi = {
     previewUsers: (unitId) => send('post', `${SUPER}/vatican/sync-users/preview`, unitId ? { unit_id: unitId } : {}, { timeout: VATICAN_SYNC_TIMEOUT }),
     units: () => send('post', `${SUPER}/vatican/sync-units`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
     ranks: () => send('post', `${SUPER}/vatican/sync-ranks`, undefined, { timeout: VATICAN_SYNC_TIMEOUT }),
-    users: (unitId) => send('post', `${SUPER}/vatican/sync-users`, unitId ? { unit_id: unitId } : {}, { timeout: VATICAN_SYNC_TIMEOUT }),
+    users: (body) => send('post', `${SUPER}/vatican/sync-users`, body, { timeout: VATICAN_SYNC_TIMEOUT }),
   },
 };
 

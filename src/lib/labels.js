@@ -63,7 +63,7 @@ export const ROLE_NAME = {
   vice_approver: 'מש"ק תחום',
   transportation_control_officer: 'רמ"ד תו"ב',
   out_unit_food_control_officer: 'רמ"ד תו"ב',
-  in_unit_food_control_officer: 'רמ"ד תו"ב',
+  control_officer: 'רמ"ד תו"ב',
   barber: 'ספר',
   infosec_officer: 'קצין ביטחון מידע',
   ict_handler: 'מנהל תקשוב',
@@ -124,6 +124,12 @@ const REQUEST_TYPE_NAMES = {
 export function domainIconSrc(bookingTypeId, name = REQUEST_TYPE_NAMES[bookingTypeId]) {
   return requesterIconSrc(name) ?? (DOMAIN_ICONS.has(bookingTypeId) ? `/icons/domains/${bookingTypeId}.svg` : null);
 }
+
+export const DOMAIN_GROUPS = [
+  { name: 'רכב', types: [1, 2], iconType: 1, iconSrc: '/icons/groups/car.svg' },
+  { name: 'ציוד', types: [3, 4], iconType: 3, iconSrc: '/icons/groups/equipment.svg' },
+  { name: 'מזון', types: [10, 11], iconType: 10, iconSrc: '/icons/groups/food.svg' },
+];
 
 export function statusTone(statusId) {
   if ([5, 105].includes(statusId)) return 'ok';

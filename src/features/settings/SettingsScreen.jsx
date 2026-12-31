@@ -24,6 +24,7 @@ import { OptionsTab } from './OptionsTab';
 import { choiceFields } from './options';
 import { isDatesReference } from './refs';
 import { StatementTab } from './StatementTab';
+import { SupplierDetailsTab } from './SupplierDetailsTab';
 import { TargetTab } from './TargetTab';
 import { useSettingsQuery } from './useSettings';
 import { toId } from './constants';
@@ -62,6 +63,7 @@ export function SettingsScreen() {
     if (!hasBlockingDates) hidden.add('dates');
     if (!references.some((reference) => !isDatesReference(reference))) hidden.add('refs');
     if (!choiceFields(query.data.form_fields ?? []).length) hidden.add('options');
+    if (!query.data.supplier_details?.length) hidden.add('details');
   }
   const isCampCommander = me.is_super_admin || me.permissions.includes(`admin_${bookingTypeId}`);
   const isDomainCommander = isCampCommander || me.permissions.includes(`approver_${bookingTypeId}`)
@@ -137,6 +139,7 @@ export function SettingsScreen() {
           {tab === 'target' ? <TargetTab bookingTypeId={bookingTypeId} /> : null}
           {tab === 'refs' ? <OperationsTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} ownUnit={ownUnit} onDirtyChange={setUnsaved} /> : null}
           {tab === 'dates' ? <DatesTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} ownUnit={ownUnit} ownUnitId={me.user.unit_id} typeName={name} /> : null}
+          {tab === 'details' ? <SupplierDetailsTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} /> : null}
           {tab === 'barber' ? <BarberDaysTab /> : null}
           {tab === 'options' ? <OptionsTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} /> : null}
           {tab === 'statement' ? <StatementTab unitId={unitId} bookingTypeId={bookingTypeId} settings={settings} /> : null}

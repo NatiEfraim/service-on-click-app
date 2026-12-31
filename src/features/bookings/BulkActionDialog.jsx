@@ -13,7 +13,7 @@ import { isHoldStatus } from '@/lib/booking-workflow';
 import { actionTone, commentError } from '@/lib/labels';
 import { useSession } from '@/providers/SessionProvider';
 import { useToast } from '@/providers/UiProvider';
-import { actionIn, commentMaxOf, leavingSerials, retryTargets, runBulkMove } from './bulk';
+import { actionIn, commentMaxOf, lackingText, leavingSerials, retryTargets, runBulkMove } from './bulk';
 import { BulkTargetList } from './BulkTargetList';
 import { CommentField } from './CommentField';
 import { UNDO_MS } from '@/lib/undoable';
@@ -26,7 +26,7 @@ const toneOf = (action) => {
   return tone === 'danger' ? 'bad' : tone === 'hold' || isHoldStatus(action.status_id) ? 'hold' : 'ok';
 };
 
-export function BulkActionDialog({ bookings, pickedCount = bookings.length, action, decideMany, onClose, onFinished }) {
+export function BulkActionDialog({ bookings, pickedCount = bookings.length, lacking = 0, action, decideMany, onClose, onFinished }) {
   const client = useQueryClient();
   const toast = useToast();
   const { statusLabel } = useSession();
@@ -62,6 +62,7 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
   const composing = phase === 'compose';
   const shown = ledger ?? bookings;
   const count = shown.length;
+  const notWaiting = pickedCount - count - lacking;
   const picked = shown.find((booking) => booking.serial_number === selected) ?? shown[0];
 
   const ownComments = Object.fromEntries(Object.entries(own).filter(([, text]) => text.trim()));
@@ -137,8 +138,11 @@ export function BulkActionDialog({ bookings, pickedCount = bookings.length, acti
   if (composing) {
     main = (
       <>
-        <Notice show={pickedCount > count}>
-            {pickedCount - count === 1 ? 'קריאה אחת מהנבחרות לא ממתינה לפעולה הזו ונשארת מסומנת' : `${pickedCount - count} מהנבחרות לא ממתינות לפעולה הזו ונשארות מסומנות`}, לפעולה אחרת.
+        <Notice show={lacking > 0} tone="warn">
+          {lackingText(lacking)}, {lacking === 1 ? 'והיא נשארת מסומנת' : 'והן נשארות מסומנות'}.
+        </Notice>
+        <Notice show={notWaiting > 0}>
+            {notWaiting === 1 ? 'קריאה אחת מהנבחרות לא ממתינה לפעולה הזו ונשארת מסומנת' : `${notWaiting} מהנבחרות לא ממתינות לפעולה הזו ונשארות מסומנות`}, לפעולה אחרת.
           </Notice>
         <Notice show={Boolean(action.clearsFields)} tone="warn">בחלק מהקריאות יימחקו הפרטים שמילאו הגורמים המטפלים. המטפל נשאר.</Notice>
         {sharedTargets.length ? (

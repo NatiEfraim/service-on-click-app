@@ -13,10 +13,10 @@ import { toApiError } from '@/lib/api/client';
 import { useFitToWindow } from '@/lib/useFitToWindow';
 import { orgApi } from '@/lib/api/endpoints';
 import { invalidateWork } from '@/lib/api/keys';
-import { useConfirm, useToast } from '@/providers/UiProvider';
+import { useToast } from '@/providers/UiProvider';
 import { BookingTypesDialog } from './BookingTypesDialog';
 import { ClosedUnitHint } from './ClosedUnitHint';
-import { SyncPreview } from './SyncPreview';
+import { PullPeopleDialog } from './PullPeopleDialog';
 import { stepAction } from './unitReadiness';
 import { useAfterOrgChange } from './useAfterOrgChange';
 import { useOrgUnits } from './useOrgUnits';
@@ -57,7 +57,6 @@ function whyClosed(choice) {
 export function VaticanSyncScreen() {
   const client = useQueryClient();
   const toast = useToast();
-  const confirm = useConfirm();
   const afterOrgChange = useAfterOrgChange();
   const org = useOrgUnits();
   const vatican = useVaticanUnits();
@@ -109,46 +108,42 @@ export function VaticanSyncScreen() {
     if (result.counts?.canceled_bookings > 0) void invalidateWork(client);
   });
 
+  const [asked, setAsked] = useState(null);
   const sync = useMutation({
-    mutationFn: ({ kind, unitId }) => (kind === 'users' ? orgApi.vaticanSync.users(unitId) : orgApi.vaticanSync[kind]()),
+    mutationFn: ({ kind, body }) => orgApi.vaticanSync[kind](body),
     onMutate: ({ kind }) => {
       window.clearTimeout(successTimers.current[kind]);
       setResults((current) => ({ ...current, [kind]: null }));
       setFailures((current) => ({ ...current, [kind]: null }));
       setProgress((current) => ({ ...current, [kind]: 0 }));
     },
-    onSuccess: (result) => runs.track(result.run),
+    onSuccess: (result) => {
+      setAsked(null);
+      runs.track(result.run);
+    },
     onError: async (e, { kind }) => {
       const recovered = await runs.refetch();
-      if (recovered.data?.some((run) => run.kind === kind && runIsBusy(run))) return;
+      if (recovered.data?.some((run) => run.kind === kind && runIsBusy(run))) {
+        setAsked(null);
+        return;
+      }
       setFailures((current) => ({ ...current, [kind]: syncErrorMessage(toApiError(e)) }));
       setProgress((current) => ({ ...current, [kind]: 0 }));
-      toast(syncErrorMessage(toApiError(e)), 'bad');
+      if (kind !== 'users') toast(syncErrorMessage(toApiError(e)), 'bad');
     },
   });
   const running = sync.isPending ? sync.variables.kind : Object.keys(busyKinds).find((kind) => busyKinds[kind]) || (runs.isPending || runs.isError ? 'reconnecting' : null);
   const [checking, setChecking] = useState(false);
   const pullPeople = async () => {
-    const unit = chosen.unit;
-    const name = chosen.name;
-    let counts;
+    const { unit, name } = chosen;
     setChecking(true);
     try {
-      counts = (await orgApi.vaticanSync.previewUsers(unit.id)).data;
+      setAsked({ unit, name, check: await orgApi.vaticanSync.previewUsers(unit.id) });
     } catch (e) {
       toast(syncErrorMessage(toApiError(e)), 'bad');
-      return;
     } finally {
       setChecking(false);
     }
-    const ok = await confirm({
-      title: `למשוך משתמשים ליחידה ${name}?`,
-      body: <SyncPreview counts={counts} />,
-      confirmLabel: 'משיכה',
-      cancelLabel: 'ביטול',
-      tone: counts.deleted > 0 || counts.unchecked > 0 || counts.canceled_bookings > 0 ? 'danger' : undefined,
-    });
-    if (ok) sync.mutate({ kind: 'users', unitId: unit.id });
   };
   const shown = SYNCS.find(({ kind }) => kind === running)?.kind ?? SYNCS.find(({ kind }) => results[kind] || failures[kind])?.kind ?? null;
   const percent = shown ? Math.round(progress[shown] ?? 0) : 0;
@@ -241,6 +236,7 @@ export function VaticanSyncScreen() {
         </div>
       </section>
       <SmoothSize className="vsync-history-size"><Card ref={historyCard} className="vsync-history fit-card" title="סנכרונים אחרונים" hint="היסטוריה מקומית של הסנכרונים שבוצעו בעמוד הזה"><CardBody className="fit-fill"><div className="vsync-history-toolbar"><span>{history.length ? `${history.length} סנכרונים אחרונים` : 'אין סנכרונים להצגה'}</span><Button size="sm" variant="ghost" icon="trash" disabled={!history.length || clearingHistory} onClick={clearHistory}>ניקוי היסטוריה</Button></div><div className={`vsync-history-list${clearingHistory ? ' is-clearing' : ''}${history.length ? '' : ' is-empty'}`}>{history.map((entry, index) => <div key={`${entry.kind}-${entry.at.getTime()}-${index}`} className={`vsync-history-item-shell${index === 0 ? ' is-new' : ''}`}><article className="vsync-history-item"><div className="vsync-history-head"><b>{SYNCS.find((syncItem) => syncItem.kind === entry.kind)?.title ?? entry.kind}</b><time dateTime={entry.at.toISOString()}>{entry.at.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</time></div><div className="vsync-history-details">{Object.entries(entry.counts).filter(([, count]) => Number(count) > 0).map(([key, count]) => <p key={key}>{syncCountDetail(entry.kind, key, count)}</p>)}</div></article></div>)}{!history.length ? <div className="vsync-history-empty" role="status">היסטוריית הסנכרונים ריקה כרגע.</div> : null}</div></CardBody></Card></SmoothSize>
+      {asked ? <PullPeopleDialog {...asked} busy={sync.isPending} onPull={(body) => sync.mutateAsync({ kind: 'users', body })} onClose={() => setAsked(null)} /> : null}
       {choosingTypes && chosen ? <BookingTypesDialog unit={chosen.unit} onClose={() => setChoosingTypes(false)} /> : null}
     </div>
   );

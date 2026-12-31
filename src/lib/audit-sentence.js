@@ -1,5 +1,5 @@
 import { isCancellationRequest } from './booking-workflow';
-import { fmtDate, fmtLongHours } from './format';
+import { fmtDate, fmtLongHours, joinShort } from './format';
 import { ROLE_NAME } from './labels';
 import { fmtPhone, isPhoneKey } from './phone';
 import { isWholeWay, rangeText } from './targets';
@@ -56,6 +56,7 @@ const ACTION_NOUN = {
   'config.restriction_impact': 'לבדוק חסימת תאריכים',
   'config.sla_target.set': 'לקבוע יעד טיפול',
   'config.system_reference.update': 'לעדכן הגדרות תחום',
+  'config.supplier_details.required': 'לקבוע אילו פרטים חובה למלא לפני סיום קריאה',
   'config.form_field.create': 'להוסיף שדה לטופס',
   'config.form_field.update': 'לעדכן שדה בטופס',
   'config.form_field.reorder': 'לשנות את סדר השדות בטופס',
@@ -111,9 +112,16 @@ function showValue(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? fmtDate(raw) : raw;
 }
 
-function joinShort(items, max = 3) {
-  if (items.length <= max) return items.join(', ');
-  return `${items.slice(0, max).join(', ')} ועוד ${items.length - max}`;
+const isEmpty = (value) => value === null || value === undefined || value === '';
+
+const showField = (key, value) => showValue(isPhoneKey(key) ? fmtPhone(value) : value);
+
+const inOwnDirection = (shown) => (/[A-Za-z]/.test(shown) ? `\u2068${shown}\u2069` : shown);
+
+function valueChange(key, was, now) {
+  const [before, after] = [was, now].map((value) => inOwnDirection(showField(key, value)));
+  if (isEmpty(was)) return `${key}: ${after}`;
+  return isEmpty(now) ? `${key} נמחק (היה: ${before})` : `${key} מ-${before} ל-${after}`;
 }
 
 function statusLabel(names, id) {
@@ -142,9 +150,12 @@ function permissionChange(before, after, names) {
   const key = (p) => `${p.role}_${p.type}`;
   const describe = (items) => {
     const byRole = new Map();
-    for (const item of items) byRole.set(item.role, [...(byRole.get(item.role) ?? []), item.type]);
+    for (const { role, type } of items) {
+      const label = ROLE_NAME[role] ?? role;
+      byRole.set(label, [...(byRole.get(label) ?? []), type]);
+    }
     return [...byRole.entries()]
-      .map(([role, types]) => `${ROLE_NAME[role] ?? role} ${types.length <= 2 ? types.map((id) => names.typeName(id)).join(', ') : `ב-${types.length} תחומים`}`)
+      .map(([label, types]) => `${label} ${types.length <= 2 ? types.map((id) => names.typeName(id)).join(', ') : `ב-${types.length} תחומים`}`)
       .join('; ');
   };
   const added = now.filter((p) => !was.some((q) => key(q) === key(p)));
@@ -192,8 +203,7 @@ function settingChanges(before, after) {
       if (added.length) out.push(`נוספו ${label}: ${joinShort(added.map(showValue))}`);
       if (removed.length) out.push(`הוסרו ${label}: ${joinShort(removed.map(showValue))}`);
     } else {
-      const shown = (value) => showValue(isPhoneKey(key) ? fmtPhone(value) : value);
-      out.push(`${label} מ-${shown(oldValue)} ל-${shown(newValue)}`);
+      out.push(`${label} מ-${showField(key, oldValue)} ל-${showField(key, newValue)}`);
     }
   }
   return out;
@@ -241,7 +251,7 @@ export function auditSentence(row, names, context = {}) {
       if (denied) return `${who} ניסה/תה לעדכן פרטים בקריאה ${serial}${inType} ונחסם/ה`;
       const now = asRecord(after);
       const was = asRecord(before);
-      const changes = Object.keys(now).map((key) => (key in was ? `${key} מ-${showValue(was[key])} ל-${showValue(now[key])}` : `${key}: ${showValue(now[key])}`));
+      const changes = Object.keys(now).map((key) => valueChange(key, was[key], now[key]));
       return `${who} עדכן/ה בקריאה ${serial}${inType}${changes.length ? `: ${changes.join(', ')}` : ''}`;
     }
     case 'booking.create':
@@ -274,6 +284,10 @@ export function auditSentence(row, names, context = {}) {
     case 'config.system_reference.update': {
       const changes = settingChanges(before, after);
       return `${who} עדכן/ה הגדרות תחום${inType}${changes.length ? `: ${joinShort(changes)}` : ''}`;
+    }
+    case 'config.supplier_details.required': {
+      const [label, required] = Object.entries(asRecord(after))[0] ?? ['', false];
+      return `${who} קבע/ה כי ${label} ${required ? 'הוא חובה' : 'אינו חובה'} לפני סיום קריאה${inType}`;
     }
     case 'config.options.update':
     case 'config.options.remove': {

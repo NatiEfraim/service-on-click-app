@@ -39,6 +39,15 @@ export const COUNT_LABEL = {
   skipped: 'דולגו',
   unknown_rank: 'דרגה לא מוכרת',
   car_booking_granted: 'קיבלו הזמנת רכב',
+  merged: 'הגיעו פעמיים ונשמרו פעם אחת',
+  roles_given: 'קיבלו הרשאות לפי דרגה',
+  roles_refused: 'לא קיבלו רמ"ד תו"ב',
+};
+
+const ONE_PERSON = {
+  merged: 'משתמש אחד הגיע פעמיים מ-Vatican ונשמר פעם אחת.',
+  roles_given: 'משתמש אחד קיבל הרשאות לפי הדרגה שלו.',
+  roles_refused: 'משתמש אחד לא קיבל רמ"ד תו"ב: המחלקה שלו אינה מוכרת לאפליקציה.',
 };
 
 const SUBJECT_LABEL = { units: 'יחידות', ranks: 'דרגות', users: 'משתמשים' };
@@ -46,6 +55,7 @@ const SUBJECT_LABEL = { units: 'יחידות', ranks: 'דרגות', users: 'מש
 export function syncCountDetail(kind, key, count) {
   const subject = SUBJECT_LABEL[kind] ?? 'רשומות';
   const number = Number(count);
+  if (number === 1 && ONE_PERSON[key]) return ONE_PERSON[key];
   if (key === 'unchanged') return `${number} ${subject} נמשכו — לא בוצעו בהם שינויים.`;
   if (key === 'created') return `${number} ${subject} נוספו למערכת.`;
   if (key === 'updated') return `${number} ${subject} עודכנו.`;
@@ -55,6 +65,9 @@ export function syncCountDetail(kind, key, count) {
   if (key === 'deactivated') return `${number} ${subject} הושבתו.`;
   if (key === 'restored') return `${number} ${subject} חזרו לפעילות.`;
   if (key === 'skipped') return `${number} ${subject} דולגו.`;
+  if (key === 'merged') return `${number} ${subject} הגיעו פעמיים מ-Vatican ונשמרו פעם אחת.`;
+  if (key === 'roles_given') return `${number} ${subject} קיבלו הרשאות לפי הדרגה שלהם.`;
+  if (key === 'roles_refused') return `${number} ${subject} לא קיבלו רמ"ד תו"ב: המחלקה שלהם אינה מוכרת לאפליקציה.`;
   return `${number} ${COUNT_LABEL[key] ?? key}.`;
 }
 

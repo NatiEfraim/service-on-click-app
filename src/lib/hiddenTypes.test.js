@@ -70,6 +70,12 @@ describe('visibleMe', () => {
     expect([both.roles, both.permissions, both.is_handler_only]).toEqual([['vice_approver'], ['vice_approver_1'], true]);
   });
 
+  it('leaves the type out of the types a רמ"ד תו"ב only looks at', () => {
+    const viewer = visibleMe(person({ roles: ['control_officer'], permissions: ['control_officer_1', 'control_officer_5'], managed_booking_types: [1, 5], dashboard_booking_types: [1, 5], viewed_booking_types: [1, 5], capabilities: { 'dashboard.view': true } }));
+    expect([viewer.viewed_booking_types, viewer.managed_booking_types, viewer.permissions, viewer.roles, viewer.capabilities['dashboard.view']]).toEqual([[1], [1], ['control_officer_1'], ['control_officer'], true]);
+    expect(visibleMe(person({})).viewed_booking_types).toBeUndefined();
+  });
+
   it('keeps the other domains of an approver who is also the barber', () => {
     const both = visibleMe(person({ roles: ['approver'], permissions: ['approver_3', 'approver_5'], managed_booking_types: [3, 5], dashboard_booking_types: [3, 5], capabilities: { 'dashboard.view': true } }));
     expect(both.roles).toEqual(['approver']);

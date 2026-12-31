@@ -234,6 +234,9 @@ body:has(.ticket.selected, .ticket-copy, .rq-row.selected, .sync-decision-previe
 .modal header h3 { margin: 0; font-size: 20px; font-weight: 700; }
 .modal .mb { padding: 8px 22px 6px; display: grid; gap: 14px; }
 .modal footer { padding: 16px 22px 20px; display: flex; gap: 8px; }
+/* what pressing the button will do, next to the button: it stays in sight while the window scrolls */
+.modal footer:has(.modal-note) { flex-wrap: wrap; align-items: center; }
+.modal-note { flex: 1 1 240px; margin: 0; padding-inline-start: 8px; color: var(--warn); font-size: 13px; font-weight: 600; }
 /* a tall dialog in a short window (zoomed in): only the body scrolls; the title and the buttons stay in view */
 .modal > header, .modal > footer { position: sticky; z-index: 2; background: var(--surface); }
 .modal > header { top: 0; }

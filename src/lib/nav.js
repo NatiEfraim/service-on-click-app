@@ -4,7 +4,7 @@ import { isTopicType } from '@/lib/topicTypes';
 
 export const ORG_LABEL = SHOW_DEPARTMENTS ? 'יחידות ומחלקות' : 'יחידות';
 
-const HANDLES = /^(?!vice_approver_5$)(?:admin|admin_ict|admin_infosec|approver|vice_approver|barber|transportation_control_officer|out_unit_food_control_officer|in_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_(\d+)$/;
+const HANDLES = /^(?!vice_approver_5$)(?:admin|admin_ict|admin_infosec|approver|vice_approver|barber|transportation_control_officer|out_unit_food_control_officer|infosec_officer|ict_handler|interview_coordinator)_(\d+)$/;
 
 export function handlesType(me, bookingTypeId) {
   return me.is_super_admin || me.permissions.some((permission) => Number(HANDLES.exec(permission)?.[1]) === Number(bookingTypeId));

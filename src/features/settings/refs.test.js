@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { draftFromValue, draftProblems, draftToValue, isDatesReference, isDraftDirty, refInputKind, refKeyLabel, refMax } from './refs';
+import { draftFromValue, draftProblems, draftToValue, isDatesReference, isDraftDirty, refInputKind, refKeyLabel, refRange } from './refs';
 
 describe('isDatesReference', () => {
   it('sets the blocked-dates list apart from the operating settings', () => {
     expect(isDatesReference({ name: 'restriction_dates_car_booking' })).toBe(true);
     expect(isDatesReference({ name: 'restrictions_car_booking' })).toBe(false);
+    expect(isDatesReference({ name: 'restrictions_car_maintenance_booking' })).toBe(false);
   });
 });
 
@@ -70,13 +71,13 @@ describe('drafts', () => {
 describe('the order-ahead limit', () => {
   const value = { bookings_limit_time: 2 };
 
-  it('is in days, and in hours only at the barber', () => {
-    expect(refKeyLabel('bookings_limit_time', { name: 'restrictions_car_booking' })).toBe('מספר ימים שלא ניתן להזמין מראש');
-    expect(refKeyLabel('bookings_limit_time', { name: 'advance_time_restrictions_barber_booking' })).toBe('שעות מראש');
+  it('has one name, in days, on every type', () => {
+    expect(refKeyLabel('bookings_limit_time')).toBe('מספר ימים שלא ניתן להזמין מראש');
+    expect(refKeyLabel('minimum_advance_days')).toBe('minimum_advance_days');
   });
 
   it('takes whole numbers up to 99, the most the file to the app can carry', () => {
-    expect(refMax('bookings_limit_time')).toBe(99);
+    expect(refRange('bookings_limit_time')).toEqual({ min: 0, max: 99 });
     for (const good of ['0', '2', '5', '99']) expect(draftProblems(value, { bookings_limit_time: good }), good).toEqual({});
     expect(draftProblems(value, { bookings_limit_time: '100' })).toEqual({ bookings_limit_time: 'אפשר להזין עד 99' });
     expect(draftProblems(value, { bookings_limit_time: '2.5' })).toEqual({ bookings_limit_time: 'יש להזין מספר שלם' });
@@ -85,7 +86,7 @@ describe('the order-ahead limit', () => {
   });
 
   it('leaves every other number without a limit', () => {
-    expect(refMax('stock_cars')).toBeUndefined();
+    expect(refRange('stock_cars')).toEqual({ min: 1 });
     expect(draftProblems({ stock_cars: 15 }, { stock_cars: '150' })).toEqual({});
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dmyToIso, fmtAgo, fmtDate, fmtDateTime, fmtHours, fmtLongHours, hoursText, initials, minutesText, parseServerDate, toDayString } from './format';
+import { dmyToIso, domainsText, fmtAgo, fmtDate, fmtDateTime, fmtHours, fmtLongHours, hoursText, initials, joinShort, minutesText, parseServerDate, peopleText, toDayString } from './format';
 
 describe('parseServerDate', () => {
   it('reads the audit log timestamp (no zone) as UTC, not local time', () => {
@@ -77,6 +77,17 @@ describe('durations', () => {
 });
 
 describe('small helpers', () => {
+  it('names a few things and counts the rest', () => {
+    expect(joinShort(['א', 'ב', 'ג'])).toBe('א, ב, ג');
+    expect(joinShort(['א', 'ב', 'ג', 'ד', 'ה'])).toBe('א, ב, ג ועוד 2');
+    expect(joinShort(['א', 'ב', 'ג'], 2)).toBe('א, ב ועוד 1');
+    expect([domainsText(['בינוי']), domainsText(['א', 'ב', 'ג'])]).toEqual(['בינוי', '3 תחומים']);
+  });
+
+  it('counts people, one of them in the singular', () => {
+    expect([peopleText(0), peopleText(1), peopleText(12)]).toEqual(['0 אנשים', 'אדם אחד', '12 אנשים']);
+  });
+
   it('turns the server date d/m/Y into Y-m-d', () => {
     expect(dmyToIso('01/11/2026')).toBe('2026-11-01');
     expect(dmyToIso('5/3/2026')).toBe('2026-03-05');

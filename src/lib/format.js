@@ -31,6 +31,16 @@ export function fmtDate(value) {
 export const hoursText = (count) => (count === 1 ? 'שעה' : `${count} שעות`);
 export const minutesText = (count) => (count === 1 ? 'דקה' : `${count} דקות`);
 
+export const peopleText = (count) => (count === 1 ? 'אדם אחד' : `${count} אנשים`);
+
+export function joinShort(items, max = 3) {
+  if (items.length <= max) return items.join(', ');
+  return `${items.slice(0, max).join(', ')} ועוד ${items.length - max}`;
+}
+
+const MAX_NAMED_DOMAINS = 2;
+export const domainsText = (names) => (names.length <= MAX_NAMED_DOMAINS ? names.join(', ') : `${names.length} תחומים`);
+
 export function fmtHours(hours) {
   if (hours === null || hours === undefined) return DASH;
   if (hours < 1) return minutesText(Math.round(hours * 60));

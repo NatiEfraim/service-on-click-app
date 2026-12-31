@@ -12,7 +12,6 @@ const REF_KEY_LABEL = {
   count_businsday: 'ספירה בימי עסקים בלבד',
   min: 'מינימום',
   cancellation_advance_days: 'ימים לפני האספקה',
-  minimum_advance_days: 'ימים מראש',
   max_advance_days: 'עד כמה ימים קדימה',
   haircut_time: 'דקות',
   clean_time: 'דקות',
@@ -20,11 +19,9 @@ const REF_KEY_LABEL = {
   bookings_limit_time: 'מספר ימים שלא ניתן להזמין מראש',
 };
 
-const NOTICE_IN_HOURS = 'advance_time_restrictions_barber_booking';
+export const refKeyLabel = (key) => REF_KEY_LABEL[key] ?? key;
 
-export const refKeyLabel = (key, reference) => (key === 'bookings_limit_time' && reference?.name === NOTICE_IN_HOURS ? 'שעות מראש' : REF_KEY_LABEL[key] ?? key);
-
-export const refMax = (key) => (key === 'bookings_limit_time' ? 99 : undefined);
+export const refRange = (key) => (key === 'bookings_limit_time' ? { min: 0, max: 99 } : { min: 1 });
 
 const TIME_VALUE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -53,10 +50,11 @@ export function draftProblems(original, draft) {
   for (const [key, current] of Object.entries(original)) {
     const value = draft[key];
     const kind = refInputKind(key, current);
+    const { max } = refRange(key);
     if (kind === 'number' && (typeof value !== 'string' || value.trim() === '' || !Number.isFinite(Number(value)))) problems[key] = 'יש להזין מספר';
     else if (kind === 'number' && Number(value) < 0) problems[key] = 'יש להזין מספר חיובי';
-    else if (refMax(key) && !Number.isInteger(Number(value))) problems[key] = 'יש להזין מספר שלם';
-    else if (Number(value) > refMax(key)) problems[key] = `אפשר להזין עד ${refMax(key)}`;
+    else if (max && !Number.isInteger(Number(value))) problems[key] = 'יש להזין מספר שלם';
+    else if (Number(value) > max) problems[key] = `אפשר להזין עד ${max}`;
     else if (kind === 'time' && (typeof value !== 'string' || !TIME_VALUE.test(value))) problems[key] = 'יש להזין שעה';
     else if (kind === 'phone' && typeof value === 'string' && value.trim() !== '' && !/^[0-9]{1,10}$/.test(value)) problems[key] = 'יש להזין עד 10 ספרות בלבד';
     else if ((kind === 'text' || kind === 'phone') && (typeof value !== 'string' || value.trim() === '')) problems[key] = 'יש למלא את השדה';

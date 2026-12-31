@@ -24,7 +24,7 @@ import { DomainBadge } from './DomainBadge';
 import { revealBesideDrawer } from './drawerReveal';
 import { AgeBar, MiniRoute } from './RouteViz';
 import { useLeave, useArrive } from './ticketMotion';
-import { topicBooking, topicHandlerName } from '@/lib/topicTypes';
+import { decisionText, namedBooking } from '@/lib/booking-decision';
 import { useWindowMeasure } from '@/components/ui/useWindowMeasure';
 import { FitText } from '@/components/ui/FitText';
 import { ownerLabel } from '@/lib/booking-owner';
@@ -56,7 +56,7 @@ function useCoveredBox(ref, selected) {
 }
 
 export function Ticket({ booking: given, index = null, showActions = true, onAction, outcome, entering = false, showSelectedIdentity = true, select, focused = false }) {
-  const booking = topicBooking(given);
+  const booking = namedBooking(given);
   const { catalog, me, unitName, can } = useSession();
   const canResolve = hasOpenConflict(booking) && can('sync.operate');
   const [resolving, setResolving] = useState(false);
@@ -123,7 +123,7 @@ export function Ticket({ booking: given, index = null, showActions = true, onAct
           {me.is_super_admin && booking.unit_id ? <span>· {unitName(booking.unit_id)}</span> : null}
           <span>·</span>
           <MiniRoute booking={booking} catalog={catalog} />
-          <span>{booking.stage === 'closed' ? booking.status_label : (booking.stage !== 'realization' && topicHandlerName(booking.booking_type_id)) || STAGE_SHORT[booking.stage]}</span>
+          <span>{booking.stage === 'closed' ? booking.status_label : decisionText(booking) ?? STAGE_SHORT[booking.stage]}</span>
           {routeType && booking.stage !== 'closed' ? (
             <>
               <span>·</span>

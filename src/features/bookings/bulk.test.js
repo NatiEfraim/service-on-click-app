@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
-import { bulkActions, canBulkSelect, commentMaxOf, leavingSerials, runBulkMove, runEach } from './bulk';
+import { bulkActions, canBulkSelect, commentMaxOf, lackingText, leavingSerials, runBulkMove, runEach } from './bulk';
 
 const action = (status_id, extra = {}) => ({ status_id, label: String(status_id), comment_required: false, ...extra });
 const booking = (serial, actions, extra = {}) => ({ serial_number: serial, booking_type_id: 1, actions, ...extra });
@@ -98,6 +98,42 @@ describe('requests to cancel (20) in a bulk move', () => {
     expect(commentMaxOf([waiting(2)], final)).toBe(100);
     expect(commentMaxOf([asked(1, 3), asked(3, 15)], bulkActions([asked(1, 3)]).at(-1))).toBe(86);
     expect(commentMaxOf([], final)).toBe(100);
+  });
+});
+
+describe('closing bookings that lack details which must be filled', () => {
+  const approved = (serial, missing = [], extra = {}) => booking(serial, [
+    action(5, { label: 'סיום', direction: 'close', fills_supplier_details: true, missing_supplier_details: missing, ...extra }),
+    action(7, { label: 'ביטול', direction: 'close', comment_required: true, fills_supplier_details: false, missing_supplier_details: [] }),
+  ], { booking_type_id: 8, status_id: 3 });
+  const closing = (bookings) => bulkActions(bookings).find((move) => move.status_id === 5);
+  const serials = (move) => move.targets.map((one) => one.serial_number);
+
+  it('leaves them out of the closing, counts them, and keeps them in the other moves', () => {
+    const bookings = [approved(1), approved(2, ['מספר אסמכתא']), approved(3, ['מספר אסמכתא'])];
+    expect([serials(closing(bookings)), closing(bookings).lacking]).toEqual([[1], 2]);
+    const cancel = bulkActions(bookings).find((move) => move.status_id === 7);
+    expect([serials(cancel), cancel.lacking, cancel.comment_required]).toEqual([[1, 2, 3], 0, true]);
+  });
+
+  it('keeps the button, with nobody to close, when all of them lack details', () => {
+    const move = closing([approved(2, ['מספר אסמכתא'])]);
+    expect([move.targets, move.lacking, move.label]).toEqual([[], 1, 'סיום']);
+  });
+
+  it('counts them also for whoever waits for the domain commander to fill them', () => {
+    const waiting = approved(2, ['מספר אסמכתא'], { fills_supplier_details: false, enabled: false, disabled_reason: 'לפני הסיום מפקד התחום צריך למלא: מספר אסמכתא' });
+    expect([serials(closing([approved(1), waiting])), closing([approved(1), waiting]).lacking]).toEqual([[1], 1]);
+  });
+
+  it('can still be picked, for a cancellation', () => {
+    expect(canBulkSelect(approved(2, ['מספר אסמכתא']))).toBe(true);
+    expect(canBulkSelect(booking(3, [action(5, { missing_supplier_details: ['מספר אסמכתא'] })]))).toBe(false);
+  });
+
+  it('says how many', () => {
+    expect(lackingText(1)).toBe('בקריאה אחת מהנבחרות חסרים פרטים שחובה למלא לפני הסיום');
+    expect(lackingText(3)).toBe('ב-3 מהנבחרות חסרים פרטים שחובה למלא לפני הסיום');
   });
 });
 

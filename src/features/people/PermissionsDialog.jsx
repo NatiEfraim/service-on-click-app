@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { awaitsExport, PendingExportTag } from '@/components/ui/PendingExportTag';
+import { PermissionsCards } from '@/components/booking/PermissionsCards';
 import { EmptyState, ErrorNotice, fieldErrors, FormError, Loading, Notice } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
@@ -26,9 +27,9 @@ import {
   reasonError,
   REASON_MAX,
   REQUESTER,
+  withRowRoles,
 } from './permissions';
 import { invalidatePeople, usePerson } from './queries';
-import { PermissionsCards } from './PermissionsPicker';
 import { SAVED_PART_LABEL } from './constants';
 import { Reveal } from '@/components/ui/Reveal';
 import { SaveFailure, savePermissionsPlan, successMessage } from './savePermissions';
@@ -58,14 +59,8 @@ export function PermissionsDialog({ target, onClose }) {
   });
 
   const [edits, setEdits] = useState({});
-  const setRole = (row, role) => {
-    setEdits((current) => {
-      const updated = { ...current };
-      for (const [other, cell] of Object.entries(row.cells)) {
-        if (other !== REQUESTER && cell.lock === null) updated[cellKey(other, row.bookingTypeId)] = other === role;
-      }
-      return updated;
-    });
+  const setRoles = (row, roles) => {
+    setEdits((current) => withRowRoles(current, row, roles));
     setFormError('');
   };
   const setRequester = (row, value) => {
@@ -214,7 +209,7 @@ export function PermissionsDialog({ target, onClose }) {
 
           {shownRows.length ? (
             <div ref={matrixWrap} className="ppl-matrix-wrap pp-wrap">
-              <PermissionsCards matrix={{ ...matrix, rows: shownRows }} edits={edits} busy={busy} changed={changed} onSetRole={setRole} onSetRequester={setRequester} typeName={typeName} />
+              <PermissionsCards matrix={{ ...matrix, rows: shownRows }} edits={edits} busy={busy} changed={changed} onSetRoles={setRoles} onSetRequester={setRequester} typeName={typeName} />
             </div>
           ) : (
             <EmptyState title="אין תחומים לשיבוץ">אין תחומים שניתן לשבץ בהם את המשתמש הזה.</EmptyState>

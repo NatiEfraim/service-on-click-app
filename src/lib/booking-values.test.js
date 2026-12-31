@@ -34,6 +34,18 @@ describe('describeValues', () => {
     ]);
   });
 
+  it('prints the רמ"ד תו"ב that was chosen in the app by name, one or more, whether the answer is text or an option', () => {
+    const officer = (extra) => ({ field_name: 'vice_approver_handler_car_booking', field_display_name: 'בחירת רמ"ד תו"ב', field_type: { name: 'multi_select' }, editable: false, ...extra });
+    const lines = describeValues([
+      officer({ value: 'לירז עזרה, דנה כהן' }),
+      officer({ value: 'לירז עזרה' }),
+      officer({ option_fields: [{ display_name: 'לוגיסטיקה', value: 'לירז עזרה, דנה כהן' }] }),
+      officer({ value: null }),
+    ]);
+    expect(lines.map((line) => line.text)).toEqual(['לירז עזרה, דנה כהן', 'לירז עזרה', 'לוגיסטיקה: לירז עזרה, דנה כהן', '—']);
+    expect(new Set(lines.map((line) => line.label))).toEqual(new Set(['בחירת רמ"ד תו"ב']));
+  });
+
   it('prints a boolean as yes / no', () => {
     expect(describeValues([plain('a', 'חובה', true), plain('b', 'דחוף', false)]).map((l) => l.text)).toEqual(['כן', 'לא']);
   });

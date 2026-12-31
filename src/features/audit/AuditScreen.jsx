@@ -95,7 +95,10 @@ export function AuditScreen() {
   ];
   const listCell = (change, items, tone, sign) => (
     <span className="audit-items">
-      {items.length ? items.map((item) => <span key={item} className={`chip ${tone}`}>{sign} {show(change.key, [item])}</span>) : <span className="hint">—</span>}
+      {items.length ? items.map((item) => {
+        const shown = show(change.key, [item]);
+        return <span key={shown} className={`chip ${tone}`}>{sign} {shown}</span>;
+      }) : <span className="hint">—</span>}
     </span>
   );
   const diffColumns = [
@@ -105,7 +108,7 @@ export function AuditScreen() {
       header: 'לפני',
       cell: (change) => {
         const lists = listChange(change);
-        return lists ? listCell(change, lists.removed, 'bad', '−') : show(change.key, change.before);
+        return lists ? listCell(change, lists.removed, 'bad', '−') : <bdi>{show(change.key, change.before)}</bdi>;
       },
     },
     {
@@ -113,7 +116,7 @@ export function AuditScreen() {
       header: 'אחרי',
       cell: (change) => {
         const lists = listChange(change);
-        return lists ? listCell(change, lists.added, 'ok', '+') : <b>{show(change.key, change.after)}</b>;
+        return lists ? listCell(change, lists.added, 'ok', '+') : <b><bdi>{show(change.key, change.after)}</bdi></b>;
       },
     },
   ];

@@ -137,6 +137,7 @@
 /* the domain cards: three to a row; an assigned card takes its domain's colour on its edge. When a category opens they
    come in one after another (40ms apart, so the eye reads them in order); when it closes they leave together, fast */
 .pp-cards-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .pp-cards-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); } }
 .pp-card {
   display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-2);
   border-inline-start: 3px solid var(--line-2);
@@ -177,6 +178,24 @@
 @media (prefers-reduced-motion: reduce) {
   .pp-card, .pp-group.open .pp-card { transform: none; transition: opacity 120ms ease, border-color var(--dur-base) ease; }
   @starting-style { .pp-badge { transform: none; } }
+}
+/* the role buttons - feedback: a press gives a short push in; the chosen one fills */
+.pp-card-roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp-card-roles button {
+  all: unset; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--line); color: var(--ink-2);
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform 120ms var(--ease-out);
+}
+.pp-card-roles button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pp-card-roles button:active:not(:disabled) { transform: scale(.96); }
+.pp-card-roles button:disabled { cursor: default; }
+.pp-card-roles button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .pp-card-roles button:hover:not(:disabled):not([aria-pressed="true"]) { border-color: var(--accent-soft); background: var(--accent-wash); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-card-roles button { transition-property: color, background-color, border-color; }
+  .pp-card-roles button:active { transform: none; }
 }
 /* a card's switch row, under its header */
 .pp-card-requester { padding-top: 8px; border-top: 1px dashed var(--line-2); font-size: 13px; }

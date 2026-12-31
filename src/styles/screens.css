@@ -332,7 +332,7 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 
 /* ---------- booking drawer */
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
-.panel > header { display: flex; align-items: baseline; gap: 10px; padding: 14px 18px 10px; border-bottom: 1px solid var(--line-2); }
+.panel > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 14px 18px 10px; border-bottom: 1px solid var(--line-2); }
 .panel > header h2 { font-size: 16px; margin: 0; font-weight: 700; }
 .panel .body { padding: 14px 18px; }
 .booking-tag { position: relative; display: inline-flex; }
@@ -624,6 +624,7 @@ span.chart-fade { flex-direction: row; align-items: center; gap: 8px; white-spac
 .sync-files thead th { position: sticky; top: 0; z-index: 1; }
 .sync-records { display: flex; flex-wrap: wrap; gap: 6px; }
 .audit-items { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.audit-items .chip { white-space: normal; border-radius: 14px; }
 .audit-diff th:nth-child(2), .audit-diff th:nth-child(3), .audit-diff td:nth-child(2), .audit-diff td:nth-child(3) { width: 40%; }
 /* the hatch page: sending and importing side by side, compact, so it fits the window without a page scroll */
 .hatch-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
@@ -902,16 +903,22 @@ tr[data-preview-row] > td > * { transition: opacity 200ms var(--ease-out); }
 .handler-block > .ico { color: var(--accent); }
 .handler-block .handler-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
 .handler-block .form-err { flex-basis: 100%; --err-gap: 8px; }
-.handler-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; }
+.handler-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
 .handler-fields .field { min-width: 0; }
-.handler-fields .req { color: var(--bad); }
+.handler-fields :is(.req, .err) { color: var(--bad); }
 .handler-fields .tp-trigger.input { width: 100%; }
+/* a value written in English or in digits keeps its own direction, and stays under its label */
+.handler-fields .input[dir="auto"] { text-align: right; }
 .handler-value { padding: 8px 11px; border: 1px dashed var(--line); border-radius: var(--r-sm); background: var(--surface-2); min-height: 38px; overflow-wrap: anywhere; }
 .handler-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-2); }
 /* in a dialog the three interview fields fit two to a row */
 .modal .handler-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .modal .handler-fields .field { grid-column: span 1 !important; }
 @media (max-width: 720px) { .handler-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.panel .notice + .handler-fields { margin-top: 14px; }
+/* the details for the requester inside the approval and the closing dialog */
+.dialog-details { display: grid; gap: 10px; }
+.dialog-details-head { display: grid; gap: 2px; }
 
 /* the profile menu: every role the user holds, highest first, each with its categories */
 .user-roles { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); display: grid; gap: 6px; font-size: 13px; }

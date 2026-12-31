@@ -39,6 +39,11 @@ describe('ownUnitDepartments', () => {
     expect(choice.hint).toBe(DEPARTMENT_MUST_BE_SHARED);
   });
 
+  it('asks the same of the רמ"ד תו"ב who only looks, and of nobody else', () => {
+    const mustHave = (name) => ownUnitDepartments({ unit_id: 7, permissions: [{ name: 'user_1' }, { name }] }, catalog, '1').mustHave;
+    expect(['control_officer_1', 'out_unit_food_control_officer_10', 'approver_1', 'interview_coordinator_14'].map(mustHave)).toEqual([true, true, false, false]);
+  });
+
   it('keeps the saved department listed when it can no longer be picked', () => {
     const choice = ownUnitDepartments({ unit_id: 7, department_name: 'סגורה', permissions: [] }, catalog, '10');
     expect(choice.options[0]).toEqual({ id: 10, name: 'סגורה (לא זמינה לבחירה)' });

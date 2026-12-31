@@ -99,7 +99,7 @@ describe('canAct', () => {
   it('is true for admins, approvers, vice approvers and control officers, false for plain users', () => {
     expect(canAct(makeMe({ permissions: ['vice_approver_8'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['transportation_control_officer_8'] }))).toBe(true);
-    expect(canAct(makeMe({ permissions: ['in_unit_food_control_officer_11'] }))).toBe(true);
+    expect(canAct(makeMe({ permissions: ['out_unit_food_control_officer_10'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['approver_1'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['admin_1', 'user_1'] }))).toBe(true);
     expect(canAct(makeMe({ permissions: ['user_1'] }))).toBe(false);
@@ -120,6 +120,24 @@ describe('canAct', () => {
     expect([labels(vice), viceApprovedCampTypeIds(vice), hasOwnQueue(vice)]).toEqual([['start', 'home', 'requests', 'domains'], [5], false]);
     expect(requestsHref(vice)).toBe('/requests?view=open');
     expect(buildNav(vice).find((entry) => entry.id === 'requests').counter).toBeUndefined();
+  });
+});
+
+describe('the רמ"ד תו"ב who only looks (control_officer)', () => {
+  const viewer = makeMe({ roles: ['control_officer'], permissions: ['control_officer_1', 'control_officer_2', 'user_1'], managed_booking_types: [1, 2], dashboard_booking_types: [1, 2], viewed_booking_types: [1, 2], caps: ['dashboard.view'] });
+
+  it('never acts: no queue of their own, no service domains, and the requests open on the open ones', () => {
+    expect([canAct(viewer), hasOwnQueue(viewer), canOpenDomains(viewer), handlesType(viewer, 1), leadsType(viewer, 1)]).toEqual([false, false, false, false, false]);
+    expect(labels(viewer)).toEqual(['start', 'home', 'requests']);
+    expect(requestsHref(viewer)).toBe('/requests?view=open');
+    expect(buildNav(viewer).find((entry) => entry.id === 'requests').counter).toBeUndefined();
+    expect(homeKind(viewer)).toBe('tiles');
+  });
+
+  it('keeps the queue of a person who also handles another type, and only for that type', () => {
+    const mixed = makeMe({ permissions: ['control_officer_1', 'transportation_control_officer_8'], managed_booking_types: [1, 8], viewed_booking_types: [1], caps: ['dashboard.view'] });
+    expect([canAct(mixed), handlesType(mixed, 8), handlesType(mixed, 1)]).toEqual([true, true, false]);
+    expect(requestsHref(mixed)).toContain('view=mine');
   });
 });
 

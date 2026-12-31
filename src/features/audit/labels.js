@@ -1,3 +1,4 @@
+import { NO_RIGHTS } from '@/features/org/rankRoles';
 import { settingLabel } from '@/lib/audit-sentence';
 
 const ACTION_LABEL = {
@@ -22,6 +23,7 @@ const ACTION_LABEL = {
   'config.field.rename': 'שינוי שם של שדה',
   'config.field.required': 'שינוי חובת מילוי של שדה',
   'config.attachments.required': 'שינוי חובת צירוף קבצים',
+  'config.supplier_details.required': 'שינוי חובת מילוי של פרטים נוספים',
   'config.guidelines.upload': 'העלאת קובץ הנחיות',
   'config.form_template.upload': 'העלאת תבנית טופס',
   'config.form_field.editable': 'שינוי עריכת שדה',
@@ -38,6 +40,7 @@ const ACTION_LABEL = {
   'org.unit.update': 'עדכון יחידה',
   'org.unit.delete': 'מחיקת יחידה',
   'org.unit.booking_types': 'שינוי סוגי הקריאות של יחידה',
+  'org.unit.people_by_rank': 'משיכת משתמשים עם הרשאות לפי דרגה',
   'org.department.create': 'יצירת מחלקה',
   'org.department.update': 'עדכון מחלקה',
   'org.department.booking_types': 'שינוי סוגי הקריאות של מחלקה',
@@ -117,6 +120,8 @@ const FIELD_LABEL = {
   is_required: 'שדה חובה',
   requires_attachment: 'חובה לצרף קובץ',
   field_display_name: 'שם השדה',
+  apply_to: 'למי ניתנו ההרשאות',
+  groups: 'הרשאות לפי דרגה',
   booking_type_ids: 'סוגי קריאות',
   added_to_departments: 'מספר מחלקות שקיבלו אותם',
   removed_from_departments: 'מספר מחלקות שמהן הוסרו',
@@ -127,10 +132,20 @@ const FIELD_LABEL = {
 };
 export const fieldLabel = (key) => FIELD_LABEL[key] ?? settingLabel(key);
 
+export const PULL_SCOPE = { new: 'רק מי שנכנס במשיכה', all: 'כל אנשי היחידה' };
+
+export function rankGroupText({ ranks, department, roles }) {
+  const given = roles.map((one) => `${one.role} (${one.booking_types.join(', ')})`);
+  return `${ranks.join(', ')}: ${[...(given.length ? given : [NO_RIGHTS]), ...(department ? [`מחלקת ${department}`] : [])].join(', ')}`;
+}
+
+const withOwnValues = ({ values, ...rest }) => (values && typeof values === 'object' ? { ...rest, ...values } : { ...rest, values });
+
 export function changedFields(before, after) {
-  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
-  return keys
-    .map((key) => ({ key, before: before?.[key], after: after?.[key] }))
+  const was = withOwnValues(before ?? {});
+  const now = withOwnValues(after ?? {});
+  return [...new Set([...Object.keys(was), ...Object.keys(now)])]
+    .map((key) => ({ key, before: was[key], after: now[key] }))
     .filter((row) => JSON.stringify(row.before) !== JSON.stringify(row.after));
 }
 

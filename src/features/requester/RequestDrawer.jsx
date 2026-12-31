@@ -17,7 +17,8 @@ import { holdDescription, isHoldStatus } from '@/lib/booking-workflow';
 import { fmtDate, fmtDateTime } from '@/lib/format';
 import { ROLE_NAME } from '@/lib/labels';
 import { SECTION_LABELS } from '@/lib/routeTypes';
-import { daysSince, fetchRequestDetails, isRejectedRequest, parseDay, requestRoute, waitedLabel } from './requesterData';
+import { requesterWaitsForDetails, shownDetail, SUPPLIER_DETAILS } from '@/lib/supplier-details';
+import { daysSince, fetchRequestDetails, isRejectedRequest, parseDay, requestDecisionText, requestRoute, waitedLabel } from './requesterData';
 import { Celebration } from './Celebration';
 import { REQUESTER_KEY, useCatalog } from './useRequester';
 import { CommentsPanel } from '@/components/booking/CommentsPanel';
@@ -96,6 +97,30 @@ function ValueRows({ items }) {
   ));
 }
 
+function SupplierDetails({ details, statusId }) {
+  const waits = requesterWaitsForDetails(details, statusId);
+  if (!details?.length && !waits) return null;
+  return (
+    <section className="panel">
+      <header><h2>{SUPPLIER_DETAILS}</h2></header>
+      <div className="body">
+        {waits ? (
+          <span className="muted">הפרטים עוד לא מולאו. הם יופיעו כאן אחרי שמפקד התחום ימלא אותם.</span>
+        ) : (
+          <dl className="kv">
+            {details.map((detail) => (
+              <Fragment key={detail.name}>
+                <dt>{detail.label}</dt>
+                <dd><bdi>{shownDetail(detail)}</bdi></dd>
+              </Fragment>
+            ))}
+          </dl>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false, onCelebrated }) {
   const query = useQuery({
     queryKey: [...REQUESTER_KEY, 'request', row.id],
@@ -108,6 +133,8 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
   const catalog = useCatalog();
   const typeImg = (catalog.data?.topics ?? []).flatMap((topic) => topic.groups.flatMap((group) => group.types)).find((type) => type.id === row.bookingTypeId)?.img ?? null;
   const route = details ? routeOfRequest(details, row.bookingTypeId) : null;
+  const decision = details ? requestDecisionText({ ...row, statusId: details.statusId, parkedStatusId: details.parkedStatusId }) : null;
+  const onHold = details ? isHoldStatus(details.statusId, row.bookingTypeId) : false;
   const requesterValues = details?.values.filter((item) => item.section !== 'handler') ?? [];
   const handlerValues = details?.values.filter((item) => item.section === 'handler') ?? [];
 
@@ -143,18 +170,21 @@ export function RequestDrawer({ row, rows = [], onGo, onClose, celebrate = false
           <section className="panel">
             <header>
               <h2>איפה הקריאה עומדת</h2>
-              <span className="hint">{details.statusName} · שלב {route.here + 1} מתוך {route.stations.length}</span>
+              <span className="hint">{(!onHold && decision) || details.statusName} · שלב {route.here + 1} מתוך {route.stations.length}</span>
             </header>
             <div className="body">
               <ProgressRail route={route} statusId={details.statusId} label={details.statusName} since={details.updatedAt || details.createdAt} celebrate={celebrate} onCelebrated={onCelebrated} />
             </div>
           </section>
 
-          {details.statusMessage || isHoldStatus(details.statusId, row.bookingTypeId) ? (
-            <Notice tone={isHoldStatus(details.statusId, row.bookingTypeId) ? 'warn' : ''}>
+          {details.statusMessage || onHold ? (
+            <Notice tone={onHold ? 'warn' : ''}>
               {details.statusMessage || holdDescription(details.statusId)}
+              {onHold && decision ? `. הקריאה נשארת באותו שלב: ${decision}.` : null}
             </Notice>
           ) : null}
+
+          <SupplierDetails details={details.supplierDetails} statusId={details.statusId} />
 
           <div className="cols2">
             <section className="panel">

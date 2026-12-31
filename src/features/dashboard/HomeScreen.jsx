@@ -12,7 +12,7 @@ import { EmptyState, ErrorNotice, Loading } from '@/components/ui/Feedback';
 import { PageHead } from '@/components/ui/PageHead';
 import { insightsApi } from '@/lib/api/endpoints';
 import { keys } from '@/lib/api/keys';
-import { domainColor, STAGE_COLOR } from '@/lib/labels';
+import { DOMAIN_GROUPS, domainColor, STAGE_COLOR } from '@/lib/labels';
 import { prefersReducedMotion } from '@/lib/motion';
 import { CHART_STAGE_ORDER, chartStageCounts, chartStageLabel } from './constants';
 import { useSession } from '@/providers/SessionProvider';
@@ -40,9 +40,7 @@ const CHART_VIEWS = [
 ];
 
 const TILE_GROUPS = [
-  { name: 'רכב', types: [1, 2], iconType: 1, iconSrc: '/icons/groups/car.svg' },
-  { name: 'ציוד', types: [3, 4], iconType: 3, iconSrc: '/icons/groups/equipment.svg' },
-  { name: 'מזון', types: [10, 11], iconType: 10, iconSrc: '/icons/groups/food.svg' },
+  ...DOMAIN_GROUPS,
   { name: 'ביטחון מידע', types: INFOSEC_TYPES, iconType: 14, iconSrc: '/icons/requester/infosec.svg' },
   { name: 'תקשוב', types: ICT_TYPES, iconType: 20, iconSrc: '/icons/requester/it.svg' },
 ];

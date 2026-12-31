@@ -1,6 +1,4 @@
-import { DEPARTMENT_MUST_BE_SHARED } from './permissions';
-
-const CONTROL_OFFICER_PERMISSION = /^(transportation_control_officer|out_unit_food_control_officer)_\d+$/;
+import { DEPARTMENT_MUST_BE_SHARED, grantsFromPermissionNames, holdsControlOfficer } from './permissions';
 
 export const NO_DEPARTMENTS_YET = 'עדין לא הוגדר במערכת מחלקות עבור יחידה זאת';
 export const PHONE_LOCKED_HINT = 'הטלפון כבר קיים ולא ניתן לשנות אותו; ניתן להזין טלפון רק כשהשדה ריק.';
@@ -23,7 +21,7 @@ export function ownUnitDepartments(user, catalog, savedDepartment, unitId = user
   const all = activeDepartmentsOf(catalog, unitId);
   if (!all.length) return { options: [], hint: NO_DEPARTMENTS_YET, mustHave: false };
 
-  const officer = (user.permissions ?? []).some((permission) => CONTROL_OFFICER_PERMISSION.test(permission.name ?? ''));
+  const officer = holdsControlOfficer(grantsFromPermissionNames((user.permissions ?? []).map((permission) => permission.name ?? '')));
   const offered = officer ? all.filter((department) => department.is_shared) : all;
   if (!offered.length) return { options: [], hint: DEPARTMENT_MUST_BE_SHARED, mustHave: true };
 

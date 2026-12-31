@@ -2,6 +2,7 @@ import { ApiError } from '@/lib/api/client';
 import { actionBlock, hasOpenConflict, orderedActions } from '@/lib/booking-actions';
 import { isCancellationRequest, isHoldStatus } from '@/lib/booking-workflow';
 import { actionTone, COMMENT_MAX } from '@/lib/labels';
+import { lacksSupplierDetails } from '@/lib/supplier-details';
 
 export const BULK_MAX = 25;
 export const BULK_CONCURRENCY = 3;
@@ -11,7 +12,7 @@ const MAX_WAITS = 6;
 export const canBulkSelect = (booking) => !hasOpenConflict(booking) && orderedActions(booking).some((action) => isBulkAction(booking, action));
 
 function isBulkAction(booking, action) {
-  return !actionBlock(booking, action).disabled && !(action.required_fields ?? []).length;
+  return !actionBlock(booking, action).disabled && !(action.required_fields ?? []).length && !lacksSupplierDetails(action);
 }
 
 const moveKey = (booking, action) => (isCancellationRequest(booking.status_id) ? `cancellation-${action.direction}` : String(action.status_id));
@@ -26,22 +27,18 @@ export function bulkActions(bookings, statusLabel = (id) => String(id)) {
   const byKey = new Map();
   for (const booking of bookings) {
     for (const action of orderedActions(booking)) {
-      if (!isBulkAction(booking, action)) continue;
+      const lacksDetails = lacksSupplierDetails(action);
+      if (!lacksDetails && !isBulkAction(booking, action)) continue;
       const key = moveKey(booking, action);
-      const found = byKey.get(key);
-      if (found) {
-        found.targets.push(booking);
-        found.comment_required ||= Boolean(action.comment_required);
-        found.clearsFields ||= (action.clears_fields ?? []).length > 0;
-      } else {
-        byKey.set(key, {
-          ...action,
-          key,
-          comment_required: Boolean(action.comment_required),
-          clearsFields: (action.clears_fields ?? []).length > 0,
-          targets: [booking],
-        });
+      const move = byKey.get(key) ?? { ...action, key, comment_required: false, clearsFields: false, targets: [], lacking: 0 };
+      byKey.set(key, move);
+      if (lacksDetails) {
+        move.lacking += 1;
+        continue;
       }
+      move.targets.push(booking);
+      move.comment_required ||= Boolean(action.comment_required);
+      move.clearsFields ||= (action.clears_fields ?? []).length > 0;
     }
   }
   const moves = [...byKey.values()];
@@ -53,6 +50,9 @@ export function bulkActions(bookings, statusLabel = (id) => String(id)) {
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .map(({ move }) => move);
 }
+
+export const lackingText = (count) =>
+  count === 1 ? 'בקריאה אחת מהנבחרות חסרים פרטים שחובה למלא לפני הסיום' : `ב-${count} מהנבחרות חסרים פרטים שחובה למלא לפני הסיום`;
 
 export function leavingSerials(moved, bookings, statusId) {
   const typeOf = new Map(bookings.map((booking) => [booking.serial_number, booking.booking_type_id]));

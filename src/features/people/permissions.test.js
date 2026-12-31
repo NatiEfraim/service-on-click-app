@@ -9,8 +9,10 @@ import {
   cellKey,
   departmentRequiredRoles,
   grantChip,
+  grantsByLabel,
   grantsFromApprover,
   grantsFromPermissionNames,
+  heldRoles,
   holdsControlOfficer,
   LOCK_DOMAIN,
   LOCK_SELF,
@@ -23,7 +25,10 @@ import {
   reasonError,
   REQUESTER,
   roleLabel,
+  roleTip,
+  rolesAfterPress,
   shownValue,
+  withRowRoles,
 } from './permissions';
 
 describe('the requester flag (is_user: may open requests of the domain)', () => {
@@ -177,6 +182,7 @@ const adminAnswer = (rows) => ({
 
 const ADMIN_CALLER = callerFrom(ADMIN_ME);
 const SUPER_CALLER = callerFrom(SUPER_ME);
+const ADMIN_CALLER_ALL = () => callerFrom({ is_super_admin: false, permissions: [1, 2, 3, 8, 10].map((id) => `admin_${id}`), user: { uuid: 'camp' } });
 
 describe('buildMatrix for an admin', () => {
   const approver = approverAnswer([
@@ -594,9 +600,9 @@ describe('the departments a רמ"ד תו"ב must have (department_required_flags
     expect([...departmentRequiredRoles({ department_required_flags: ['is_transportation_control_officer'] })]).toEqual(['transportation_control_officer']);
   });
 
-  it('falls back to the two רמ"ד תו"ב roles against a server that does not send the field', () => {
-    expect([...departmentRequiredRoles(undefined)].sort()).toEqual(['out_unit_food_control_officer', 'transportation_control_officer']);
-    expect([...departmentRequiredRoles({})].sort()).toEqual(['out_unit_food_control_officer', 'transportation_control_officer']);
+  it('falls back to the three רמ"ד תו"ב roles against a server that does not send the field', () => {
+    expect([...departmentRequiredRoles(undefined)].sort()).toEqual(['control_officer', 'out_unit_food_control_officer', 'transportation_control_officer']);
+    expect([...departmentRequiredRoles({})].sort()).toEqual(['control_officer', 'out_unit_food_control_officer', 'transportation_control_officer']);
   });
 
   it('answers nothing is required when the server sends an empty list', () => {
@@ -624,6 +630,7 @@ describe('the departments a רמ"ד תו"ב must have (department_required_flags
   it('names the רמ"ד תו"ב holders of a people row by their grants', () => {
     expect(holdsControlOfficer([{ role: 'transportation_control_officer', bookingTypeIds: [8] }])).toBe(true);
     expect(holdsControlOfficer([{ role: 'out_unit_food_control_officer', bookingTypeIds: [10] }])).toBe(true);
+    expect(holdsControlOfficer([{ role: 'control_officer', bookingTypeIds: [1] }])).toBe(true);
     expect(holdsControlOfficer([{ role: 'approver', bookingTypeIds: [8] }, { role: 'user', bookingTypeIds: [1] }])).toBe(false);
     expect(holdsControlOfficer([])).toBe(false);
   });
@@ -633,6 +640,76 @@ describe('the departments a רמ"ד תו"ב must have (department_required_flags
     expect(roleApplies('transportation_control_officer', 10)).toBe(false);
     expect(roleApplies('out_unit_food_control_officer', 10)).toBe(true);
     expect(roleApplies('out_unit_food_control_officer', 11)).toBe(false);
+  });
+
+  it('binds the רמ"ד תו"ב who only looks to the other seven camp types', () => {
+    const everyType = [1, 2, 3, 4, 5, 8, 10, 11, 13, 14, 15, 16, 20, 26];
+    expect(everyType.filter((id) => roleApplies('control_officer', id))).toEqual([1, 2, 3, 4, 5, 11, 13]);
+  });
+});
+
+describe('the רמ"ד תו"ב who only looks (control_officer, on the types without a station of theirs)', () => {
+  const answer = {
+    role_options: { approver: 3, vice_approver: 4, transportation_control_officer: 6, out_unit_food_control_officer: 7, control_officer: 9 },
+    department_required_flags: ['is_transportation_control_officer', 'is_out_unit_food_control_officer', 'is_control_officer'],
+    permissions: [
+      { booking_type_id: 1, is_approver: true, is_vice_approver: false, is_control_officer: true, is_user: true },
+      { booking_type_id: 2, is_approver: false, is_vice_approver: false, is_control_officer: false, is_user: false },
+      { booking_type_id: 8, is_approver: false, is_vice_approver: false, is_transportation_control_officer: false, is_user: true },
+    ],
+  };
+  const matrix = buildMatrix({ approver: answer, permissionNames: [], caller: ADMIN_CALLER_ALL(), targetUuid: 'p', controlOfficerTypes: [8, 10] });
+  const row = (id) => matrix.rows.find((one) => one.bookingTypeId === id);
+
+  it('is offered on types that have no רמ"ד תו"ב station, where the other two roles never are', () => {
+    expect(matrix.roles).toEqual(['approver', 'vice_approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'control_officer']);
+    expect(row(2).cells.control_officer).toEqual({ value: false, lock: null });
+    expect(row(8).cells.control_officer).toBeUndefined();
+    const stray = buildMatrix({ approver: { ...answer, permissions: [{ booking_type_id: 1, is_approver: false, is_transportation_control_officer: false, is_control_officer: false }] }, permissionNames: [], caller: ADMIN_CALLER_ALL(), targetUuid: 'p', controlOfficerTypes: [8, 10] });
+    expect(Object.keys(stray.rows[0].cells)).toEqual(['approver', 'control_officer']);
+  });
+
+  it('is sent beside the other flags of its type, and asks for a department', () => {
+    const edits = withRowRoles({}, row(2), ['control_officer']);
+    expect(approverAssignments(matrix, edits)).toEqual([{ booking_type_id: 2, is_approver: false, is_vice_approver: false, is_control_officer: true }]);
+    expect(needsDepartment(matrix, {}, departmentRequiredRoles(answer))).toBe(true);
+    const without = withRowRoles({}, row(1), ['approver']);
+    expect(needsDepartment(matrix, without, departmentRequiredRoles(answer))).toBe(false);
+    expect(needsDepartment(matrix, { ...without, ...edits }, departmentRequiredRoles(answer))).toBe(true);
+  });
+
+  it('may stand next to another role of the same type: both are named, each is taken off by itself, a third replaces both', () => {
+    const held = heldRoles(row(1), matrix.roles, {});
+    expect(held).toEqual(['approver', 'control_officer']);
+    expect(rolesAfterPress(held, 'control_officer')).toEqual(['approver']);
+    expect(rolesAfterPress(held, 'approver')).toEqual(['control_officer']);
+    expect(rolesAfterPress(held, 'vice_approver')).toEqual(['vice_approver']);
+    expect(rolesAfterPress([], 'approver')).toEqual(['approver']);
+    expect(rolesAfterPress(['approver'], 'approver')).toEqual([]);
+    const only = withRowRoles({}, row(1), rolesAfterPress(held, 'control_officer'));
+    expect(approverAssignments(matrix, only)).toEqual([{ booking_type_id: 1, is_approver: true, is_vice_approver: false, is_control_officer: false }]);
+  });
+
+  it('leaves the right to open requests, the other types and the locked roles as they are when a role is chosen', () => {
+    const edits = withRowRoles({ 'approver:2': true }, row(1), ['vice_approver']);
+    expect(edits).toEqual({ 'approver:2': true, 'approver:1': false, 'vice_approver:1': true, 'control_officer:1': false });
+    const locked = { bookingTypeId: 3, cells: { approver: { value: false, lock: null }, admin: { value: true, lock: LOCK_SUPER_ADMIN_ONLY } } };
+    expect(withRowRoles({}, locked, ['approver'])).toEqual({ 'approver:3': true });
+  });
+
+  it('says that they only look, and only where they do', () => {
+    expect(roleTip('control_officer', 1)).toContain('לצפייה בלבד');
+    expect([roleTip('control_officer', 8), roleTip('control_officer', 10), roleTip('approver', 1), roleTip('transportation_control_officer', 8)]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('is one chip with the other two in the lists, since the three share a name', () => {
+    const grants = grantsFromPermissionNames(['approver_3', 'transportation_control_officer_8', 'out_unit_food_control_officer_10', 'control_officer_1', 'control_officer_13', 'user_1']);
+    expect(grants.map((grant) => grant.role)).toEqual(['approver', 'transportation_control_officer', 'out_unit_food_control_officer', 'control_officer', 'user']);
+    const shown = grantsByLabel(grants);
+    expect(shown.map((grant) => [grant.role, grant.bookingTypeIds])).toEqual([['approver', [3]], ['transportation_control_officer', [1, 8, 10, 13]], ['user', [1]]]);
+    expect(grantChip(shown[1], typeName)).toEqual({ label: 'רמ"ד תו"ב: 4 תחומים', title: 'רמ"ד תו"ב: תחום 1, תחום 8, תחום 10, תחום 13' });
+    expect(grantsByLabel([{ role: 'commander', bookingTypeIds: null }])).toEqual([{ role: 'commander', bookingTypeIds: null }]);
+    expect(grants[1].bookingTypeIds).toEqual([8]);
   });
 });
 

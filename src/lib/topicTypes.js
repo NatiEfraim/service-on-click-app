@@ -93,7 +93,7 @@ export function topicBooking(booking) {
     ...booking,
     topic_named: true,
     status_label: statusLabel,
-    stage_label: closed ? statusLabel : booking.stage === 'realization' ? 'מימוש וסגירה' : `בטיפול ${handler}`,
+    stage_label: closed ? statusLabel : booking.stage === 'realization' ? 'מימוש וסגירה' : booking.stage_label,
     actions: Array.isArray(booking.actions)
       ? booking.actions.map((action) => ({ ...action, label: topicActionLabel(action.status_id) ?? action.label }))
       : booking.actions,

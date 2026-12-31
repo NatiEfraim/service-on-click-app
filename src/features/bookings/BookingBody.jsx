@@ -15,18 +15,21 @@ import { auditSentence } from '@/lib/audit-sentence';
 import { attachmentsOf } from '@/lib/booking-values';
 import { fmtDateTime, fmtHours } from '@/lib/format';
 import { isWholeWay, targetOf, targetText } from '@/lib/targets';
-import { actionTone, actionVariant, ROLE_NAME, STAGE_SHORT } from '@/lib/labels';
+import { actionTone, actionVariant, ROLE_NAME } from '@/lib/labels';
+import { handlesType } from '@/lib/nav';
 import { useSession } from '@/providers/SessionProvider';
 import { actionBlock, orderedActions } from '@/lib/booking-actions';
 import { isCancellationRequest, isHoldStatus } from '@/lib/booking-workflow';
 import { hasOwnRoute, sectionLabel } from '@/lib/routeTypes';
-import { isTopicType, topicHandlerName } from '@/lib/topicTypes';
+import { isTopicType } from '@/lib/topicTypes';
 import { AttachmentsPanel } from './Attachments';
 import { BookingAnswers, BookingComments, BookingRequester } from './BookingParts';
 import { ConflictBanner } from './ConflictBanner';
 import { HandlerBlock } from './HandlerBlock';
 import { HandlerFieldsPanel } from './HandlerFieldsPanel';
+import { noActionText } from './noActionText';
 import { ResolveConflictDialog } from './ResolveConflictDialog';
+import { SupplierDetailsPanel } from './SupplierDetailsPanel';
 import { useStatusAction } from './useStatusAction';
 import { DrawerDecisionContext } from './drawerList';
 
@@ -65,7 +68,7 @@ function openText(booking) {
 
 export function Body({ booking }) {
   const session = useSession();
-  const { catalog, can, canAct, unitName, typeName, departmentName, statusLabel } = session;
+  const { me, catalog, can, unitName, typeName, departmentName, statusLabel } = session;
   const status = useStatusAction({ onDone: useContext(DrawerDecisionContext) ?? undefined });
   const [resolving, setResolving] = useState(null);
 
@@ -140,21 +143,19 @@ export function Body({ booking }) {
             </div>
           ) : (
             <p className="small muted" style={{ margin: '14px 0 0' }}>
-              {booking.stage === 'closed'
-                ? 'הקריאה סגורה. אין פעולות זמינות.'
-                : routeType
-                  ? `${canAct ? 'אין לך פעולה זמינה בשלב הזה.' : 'בתפקידך את/ה צופה בקריאה.'} הקריאה בשלב "${booking.stage_label}"; רק בעל התפקיד שתורו במסלול יכול להעביר אותה כעת.`
-                  : `${canAct ? 'אין לך פעולה זמינה בשלב הזה.' : 'בתפקידך את/ה צופה בקריאה ואינך מאשר/ת אותה.'} הקריאה ממתינה ל${(booking.stage !== 'realization' && topicHandlerName(booking.booking_type_id)) || STAGE_SHORT[booking.stage] || 'גורם אחר'}, ורק בעל התפקיד שהתור שלו במסלול יכול לאשר או לדחות אותה כעת.`}
+              {noActionText(booking, { handles: handlesType(me, booking.booking_type_id), routeType })}
             </p>
           )}
         </div>
       </section>
 
+      <SupplierDetailsPanel booking={booking} />
+
       <div className="cols2">
         <section className="panel">
           <header>
             <h2>פרטי הקריאה</h2>
-            {webOnly ? null : <span className="hint" style={{ marginInlineStart: 'auto' }}>עדכון תאריך ושעה מתבצע באפליקציית המובייל בלבד.</span>}
+            {webOnly ? null : <span className="hint">עדכון תאריך ושעה מתבצע באפליקציית המובייל בלבד.</span>}
           </header>
           <div className="body">
             <dl className="kv">

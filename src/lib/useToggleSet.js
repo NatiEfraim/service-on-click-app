@@ -11,5 +11,5 @@ export function useToggleSet(initial = []) {
       else next.add(id);
       return next;
     });
-  return [set, toggle];
+  return [set, toggle, setSet];
 }

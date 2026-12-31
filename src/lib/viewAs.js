@@ -1,3 +1,4 @@
+import { domainsText } from '@/lib/format';
 import { routeRoleLabel } from '@/lib/routeTypes';
 import { topicOf } from '@/lib/topicTypes';
 
@@ -22,7 +23,7 @@ export function viewAsChoices(options, catalog, typeName) {
   const named = (label) => choices.filter((choice) => choice.label === label).length;
   return [...choices]
     .sort((a, b) => choiceRank(a) - choiceRank(b))
-    .map((choice) => (named(choice.label) > 1 ? { ...choice, label: `${choice.label} · ${choice.types.map((id) => typeName(id)).join(', ')}` } : choice));
+    .map((choice) => (named(choice.label) > 1 ? { ...choice, label: `${choice.label} · ${domainsText(choice.types.map((id) => typeName(id)))}` } : choice));
 }
 
 export function viewAsStart(choices, view) {
